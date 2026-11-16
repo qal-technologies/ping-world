@@ -349,6 +349,7 @@ function renderQuestionCard({
             <textarea
               key={quest.type + 'input' + quest.id}
               value={activeText}
+              required={quest.required}
               disabled={showFeedback}
               onChange={(e) => {
                 if (quiz?.quizScroll) {
@@ -584,7 +585,8 @@ function renderQuestionCard({
               <div className='flex flex-col gap-1'>
                 <input
                   disabled={showFeedback}
-                  type='file'
+                          type='file'
+                          required={quest.required}
                   onClick={() => {
                     uploadPickerOpenRef.current = true;
                   }}
@@ -658,10 +660,6 @@ function renderQuestionCard({
                             updated = [...userAnswers, uploadRecord];
                           }
                           setUserAnswers(updated);
-                          const savedKb = Math.max(
-                            1,
-                            Math.round(optimizedFile.size / 1024),
-                          );
                           toast.success(`Attached: ${file.name}`);
                           pendingResponseFileReadsRef.current.delete(quest.id);
                           setIsPreparingResponseFile(
@@ -840,7 +838,7 @@ function renderQuestionCard({
                           })
                         }
                         className='text-[10px] text-pw-cyan hover:underline'>
-                        Preview uploaded file fullscreen
+                        Preview upload
                       </button>
                     </div>
                   );
