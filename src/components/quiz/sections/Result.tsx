@@ -803,7 +803,7 @@ export default function Finished({
         {/* PingWorld compliance disclaimer footer on completion screen */}
         <div className='text-[10px] text-pw-muted leading-tight max-w-lg mx-auto text-left font-body'>
           <div className='divider my-3' />
-          <div className='flex gap-1 items-center justify-center'>
+          <div className='flex gap-1 items-center justify-start text-left w-fit self-center place-self-center'>
             <Image
               width={20}
               height={20}
