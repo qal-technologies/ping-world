@@ -1,0 +1,30 @@
+# PingWorld
+
+> PingWorld is a premier creator, developer and creative productivity platform offering a suite of intelligent web tools, AI-powered generation, interactive quizzes, dynamic document and media creation, and flexible pay-as-you-go developer tools.
+
+## Core Tools Suite
+
+- [AI Composer](/composer): Next-generation AI content creation, prompt generation, storytelling, and multi-format text synthesis.
+- [Smart Text Editor](/text-editor): Rich markdown and rich-text editing workspace with real-time export, syntax highlighting, and cloud sync.
+- [Business Card Maker](/media?tab=bizzcard): Interactive vector canvas for designing print-ready standard, vertical, square, and slim cards with SVG, PNG, and PDF exports.
+- [Interactive Quiz Engine](/quiz): Assessment and knowledge testing platform with live scoring, certificate generation, security protocol enforcement, and question piping.
+- [Resume & CV Builder](/tools/resume): Modern typography CV designer with PDF export, section presets, and dynamic previewing.
+- [Games & Arcade](/games): Interactive web-based challenges and logic puzzles for developers and creators.
+
+## Platform Capabilities
+
+- **Zero-Dependency Universal Navigation (Navigo)**: High-speed speculative prefetching, origin-resuming authentication, cross-tab synchronization, and anti-open-redirect security.
+- **Enterprise Security**: Content-Security-Policy (CSP), Cross-Origin-Opener-Policy (COOP), HTTP Strict Transport Security (HSTS), and bot defense.
+- **Flexible Tool Unlocks**: In addition to Full Pro and Premium subscriptions, users can individually unlock specific tools on flexible pay-as-you-go terms.
+
+## AI Agent Integration
+
+PingWorld supports autonomous agent discovery and machine interaction:
+- Tool Catalog: `/.well-known/a-catalog.json` (WebMCP / Tool standard)
+- Robots Directives: `/robots.txt`
+
+## Developer Documentation
+
+- [Navigo Developer Guide](/lib/navigo/GUIDE.md): Architectural specification and developer reference for the zero-dependency routing engine.
+- [Pricing & Subscription Models](/pricing): Tier comparison between Free, Flexible Tool Unlocks, and Enterprise plans.
+

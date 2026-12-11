@@ -7,6 +7,8 @@ import { Card } from '@/components/ui/card';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { tools } from '@/lib/general/data';
+import { useRouter } from 'next/navigation';
+import { useAppContext } from '@/context/AppContext';
 const stagger: Variants = {
   hidden: {},
   visible: {
@@ -24,6 +26,13 @@ const fadeUp: Variants = {
 };
 
 export const HeroSection = () => {
+  const router = useRouter();
+  const { isLoggedIn } = useAppContext();
+  let clicked = 0;
+
+  useEffect(() => {
+    clicked = 0;
+  }, [])
   return (
     <section className='relative overflow-hidden min-h-[92vh] lg:h-[80vh]'>
       {/** Black hole effect */}
@@ -69,6 +78,13 @@ export const HeroSection = () => {
 
           {/* Title */}
           <motion.h1
+            onDoubleClick={() => {
+              clicked++;
+
+              if (clicked === 2) {
+                router.push(isLoggedIn ? '/dashboard' : '/tools');
+              }
+            }}
             variants={fadeUp}
             className='hidden lg:text-8xl lg:inline-flex font-extrabold font-display tracking-tight leading-[1.05] max-w-4xl'>
             Ping <span className='gradient-text'>World</span>

@@ -67,7 +67,9 @@ interface Note {
 }
 
 export default function EditorPage() {
-  const { premiumTier, isPremium } = useAppContext();
+  const { premiumTier, isFeatureUnlocked } = useAppContext();
+  // Ensure independent flexible plan entitlement checks text-editor specifically
+  const isEditorUnlocked = isFeatureUnlocked('text-editor');
   const [mode, setMode] = useState<'document' | 'canvas'>('document');
   const [notes, setNotes] = useState<Note[]>([]);
   const [search, setSearch] = useState('');
@@ -176,7 +178,7 @@ export default function EditorPage() {
   };
 
   const handleCloudSync = () => {
-    if (isPremium) {
+    if (isEditorUnlocked) {
       // handleDbSave();
       toast.success(
         'Cloud sync executed! Local notes are fully secured in the PingWorld Cloud.',
@@ -489,7 +491,7 @@ export default function EditorPage() {
                 variant='outline'
                 onClick={handleCloudSync}
                 className='bg-white/5 border-white/10 hover:bg-white/10 gap-1.5 h-10 text-[10px] font-bold'>
-                {isPremium ?
+                {isEditorUnlocked ?
                   <Cloud className='h-3.5 w-3.5 text-pw-success' />
                 : <CloudOff className='h-3.5 w-3.5 text-pw-warning' />}
                 Cloud Sync

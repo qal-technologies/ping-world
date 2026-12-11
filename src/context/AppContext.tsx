@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { supabase } from '@/lib/supabase';
-import { activeFlexibleEntitlements, resolveTier, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
+import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
 import { HybridStorage } from '@/lib/storage-utils';
 import type { User } from '@supabase/supabase-js';
 
@@ -270,18 +270,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (featureId: string): boolean => {
       if (premiumTier === 'pro' || premiumTier === 'standard') return true;
       if (premiumTier === 'flexible') {
-        // Normalize feature aliases
-        const normalizedMap: Record<string, string> = {
-          quiz: 'quiz',
-          composer: 'composer',
-          anonlink: 'anonlink',
-          pdf: 'pdf',
-          image: 'image',
-          'text-editor' : 'text-editor'
-        };
-
-        const validAliases = normalizedMap[featureId] || [featureId];
-        return purchasedTools.some((p) => validAliases.includes(p));
+        // Route aliases resolve here so all feature gates agree with the
+        // canonical flexible-plan IDs written after the rename.
+        const canonicalFeature = normalizeFlexibleToolId(featureId);
+        return canonicalFeature !== null && purchasedTools.includes(canonicalFeature);
       }
       return false;
     },

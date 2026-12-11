@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { Navigo } from '@/lib/navigo';
 import { motion } from 'framer-motion';
 import {
   Wrench,
@@ -258,6 +259,7 @@ export const Navbar = () => {
 
           : <Link
               href='/login'
+              onClick={() => Navigo.saveOrigin()}
               className='hidden h-10 md:inline-flex btn-primary text-xs font-bold px-6 py-2 shadow-lg shadow-pw-primary/20'>
               Sign In
             </Link>
@@ -494,7 +496,10 @@ export const Navbar = () => {
                 </Link>
               : <Link
                   href='/login'
-                  onClick={() => setMobileOpen(false)}
+                  onClick={() => {
+                    Navigo.saveOrigin();
+                    setMobileOpen(false);
+                  }}
                   className='btn-primary text-sm text-center mt-4 h-10 flex-1'>
                   Sign In
                 </Link>

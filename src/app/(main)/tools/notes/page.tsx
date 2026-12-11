@@ -1,7 +1,6 @@
 import { COMPANY } from "@/lib/config/company";
-
 import type { Metadata } from "next";
-import NotesClient from "./NotesClient";
+import { redirect } from "next/navigation";
 
 export const metadata: Metadata = {
   title: "Text Notes",
@@ -28,9 +27,7 @@ export const metadata: Metadata = {
   }
 };
 
-import { redirect } from "next/navigation";
-
 export default function NotesPage() {
-  // jules edit: Redirect text notes tool to the centralized Rich Notes & Editor
-  redirect("/editor");
+  // Redirect legacy notes tool route to the canonical rich text editor route
+  redirect("/text-editor");
 }

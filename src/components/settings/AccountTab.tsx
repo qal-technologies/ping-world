@@ -91,7 +91,9 @@ export default function AccountTab({
       composer: 'Post Composer',
       anonlink: 'Anonymous Link',
       pdf: 'PDF Studio',
-      image: 'Media Editor & Bizzcard',
+      // Canonical flexible-plan keys are used after the media/text route rename.
+      images: 'Media Editor & Bizzcard',
+      'text-editor': 'Text Editor',
     };
     return map[toolKey] || toolKey;
   };

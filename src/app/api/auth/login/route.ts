@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
       password.length > 1024
     )
       return denied();
-    const key = identifier.toLowerCase();
+    const key = identifier;
     const identifierLimit = isRateLimited(
       key,
       'api:login-identifier',

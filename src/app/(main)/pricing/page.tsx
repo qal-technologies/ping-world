@@ -12,7 +12,8 @@ import {
   Brain,
   MessageCircle,
   FileText,
-  Plus,
+  Type,
+  ImageIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -175,6 +176,24 @@ const TOOL_BENEFITS = [
     premium:
       'Chapter-to-page book flow, automatic metrics, title & footer editing, and true textual stream extraction converters.',
   },
+  {
+    id: 'text-editor',
+    title: 'Rich Notes & Editor Pro',
+    icon: Type,
+    textColor: 'text-pw-cyan',
+    free: 'Local markdown & rich document creation with basic exports.',
+    premium:
+      'Cloud synchronization & backup across devices, unlimited categorized notes, postcard creation, and custom filename exports.',
+  },
+  {
+    id: 'images',
+    title: 'Media Editor & Bizzcard Pro',
+    icon: ImageIcon,
+    textColor: 'text-pw-primary',
+    free: 'Standard media manipulation with watermark.',
+    premium:
+      'Unlocks all luxury business card architectures, watermark removal, custom object vector overlays, and 300 DPI ultra-high-res exports.',
+  },
 ];
 
 export default function PricingPage() {
@@ -313,8 +332,12 @@ export default function PricingPage() {
 
   const selectedTier = selectedTierId ? PREMIUM_TIERS[selectedTierId] : null;
 
+  const availableFlexibleTools = FLEXIBLE_FEATURES.filter(
+    (feat: any) => !activeFlexibleIds.includes(feat.id),
+  );
   const activeFlexFeature =
     FLEXIBLE_FEATURES.find((f: any) => f.id === selectedFlexibleToolId) ||
+    availableFlexibleTools[0] ||
     FLEXIBLE_FEATURES[0];
   const displayMonthlyPrice =
     selectedTierId === 'flexible' ?
@@ -884,6 +907,13 @@ export default function PricingPage() {
                       if (tierId === 'free' && premiumTier !== 'free') {
                         void handleDowngradeToFree();
                         return;
+                      }
+                      if (
+                        tierId === 'flexible' &&
+                        !selectedFlexibleToolId &&
+                        availableFlexibleTools.length > 0
+                      ) {
+                        setSelectedFlexibleToolId(availableFlexibleTools[0].id);
                       }
                       setSelectedTierId(tierId);
                       setIsModalOpen(true);

@@ -30,6 +30,7 @@ import {
   Database,
   Type,
   Wand2,
+  ArrowRight,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -247,7 +248,7 @@ export default function DeveloperHubPage() {
   });
 
   const copyFetchSnippet = (apiId: string, method: string) => {
-    const code = `fetch('/api/call/${apiId}', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({ method: '${method}', data: 'sample input' })\n}).then(res => res.json()).then(console.log);`;
+    const code = `fetch('/dev/call/${apiId}', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({ method: '${method}', data: 'sample input' })\n}).then(res => res.json()).then(console.log);`;
     navigator.clipboard.writeText(code);
     setCopiedId(apiId);
     toast.success(`Copied fetch snippet for ${apiId}!`);
@@ -395,3 +396,73 @@ export default function DeveloperHubPage() {
     </div>
   );
 }
+
+const ToolCard = ({
+  tool,
+  onClick,
+}: {
+  tool: any;
+  onClick: (e: any, tool: typeof DEV_TOOLS ) => void;
+}) => {
+  return (
+    <motion.div
+      key={tool.id + 'inner-card'}
+      layout
+      initial={{ opacity: 0, scale: 0.9 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.9 }}
+      transition={{ duration: 0.2 }}>
+      <Link
+        href={tool.href}
+        onClick={(e) => onClick(e, tool)}>
+        <Card className='card-glow bkblur h-full flex flex-col p-4 group hover:border-pw-primary/30 transition-all cursor-pointer rounded-2xl'>
+          <div className='relative flex flex-wrap gap-3 items-center'>
+            <div className='w-14 h-14 rounded-2xl flex items-center justify-center bg-pw-surface border border-white/5 shadow-xl group-hover:scale-110 group-hover:shadow-pw-primary/5 transition-all duration-500'>
+              <tool.icon
+                className='h-7 w-7'
+                style={{ color: tool.color }}
+              />
+            </div>
+
+            <div className='flex items-start gap-1 flex-wrap flex-col'>
+              <h3 className='text-xl font-bold font-display group-hover:text-pw-primary transition-colors flex gap-1 items-center'>
+                {tool.title}
+                <ArrowRight className='h-5 w-5 opacity-0 -translate-x-4 group-hover:opacity-100 group-hover:translate-x-0 transition-all' />
+              </h3>
+              <div className='flex items-center gap-1.5'>
+                <div className='text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/2.5 border border-white/5 text-pw-muted'>
+                  {tool.category}
+                </div>
+                {(tool as any).proOnly && (
+                  <span className='text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 text-amber-500'>
+                    PRO
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <p className='text-pw-muted leading-relaxed flex-1 text-sm font-medium'>
+            {tool.description}
+          </p>
+
+          <div className='min-w-full flex items-end '>
+            <Link
+              title={`Read about ${tool.title.toUpperCase()}, it's features and how to use it.`}
+              href={`/docs/${tool.id}`}
+              className='text-pw-muted text-xs underline cursor-pointer hover:text-pw-cyan hover:font-bold'
+              style={{ letterSpacing: '0.5px' }}>
+              View Docs
+            </Link>
+          </div>
+
+          <div className='pt-5 border-t border-white/5 flex items-center justify-between group-hover:border-pw-primary/10 transition-colors'>
+            <span className='text-[10px] font-bold text-white/40 tracking-widest font-mono'>
+              v-{tool.version.v.toString()} ({tool.version.s})
+            </span>
+          </div>
+        </Card>
+      </Link>
+    </motion.div>
+  );
+};

@@ -48,7 +48,8 @@ export default function FeedbackWidget() {
         {
           id: 'seed-1',
           name: 'Paschal',
-          toolId: 'quizzable',
+          // Use the canonical tool key so seeded feedback resolves in the tool list.
+          toolId: 'quiz',
           toolTitle: 'Quizzable',
           rating: 5,
           comment:

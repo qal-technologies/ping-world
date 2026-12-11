@@ -19,6 +19,8 @@ import {
   Palette,
   Layers,
   LoaderCircle,
+  Box,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -33,6 +35,7 @@ import {
 import { motion } from 'framer-motion';
 
 const BORDER_PALETTES = [
+  { name: 'Angel White', stops: ['#615B5B', '#ffff'] },
   { name: 'Neon Cyan', stops: ['#00F2FE', '#4FACFE'] },
   { name: 'Sunset Glow', stops: ['#FF512F', '#DD2476'] },
   { name: 'Emerald Mint', stops: ['#11998E', '#38EF7D'] },
@@ -41,6 +44,7 @@ const BORDER_PALETTES = [
   { name: 'Gold Luxury', stops: ['#FFD700', '#9C7B00'] },
   { name: 'Ultra Violet', stops: ['#654ea3', '#eaafc8'] },
   { name: 'PingWorld', stops: ['#0EBAE1', '#6C3AEB', '#E100FF'] },
+  { name: 'None', stops: ['#ffffff00', '#ffffff00'] },
 ];
 
 const BG_OPTIONS = [
@@ -54,7 +58,7 @@ const BG_OPTIONS = [
   { label: 'Transparent', value: 'transparent' },
 ];
 
-type FrameShape = 'circle' | 'squircle' | 'hexagon';
+type FrameShape = 'circle' | 'squircle' | 'hexagon' | 'square';
 type BadgeKind = 'none' | 'verified' | 'pro' | 'creator';
 type FitMode = 'cover' | 'contain';
 
@@ -62,12 +66,14 @@ const SHAPE_CLASSES: Record<FrameShape, string> = {
   circle: 'rounded-full',
   squircle: 'rounded-[2.5rem]',
   hexagon: 'rounded-3xl',
+  square: 'rounded-none',
 };
 
 const INNER_CLASSES: Record<FrameShape, string> = {
   circle: 'rounded-full',
   squircle: 'rounded-[2.1rem]',
   hexagon: 'rounded-2xl',
+  square: 'rounded-none',
 };
 
 export default function ProfilePicMaker() {
@@ -93,7 +99,7 @@ export default function ProfilePicMaker() {
   const [mockY, setMockY] = useState(0);
   const [mockX, setMockX] = useState(0);
 
-  const [activeTab, setActiveTab] = useState('align');
+  const [activeTab, setActiveTab] = useState('overlay');
 
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -188,7 +194,7 @@ export default function ProfilePicMaker() {
           className='relative flex items-center justify-center p-2 transition-all'
           style={{
             filter:
-              glow > 0 ?
+              glow > 0 && palette !== BORDER_PALETTES.length - 1 ?
                 `drop-shadow(0 0 ${glow / 2}px ${glowColor}AA)`
               : 'none',
           }}>
@@ -211,7 +217,7 @@ export default function ProfilePicMaker() {
                 INNER_CLASSES[shape],
               )}
               style={{ background: bg === 'transparent' ? 'transparent' : bg }}>
-              {avatar ?
+              {avatar && (
                 <Image
                   src={avatar}
                   alt='Avatar'
@@ -230,18 +236,7 @@ export default function ProfilePicMaker() {
                     transformOrigin: 'center center',
                   }}
                 />
-              : <button
-                  type='button'
-                  className='flex flex-col items-center justify-center text-white/40 p-4 text-center bg-transparent border-none w-full h-full'
-                  onClick={() =>
-                    document.getElementById('profile-upload-input')?.click()
-                  }>
-                  <Camera className='h-12 w-12 mb-2 opacity-60' />
-                  <span className='text-[10px] font-bold uppercase tracking-wider'>
-                    Upload Photo
-                  </span>
-                </button>
-              }
+              )}
             </div>
 
             {/* Object Mock Vector Overlay */}
@@ -289,7 +284,7 @@ export default function ProfilePicMaker() {
             onClick={handleExport}
             variant='ghost'
             disabled={!avatar || exporting}
-            className='absolute right-5 bottom-0 rounded-full font-bold gap-1 text-xs h-10 w-10 shadow-lg shadow-pw-primary/20 z-[80] border border-pw-primary/20 hover:bg-pw-primary/80 transition-all'>
+            className='absolute left-5 bottom-0 rounded-full font-bold gap-1 text-xs h-10 w-10 shadow-lg shadow-pw-primary/20 z-[80] border border-pw-primary/20 hover:bg-pw-primary/80 transition-all'>
             {exporting ?
               <LoaderCircle className='h-3.5 w-3.5 animate-spin' />
             : <Download className='h-3.5 w-3.5' />}
@@ -456,32 +451,37 @@ export default function ProfilePicMaker() {
                       Frame Shape
                     </label>
                     <div className='flex items-center flex-wrap gap-2'>
-                      {(['circle', 'squircle', 'hexagon'] as FrameShape[]).map(
-                        (s) => (
-                          <Button
-                            key={s}
-                            type='button'
-                            variant='outline'
-                            onClick={() => setShape(s)}
-                            className={cn(
-                              'h-8 text-xs font-bold gap-2 px-3 w-fit rounded-xl capitalize',
-                              shape === s ?
-                                'bg-pw-primary/20 border-pw-primary text-pw-primary'
-                              : 'bg-white/5 border-white/10 text-pw-muted hover:bg-white/10',
-                            )}>
-                            {s === 'circle' && (
-                              <Circle className='h-3.5 w-3.5' />
-                            )}
-                            {s === 'squircle' && (
-                              <Square className='h-3.5 w-3.5' />
-                            )}
-                            {s === 'hexagon' && (
-                              <Hexagon className='h-3.5 w-3.5' />
-                            )}
-                            {s}
-                          </Button>
-                        ),
-                      )}
+                      {(
+                        [
+                          'square',
+                          'circle',
+                          'squircle',
+                          'hexagon',
+                        ] as FrameShape[]
+                      ).map((s) => (
+                        <Button
+                          key={s}
+                          type='button'
+                          variant='outline'
+                          onClick={() => setShape(s)}
+                          className={cn(
+                            'h-8 text-xs font-bold gap-2 px-3 w-fit rounded-xl capitalize',
+                            shape === s ?
+                              'bg-pw-primary/20 border-pw-primary text-pw-primary'
+                            : 'bg-white/5 border-white/10 text-pw-muted hover:bg-white/10',
+                          )}>
+                          {s === 'circle' && <Circle className='h-3.5 w-3.5' />}
+                          {s === 'squircle' && (
+                            <Square className='h-3.5 w-3.5' />
+                          )}
+                          {s === 'hexagon' && (
+                            <Hexagon className='h-3.5 w-3.5' />
+                          )}
+
+                          {s === 'square' && <Box className='h-3.5 w-3.5' />}
+                          {s}
+                        </Button>
+                      ))}
                     </div>
                   </section>
                 </>
@@ -489,83 +489,110 @@ export default function ProfilePicMaker() {
 
               {/* Trendy Object Mocks & Vector Accessories */}
               {activeTab === 'overlay' && (
-                <section className='space-y-2 pt-2'>
-                  <div className='flex items-center justify-between mb-2 px-2'>
-                    <label className='text-[12px] font-bold text-white/80 uppercase tracking-widest block flex items-center gap-1.5'>
-                      <Sparkles className='h-3 w-3 text-amber-400' /> Add styles
+                <section className='space-y-2'>
+                  <div className='flex w-full items-center gap-2 justify-between mb-4'>
+                    <label className='text-[12px] font-bold text-white/80 uppercase tracking-widest flex items-center gap-1.5 pl-2'>
+                      {avatar ? 'Remove Image' : 'Upload Image'}
                     </label>
+                    <button
+                      type='button'
+                      className='flex flex-col items-center justify-center text-white/80 p-4 text-center bg-transparent border-none w-fit h-fit text-xs w-6 h-6 rounded-full bg-white/2 bkblur'
+                      onClick={() => {
+                        if(avatar) {
+                          setAvatar(null);
+                        } else {
+                          document.getElementById('profile-upload-input')?.click();
+                        }
+                      }
+                      }>
+                      {
+                        avatar ? <Trash2 className='h-4.5 w-4.5 text-pw-danger'/>:
+                        <Camera className='h-5 w-5' />
+                      }
+                    </button>
+                  </div>
+
+                  <div>
+                    <div className='flex items-center justify-between mb-2 px-2'>
+                      <label className='text-[12px] font-bold text-white/80 uppercase tracking-widest flex items-center gap-1.5'>
+                        <Sparkles className='h-3 w-3 text-amber-400' /> Add
+                        styles
+                      </label>
+
+                      {selectedMock && (
+                        <button
+                          type='button'
+                          onClick={() => setSelectedMock(null)}
+                          className='text-[9px] font-bold text-pw-danger bg-pw-danger/10 hover:bg-pw-danger/40 p-1 rounded-md hover:underline'>
+                          <Trash className='w-4 h-4' />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className='flex items-center scrollable-row gap-2 px-1'>
+                      {TRENDY_OBJECT_MOCKS.map((mock) => {
+                        const isSelected = selectedMock?.id === mock.id;
+                        return (
+                          <button
+                            key={mock.id}
+                            type='button'
+                            onClick={() => handleSelectMock(mock)}
+                            className={cn(
+                              'w-fit min-w-18 h-16 rounded-xl border p-1.5 flex flex-col items-center justify-between transition-all relative',
+                              isSelected ?
+                                'bg-pw-primary/20 border-pw-primary shadow-md ring-1 ring-pw-primary/50'
+                              : 'bg-white/5 border-white/10 hover:bg-white/10 bkblur',
+                            )}>
+                            <div className='w-7 h-7 flex items-center justify-center shrink-0'>
+                              {mock.svg(glowColor)}
+                            </div>
+                            <span className='text-[8.5px] font-semibold text-center truncate w-full'>
+                              {mock.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Accessory Fine-tuning sliders if an accessory is active */}
                     {selectedMock && (
-                      <button
-                        type='button'
-                        onClick={() => setSelectedMock(null)}
-                        className='text-[9px] font-bold text-pw-danger bg-pw-danger/10 hover:bg-pw-danger/40 p-1 rounded-md hover:underline'>
-                        <Trash className='w-4 h-4' />
-                      </button>
+                      <div className='grid grid-cols-2 gap-3 px-3 mt-5'>
+                        <div className='space-y-1'>
+                          <div className='flex justify-between text-[10px] font-bold'>
+                            <span className='text-pw-muted'>Position</span>
+                            <span className='font-mono text-pw-cyan'>
+                              {mockY}px
+                            </span>
+                          </div>
+                          <ThemedSlider
+                            min={-60}
+                            max={60}
+                            value={mockY}
+                            onChange={(e) => setMockY(Number(e.target.value))}
+                            className='w-full accent-pw-cyan'
+                          />
+                        </div>
+
+                        <div className='space-y-1'>
+                          <div className='flex justify-between text-[10px] font-bold'>
+                            <span className='text-pw-muted'>Scale</span>
+                            <span className='font-mono text-amber-400'>
+                              {Math.round(mockScale * 100)}%
+                            </span>
+                          </div>
+                          <ThemedSlider
+                            min={50}
+                            max={180}
+                            value={Math.round(mockScale * 100)}
+                            onChange={(e) =>
+                              setMockScale(Number(e.target.value) / 100)
+                            }
+                            className='w-full accent-amber-400'
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
-
-                  <div className='flex items-center scrollable-row gap-2 px-1'>
-                    {TRENDY_OBJECT_MOCKS.map((mock) => {
-                      const isSelected = selectedMock?.id === mock.id;
-                      return (
-                        <button
-                          key={mock.id}
-                          type='button'
-                          onClick={() => handleSelectMock(mock)}
-                          className={cn(
-                            'w-fit min-w-18 h-16 rounded-xl border p-1.5 flex flex-col items-center justify-between transition-all relative',
-                            isSelected ?
-                              'bg-pw-primary/20 border-pw-primary shadow-md ring-1 ring-pw-primary/50'
-                            : 'bg-white/5 border-white/10 hover:bg-white/10 bkblur',
-                          )}>
-                          <div className='w-7 h-7 flex items-center justify-center shrink-0'>
-                            {mock.svg(glowColor)}
-                          </div>
-                          <span className='text-[8.5px] font-semibold text-center truncate w-full'>
-                            {mock.name}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Accessory Fine-tuning sliders if an accessory is active */}
-                  {selectedMock && (
-                    <div className='grid grid-cols-2 gap-3 px-3 mt-5'>
-                      <div className='space-y-1'>
-                        <div className='flex justify-between text-[10px] font-bold'>
-                          <span className='text-pw-muted'>Position</span>
-                          <span className='font-mono text-pw-cyan'>
-                            {mockY}px
-                          </span>
-                        </div>
-                        <ThemedSlider
-                          min={-60}
-                          max={60}
-                          value={mockY}
-                          onChange={(e) => setMockY(Number(e.target.value))}
-                          className='w-full accent-pw-cyan'
-                        />
-                      </div>
-                      <div className='space-y-1'>
-                        <div className='flex justify-between text-[10px] font-bold'>
-                          <span className='text-pw-muted'>Scale</span>
-                          <span className='font-mono text-amber-400'>
-                            {Math.round(mockScale * 100)}%
-                          </span>
-                        </div>
-                        <ThemedSlider
-                          min={50}
-                          max={180}
-                          value={Math.round(mockScale * 100)}
-                          onChange={(e) =>
-                            setMockScale(Number(e.target.value) / 100)
-                          }
-                          className='w-full accent-amber-400'
-                        />
-                      </div>
-                    </div>
-                  )}
                 </section>
               )}
 
@@ -576,26 +603,40 @@ export default function ProfilePicMaker() {
                     <label className='text-[12px] font-bold text-white/80 uppercase tracking-widest block flex items-center gap-1.5'>
                       Border Color
                     </label>
-                    <div className='grid grid-cols-4 gap-2'>
+                    <div className='flex flex-wrap items-center gap-1.5 justify-evenly'>
                       {BORDER_PALETTES.map((p, idx) => (
-                        <button
-                          key={p.name}
-                          type='button'
-                          onClick={() => setPalette(idx)}
-                          title={p.name}
-                          className={cn(
-                            'h-10 rounded-xl relative flex items-center justify-center border-2 transition-all',
-                            palette === idx ?
-                              'border-white scale-105 shadow-md'
-                            : 'border-none opacity-60 hover:opacity-100',
-                          )}
-                          style={{
-                            background: `linear-gradient(135deg, ${p.stops.join(', ')})`,
-                          }}>
-                          {palette === idx && (
-                            <Check className='h-4 w-4 text-white drop-shadow' />
-                          )}
-                        </button>
+                        <div className='flex flex-col w-fit min-w-1/6 text-center'>
+                          <button
+                            key={p.name}
+                            type='button'
+                            onClick={() => setPalette(idx)}
+                            title={p.name}
+                            className={cn(
+                              'h-10 rounded-xl relative flex items-center justify-center border-2 transition-all',
+                              palette === idx ?
+                                'border-white scale-105 shadow-md'
+                              : 'border-none opacity-60 hover:opacity-100',
+                            )}
+                            style={{
+                              background:
+                                p.name === 'None' ?
+                                  '#ffffff10'
+                                : `linear-gradient(135deg, ${p.stops.join(', ')})`,
+                              border:
+                                p.name === 'None' && idx !== palette ?
+                                  '1px solid #ffffff20'
+                                : p.name === 'None' && idx === palette ?
+                                  '2px solid white'
+                                : '',
+                            }}>
+                            {palette === idx && (
+                              <Check className='h-4 w-4 text-white drop-shadow' />
+                            )}
+                          </button>
+                          <p className='text-[9px] text-pw-muted mt-1'>
+                            {p.name}
+                          </p>
+                        </div>
                       ))}
                     </div>
                   </section>

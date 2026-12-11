@@ -6,6 +6,26 @@
 export interface FlexibleIds {
   id: 'composer' | 'quiz' | 'pdf' | 'anonlink' | 'text-editor' | 'images';
 }
+export type FlexibleToolId = FlexibleIds['id'];
+
+// Keep old stored subscriptions usable after the routes and tool keys became
+// generic. Every new entitlement is written with the canonical key below.
+const LEGACY_FLEXIBLE_TOOL_IDS: Record<string, FlexibleToolId> = {
+  quizzable: 'quiz',
+  'quiz-builder': 'quiz',
+  'pdf-studio': 'pdf',
+  editor: 'text-editor',
+  image: 'images',
+};
+
+export function normalizeFlexibleToolId(value: unknown): FlexibleToolId | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  const canonical = LEGACY_FLEXIBLE_TOOL_IDS[normalized] || normalized;
+  return FLEXIBLE_FEATURES.some((feature) => feature.id === canonical)
+    ? canonical as FlexibleToolId
+    : null;
+}
 // Define flexible plan features & pricing configuration
 export interface FlexibleFeature {
   id: FlexibleIds['id'];
@@ -62,9 +82,8 @@ export function readFlexibleTools(metadata: Record<string, any> | null | undefin
     values = metadata.selectedFlexibleToolId ? [metadata.selectedFlexibleToolId] : [];
   }
   return Array.from(new Set(values
-    .filter((value): value is string => typeof value === 'string')
-    .map((value) => value.trim())
-    .filter((value) => FLEXIBLE_FEATURES.some((feature) => feature.id === value))));
+    .map(normalizeFlexibleToolId)
+    .filter((value): value is FlexibleToolId => value !== null)));
 }
 
 /** Per-tool paid periods. Legacy flexible accounts are mapped to their existing
@@ -82,11 +101,11 @@ export function readFlexibleEntitlements(
     return raw.flatMap((entry): FlexibleToolEntitlement[] => {
       if (!entry || typeof entry !== 'object') return [];
       const item = entry as Record<string, unknown>;
-      const toolId = typeof item.toolId === 'string' ? item.toolId : '';
+      const toolId = normalizeFlexibleToolId(item.toolId);
       const startsAt = typeof item.startsAt === 'string' ? item.startsAt : '';
       const expiresAt = typeof item.expiresAt === 'string' ? item.expiresAt : '';
       const billingCycle = item.billingCycle === 'yearly' ? 'yearly' : 'monthly';
-      if (!FLEXIBLE_FEATURES.some((feature) => feature.id === toolId) ||
+      if (!toolId ||
         !Number.isFinite(Date.parse(startsAt)) || !Number.isFinite(Date.parse(expiresAt)) || seen.has(toolId)) return [];
       seen.add(toolId);
       return [{

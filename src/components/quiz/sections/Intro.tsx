@@ -6,6 +6,7 @@ import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
 import { Brain, Info, Lock, MessageCircle, X } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { Navigo } from '@/lib/navigo';
 
 export default function IntroSection({
   quiz,
@@ -89,6 +90,7 @@ export default function IntroSection({
             </p>
             <Link
               href='/login'
+              onClick={() => Navigo.saveOrigin()}
               className='btn-primary h-10 flex items-center justify-center font-bold mt-2'>
               Sign In
             </Link>

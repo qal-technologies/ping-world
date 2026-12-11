@@ -1,51 +1,644 @@
-interface RouteOptions {
-  fallback?: string;
-  replace?: boolean;
+/**
+ * Navigo - Next-Generation Universal Navigation & Security Engine
+ * Zero external package dependencies.
+ *
+ * Capabilities:
+ * - Smart Origin Tracking & Auto-Resume on Login/Register
+ * - Form Input Progress Recovery & State Preservation
+ * - Last Location Tracking & Instant Resume
+ * - Secure Declarative, Bulk & Runtime Route Guards
+ * - Data-Saver & Slow-Network-Aware Speculation Rules API Prefetching
+ * - URL Sanitization & Open-Redirect Protection
+ * - Safe Internal History Stack (Prevents website escape on back())
+ * - Breadcrumbs & Deep Query Serialization
+ * - Echo-Safe Cross-Tab Synchronized Navigation (BroadcastChannel)
+ * - Server-Side Route Lock & Bot/Crawler Defense Suite
+ *
+ * @packageDocumentation
+ */
+
+import { NavigoCore } from './core';
+import { NavigoServer } from './server';
+import type {
+  BroadcastFilter,
+  BroadcastPayload,
+  NavigoBreadcrumb,
+  NavigoConfig,
+  NavigoRouterAdapter,
+  NavigationOptions,
+  NavigationTarget,
+  QueryParams,
+  RouteGuardHandler,
+  RouteParams,
+  SecureRouteRule,
+} from './types';
+
+export interface RouteOptions extends NavigationOptions {
+  /** If true, preserves current URL to return to after action completes */
   saveCurrent?: boolean;
 }
 
-const Navigo = {
-  async igno(route: string) {
-    window.location.replace(route);
+const core = NavigoCore.getInstance();
+
+/**
+ * Universal Navigation and Routing Engine.
+ * Usable anywhere in client-side TypeScript/JavaScript or paired with Next.js, React, Vue, & Vanilla apps.
+ */
+export const Navigo = {
+  // ── Global Configuration ───────────────────────────────────────────────────
+
+  /**
+   * Configures or re-configures the global Navigo settings at runtime.
+   *
+   * @param config - Partial configuration settings to override defaults.
+   * @example
+   * ```ts
+   * Navigo.configure({
+   *   defaultLoginRoute: '/login',
+   *   defaultHomeRoute: '/dashboard',
+   *   rememberLastLocation: true,
+   *   preserveFormInputs: true,
+   * });
+   * ```
+   */
+  configure(config: Partial<NavigoConfig>): void {
+    core.configure(config);
   },
 
-  async login(route?: string, options?: RouteOptions) {
-    const checkLast = JSON.parse(localStorage.getItem('login-remember') ?? '');
-      const goTo = route?.trim() || '/login';
+  /**
+   * Retrieves the currently active Navigo configuration settings.
+   */
+  getConfig(): Readonly<Required<NavigoConfig>> {
+    return core.getConfig();
+  },
 
-    if (!checkLast && options?.saveCurrent) {
-      const current = options?.fallback || window.location.href || '/';
+  // ── Core Navigation ────────────────────────────────────────────────────────
 
-      const remember = localStorage.setItem(
-        'login-remember',
-        JSON.stringify(current),
-      ) as unknown;
-      if (Boolean(remember)) window.location.href = goTo;
-    } else if (checkLast) {
-      window.location.replace(checkLast);
-    } else {
-      window.location.href = goTo;
+  /**
+   * Universal navigation method with guard checks, open-redirect protection, and options.
+   *
+   * @param route - Target URL, pathname, or RouteDescriptor object.
+   * @param options - Navigation behavior options (replace, fallback, query params, etc.).
+   * @returns Promise resolving to `true` if navigation succeeded, or `false` if blocked.
+   * @example
+   * ```ts
+   * await Navigo.to('/dashboard');
+   * ```
+   */
+  async to(
+    route: NavigationTarget,
+    options: NavigationOptions = {},
+  ): Promise<boolean> {
+    return core.navigate(route, options);
+  },
+
+  /**
+   * Replaces current history entry with target route (prevents back button return).
+   *
+   * @param route - Target URL, pathname, or RouteDescriptor object.
+   * @param options - Navigation behavior options.
+   * @example
+   * ```ts
+   * await Navigo.replace('/checkout/success');
+   * ```
+   */
+  async replace(
+    route: NavigationTarget,
+    options: NavigationOptions = {},
+  ): Promise<boolean> {
+    return core.navigate(route, { ...options, replace: true });
+  },
+
+  /**
+   * Intelligently navigates back within the app's internal history stack.
+   * If the user reached the site directly via URL bar or external link,
+   * it routes to the designated fallback instead of exiting the site.
+   *
+   * @param fallback - Safe destination if no internal history exists.
+   * @example
+   * ```ts
+   * await Navigo.back('/dashboard');
+   * ```
+   */
+  async back(fallback?: string): Promise<void> {
+    return core.back(fallback);
+  },
+
+  /**
+   * Checks whether the user can navigate back within the current application session.
+   *
+   * @returns `true` if internal history steps > 1, otherwise `false`.
+   */
+  canGoBack(): boolean {
+    return core.canGoBack();
+  },
+
+  /**
+   * Forces a hard page reload navigation using `window.location.replace`.
+   *
+   * @param route - Target URL or path string.
+   */
+  async igno(route: string): Promise<void> {
+    await core.navigate(route, { replace: true, hard: true });
+  },
+
+  // ── Smart Origin Tracking & Authentication Resume ──────────────────────────
+
+  /**
+   * Saves the current page URL as the resume target in safe storage.
+   * Survives page reloads, tab switches, and OAuth/SSO redirects.
+   *
+   * @param customOrigin - Optional specific URL/path to save.
+   * @example
+   * ```ts
+   * Navigo.saveOrigin();
+   * ```
+   */
+  saveOrigin(customOrigin?: string): void {
+    core.saveOrigin(customOrigin);
+  },
+
+  /**
+   * Retrieves the saved resume target or returns the designated fallback.
+   *
+   * @param fallback - URL to return if no origin was saved.
+   */
+  getOrigin(fallback?: string): string {
+    return core.getOrigin(fallback);
+  },
+
+  /**
+   * Clears the stored resume origin from safe storage.
+   *
+   * @example
+   * ```ts
+   * Navigo.clearOrigin();
+   * ```
+   */
+  clearOrigin(): void {
+    core.clearOrigin();
+  },
+
+  /**
+   * Resumes navigation back to where the user was before visiting login or register.
+   * Automatically clears the stored origin once consumed to prevent repeated loops.
+   *
+   * @param fallback - Route to navigate to if no origin is recorded.
+   * @param options - Additional navigation options.
+   * @example
+   * ```ts
+   * await Navigo.resume('/dashboard');
+   * ```
+   */
+  async resume(
+    fallback?: string,
+    options: NavigationOptions = {},
+  ): Promise<void> {
+    return core.resume(fallback, options);
+  },
+
+  /**
+   * Smart login routing helper:
+   * - Records current location as resume origin (unless `saveCurrent: false`).
+   * - Navigates to the login route.
+   *
+   * @param route - Custom login route (defaults to configured `defaultLoginRoute` or '/login').
+   * @param options - Route options including replace, fallback, and query params.
+   * @example
+   * ```ts
+   * // User clicked "Sign In" in header
+   * await Navigo.login();
+   *
+   * // Custom login route with query parameters
+   * await Navigo.login('/auth/login', { params: { plan: 'pro' } });
+   * ```
+   */
+  async login(route?: string, options?: RouteOptions): Promise<void> {
+    const goTo = route?.trim() || core.getConfig().defaultLoginRoute;
+    const targetOrigin =
+      options?.fallback ||
+      (typeof window !== 'undefined' ?
+        `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : '/');
+
+    if (options?.saveCurrent !== false) {
+      core.saveOrigin(targetOrigin);
     }
+
+    await core.navigate(goTo, {
+      replace: options?.replace ?? false,
+      fallback: options?.fallback,
+      params: options?.params,
+      state: options?.state,
+    });
   },
 
-  async register(route?: string, options?: RouteOptions) {
-    const checkLast = JSON.parse(
-      localStorage.getItem('register-remember') || '',
-    );
+  /**
+   * Smart register routing helper:
+   * - Preserves user's origin so they return to their target after registration.
+   * - Navigates to the register route.
+   *
+   * @param route - Custom register route (defaults to configured `defaultRegisterRoute` or '/register').
+   * @param options - Route options.
+   * @example
+   * ```ts
+   * await Navigo.register('/signup');
+   * ```
+   */
+  async register(route?: string, options?: RouteOptions): Promise<void> {
+    const goTo = route?.trim() || core.getConfig().defaultRegisterRoute;
+    const targetOrigin =
+      options?.fallback ||
+      (typeof window !== 'undefined' ?
+        `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : '/');
 
-    if (!checkLast) {
-      const current = options?.fallback || window.location.href || '/';
-      const goTo = route?.trim() || '/register';
-
-      const remember = localStorage.setItem(
-        'register-remember',
-        JSON.stringify(current),
-      ) as unknown;
-      if (Boolean(remember)) window.location.href = goTo;
-    } else if (checkLast) {
-      window.location.replace(checkLast);
+    if (options?.saveCurrent !== false) {
+      core.saveOrigin(targetOrigin);
     }
+
+    await core.navigate(goTo, {
+      replace: options?.replace ?? false,
+      fallback: options?.fallback,
+      params: options?.params,
+      state: options?.state,
+    });
   },
+
+  // ── Form Input Progress Preservation & Recovery ────────────────────────────
+
+  /**
+   * Captures and safely stores form inputs within a container.
+   *
+   * Scans for inputs tagged with `id`, `name`, or `data-navigo-id`.
+   * Sensitive fields (passwords, credit cards, CVVs, tokens) are strictly excluded.
+   *
+   * @param target - Optional form element, container element, or CSS selector string.
+   * @returns `true` if inputs were saved, `false` otherwise.
+   * @example
+   * ```ts
+   * // Save form before leaving
+   * Navigo.saveFormState('#onboarding-form');
+   * ```
+   */
+  saveFormState(target?: string | HTMLElement): boolean {
+    return core.saveFormState(target);
+  },
+
+  /**
+   * Restores previously preserved form inputs for the current route.
+   *
+   * Dispatches synthetic events so controlled state hooks (React/Vue) update immediately.
+   * **Once restored and confirmed, clears the state from storage to avoid memory clog.**
+   *
+   * @param target - Optional form element, container element, or CSS selector string.
+   * @returns `true` if inputs were restored, `false` otherwise.
+   * @example
+   * ```ts
+   * Navigo.restoreFormState('#onboarding-form');
+   * ```
+   */
+  restoreFormState(target?: string | HTMLElement): boolean {
+    return core.restoreFormState(target);
+  },
+
+  /**
+   * Clears preserved form state for the current route or specified route.
+   */
+  clearFormState(route?: string): void {
+    core.clearFormState(route);
+  },
+
+  // ── Last Location Tracking & Restoration ───────────────────────────────────
+
+  /**
+   * Records the user's current location to memory/storage.
+   * Call on the root layout or application root to enable session resumption.
+   *
+   * @example
+   * ```ts
+   * Navigo.trackLastLocation();
+   * ```
+   */
+  trackLastLocation(): void {
+    core.trackLastLocation();
+  },
+
+  /**
+   * Retrieves the user's last remembered location URL string.
+   *
+   * @param fallback - Fallback destination if no location was recorded.
+   */
+  getLastLocation(fallback?: string): string {
+    return core.getLastLocation(fallback);
+  },
+
+  /**
+   * Navigates the user to their last remembered location.
+   *
+   * @param fallback - Fallback destination.
+   * @param options - Navigation options.
+   * @example
+   * ```ts
+   * // In root component on user login:
+   * await Navigo.resumeLastLocation('/dashboard');
+   * ```
+   */
+  async resumeLastLocation(
+    fallback?: string,
+    options: NavigationOptions = {},
+  ): Promise<boolean> {
+    return core.resumeLastLocation(fallback, options);
+  },
+
+  // ── Secure Routing & Route Guards ──────────────────────────────────────────
+
+  /**
+   * Declares one or more secured route patterns (e.g. "/settings/*", ["/admin", "/admin/*"]).
+   * Navigation is blocked unless the guard condition or function evaluates to true.
+   *
+   * @param pattern - Single pattern or array of patterns to protect.
+   * @param guard - Boolean value or asynchronous function returning boolean.
+   * @param fallback - Redirect path if denied.
+   * @param onDenied - Optional callback triggered when access is denied.
+   * @example
+   * ```ts
+   * Navigo.secure(['/settings/*', '/account/*'], isUserLoggedIn, '/login');
+   * ```
+   */
+  secure(
+    pattern: string | string[],
+    guard: boolean | RouteGuardHandler,
+    fallback?: string,
+    onDenied?: (to: string, from: string) => void,
+  ): void {
+    core.registerRule({
+      pattern,
+      guard,
+      fallback: fallback || core.getConfig().defaultLoginRoute,
+      onDenied,
+    });
+  },
+
+  /**
+   * Declares multiple secured route patterns in bulk with a shared guard.
+   *
+   * @param patterns - Array of path patterns.
+   * @param guard - Guard condition or asynchronous evaluation function.
+   * @param fallback - Redirect path if denied.
+   * @param onDenied - Optional callback triggered when denied.
+   * @example
+   * ```ts
+   * Navigo.secureMany(['/dashboard/*', '/reports/*', '/billing/*'], isUserAuthorized, '/login');
+   * ```
+   */
+  secureMany(
+    patterns: string[],
+    guard: boolean | RouteGuardHandler,
+    fallback?: string,
+    onDenied?: (to: string, from: string) => void,
+  ): void {
+    this.secure(patterns, guard, fallback, onDenied);
+  },
+
+  /**
+   * Registers a full route security rule object.
+   */
+  registerRule(rule: SecureRouteRule): void {
+    core.registerRule(rule);
+  },
+
+  /**
+   * Bulk registers multiple route security rule objects at once.
+   */
+  registerRules(rules: SecureRouteRule[]): void {
+    core.registerRules(rules);
+  },
+
+  /**
+   * Unregisters an existing route security rule.
+   */
+  unregisterRule(pattern: string): void {
+    core.unregisterRule(pattern);
+  },
+
+  /**
+   * Clears all registered security rules.
+   */
+  clearRules(): void {
+    core.clearRules();
+  },
+
+  // ── Performance & Speculation (Zero-Latency Navigation) ────────────────────
+
+  /**
+   * Speculatively prefetches a route ahead of user interaction for instant loading.
+   * Respects browser Data-Saver mode and slow 2G connections automatically.
+   * Capped at `prefetchMaxEntries` to avoid memory leaks.
+   *
+   * @param url - Destination path or URL to prefetch.
+   * @param eagerness - Prefetch eagerness level ('immediate' | 'moderate' | 'conservative').
+   *
+   * @example
+   * ```ts
+   * // Prefetch on hover or predictive intent
+   * Navigo.prefetch('/dashboard', 'moderate');
+   * ```
+   */
+  prefetch(
+    url: string,
+    eagerness: 'immediate' | 'moderate' | 'conservative' = 'moderate',
+  ): void {
+    core.prefetch(url, eagerness);
+  },
+
+  // ── Route Patterns, Query & Breadcrumbs ────────────────────────────────────
+
+  /**
+   * Matches a route path against a pattern with named parameters.
+   *
+   * @param pattern - Parameterized pattern (e.g. '/user/:id/posts/:slug').
+   * @param path - Current pathname to test.
+   * @returns Object with `matches` boolean and extracted `params` map.
+   * @example
+   * ```ts
+   * const { matches, params } = Navigo.match('/tools/:toolId', '/tools/composer');
+   * if (matches) {
+   *   console.log(params.toolId); // 'composer'
+   * }
+   * ```
+   */
+  match(
+    pattern: string,
+    path: string,
+  ): { matches: boolean; params: RouteParams } {
+    return core.matchRoutePattern(pattern, path);
+  },
+
+  /**
+   * Serializes a query parameters object into an SEO-friendly URL query string.
+   * Handles nested arrays, boolean flags, numbers, and null/undefined omissions.
+   *
+   * @param params - Query parameters object.
+   * @returns Formatted query string with leading '?' or empty string.
+   * @example
+   * ```ts
+   * const qs = Navigo.buildQuery({ q: 'ai search', tag: ['tech', 'web'], page: 1 });
+   * // '?q=ai+search&tag=tech&tag=web&page=1'
+   * ```
+   */
+  buildQuery(params: QueryParams): string {
+    return core.buildQueryString(params);
+  },
+
+  /**
+   * Generates hierarchical breadcrumbs with customizable display labels.
+   *
+   * @param pathname - The current URL pathname to segment.
+   * @param labels - Optional dictionary of segment overrides (e.g. { 'tools': 'Utility Suite' }).
+   * @returns Array of NavigoBreadcrumb objects.
+   * @example
+   * ```ts
+   * const crumbs = Navigo.breadcrumbs('/tools/text-editor/settings', {
+   *   tools: 'Creative Tools',
+   *   'text-editor': 'Smart Text Editor',
+   * });
+   * ```
+   */
+  breadcrumbs(
+    pathname: string,
+    labels?: Record<string, string>,
+  ): NavigoBreadcrumb[] {
+    return core.generateBreadcrumbs(pathname, labels);
+  },
+
+  // ── Interceptors & Cross-Tab Sync ──────────────────────────────────────────
+
+  /**
+   * Registers a global navigation guard before navigation occurs.
+   * Return `false` to cancel navigation.
+   *
+   * @param hook - Callback executed with target and source URLs.
+   * @returns Unsubscribe function to remove hook.
+   * @example
+   * ```ts
+   * const unsubscribe = Navigo.beforeEach((to, from) => {
+   *   if (hasUnsavedChanges && !confirm('Discard changes?')) {
+   *     return false; // Cancels navigation
+   *   }
+   * });
+   * ```
+   */
+  beforeEach(
+    hook: (
+      to: string,
+      from: string,
+      options?: NavigationOptions,
+    ) => void | boolean | Promise<void | boolean>,
+  ): () => void {
+    return core.beforeEach(hook);
+  },
+
+  /**
+   * Registers a navigation hook after navigation has completed.
+   *
+   * @param hook - Callback executed after successful navigation.
+   * @returns Unsubscribe function to remove hook.
+   * @example
+   * ```ts
+   * Navigo.afterEach((to, from) => {
+   *   analytics.pageView({ page: to });
+   * });
+   * ```
+   */
+  afterEach(
+    hook: (
+      to: string,
+      from: string,
+      options?: NavigationOptions,
+    ) => void | Promise<void>,
+  ): () => void {
+    return core.afterEach(hook);
+  },
+
+  /**
+   * Registers a client router adapter (Next.js useRouter, React Router, TanStack Router).
+   */
+  setAdapter(adapter: NavigoRouterAdapter | null): void {
+    core.setAdapter(adapter);
+  },
+
+  /**
+   * Retrieves the currently active client router adapter.
+   */
+  getAdapter(): NavigoRouterAdapter | null {
+    return core.getAdapter();
+  },
+
+  /**
+   * Multi-purpose broadcast emitter: sends events, auth updates, or keyed state across tabs and local components.
+   * Scoped strictly to the same origin.
+   *
+   * @example
+   * ```ts
+   * // Broadcast a URL redirect
+   * Navigo.broadcast('/login');
+   *
+   * // Broadcast a state change
+   * Navigo.broadcast('profile:update', { displayName: 'Alex' }, { key: 'displayName' });
+   * ```
+   */
+  broadcast<T = any>(
+    actionOrPayload: string | Partial<BroadcastPayload<T>>,
+    data?: T,
+    options?: { key?: string; fromRoute?: string },
+  ): void {
+    core.broadcast(actionOrPayload, data, options);
+  },
+
+  /**
+   * Listens for cross-tab or local broadcasts matching optional filter criteria.
+   *
+   * @param filter - Action name, key, or BroadcastFilter criteria
+   * @param callback - Message listener callback
+   * @returns Unsubscribe cleanup function
+   * @example
+   * ```ts
+   * const unsubscribe = Navigo.onBroadcast('AUTH_CHANGE', (msg) => {
+   *   console.log('Auth changed:', msg.data);
+   * });
+   * ```
+   */
+  onBroadcast<T = any>(
+    filter: string | BroadcastFilter,
+    callback: (message: BroadcastPayload<T>) => void,
+  ): () => void {
+    return core.onBroadcast(filter, callback);
+  },
+
+  /**
+   * Convenience helper to broadcast authentication status changes (login / logout).
+   *
+   * @param state - 'logged_in' | 'logged_out'
+   * @param sessionData - Optional user or session payload
+   */
+  broadcastAuth(state: 'logged_in' | 'logged_out', sessionData?: any): void {
+    core.broadcastAuth(state, sessionData);
+  },
+
+  /**
+   * Cleans outdated temporary storage items and expired form state older than 24 hours.
+   */
+  cleanupStaleData(): void {
+    core.cleanupStaleData();
+  },
+
+  // ── Server-Side Locks & Bot/Crawler Suite ──────────────────────────────────
+
+  /**
+   * Multi-platform server-side route evaluation for Next.js, Express, and Web Fetch runtimes.
+   */
+  server: NavigoServer,
 };
 
 export default Navigo;

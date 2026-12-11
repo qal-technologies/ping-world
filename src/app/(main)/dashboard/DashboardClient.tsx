@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
   Puzzle,
@@ -25,10 +25,11 @@ import { useAppContext } from '@/context/AppContext';
 import { PREMIUM_TIERS } from '@/lib/config/premium';
 import { SITE } from '@/lib/config/site';
 import { useRouter } from 'next/navigation';
+import { Navigo } from '@/lib/navigo';
 import InAppNotificationCenter from '@/components/notifications/InAppNotificationCenter';
 
 export default function GeneralDashboard() {
-  const { premiumTier, username, user } = useAppContext();
+  const { premiumTier, username, user, refresh } = useAppContext();
   const router = useRouter();
 
   const tierConfig = PREMIUM_TIERS[premiumTier];
@@ -39,7 +40,31 @@ export default function GeneralDashboard() {
   });
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
 
-  // Verify auth session safely using Supabase session check to prevent login redirect loops
+  const loadStats = useCallback(async () => {
+    const q = await HybridStorage.getAll('quiz');
+    const m = await HybridStorage.getAll('message');
+    const l = await HybridStorage.getAll('link');
+
+    setStats({
+      quizzes: q.length,
+      messages: m.length,
+      links: l.length,
+    });
+
+    const combined = [
+      ...q.map((i) => ({ ...i, label: 'Quiz created' })),
+      ...m.map((i) => ({ ...i, label: 'Message received' })),
+    ]
+      .sort(
+        (a, b) =>
+          new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
+      )
+      .slice(0, 5);
+
+    setRecentActivity(combined);
+  }, []);
+
+  // Verify auth session safely using Navigo origin preservation
   useEffect(() => {
     const verifyUser = async () => {
       const { supabase } = await import('@/lib/supabase');
@@ -47,39 +72,29 @@ export default function GeneralDashboard() {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) {
-        router.replace('/login');
+        await Navigo.login();
       }
     };
-    verifyUser();
-  }, [router]);
+    void verifyUser();
+
+    // Listen for real-time auth broadcasts across tabs
+    const unsubscribe = Navigo.onBroadcast('AUTH_CHANGE', async (msg) => {
+      if (msg.key === 'logged_in') {
+        await refresh();
+        void loadStats();
+      } else if (msg.key === 'logged_out') {
+        await Navigo.login();
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [loadStats, refresh]);
 
   useEffect(() => {
-    const loadStats = async () => {
-      const q = await HybridStorage.getAll('quiz');
-      const m = await HybridStorage.getAll('message');
-      const l = await HybridStorage.getAll('link');
-
-      setStats({
-        quizzes: q.length,
-        messages: m.length,
-        links: l.length,
-      });
-
-      // Combine for activity feed
-      const combined = [
-        ...q.map((i) => ({ ...i, label: 'Quiz created' })),
-        ...m.map((i) => ({ ...i, label: 'Message received' })),
-      ]
-        .sort(
-          (a, b) =>
-            new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
-        )
-        .slice(0, 5);
-
-      setRecentActivity(combined);
-    };
-    loadStats();
-  }, []);
+    void loadStats();
+  }, [loadStats]);
 
   return (
     <div className='container mx-auto px-6 py-12 max-w-7xl pb-32'>

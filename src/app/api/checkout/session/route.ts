@@ -4,6 +4,7 @@ import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import {
   activeFlexibleEntitlements,
   FLEXIBLE_FEATURES,
+  normalizeFlexibleToolId,
   PREMIUM_TIERS,
 } from '@/lib/config/premium';
 
@@ -97,23 +98,20 @@ export async function POST(req: NextRequest) {
         },
         { status: 409 },
       );
+    // One canonical ID is carried into payment metadata, even for an older UI
+    // tab that still submits a pre-rename tool key.
     const checkoutToolId =
-      tier === 'flexible' ? (selectedFlexibleToolId as string) : '';
+      tier === 'flexible' ? normalizeFlexibleToolId(selectedFlexibleToolId) : null;
     let amount =
       PREMIUM_TIERS[tier as keyof typeof PREMIUM_TIERS].price[billingCycle];
     if (tier === 'flexible') {
-      if (
-        typeof selectedFlexibleToolId !== 'string' ||
-        !selectedFlexibleToolId.trim()
-      ) {
+      if (!checkoutToolId) {
         return NextResponse.json(
           { success: false, error: 'Choose one tool for the flexible plan.' },
           { status: 400 },
         );
       }
-      const feature = FLEXIBLE_FEATURES.find(
-        (item) => item.id === selectedFlexibleToolId,
-      );
+      const feature = FLEXIBLE_FEATURES.find((item) => item.id === checkoutToolId);
       if (!feature)
         return NextResponse.json(
           { success: false, error: 'Choose a valid tool plan.' },
@@ -122,7 +120,7 @@ export async function POST(req: NextRequest) {
       amount = feature[billingCycle];
       if (
         addingFlexibleTool &&
-        activeFlexible.some((entry) => entry.toolId === selectedFlexibleToolId)
+        activeFlexible.some((entry) => entry.toolId === checkoutToolId)
       )
         return NextResponse.json(
           {
@@ -146,8 +144,7 @@ export async function POST(req: NextRequest) {
           sandbox: true,
           url: null,
           tier,
-          selectedFlexibleToolId:
-            tier === 'flexible' ? selectedFlexibleToolId : null,
+          selectedFlexibleToolId: tier === 'flexible' ? checkoutToolId : null,
           autoRenew,
           message: 'Sandbox checkout is enabled for testing.',
         },
@@ -178,7 +175,7 @@ export async function POST(req: NextRequest) {
       );
       params.append(
         'line_items[0][price_data][product_data][name]',
-        `Ping World ${tier.toUpperCase()} Plan (${tier === 'flexible' ? selectedFlexibleToolId : 'All Tools'})`,
+        `Ping World ${tier.toUpperCase()} Plan (${tier === 'flexible' ? checkoutToolId : 'All Tools'})`,
       );
       params.append(
         'line_items[0][price_data][product_data][description]',
@@ -194,14 +191,14 @@ export async function POST(req: NextRequest) {
       );
       params.append('line_items[0][quantity]', '1');
       params.append('metadata[tier]', tier);
-      params.append('metadata[selectedFlexibleToolId]', checkoutToolId);
+      params.append('metadata[selectedFlexibleToolId]', checkoutToolId || '');
       params.append('metadata[billingCycle]', billingCycle);
       params.append('metadata[user_id]', requestUser.id);
       params.append('subscription_data[metadata][user_id]', requestUser.id);
       params.append('subscription_data[metadata][tier]', tier);
       params.append(
         'subscription_data[metadata][selectedFlexibleToolId]',
-        checkoutToolId,
+        checkoutToolId || '',
       );
       params.append(
         'subscription_data[metadata][flexibleTools]',

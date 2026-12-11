@@ -309,13 +309,13 @@ export default function SecurityTab({ email }: SecurityTabProps) {
                 !usernameGateReady ||
                 Boolean(
                   usernameEligibleAt &&
-                    Date.now() < Date.parse(usernameEligibleAt),
+                  Date.now() < Date.parse(usernameEligibleAt),
                 )
               }
               minLength={5}
               maxLength={20}
               placeholder='JohnDoe'
-              className='h-10 bg-white/5 border-white/10 text-xs disabled:cursor-not-allowed'
+              className={cn('h-10 bg-white/5 border-white/10 text-xs disabled:cursor-not-allowed', available.includes('taken') && 'border-pw-danger focus:border-pw-danger')}
             />
           </div>
           {!available.trim() && (
@@ -334,7 +334,7 @@ export default function SecurityTab({ email }: SecurityTabProps) {
               className={cn(
                 'text-[10px] opacity-80',
                 available.includes('available') ? 'text-pw-cyan'
-                : available.includes('taken') ? 'text-pw-red'
+                : available.includes('taken') ? 'text-pw-danger'
                 : 'text-pw-warning',
               )}>
               {available}

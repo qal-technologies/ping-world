@@ -34,11 +34,15 @@ import { Button } from '@/components/ui/button';
 
 // Icon resolver helper
 const iconMap: Record<string, any> = {
+  quiz: Brain,
   quizzable: Brain,
   composer: PenTool,
   anonlink: MessageCircle,
   editor: Type,
+  'text-editor': Type,
   image: ImageIcon,
+  images: ImageIcon,
+  pdf: FileText,
   shortener: Link2,
   'qr-code': QrCode,
   'color-palette': Palette,
@@ -54,11 +58,15 @@ const iconMap: Record<string, any> = {
 };
 
 const colorMap: Record<string, string> = {
+  quiz: '#18cb83',
   quizzable: '#18cb83',
   composer: '#0ebae1',
   anonlink: '#7b8afb',
   editor: '#f622fd',
+  'text-editor': '#f622fd',
   image: '#FFB347',
+  images: '#FFB347',
+  pdf: '#ff3b30',
   shortener: '#fe7790',
   'qr-code': '#adff72',
   'color-palette': '#ea6b89',

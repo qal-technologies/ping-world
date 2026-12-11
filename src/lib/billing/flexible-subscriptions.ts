@@ -1,8 +1,8 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import {
   activeFlexibleEntitlements,
-  FLEXIBLE_FEATURES,
   flexibleEntitlementSummary,
+  normalizeFlexibleToolId,
   readFlexibleEntitlements,
   type FlexibleToolEntitlement,
 } from '@/lib/config/premium';
@@ -18,15 +18,15 @@ export async function syncFlexibleSubscription(
   mode: 'upsert' | 'delete' = 'upsert',
 ) {
   const subscriptionId = String(subscription.id || '');
-  const toolId = String(
+  const rawToolId = String(
     subscription.metadata?.selectedFlexibleToolId ||
       subscription.metadata?.tool_id ||
       '',
   );
-  if (
-    !subscriptionId ||
-    !FLEXIBLE_FEATURES.some((feature) => feature.id === toolId)
-  )
+  // Webhook events from subscriptions created before the rename are normalized
+  // before they are matched against current flexible-plan entitlements.
+  const toolId = normalizeFlexibleToolId(rawToolId);
+  if (!subscriptionId || !toolId)
     throw new Error('Flexible subscription identity could not be verified.');
 
   const admin = getSupabaseAdmin();

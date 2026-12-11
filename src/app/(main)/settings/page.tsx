@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '@/components/ui/AppModalProvider';
+import { Navigo } from '@/lib/navigo';
 import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { cn } from '@/lib/utils';
@@ -198,11 +199,11 @@ function SettingsContent() {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) {
-        router.replace('/login');
+        await Navigo.login();
       }
     };
-    verifyUser();
-  }, [router]);
+    void verifyUser();
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -455,8 +456,9 @@ function SettingsContent() {
       const {error} = await supabase.auth.signOut();
       if (error) throw error;
       await refresh();
+      Navigo.broadcastAuth('logged_out');
       toast.success('Logged out successfully.');
-      router.replace('/');
+      await Navigo.to('/');
     } catch (error) {
       toast.error(
         error instanceof Error ?

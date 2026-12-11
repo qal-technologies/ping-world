@@ -38,9 +38,12 @@ interface HistoryItem {
 }
 
 export default function DedicatedPostHistoryPage() {
-  const { user, isPremium, refresh } = useAppContext();
+  const { user, isFeatureUnlocked, refresh } = useAppContext();
   const { dispatch } = useComposer();
   const router = useRouter();
+
+  // Validate independent flexible plan entitlement for composer specifically
+  const isComposerUnlocked = isFeatureUnlocked('composer');
 
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,8 +51,8 @@ export default function DedicatedPostHistoryPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
 
-  // Gated limits: Free = 5, Pro = 50
-  const historyLimit = isPremium ? 50 : 5;
+  // Gated limits: Free = 5, Pro/Unlocked = 50
+  const historyLimit = isComposerUnlocked ? 50 : 5;
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -146,7 +149,7 @@ export default function DedicatedPostHistoryPage() {
             <History className='h-7 w-7 text-pw-primary' /> Dedicated Post History
           </h1>
           <p className='text-xs text-pw-muted mt-1'>
-            {isPremium ?
+            {isComposerUnlocked ?
               `Showing up to ${historyLimit} history records for Pro Plan subscribers.`
             : `Free Tier displays up to ${historyLimit} recent posts. Upgrade to Pro for 50 history logs.`}
           </p>

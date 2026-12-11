@@ -4,6 +4,7 @@ import {
   activeFlexibleEntitlements,
   FLEXIBLE_FEATURES,
   flexibleEntitlementSummary,
+  normalizeFlexibleToolId,
   readFlexibleEntitlements,
 } from '@/lib/config/premium';
 import { clearExpiredPremiumQuizData } from '@/lib/quiz/clear-expired-premium-data';
@@ -34,8 +35,9 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
-  const toolId = typeof body.toolId === 'string' ? body.toolId : '';
-  if (!FLEXIBLE_FEATURES.some((feature) => feature.id === toolId))
+  // Normalize a legacy UI value before locating the independently billed tool.
+  const toolId = normalizeFlexibleToolId(body.toolId);
+  if (!toolId || !FLEXIBLE_FEATURES.some((feature) => feature.id === toolId))
     return NextResponse.json(
       { error: 'Choose a valid flexible tool.' },
       { status: 400 },
@@ -85,11 +87,11 @@ export async function POST(request: NextRequest) {
         !verify.ok ||
         !subscription ||
         subscription.metadata?.user_id !== user.id ||
-        String(
+        normalizeFlexibleToolId(String(
           subscription.metadata?.selectedFlexibleToolId ||
             subscription.metadata?.tool_id ||
             '',
-        ) !== toolId
+        )) !== toolId
       )
         return NextResponse.json(
           {

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "pingworld-tools-catalog",
+  "version": "1.0.0",
+  "description": "PingWorld WebMCP and Autonomous Agent Discovery Catalog",
+  "provider": {
+    "name": "PingWorld",
+    "url": "https://ping-world.vercel.app"
+  },
+  "capabilities": {
+    "navigation": {
+      "engine": "Navigo",
+      "version": "2.0.0",
+      "speculativePrefetch": true,
+      "crossTabSync": true,
+      "smartOriginResume": true
+    },
+    "tools": [
+      {
+        "id": "composer",
+        "name": "AI Composer",
+        "route": "/composer",
+        "description": "Multi-model prompt and text generation tool for essays, code documentation, and copy.",
+        "inputFormats": ["text/plain", "application/json"],
+        "outputFormats": ["text/plain", "text/markdown"]
+      },
+      {
+        "id": "text-editor",
+        "name": "Smart Text Editor",
+        "route": "/text-editor",
+        "description": "Rich text and markdown workspace with export to Markdown, HTML, and Plaintext.",
+        "inputFormats": ["text/markdown", "text/html"],
+        "outputFormats": ["text/markdown", "text/html", "application/pdf"]
+      },
+      {
+        "id": "business-card",
+        "name": "Business Card Maker",
+        "route": "/media?tab=bizzcard",
+        "description": "Vector-based card rendering and layout generation with CMYK and RGB color support.",
+        "outputFormats": ["image/svg+xml", "image/png", "application/pdf"]
+      },
+      {
+        "id": "quiz",
+        "name": "Interactive Quiz Master",
+        "route": "/quiz",
+        "description": "Assessment and testing platform with security verification and dynamic scoring."
+      },
+      {
+        "id": "resume",
+        "name": "Resume Builder",
+        "route": "/tools/resume",
+        "description": "Dynamic resume designer with ATS-friendly layouts."
+      }
+    ]
+  },
+  "documentation": {
+    "llms": "/llms.txt",
+    "robots": "/robots.txt"
+  }
+}
+

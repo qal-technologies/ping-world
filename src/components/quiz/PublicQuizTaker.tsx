@@ -14,8 +14,8 @@ import {
   X,
   LoaderCircle,
 } from 'lucide-react';
+import {Button} from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
-import { Button } from '@/components/ui/button';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
@@ -43,6 +43,7 @@ import { triggerConfetti } from '@/lib/confetti';
 import { detectClientGeo } from '@/lib/countries/geo-detector';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
 import { DEFAULT_PINGWORLD_SHOWCASE_QUIZ } from '@/lib/quiz/default-quiz-template';
+import { Navigo } from '@/lib/navigo';
 import Image from 'next/image';
 import {
   calculateCategoryScores,
@@ -412,6 +413,25 @@ function Taker() {
   const [showMobileAccessory, setShowMobileAccessory] = useState(false);
   const [reportCategory, setReportCategory] = useState('Spam');
   const [dismissedQuizInfo, setDismissedQuizInfo] = useState(false);
+
+  // Real-time cross-tab auth auto-unlock via Navigo broadcast
+  useEffect(() => {
+    const unsubscribe = Navigo.onBroadcast('AUTH_CHANGE', async (msg) => {
+      if (msg.key === 'logged_in') {
+        try {
+          const { supabase } = await import('@/lib/supabase');
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          if (session) {
+            setAuthRequired(false);
+            toast.success('Signed in! Quiz unlocked.');
+          }
+        } catch {}
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   const createAttemptSnapshot = useCallback(
     (

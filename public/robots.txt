@@ -1,0 +1,57 @@
+# ==============================================================================
+# PingWorld Universal Robots Configuration (powered by Navigo Engine)
+# ==============================================================================
+
+# Search Engine Indexers (Google, Bing, Yahoo, DuckDuckGo, Baidu, Yandex)
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Slurp
+User-agent: DuckDuckBot
+User-agent: Baiduspider
+User-agent: YandexBot
+Allow: /
+Disallow: /api/
+Disallow: /settings
+Disallow: /composer/history
+Disallow: /_next/
+
+# Authorized AI Discovery & Search Bots (SearchGPT, Perplexity, Claude, Google Gemini)
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: PerplexityBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: CCBot
+Allow: /
+Allow: /llms.txt
+Allow: /.well-known/a-catalog.json
+Allow: /tools/
+Allow: /pricing
+Allow: /about
+Disallow: /api/
+Disallow: /settings
+Disallow: /composer/history
+
+# Aggressive Scrapers & Vulnerability Scanners (Explicit Deny)
+User-agent: sqlmap
+User-agent: nikto
+User-agent: masscan
+User-agent: nmap
+User-agent: gobuster
+User-agent: dirbuster
+User-agent: wpscan
+User-agent: Havij
+User-agent: Acunetix
+Disallow: /
+
+# Global Fallback Directives
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /settings
+Disallow: /composer/history
+Disallow: /_next/
+
+# Sitemaps & AI Disclosures
+Sitemap: https://pingworld.org/sitemap.xml
+

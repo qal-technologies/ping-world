@@ -7,8 +7,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
 import { useAppContext } from '@/context/AppContext';
+import { Navigo } from '@/lib/navigo';
 
 export default function LoginPage() {
   const [secure, setSecure] = useState(true);
@@ -20,7 +20,6 @@ export default function LoginPage() {
     password: '',
   });
 
-  const router = useRouter();
   const { user, username, refresh } = useAppContext();
   const [pageLoading, setPageLoading] = useState(true);
   const [lockoutUntil, setLockoutUntil] = useState(0);
@@ -58,18 +57,26 @@ export default function LoginPage() {
   }, [lockoutUntil]);
 
   useEffect(() => {
+    let mounted = true;
     const checkUser = async () => {
+      if (user?.id && username) {
+        await Navigo.resume('/dashboard');
+        return;
+      }
       if (navigator.onLine) {
         await refresh();
-        if (user?.id && username) router.replace('/dashboard');
-        setPageLoading(false);
-      } else {
-        setPageLoading(false);
+        if (user?.id && username) {
+          await Navigo.resume('/dashboard');
+          return;
+        }
       }
+      if (mounted) setPageLoading(false);
     };
-    checkUser();
-    () => checkUser();
-  }, []);
+    void checkUser();
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id, username]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,8 +126,14 @@ export default function LoginPage() {
       if (error) throw error;
       await refresh();
 
+      // Broadcast login to all open tabs so gated pages auto-unlock
+      Navigo.broadcastAuth('logged_in', {
+        id: result.session?.user?.id,
+        email: result.session?.user?.email,
+      });
+
       toast.success(`${user?.user_metadata?.display_name ?? 'Hello'}, Welcome back!`);
-      router.replace('/dashboard');
+      await Navigo.resume('/dashboard');
     } catch (err: any) {
       if (!navigator.onLine) toast.error('No internet connection, Try again!');
       else toast.error(err.message || 'Failed to login');
@@ -151,7 +164,7 @@ export default function LoginPage() {
     }
   };
 
-  if (pageLoading) {
+  if (pageLoading || (user?.id && username)) {
     return (
       <div className='min-h-screen w-full p-4 flex flex-col gap-2 justify-center items-center overflow-hidden relative'>
         <p className='text-2xl md:text-4xl font-bold font-display gradient-text animate-fade-in-up'>

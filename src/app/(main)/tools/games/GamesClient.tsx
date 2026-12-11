@@ -459,10 +459,7 @@ export default function GamesTablePage({ tournamentId, readOnly = false }: Games
               </div>
             </Card>
 
-            {/* All created tournament from the admin (free is 3, flexible 6, standard 15, pro 20 max at once and tournament should have expiry to when the tournament should max, here 7free, 14 flexible, 20 standard, a month pro) */}
-            <Card className='bg-transparent sm:glass ring-0 sm:ring-1 sm:p-8 space-y-6'>
-
-            </Card>
+            {/* Tournament limits placeholder (free is 3, flexible 6, standard 15, pro 20) */}
             
             {/* Quick Stats Summary */}
             <Card className='card-glow p-6 space-y-4'>

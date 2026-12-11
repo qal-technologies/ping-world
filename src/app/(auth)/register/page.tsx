@@ -15,11 +15,19 @@ import {
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
+import Navigo from '@/lib/navigo';
+import { useAppContext } from '@/context/AppContext';
 
 export default function RegisterPage() {
+  const { user, username } = useAppContext();
   const [secure, setSecure] = useState(true);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (user?.id && username) {
+      void Navigo.resume('/dashboard');
+    }
+  }, [user?.id, username]);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -31,7 +39,6 @@ export default function RegisterPage() {
   const [registrationCountdown, setRegistrationCountdown] = useState('');
 
 
-  const router = useRouter();
   useEffect(() => {
     try { setRegistrationLockedUntil(Number(localStorage.getItem('pw_register_lockout_until') || 0)); } catch {}
   }, []);
@@ -156,7 +163,7 @@ export default function RegisterPage() {
       }
 
       toast.success('Registration successful! Please check your email.');
-      router.push('/login');
+      Navigo.replace('/login');
     } catch (err: any) {
       if (!navigator.onLine) toast.error('No internet connection, Try again!');
       else toast.error(err.message || 'Failed to Regiter');
@@ -164,6 +171,14 @@ export default function RegisterPage() {
       setLoading(false);
     }
   };
+
+  if (user?.id && username) {
+    return (
+      <div className='min-h-screen w-full flex items-center justify-center'>
+        <div className='w-8 h-8 rounded-full border-2 border-pw-primary border-t-transparent animate-spin' />
+      </div>
+    );
+  }
 
   return (
     <div className='min-h-screen w-full p-1 md:p-4 flex flex-col gap-2 justify-center items-center overflow-hidden relative'>
@@ -210,7 +225,8 @@ export default function RegisterPage() {
               <input
                 className={cn(
                   'form-input',
-                  'border-white/10 hover:border-pw-primary/30 text-sm'
+                  'border-white/10 hover:border-pw-primary/30 text-sm', 
+                  available.includes('taken') && 'border-pw-danger hover:border-pw-danger focus:border-pw-danger'
                 )}
                 placeholder='JohnDoe'
                 value={formData.name}
@@ -235,7 +251,7 @@ export default function RegisterPage() {
                   className={cn(
                     'text-[10px] opacity-80',
                     available.includes('available') ? 'text-pw-cyan'
-                    : available.includes('taken') ? 'text-pw-red'
+                    : available.includes('taken') ? 'text-pw-danger'
                     : 'text-pw-warning',
                   )}>
                   {available}

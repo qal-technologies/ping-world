@@ -5,6 +5,7 @@ import { fontDisplay, fontBody, fontMono } from '@/lib/fonts';
 import { AppProvider } from '@/context/AppContext';
 import { AppModalProvider } from '@/components/ui/AppModalProvider';
 import { ComposerProvider } from '@/lib/composer/useComposerStore';
+import { NavigoProvider } from '@/lib/navigo';
 import { NetworkStatusBar } from '@/components/layout/NetworkStatusBar';
 import './globals.css';
 import { PageLayoutProvider } from '@/components/layout';
@@ -189,13 +190,15 @@ export default function RootLayout({
         <NetworkStatusBar />
         <CookieNotice />
         <AppProvider>
-          <PageLayoutProvider>
-            <AppModalProvider>
-              <ComposerProvider>
-                <AppFileViewerProvider>{children}</AppFileViewerProvider>
-              </ComposerProvider>
-            </AppModalProvider>
-          </PageLayoutProvider>
+          <NavigoProvider>
+            <PageLayoutProvider>
+              <AppModalProvider>
+                <ComposerProvider>
+                  <AppFileViewerProvider>{children}</AppFileViewerProvider>
+                </ComposerProvider>
+              </AppModalProvider>
+            </PageLayoutProvider>
+          </NavigoProvider>
         </AppProvider>
         <Toaster
           position='bottom-right'

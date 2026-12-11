@@ -99,7 +99,7 @@ function ToolPanel({ activeTab }: { activeTab: ToolTab }) {
 
 //Add post prop passed down or default to the first post in the history, pass down the back button funciton
 export function ComposerLayout() {
-  const { state, dispatch, user, premiumTier } = useComposer();
+  const { state, user, premiumTier, isLoggedIn } = useComposer();
   const [activeTab, setActiveTab] = useState<ToolTab>('analysis');
   const [isPosting, setIsPosting] = useState(false);
   // Scheduled post states
@@ -153,6 +153,10 @@ export function ComposerLayout() {
       );
     }
 
+    if(!isLoggedIn){
+      return toast.warning('You need to be logged in to publish posts to platforms.')
+    }
+
     if (!state.baseContent.trim()) {
       return toast.error(
         'Please write some content before attempting to post!',
@@ -165,7 +169,7 @@ export function ComposerLayout() {
 
     setIsPosting(true);
     const toastId = toast.loading(
-      'Connecting and dispatching to selected social API gateways...',
+      'Connecting...',
     );
 
     try {
@@ -241,7 +245,6 @@ export function ComposerLayout() {
         );
       }
 
-      toast.dismiss(toastId);
       if (data.sandbox) {
         toast.info(
           '🎉 Post verified & simulated in Sandbox mode! (Add social API keys in .env for live posting)',
@@ -251,11 +254,11 @@ export function ComposerLayout() {
         toast.success(
           '🎉 Successfully published to all selected social platforms!',
         );
-      }
+      };
     } catch (err: any) {
-      toast.dismiss(toastId);
       toast.error('Failed to post: ' + (err?.message || 'Please try again.'));
     } finally {
+      toast.dismiss(toastId);
       setIsPosting(false);
     }
   };

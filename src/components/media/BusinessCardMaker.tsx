@@ -1012,7 +1012,8 @@ const EMPTY: CardData = {
 export default function BusinessCardMaker() {
   const { premiumTier, isFeatureUnlocked, username, isLoggedIn } =
     useAppContext();
-  const isPremium = isFeatureUnlocked('image');
+  // The media route and subscription key were renamed to the shared `images` ID.
+  const isPremium = isFeatureUnlocked('images');
   const isPro = premiumTier === 'pro';
 
   const [data, setData] = useState<CardData>(EMPTY);
@@ -1026,6 +1027,7 @@ export default function BusinessCardMaker() {
   const [activeTab, setActiveTab] = useState('layout');
   const [orientation, setOrientation] = useState('slide');
   const [activeFace, setActiveFace] = useState<'front' | 'back'>('front');
+  const [infoTab, setInfoTab] = useState('personal');
 
   const frontRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
@@ -1157,13 +1159,11 @@ export default function BusinessCardMaker() {
               className='!w-10 !h-10 bg-pw-surface/40 bkblur backdrop-blur-md p-2 border-none rounded-full sticky right-1 flex items-center shadow-md'
               onClick={() => {
                 orientation === 'slide' &&
-                  document
-                    ?.getElementById('back-face')
-                    ?.scrollIntoView({
-                      inline: 'center',
-                      behavior: 'smooth',
-                      block: 'nearest',
-                    });
+                  document?.getElementById('back-face')?.scrollIntoView({
+                    inline: 'center',
+                    behavior: 'smooth',
+                    block: 'nearest',
+                  });
               }}>
               <ChevronRight />
             </button>
@@ -1182,7 +1182,7 @@ export default function BusinessCardMaker() {
             <Button
               onClick={() => exportCard('front')}
               disabled={exporting}
-              className='h-11 px-6 rounded-xl btn-primary font-bold gap-2 text-xs shadow-lg shadow-pw-primary/20'>
+              className={cn('btn-ghost h-10 !px-4 rounded-2xl font-bold gap-2 text-xs shadow-lg shadow-pw-primary/20', isPro && 'btn-premium')}>
               <Download className='h-4 w-4' />
               Export Front
             </Button>
@@ -1194,7 +1194,7 @@ export default function BusinessCardMaker() {
               onClick={() => exportCard('back')}
               disabled={exporting}
               variant='outline'
-              className='h-11 px-6 rounded-xl bg-white/5 border-white/10 hover:bg-white/10 font-bold gap-2 text-xs'>
+              className='h-10 px-4 rounded-xl bg-white/5 border-white/10 hover:bg-white/10 font-bold gap-2 text-xs'>
               <Download className='h-4 w-4' />
               Export Back
             </Button>
@@ -1319,10 +1319,10 @@ export default function BusinessCardMaker() {
               {activeTab === 'color' && (
                 <div className='space-y-2 px-2 pt-2'>
                   <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest block'>
-                    Colorway & Material Theme
+                    Theme Color
                   </label>
                   <div className='flex flex-col items-start flex-1 gap-2'>
-                    <label>Basic</label>
+                    <h4>Basic</h4>
                     <div className='flex flex-wrap gap-2 items-center mb-5'>
                       {TEMPLATES.filter((temp) => !temp.isPremium).map((t) => {
                         const isLocked = t.isPremium && !isPremium;
@@ -1377,7 +1377,7 @@ export default function BusinessCardMaker() {
 
                     {username?.trim() && isLoggedIn && (
                       <>
-                        <label>Premium</label>
+                        <h4>Premium</h4>
                         <div className='flex flex-wrap gap-2 items-center mb-5'>
                           {TEMPLATES.filter((temp) => temp.isPremium).map(
                             (t) => {
@@ -1439,170 +1439,209 @@ export default function BusinessCardMaker() {
 
               {/* Identity & Details */}
               {activeTab === 'info' && (
-                <div className='space-y-2 px-2 pt-4'>
-                  <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest block flex items-center gap-1'>
-                    <Type className='h-3 w-3' /> Personal
-                  </label>
-
-                  <div className='space-y-2.5'>
-                    {[
-                      {
-                        key: 'name',
-                        placeholder: 'Full Name',
-                        icon: <Type className='h-3.5 w-3.5' />,
-                      },
-                      {
-                        key: 'title',
-                        placeholder: 'Job Title',
-                        icon: <Layers className='h-3.5 w-3.5' />,
-                      },
-                      {
-                        key: 'company',
-                        placeholder: 'Company',
-                        icon: <Building2 className='h-3.5 w-3.5' />,
-                      },
-                    ].map(({ key, placeholder, icon }) => (
-                      <div
-                        key={key}
-                        className='relative'>
-                        <span className='absolute left-3 top-1/2 -translate-y-1/2 text-pw-muted'>
-                          {icon}
-                        </span>
-                        <Input
-                          value={(data as any)[key]}
-                          onChange={set(key as keyof CardData)}
-                          placeholder={placeholder}
-                          className='pl-9 bg-white/4 border-white/8 text-sm h-10 rounded-lg placeholder:text-pw-muted/50 bkblur'
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className='divider my-8' />
-
-                  <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest block pt-2 flex items-center gap-1'>
-                    <Phone className='h-3 w-3' /> Contact
-                  </label>
-                  <div className='space-y-2.5'>
-                    {[
-                      {
-                        key: 'email',
-                        placeholder: 'Email',
-                        icon: <Mail className='h-3.5 w-3.5' />,
-                      },
-                      {
-                        key: 'phone',
-                        placeholder: 'Phone',
-                        icon: <Phone className='h-3.5 w-3.5' />,
-                      },
-                      {
-                        key: 'website',
-                        placeholder: 'Website',
-                        icon: <Globe className='h-3.5 w-3.5' />,
-                      },
-                    ].map(({ key, placeholder, icon }) => (
-                      <div
-                        key={key}
-                        className='relative'>
-                        <span className='absolute left-3 top-1/2 -translate-y-1/2 text-pw-muted'>
-                          {icon}
-                        </span>
-                        <Input
-                          value={(data as any)[key]}
-                          onChange={set(key as keyof CardData)}
-                          placeholder={placeholder}
-                          className='pl-9 bg-white/4 border-white/8 text-sm h-10 rounded-lg placeholder:text-pw-muted/50 bkblur'
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className='divider my-8' />
-
-                  <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest block pt-2 flex items-center gap-1'>
-                    <Linkedin className='h-3 w-3' /> Socials & Address (Back)
-                  </label>
-                  <div className='space-y-2.5'>
-                    {[
-                      {
-                        key: 'linkedin',
-                        placeholder: 'LinkedIn handle',
-                        icon: <Linkedin className='h-3.5 w-3.5' />,
-                      },
-                      {
-                        key: 'twitter',
-                        placeholder: 'X / Twitter',
-                        icon: <Twitter className='h-3.5 w-3.5' />,
-                      },
-                      {
-                        key: 'address',
-                        placeholder: 'Office Address',
-                        icon: <MapPin className='h-3.5 w-3.5' />,
-                      },
-                    ].map(({ key, placeholder, icon }) => (
-                      <div
-                        key={key}
-                        className='relative'>
-                        <span className='absolute left-3 top-1/2 -translate-y-1/2 text-pw-muted'>
-                          {icon}
-                        </span>
-                        <Input
-                          value={(data as any)[key]}
-                          onChange={set(key as keyof CardData)}
-                          placeholder={placeholder}
-                          className='pl-9 bg-white/4 border-white/8 text-sm h-10 rounded-lg placeholder:text-pw-muted/50 bkblur'
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className='divider my-4' />
-
-                  {/* Logo upload */}
-                  <div className='pt-2'>
-                    <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest block mb-2'>
-                      Company Logo / Icon
-                    </label>
-                    <div className='flex items-center gap-3'>
-                      {logoDataUrl ?
-                        <div
-                          className='relative w-12 h-12 rounded-xl bg-white/10 border border-white/10 p-1 flex items-center justify-center shrink-0'
-                          onClick={() =>
-                            document
-                              ?.getElementById('company-logo-upload')
-                              ?.click()
-                          }>
-                          <Image
-                            src={logoDataUrl}
-                            alt='Logo'
-                            width={220}
-                            height={100}
-                            unoptimized
-                            className='max-w-full max-h-full object-contain'
-                          />
-                          <button
-                            type='button'
-                            onClick={() => setLogoDataUrl(null)}
-                            className='absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-pw-danger text-white flex items-center justify-center text-[9px]'>
-                            ×
-                          </button>
-                        </div>
-                      : <label className='flex-1 cursor-pointer'>
-                          <input
-                            id='company-logo-upload'
-                            type='file'
-                            accept='image/*'
-                            onChange={handleLogoUpload}
-                            className='hidden'
-                          />
-                          <div className='w-full h-10 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 flex items-center justify-center gap-2 text-xs font-semibold text-pw-muted hover:text-white transition-all'>
-                            <Upload className='h-3.5 w-3.5' />
-                            {logoDataUrl ? 'Replace Logo' : 'Upload Logo'}
-                          </div>
-                        </label>
-                      }
+                <div className='space-y-2 px-2 pt-1.5'>
+                  <div className='flex flex-wrap items-center gap-2 justify-between'>
+                    <label>Info</label>
+                    <div
+                      className='w-fit p-1 rounded-full bg-white/5 items-center flex gap-1 transition-all scrollable-row shadow-md'
+                      style={{ gap: 5 }}>
+                      {['personal', 'contact', 'socials', 'logo'].map((t) => (
+                        <button
+                          key={t}
+                          onClick={() => setInfoTab(t)}
+                          className={cn(
+                            'capitalize w-fit px-3 hover:bg-white/6 rounded-3xl text-white hover:px-4 text-xs h-6',
+                            t === infoTab && 'bg-pw-secondary shadow-md',
+                          )}>
+                          {t}
+                        </button>
+                      ))}
                     </div>
                   </div>
+
+                  {infoTab === 'personal' && (
+                    <>
+                      <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest flex items-center gap-1'>
+                        <Type className='h-3 w-3' /> Personal
+                      </label>
+
+                      <div className='space-y-2.5'>
+                        {[
+                          {
+                            key: 'name',
+                            placeholder: 'Full Name',
+                            icon: <Type className='h-3.5 w-3.5' />,
+                          },
+                          {
+                            key: 'title',
+                            placeholder: 'Job Title',
+                            icon: <Layers className='h-3.5 w-3.5' />,
+                          },
+                          {
+                            key: 'company',
+                            placeholder: 'Company',
+                            icon: <Building2 className='h-3.5 w-3.5' />,
+                          },
+                        ].map(({ key, placeholder, icon }) => (
+                          <div
+                            key={key}
+                            className='relative'>
+                            <span className='absolute left-3 top-1/2 -translate-y-1/2 text-pw-muted'>
+                              {icon}
+                            </span>
+                            <Input
+                              value={(data as any)[key]}
+                              onChange={set(key as keyof CardData)}
+                              placeholder={placeholder}
+                              className='pl-9 bg-white/4 border-white/8 text-sm h-9 rounded-lg placeholder:text-pw-muted/50 bkblur'
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  {infoTab === 'contact' && (
+                    <>
+                      <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest flex items-center gap-1'>
+                        <Phone className='h-3 w-3' /> Contact
+                      </label>
+                      <div className='space-y-2.5'>
+                        {[
+                          {
+                            key: 'email',
+                            placeholder: 'Email',
+                            icon: <Mail className='h-3.5 w-3.5' />,
+                          },
+                          {
+                            key: 'phone',
+                            placeholder: 'Phone',
+                            icon: <Phone className='h-3.5 w-3.5' />,
+                          },
+                          {
+                            key: 'website',
+                            placeholder: 'Website',
+                            icon: <Globe className='h-3.5 w-3.5' />,
+                          },
+                        ].map(({ key, placeholder, icon }) => (
+                          <div
+                            key={key}
+                            className='relative'>
+                            <span className='absolute left-3 top-1/2 -translate-y-1/2 text-pw-muted'>
+                              {icon}
+                            </span>
+                            <Input
+                              value={(data as any)[key]}
+                              onChange={set(key as keyof CardData)}
+                              placeholder={placeholder}
+                              className='pl-9 bg-white/4 border-white/8 text-sm h-9 rounded-lg placeholder:text-pw-muted/50 bkblur'
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+
+                  {infoTab === 'socials' && (
+                    <>
+                      <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest flex items-center gap-1'>
+                        Socials
+                      </label>
+                      <div className='space-y-2.5'>
+                        {[
+                          {
+                            key: 'linkedin',
+                            placeholder: 'LinkedIn handle',
+                            icon: <Linkedin className='h-3.5 w-3.5' />,
+                          },
+                          {
+                            key: 'twitter',
+                            placeholder: 'X / Twitter',
+                            icon: <Twitter className='h-3.5 w-3.5' />,
+                          },
+                        ].map(({ key, placeholder, icon }) => (
+                          <div
+                            key={key}
+                            className='relative'>
+                            <span className='absolute left-3 top-1/2 -translate-y-1/2 text-pw-muted'>
+                              {icon}
+                            </span>
+                            <Input
+                              value={(data as any)[key]}
+                              onChange={set(key as keyof CardData)}
+                              placeholder={placeholder}
+                              className='pl-9 bg-white/4 border-white/8 text-sm h-9 rounded-lg placeholder:text-pw-muted/50 bkblur'
+                            />
+                          </div>
+                        ))}
+
+                        <label className='mt-5 text-xs text-pw-muted tracking-wider'>Address</label>
+                        <div
+                          key={'user-address-input'}
+                          className='relative'>
+                          <span className='absolute left-3 top-1/2 -translate-y-1/2 text-pw-muted'>
+                          <MapPin className='h-3.5 w-3.5' />
+                          </span>
+                          <Input
+                            value={(data as any)['address']}
+                            onChange={set('address' as keyof CardData)}
+                            placeholder={'Address'}
+                            className='pl-9 bg-white/4 border-white/8 text-sm h-9 rounded-lg placeholder:text-pw-muted/50 bkblur'
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Logo upload */}
+                  {infoTab === 'logo' && (
+                    <>
+                      <div className='pt-2'>
+                        <label className='text-[10px] font-bold text-pw-muted uppercase tracking-widest block mb-2'>
+                          Company / Business Logo 
+                        </label>
+                        <div className='flex items-center gap-3'>
+                          {logoDataUrl ?
+                            <div
+                              className='relative w-20 h-20 rounded-xl bg-white/10 border border-white/10 p-1 flex items-center justify-center shrink-0'
+                              onClick={() =>
+                                document
+                                  ?.getElementById('company-logo-upload')
+                                  ?.click()
+                              }>
+                              <Image
+                                src={logoDataUrl}
+                                alt='Logo'
+                                width={220}
+                                height={100}
+                                unoptimized
+                                className='max-w-full max-h-full object-contain'
+                              />
+                              <button
+                                type='button'
+                                onClick={() => setLogoDataUrl(null)}
+                                className='absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-pw-danger text-white flex items-center justify-center text-[9px]'>
+                                ×
+                              </button>
+                            </div>
+                          : <label className='flex-1 cursor-pointer'>
+                              <input
+                                id='company-logo-upload'
+                                type='file'
+                                accept='image/*'
+                                onChange={handleLogoUpload}
+                                className='hidden'
+                              />
+                              <div className='w-full h-full min-h-20 rounded-xl bg-pw-secondary/4 border border-pw-secondary/10 hover:bg-pw-secondary/10 flex items-center justify-center gap-2 text-xs font-semibold text-white/80 hover:text-white transition-all'>
+                                <Upload className='h-3.5 w-3.5' />
+                                {logoDataUrl ? 'Replace Logo' : 'Upload Logo'}
+                              </div>
+                            </label>
+                          }
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </Card>
