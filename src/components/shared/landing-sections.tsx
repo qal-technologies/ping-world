@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { motion, Variants } from 'framer-motion';
-import { ArrowRight, Sparkles, Globe } from 'lucide-react';
+import { ArrowRight, Globe } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { tools } from '@/lib/general/data';
 import { useRouter } from 'next/navigation';
 import { useAppContext } from '@/context/AppContext';
+import { COMPANY } from '@/lib/config/company';
+
 const stagger: Variants = {
   hidden: {},
   visible: {
@@ -28,11 +30,22 @@ const fadeUp: Variants = {
 export const HeroSection = () => {
   const router = useRouter();
   const { isLoggedIn } = useAppContext();
-  let clicked = 0;
+  let toolClicked = 0;
+  let devClicked = 0;
+
+  const introMsg: {
+    type: 'new' | 'info';
+    info: string;
+    link?: { href?: string; title?: string };
+  } = {
+    type: 'info',
+    info: 'Quiz builder, Anonymous messaging, Image toolkit, URL shortener, creator hub.',
+  };
 
   useEffect(() => {
-    clicked = 0;
-  }, [])
+    devClicked = 0;
+    toolClicked = 0;
+  }, []);
   return (
     <section className='relative overflow-hidden min-h-[92vh] lg:h-[80vh]'>
       {/** Black hole effect */}
@@ -43,7 +56,7 @@ export const HeroSection = () => {
       {/* Decorative Beauty Objects */}
       <div className='beauty-obj w-32 h-32 top-[10%] left-[15%] opacity-10' />
       <div
-        className='beauty-obj w-48 h-48 bottom-[20%] right-[10%] opacity-5 float'
+        className='beauty-obj w-48 h-48 bottom-[20%] right-[10%] opacity-5 animate-float'
         style={{ animationDelay: '-3s' }}
       />
       <div
@@ -61,14 +74,6 @@ export const HeroSection = () => {
           animate='visible'
           variants={stagger}
           className='flex flex-col items-center text-center'>
-          {/* Badge */}
-          <motion.div
-            variants={fadeUp}
-            className='badge mb-6'>
-            <Sparkles className='h-3 w-3' />
-            Open tools for everyone
-          </motion.div>
-
           {/* Title */}
           <motion.h1
             variants={fadeUp}
@@ -79,10 +84,10 @@ export const HeroSection = () => {
           {/* Title */}
           <motion.h1
             onDoubleClick={() => {
-              clicked++;
+              devClicked++;
 
-              if (clicked === 2) {
-                router.push(isLoggedIn ? '/dashboard' : '/tools');
+              if (devClicked === 4) {
+                window.open(COMPANY.developer.contact);
               }
             }}
             variants={fadeUp}
@@ -91,16 +96,43 @@ export const HeroSection = () => {
           </motion.h1>
 
           <motion.h4
+            onDoubleClick={() => {
+              toolClicked++;
+
+              if (toolClicked === 2) {
+                router.push(isLoggedIn ? '/dashboard' : '/tools');
+              }
+            }}
             variants={fadeUp}
             className='hidden text-2xl lg:block font-display tracking-tight leading-[1.05] max-w-2xl'>
-            Your world of <span className='gradient-text'>tools.</span>
+            Your world of{' '}
+            <span
+              className='gradient-text'
+              onDoubleClick={() => router.push('/tools')}>
+              tools.
+            </span>
           </motion.h4>
-          {/* Subtitle */}
+
+          {/* Information */}
           <motion.p
             variants={fadeUp}
-            className='mt-6 mx-4 text-md md:text-lg text-pw-muted max-w-2xl leading-relaxed'>
-            Quiz builder, Anonymous messaging, Image toolkit, URL shortener,
-            creator hub - all free, all in one place.
+            className='mt-6 mx-4 max-w-2xl flex flex-col items-center gap-0.5'>
+            <motion.p
+              variants={fadeUp}
+              className='flex items-start p-0 gap-1 leading-tight justify-center w-fit text-md md:text-base text-pw-muted '>
+              {introMsg.type === 'new' ?
+                <div className='w-2 h-2 bg-pw-cyan rounded-full mt-1' />
+              : null}
+              <span className='w-fit'>{introMsg.info}</span>
+            </motion.p>
+            {introMsg.link && introMsg.link?.href?.trim() && (
+              <motion.a
+                href={introMsg.link.href}
+                target='_blank'
+                className='text-xs p-0 border-b border-dashed border-pw-muted/20 text-pw-cyan hover:text-pw-cyan hover:border-pw-muted'>
+                {'>>'} {introMsg.link?.title || 'Explore'}
+              </motion.a>
+            )}
           </motion.p>
 
           {/* CTA Buttons */}
@@ -114,7 +146,7 @@ export const HeroSection = () => {
             </Link>
             <Link
               href='/register'
-              className='btn-ghost text-base px-10 py-3'>
+              className='btn-ghost text-base px-10 py-2'>
               Get Started Free
             </Link>
           </motion.div>
@@ -157,20 +189,17 @@ export const ToolsGrid = () => {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           className='text-center mb-24'>
-          <div className='badge mb-4 mx-auto uppercase tracking-[0.2em] px-6'>
-            INTERACTIVE TOOLS
-          </div>
           <h2 className='text-4xl md:text-6xl font-extrabold font-display leading-[1.1]'>
             Powerful tools for <br />
             <span className='gradient-text'>Everyone.</span>
           </h2>
-          <p className='mt-6 text-pw-muted text-lg max-w-2xl mx-auto leading-relaxed font-medium'>
+          <p className='mt-6 max-w-2xl mx-auto leading-tight justify-center w-fit text-md md:text-base text-pw-muted'>
             Take a test drive of our core utility suite. Built with speed,
             privacy, and user experience at the forefront.
           </p>
         </motion.div>
 
-        <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-8'>
+        <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-8'>
           {tools.slice(0, 4).map((tool, i) => (
             <motion.div
               key={tool.title}
@@ -205,7 +234,7 @@ export const ToolsGrid = () => {
                     </div>
                   </div>
 
-                  <p className='text-pw-muted leading-relaxed flex-1 text-sm font-medium'>
+                  <p className='text-pw-muted leading-relaxed flex-1 text-sm'>
                     {tool.description}
                   </p>
 
@@ -227,7 +256,7 @@ export const ToolsGrid = () => {
         style={{ placeSelf: 'center' }}>
         <a
           title='Browse other Ping World Tools'
-          className='w-1/2 max-w-[350px] p-2 rounded-full text-center bg-pw-primary/10 bkblur border border-transparent hover:border-pw-primary/20 hover:scale-[1.05]'
+          className='w-1/2 max-w-[350px] p-2 rounded-full text-center bg-pw-primary/30 bkblur border border-transparent hover:border-pw-primary/20 hover:scale-[1.05]'
           target='_self'
           href='/tools'
           about='Tools'>
@@ -266,20 +295,20 @@ export const CTASection = () => {
             <div className='orb orb-secondary w-[200px] h-[200px] -bottom-16 -left-16 opacity-20' />
             <div className='relative z-10'>
               <Globe className='h-10 w-10 text-pw-primary mx-auto mb-5 animate-float' />
-              <h2 className='text-2xl md:text-3xl font-extrabold font-display'>
-                Ready to explore your world of tools?
+              <h2 className='text-xl md:text-2xl font-extrabold font-display'>
+                Ready to explore?
               </h2>
-              <p className='mt-4 text-pw-muted max-w-md mx-auto'>
+              <p className='mt-4 text-white/70 max-w-xl mx-auto text-sm'>
                 {isUser ?
                   'Navigate to your dashboard to access and use the tools and features available to you.'
-                : 'Sign up for free and unlock your dashboard, saved quizzes, message inbox, and more.'
+                : 'Sign up for free and unlock cloud synced workflow, premium tools and more.'
                 }
               </p>
               <div className='mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center'>
                 <Link
                   href={isUser ? '/dashboard' : '/register'}
                   className='btn-primary text-base px-8 py-3'>
-                  {isUser ? 'Go to Dashboard' : 'Create Free Account'}
+                  {isUser ? 'Go to Dashboard' : 'Create Account'}
                 </Link>
                 <Link
                   href='/tools'

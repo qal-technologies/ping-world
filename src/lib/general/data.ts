@@ -31,7 +31,7 @@ export const tools = [
     color: '#18cb83ff',
     tag: 'Assessment',
     id: 'quiz',
-    category: 'Engagement',
+    category: 'engagement',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -42,14 +42,14 @@ export const tools = [
     href: '/composer',
     color: '#0ebae1ff',
     tag: 'Social Post',
-    category: 'Engagement',
+    category: 'engagement',
     id: 'composer',
     version: { v: '1.0', s: 'Stable' },
   },
   {
     icon: MessageCircle,
     id: 'anonlink',
-    category: 'Engagement',
+    category: 'engagement',
     title: 'Anonymous Link',
     description:
       'Send and receive anonymous messages with secure end-to-end encryption features.',
@@ -61,7 +61,7 @@ export const tools = [
   {
     icon: Type,
     title: 'Text Editor',
-    category: 'Content',
+    category: 'content',
     id: 'text-editor',
     description:
       'The ultimate offline-first rich text document workspace & note-stacking dashboard with postcard creation and exports.',
@@ -73,7 +73,7 @@ export const tools = [
   {
     icon: ImageIcon,
     title: 'Media Editor',
-    category: 'Media',
+    category: 'media',
     description:
       'Premium media editing tools. Edit, convert, compress, and remove backgrounds from media directly in the browser.',
     href: '/media',
@@ -91,7 +91,7 @@ export const tools = [
     color: '#0ea5e9',
     tag: 'Countries',
     id: 'countries',
-    category: 'Utility',
+    category: 'utility',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -103,7 +103,7 @@ export const tools = [
     color: '#fe7790ff',
     tag: 'Link Tool',
     id: 'shortener',
-    category: 'Utility',
+    category: 'utility',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -114,7 +114,7 @@ export const tools = [
     href: '/tools/qr-code',
     color: '#adff72ff',
     tag: 'QR Code',
-    category: 'Utility',
+    category: 'utility',
     id: 'qr-code',
     version: { v: '1.0', s: 'Stable' },
   },
@@ -127,7 +127,7 @@ export const tools = [
     color: '#ea6b89ff',
     tag: 'Color Tool',
     id: 'color-palette',
-    category: 'Utility',
+    category: 'utility',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -139,7 +139,7 @@ export const tools = [
     color: '#00ba7c',
     tag: 'Security',
     id: 'password-gen',
-    category: 'Security',
+    category: 'security',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -151,7 +151,7 @@ export const tools = [
     color: '#ff8c42',
     tag: 'Text Tool',
     id: 'word-counter',
-    category: 'Content',
+    category: 'content',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -163,7 +163,7 @@ export const tools = [
     color: '#bc1888',
     tag: 'Standings',
     id: 'games',
-    category: 'Utility',
+    category: 'utility',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -175,7 +175,7 @@ export const tools = [
     color: '#ff5c7a',
     tag: 'Network',
     id: 'ip-locator',
-    category: 'Security',
+    category: 'security',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -187,7 +187,7 @@ export const tools = [
     color: '#1d9bf0',
     tag: 'Calculator',
     id: 'calculator',
-    category: 'Utility',
+    category: 'utility',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -199,7 +199,7 @@ export const tools = [
     color: '#985cff',
     tag: 'Encryption',
     id: 'encryption',
-    category: 'Security',
+    category: 'security',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -211,7 +211,7 @@ export const tools = [
     color: '#ff3b30',
     tag: 'PDF',
     id: 'pdf-tools',
-    category: 'Utility',
+    category: 'utility',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -223,7 +223,7 @@ export const tools = [
     color: '#ffe000',
     tag: 'Autocorrect',
     id: 'autocorrect-user',
-    category: 'Content',
+    category: 'content',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -235,7 +235,7 @@ export const tools = [
     color: '#a770ffff',
     tag: 'Audio Edit',
     id: 'audio-user',
-    category: 'Media',
+    category: 'media',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -247,7 +247,7 @@ export const tools = [
     color: '#ff0055',
     tag: 'Alerts',
     id: 'alerts-user',
-    category: 'Utility',
+    category: 'utility',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -259,7 +259,7 @@ export const tools = [
     color: '#00f0ff',
     tag: 'Email Tool',
     id: 'email-user',
-    category: 'Content',
+    category: 'content',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -271,7 +271,7 @@ export const tools = [
     color: '#ffad61',
     tag: 'CSS Style',
     id: 'styling-user',
-    category: 'Utility',
+    category: 'utility',
     version: { v: '1.0', s: 'Stable' },
   },
   {
@@ -283,7 +283,7 @@ export const tools = [
     color: '#34d399',
     tag: 'Social Mimic',
     id: 'chat-editor',
-    category: 'Engagement',
+    category: 'engagement',
     version: { v: '1.0', s: 'Stable' },
   },
 ];

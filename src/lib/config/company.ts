@@ -7,9 +7,9 @@ export const COMPANY = {
   name: 'Ping World',
   tagline: 'Your world of tools.',
   description:
-    'Open premium multi-utility web platform for digital tools for creators, developers, businesses and inidividuals.',
-  version: '1.0.0',
-  launchDate: '2026-08-01',
+    'An open premium multi-utility platform for digital tools for creators, developers, businesses, inidividuals, anyone and everyone.',
+  version:[ '1.0.0', ],
+  launchDate: ['2026-08-01', ],
 
   domain: 'https://ping-world.vercel.app',
   supportEmail: 'ping.world@gmail.com',
@@ -24,7 +24,7 @@ export const COMPANY = {
   developer: {
     name: 'Poshcodes',
     contact: 'https://wa.me/2349016561308',
-    url:'https://pascodes-tech.netlify.app'
+    url: 'https://pascodes-tech.netlify.app',
   },
 
   parent: {

@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { capFirst, cn } from '@/lib/utils';
+import Link from 'next/link';
 
 const formatAsUserTypes = (val: string): string => {
   const clean = val.replace(/,/g, '').replace(/[^0-9.]/g, '');
@@ -424,10 +425,13 @@ export default function CalculatorPage() {
     <div className='container mx-auto px-6 py-12 max-w-5xl min-h-[calc(100vh-64px)] pb-20'>
       <div className='flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12'>
         <div>
-          <div className='badge mb-4'>
+        
+          <Link
+            className='badge mb-4'
+            href='/tools?category=utility'>
             <Calculator className='h-3.5 w-3.5' />
             Utility
-          </div>
+          </Link>
           <h1 className='text-4xl font-extrabold font-display leading-[1.1]'>
             Multi <span className='gradient-text'>Calculator.</span>
           </h1>
