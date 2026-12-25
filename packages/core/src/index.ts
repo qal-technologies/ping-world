@@ -12,3 +12,5 @@ export * from "./textAnalysis";
 export * from "./dateUtils";
 export * from "./mathUtils";
 export * from "./textUtils";
+export * from "./imageProcessing";
+export * from "./qrPayload";
