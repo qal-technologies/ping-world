@@ -9,13 +9,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#020311",
+  themeColor: PRODUCT.website.themeColor,
   colorScheme: "dark",
 };
 
 export default function DesktopRootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang={PRODUCT.website.locale}>
       <body>{children}</body>
     </html>
   );
