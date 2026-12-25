@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { isQuizResponseMediaPath } from '@ping-world/core';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import { readJsonWithinLimit } from '@/lib/api-auth';
 import { getRequestUser, getRequestUserFromToken } from '@/lib/api-auth';
@@ -338,6 +339,76 @@ export async function POST(request: NextRequest) {
     // increase earned or possible points; the latest value wins on revisits.
     rawAnswers = dedupeQuizAnswers(rawAnswers, new Set(questionMap.keys()));
 
+    const uploadCandidates: Array<{
+      path: string;
+      questionId: string;
+      question: Record<string, any>;
+    }> = [];
+    for (const raw of rawAnswers) {
+      if (!raw || typeof raw !== 'object') continue;
+      const candidate = raw as Record<string, unknown>;
+      const questionId = String(candidate.questionId || '');
+      const question = questionMap.get(questionId) as Record<string, any> | undefined;
+      if (!question) continue;
+
+      if (
+        candidate.fileUrl !== undefined &&
+        candidate.fileUrl !== null &&
+        typeof candidate.fileUrl !== 'string'
+      ) {
+        return NextResponse.json({ error: 'Invalid response file reference.' }, { status: 400 });
+      }
+      const filePath = typeof candidate.fileUrl === 'string' ? candidate.fileUrl : '';
+      if (!filePath) continue;
+      if (
+        question.type !== 'upload' ||
+        !attempt?.id ||
+        !isQuizResponseMediaPath(filePath, quizId, String(attempt.id), questionId)
+      ) {
+        return NextResponse.json({ error: 'Response file does not belong to this question and attempt.' }, { status: 400 });
+      }
+      uploadCandidates.push({ path: filePath, questionId, question });
+    }
+
+    if (uploadCandidates.length) {
+      if (!attempt?.id) {
+        return NextResponse.json({ error: 'A verified assessment attempt is required for file uploads.' }, { status: 403 });
+      }
+      const uploadFolder = `${quizId}/${String(attempt.id)}`;
+      const { data: storedObjects, error: storageListError } = await admin.storage
+        .from('quiz-response-media')
+        .list(uploadFolder, { limit: 1000 });
+      if (storageListError) {
+        console.error('[api/quiz-responses] Could not verify response uploads:', storageListError.message);
+        return NextResponse.json({ error: 'Could not verify uploaded response files.' }, { status: 503 });
+      }
+
+      const objectsByPath = new Map(
+        (storedObjects || []).map((object: any) => [
+          `${uploadFolder}/${String(object.name)}`,
+          object,
+        ]),
+      );
+      for (const upload of uploadCandidates) {
+        const storedObject = objectsByPath.get(upload.path) as any;
+        if (!storedObject) {
+          return NextResponse.json({ error: 'An uploaded response file could not be found. Please upload it again.' }, { status: 400 });
+        }
+        const actualSize = Number(storedObject.metadata?.size);
+        const maxFileSizeMb = Math.min(
+          50,
+          Math.max(1, Number(upload.question.maxFileSize) || 5),
+        );
+        if (Number.isFinite(actualSize) && actualSize > maxFileSizeMb * 1024 * 1024) {
+          await admin.storage.from('quiz-response-media').remove([upload.path]).catch(() => undefined);
+          return NextResponse.json(
+            { error: `This question accepts files up to ${maxFileSizeMb} MB.` },
+            { status: 413 },
+          );
+        }
+      }
+    }
+
     let answers = rawAnswers.flatMap((raw: unknown) => {
       if (!raw || typeof raw !== 'object') return [];
       const candidate = raw as Record<string, unknown>;
@@ -346,7 +417,9 @@ export async function POST(request: NextRequest) {
         | Record<string, any>
         | undefined;
       if (!question) return [];
-      const answer = candidate.answer;
+      const answer = question.type === 'upload' && !candidate.fileUrl
+        ? undefined
+        : candidate.answer;
       let correctValue = decodeStoredCorrectAnswer(question.correctIndex);
       const hasCorrectAnswer =
         correctValue !== null &&
@@ -376,7 +449,7 @@ export async function POST(request: NextRequest) {
         // do not assign correctness or earned/possible points here. The path
         // total calculation below accounts for their question separately.
       } else if (quiz.type === 'quiz' && question.type === 'upload') {
-        const hasUpload = Boolean(candidate.fileUrl || hasSubmittedValue);
+        const hasUpload = typeof candidate.fileUrl === 'string' && candidate.fileUrl.length > 0;
         if (hasUpload) {
           correct = true;
           pointsPossible = 1;
@@ -486,12 +559,11 @@ export async function POST(request: NextRequest) {
                 ...(typeof revision.fileType === 'string' ?
                   { fileType: revision.fileType.slice(0, 100) }
                 : {}),
-                ...(typeof revision.fileUrl === 'string' ?
-                  { fileUrl: revision.fileUrl.slice(0, 2_000_000) }
-                : {}),
-                ...(typeof revision.correct === 'boolean' ?
-                  { correct: revision.correct }
-                : {}),
+                ...(typeof revision.fileUrl === 'string' &&
+                  attempt?.id &&
+                  isQuizResponseMediaPath(revision.fileUrl, quizId, String(attempt.id), questionId)
+                  ? { fileUrl: revision.fileUrl }
+                  : {}),
                 ...((
                   typeof revision.recordedAt === 'string' &&
                   Number.isFinite(Date.parse(revision.recordedAt))
