@@ -2,7 +2,6 @@
 name = "ping-world-desktop"
 version = "1.0.0"
 description = "Ping World desktop workspace"
-authors = ["Basic Alley"]
 edition = "2021"
 rust-version = "1.97"
 
