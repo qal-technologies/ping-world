@@ -73,6 +73,8 @@ import QuizBuilder from '@/components/quiz/Builder';
 import { capFirst, cn } from '@/lib/utils';
 import { countQuestions } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
+import { validateQuizDraft } from '@ping-world/core';
+import { downloadBlob } from '@/lib/image/download-blob';
 
 const seedTemplateStorageKey = () => `pw_quiz_template_v1`;
 
@@ -895,14 +897,7 @@ export default function QuizPage() {
         format,
         (filename) => {
           const blob = new Blob([content], { type: mimeType });
-          const link = document.createElement('a');
-          const url = URL.createObjectURL(blob);
-          link.setAttribute('href', url);
-          link.setAttribute('download', `${filename}.${format}`);
-          link.style.visibility = 'hidden';
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
+          downloadBlob(blob, `${filename}.${format}`);
           toast.success(`Responses exported to ${format.toUpperCase()}!`);
         },
       );
@@ -1340,31 +1335,12 @@ export default function QuizPage() {
         'Create an access key before saving a private assessment.',
       );
 
-    // Check if questions are valid
-    const optionQuestionTypes: QuestionType[] = [
-      'multiple_choice',
-      'true_false',
-      'dropdown',
-      'checkbox',
-    ];
-    const invalid = quiz.questions.some((question) => {
-      if (question.type !== 'logic') {
-        if (!question.text?.trim()) return true;
-        if (!optionQuestionTypes.includes(question.type)) return false;
-        return (
-          !question.options?.length ||
-          question.options.some(
-            (option) => !option?.id?.trim() || !option?.text?.trim(),
-          )
-        );
-      } else {
-        if (!question.logicExpression || !question.logicTrueRoute) return true;
-      }
-    });
-    if (invalid && !isImport)
+    const validation = validateQuizDraft(quiz);
+    if (!validation.valid) {
       return toast.error(
-        'Please fill in all questions, options or logic expression.',
+        validation.issues[0]?.message || 'Please review the assessment before saving.',
       );
+    }
 
     // Obfuscate answer key for security
     const securedQuestions = quiz.questions.map((q) => {
