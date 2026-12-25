@@ -257,6 +257,7 @@ export default function ImageEditor ({
   // Background removal / Key color tolerance state
   const [bgRemoveColor, setBgRemoveColor] = useState<string>('#ffffff');
   const [bgTolerance, setBgTolerance] = useState<number>(40);
+  const [bgFeather, setBgFeather] = useState<number>(0);
   const [preset, setPreset] = useState('');
 
   // Crop states
@@ -379,9 +380,10 @@ export default function ImageEditor ({
         bgRemoveColor,
         bgTolerance,
         getMaxImagePixels(),
+        bgFeather,
       );
       setImage(processed.toDataURL('image/png'));
-      toast.success('Background pixels removed successfully!');
+      toast.success('Color-key background removal applied.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Background removal failed.');
     }
@@ -1670,11 +1672,19 @@ export default function ImageEditor ({
                         onChange={(val) => setBgTolerance(val)}
                       />
 
+                      <SliderInput
+                        label='Edge Feather'
+                        min={0}
+                        max={50}
+                        value={bgFeather}
+                        onChange={(val) => setBgFeather(val)}
+                      />
+
                       <div className='grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4'>
                         <Button
                           onClick={performBgRemoval}
                           className='w-full btn-primary h-11 gap-2'>
-                          <Eraser className='h-4 w-4' /> Erase Background
+                          <Eraser className='h-4 w-4' /> Apply Color Key
                         </Button>
                         <Button
                           onClick={performTrimTransparent}
