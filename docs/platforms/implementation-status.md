@@ -9,7 +9,8 @@
 - [x] Shared capability matching and implementation resolution.
 - [x] Adaptive layout resolver and bounded-concurrency task orchestration with cancellation, progress and failure propagation.
 - [x] Runtime capability snapshot factory and browser feature detection without user-agent sniffing or automatic permission prompts.
-- [x] Mobile runtime/accessibility detection for touch, haptics and reduced-motion preference.
+- [x] Mobile runtime/accessibility detection for touch, audio playback, haptics, local files/storage and reduced-motion preference.
+- [x] Desktop runtime capability detection combining browser APIs with Tauri file adapters.
 - [x] Versioned user preference model with validation/normalization and privacy-safe defaults.
 - [x] User-editable shared preferences on web, desktop and mobile: sound/haptics/local-processing controls where supported, with platform-local persistence.
 - [x] Platform-neutral interaction, feedback, preferences, file, storage and media-engine contracts.
@@ -30,7 +31,7 @@
 
 ## Latest GitHub Actions validation
 
-Latest validated code commit: `a1eccc1ff080edeeeb9e283997846325201f4fca`.
+Last fully validated code commit: `a1eccc1ff080edeeeb9e283997846325201f4fca`. New mobile audio and capability-detection changes are being validated in run `51828842766`.
 
 - [x] Root Next.js production build.
 - [x] Desktop TypeScript check and Vite production build.
