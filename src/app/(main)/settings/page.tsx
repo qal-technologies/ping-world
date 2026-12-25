@@ -20,7 +20,8 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
-import type { UserPreferences } from '@ping-world/core';
+import type { UserPreferences, ProInterfaceStyle } from '@ping-world/core';
+import { BILLING } from '@ping-world/config';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '@/components/ui/AppModalProvider';
@@ -37,7 +38,7 @@ import {
 } from '@/lib/notifications/web-push';
 
 function SettingsContent() {
-  const { user, username, refresh, isPremium } = useAppContext();
+  const { user, username, refresh, premiumTier } = useAppContext();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showConfirm, showPrompt } = useAppModal();
@@ -234,6 +235,25 @@ function SettingsContent() {
       window.dispatchEvent(new Event('pw_platform_preferences'));
     } catch {
       toast.error('Could not save the local-processing preference on this device.');
+    }
+  };
+
+  const persistProStyle = async (style: ProInterfaceStyle) => {
+    if (premiumTier !== 'pro') {
+      toast.error('The Pro interface experience is available on the Pro plan.');
+      return;
+    }
+    const next = normalizePreferences({
+      ...platformPreferences,
+      appearance: { ...platformPreferences.appearance, proStyle: style },
+    });
+    try {
+      await preferencesPort.save(next);
+      setPlatformPreferences(next);
+      window.dispatchEvent(new Event('pw_platform_preferences'));
+      toast.success('Pro interface style updated.');
+    } catch {
+      toast.error('Could not save your Pro interface preference.');
     }
   };
 
@@ -687,6 +707,39 @@ function SettingsContent() {
         <TabsContent
           value='preferences'
           className='sm:space-y-4 self-center'>
+          <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 sm:bg-[#0c0d1c]/70 sm:bkblur sm:border sm:border-white/5 sm:rounded-2xl space-y-3 sm:shadow-xl max-w-2xl mb-4'>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <div>
+                <h3 className='text-lg font-bold font-display text-white'>Pro interface experience</h3>
+                <p className='text-xs text-pw-muted'>Choose a refined accent and workspace density. Your selection is saved on this device.</p>
+              </div>
+              <span className='rounded-full border border-pw-primary/25 bg-pw-primary/10 px-2.5 py-1 text-[10px] font-bold text-pw-primary'>
+                {premiumTier === 'pro' ? 'PRO ACTIVE' : 'PRO EXCLUSIVE'}
+              </span>
+            </div>
+            <div className='flex flex-wrap items-center gap-3'>
+              <select
+                aria-label='Pro interface style'
+                value={platformPreferences.appearance.proStyle}
+                onChange={(event) => void persistProStyle(event.target.value as ProInterfaceStyle)}
+                disabled={premiumTier !== 'pro'}
+                className='min-w-0 flex-1 rounded-xl border border-white/10 bg-pw-surface/70 px-3 py-2.5 text-sm text-pw-text disabled:cursor-not-allowed disabled:opacity-50'>
+                {BILLING.proExperience.styles.map((style) => (
+                  <option key={style.id} value={style.id}>{style.name}</option>
+                ))}
+              </select>
+              {premiumTier === 'pro' ? (
+                <span className='text-xs text-pw-muted'>Applies across the web workspace.</span>
+              ) : (
+                <Button type='button' onClick={() => router.push('/pricing')} className='h-10 gap-2'>
+                  Explore Pro
+                </Button>
+              )}
+            </div>
+            <p className='text-[11px] leading-relaxed text-pw-muted'>
+              {BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.description}
+            </p>
+          </Card>
           <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 sm:bg-[#0c0d1c]/70 sm:bkblur sm:border sm:border-white/5 sm:rounded-2xl space-y-2 sm:shadow-xl max-w-2xl'>
             <div>
               <h3 className='text-lg font-bold font-display text-white'>
