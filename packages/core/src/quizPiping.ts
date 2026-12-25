@@ -3,14 +3,29 @@
  * The legacy HTML flag on resolvePipedText is retained for compatibility;
  * this engine returns plain text. Sanitize HTML only at the rendering boundary.
  */
+export interface QuizPipingOption {
+  id?: string | number;
+  text?: string;
+}
+
+export interface QuizPipingQuestion {
+  id: string;
+  category?: string;
+  type?: string;
+  correctIndex?: unknown;
+  options?: readonly QuizPipingOption[];
+}
+
+export interface QuizPipingAnswer {
+  questionId: string;
+  answer: unknown;
+  correct?: boolean;
+}
+
 export interface PipingContext {
-  userData?: Record<string, any> | any[];
-  userAnswers?: Array<{
-    questionId: string;
-    answer: any;
-    correct?: boolean;
-  }>;
-  questions?: any[];
+  userData?: Record<string, unknown> | readonly unknown[];
+  userAnswers?: readonly QuizPipingAnswer[];
+  questions?: readonly QuizPipingQuestion[];
   score?: number;
   scorePossible?: number;
   totalQuestions?: number;
@@ -204,8 +219,9 @@ export function resolvePipedText(
   // Restore escaped @ symbols as literal @ without replacing with data
   text = text.replace(new RegExp(ESCAPE_TOKEN, 'g'), '@');
 
-  //Find a way to santize if sanitize 
-  if(_sanitizeHtml){}
+  // Kept for compatibility with older callers. This function returns plain
+  // text; HTML-capable callers must sanitize at their rendering boundary.
+  void _sanitizeHtml;
   return text;
 }
 
@@ -255,6 +271,76 @@ function evaluateOperand(rawOperand: string, context: PipingContext): string {
   }
 
   return trimmed;
+}
+
+/**
+ * Safely evaluate a bounded arithmetic expression without dynamic code execution.
+ * Supports parentheses, unary signs, addition, subtraction, multiplication,
+ * division and modulo. Invalid or non-finite expressions return null.
+ */
+function evaluateArithmeticExpression(expression: string): number | null {
+  const tokens = expression.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/%])/g) ?? [];
+  if (!tokens.length || tokens.join("").replace(/\s+/g, "") !== expression.replace(/\s+/g, "")) {
+    return null;
+  }
+
+  let index = 0;
+  const parseExpression = (): number => {
+    let value = parseTerm();
+    while (tokens[index] === "+" || tokens[index] === "-") {
+      const operator = tokens[index++];
+      const right = parseTerm();
+      value = operator === "+" ? value + right : value - right;
+    }
+    return value;
+  };
+  const parsePrimary = (): number => {
+    const token = tokens[index];
+    if (token === "(") {
+      index += 1;
+      const value = parseExpression();
+      if (tokens[index] !== ")") throw new Error("Missing closing parenthesis");
+      index += 1;
+      return value;
+    }
+    if (token === undefined || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) {
+      throw new Error("Expected a number");
+    }
+    index += 1;
+    return Number(token);
+  };
+  const parseUnary = (): number => {
+    if (tokens[index] === "+") {
+      index += 1;
+      return parseUnary();
+    }
+    if (tokens[index] === "-") {
+      index += 1;
+      return -parseUnary();
+    }
+    return parsePrimary();
+  };
+  const parseTerm = (): number => {
+    let value = parseUnary();
+    while (tokens[index] === "*" || tokens[index] === "/" || tokens[index] === "%") {
+      const operator = tokens[index++];
+      const right = parseUnary();
+      if ((operator === "/" || operator === "%") && right === 0) {
+        throw new Error("Division by zero");
+      }
+      value = operator === "*" ? value * right
+        : operator === "/" ? value / right
+        : value % right;
+    }
+    return value;
+  };
+
+  try {
+    const value = parseExpression();
+    return index === tokens.length && Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -317,15 +403,11 @@ export function resolveEvalExpressions(text: string, context: PipingContext): st
         return !isNaN(num) ? String(num) : `"${val}"`;
       });
 
-      if (/^[\d\s+\-*/%().]+$/.test(resolvedOperands)) {
-        try {
-          const mathResult = Function(`'use strict'; return (${resolvedOperands})`)();
-          if (typeof mathResult === 'number' && !isNaN(mathResult)) {
-            return Number.isInteger(mathResult) ? String(mathResult) : String(Math.round(mathResult * 100) / 100);
-          }
-        } catch {
-          // fallback
-        }
+      const mathResult = evaluateArithmeticExpression(resolvedOperands);
+      if (mathResult !== null) {
+        return Number.isInteger(mathResult)
+          ? String(mathResult)
+          : String(Math.round(mathResult * 100) / 100);
       }
 
       // 5. Fallback: evaluate as simple operand
