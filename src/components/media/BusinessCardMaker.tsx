@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { createQrPayload } from '@ping-world/core';
 import Image from 'next/image';
 import {
   Download,
@@ -16,7 +18,6 @@ import {
   MapPin,
   Palette,
   RotateCcw,
-  QrCode,
   Layers,
   ArrowLeftRight,
   Check,
@@ -285,11 +286,42 @@ const LAYOUT_DEFINITIONS: {
 
 /* ─────────────────────────────── Card Preview ───────────────────────── */
 
+function getBusinessCardQrValue(data: CardData): string {
+  const website = data.website.trim();
+  if (website) {
+    try {
+      const normalizedWebsite = /^[a-z][a-z0-9+.-]*:\/\//i.test(website)
+        ? website
+        : `https://${website}`;
+      return createQrPayload({ type: 'url', value: normalizedWebsite });
+    } catch {
+      // Fall through to an email/contact card if the website is incomplete.
+    }
+  }
+
+  const email = data.email.trim();
+  if (email) {
+    try {
+      return createQrPayload({ type: 'email', address: email });
+    } catch {
+      // Keep the card useful even while an email field is being edited.
+    }
+  }
+
+  return createQrPayload({
+    type: 'contact',
+    name: data.name.trim() || data.company.trim() || 'Business contact',
+    phone: data.phone.trim() || undefined,
+    organization: data.company.trim() || undefined,
+  });
+}
+
 function BusinessCardPreview({
   data,
   template,
   showBack,
   logoDataUrl,
+  qrValue,
   layoutType,
   isExporting = false,
   isPremium = false,
@@ -298,6 +330,7 @@ function BusinessCardPreview({
   template: Template;
   showBack: boolean;
   logoDataUrl: string | null;
+  qrValue: string;
   layoutType?: CardLayoutType;
   isExporting?: boolean;
   isPremium?: boolean;
@@ -468,10 +501,7 @@ function BusinessCardPreview({
               <div
                 className='p-2 rounded-xl bg-black/60 border shrink-0 flex flex-col items-center gap-1'
                 style={{ borderColor: `${template.accent}66` }}>
-                <QrCode
-                  className='h-9 w-9'
-                  style={{ color: template.accent }}
-                />
+                <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-9 w-9 rounded-sm" />
                 <span className='text-[7px] font-bold tracking-tighter'>
                   SCAN_NODE
                 </span>
@@ -639,7 +669,7 @@ function BusinessCardPreview({
                 </p>
                 <div className='h-[1px] w-24 bg-gradient-to-r from-transparent via-amber-400/60 to-transparent' />
                 <div className='flex items-center gap-2'>
-                  <QrCode className='h-6 w-6 text-amber-400' />
+                  <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-6 w-6 rounded-sm" />
                   <span className='text-[8px] text-amber-300/80 font-mono'>
                     VIP ACCESS PRIVILEGE
                   </span>
@@ -754,10 +784,7 @@ function BusinessCardPreview({
                 </div>
 
                 <div className='flex items-center gap-3 pt-2 border-t border-white/10'>
-                  <QrCode
-                    className='h-8 w-8 shrink-0'
-                    style={{ color: template.accent }}
-                  />
+                  <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-8 w-8 rounded-sm shrink-0" />
                   <div className='text-[8px] space-y-0.5 text-white/70 truncate'>
                     {data.linkedin && (
                       <p className='truncate'>in/{data.linkedin}</p>
@@ -981,10 +1008,7 @@ function BusinessCardPreview({
                   background: `${template.accent}22`,
                   border: `1.5px solid ${template.accent}55`,
                 }}>
-                <QrCode
-                  className='h-6 w-6'
-                  style={{ color: template.accent }}
-                />
+                <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-6 w-6 rounded-sm" />
               </div>
             </div>
           }
@@ -1033,6 +1057,7 @@ export default function BusinessCardMaker() {
   const backRef = useRef<HTMLDivElement>(null);
 
   const template = TEMPLATES.find((t) => t.id === templateId) ?? TEMPLATES[0];
+  const qrValue = getBusinessCardQrValue(data);
 
   const set = (k: keyof CardData) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setData((prev) => ({ ...prev, [k]: e.target.value }));
@@ -1122,6 +1147,7 @@ export default function BusinessCardMaker() {
                 layoutType={activeLayout}
                 showBack={false}
                 logoDataUrl={logoDataUrl}
+                qrValue={qrValue}
                 isPremium={isPremium}
                 isExporting={exporting}
               />
@@ -1148,6 +1174,7 @@ export default function BusinessCardMaker() {
                 layoutType={activeLayout}
                 showBack={true}
                 logoDataUrl={logoDataUrl}
+                qrValue={qrValue}
                 isPremium={isPremium}
                 isExporting={exporting}
               />
