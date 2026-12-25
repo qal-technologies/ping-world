@@ -89,7 +89,7 @@ function AppContent() {
           <View style={styles.brandMark}><Globe size={19} color="#c4a6ff" /></View>
           <View><Text style={styles.brandName}>{PRODUCT.name}</Text><Text style={styles.brandTag}>YOUR WORLD OF TOOLS</Text></View>
         </View>
-        <Pressable style={styles.bellButton} accessibilityLabel="Notifications"><Bell size={18} color="#aeb5d3" /></Pressable>
+        <View style={styles.bellButton} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Bell size={18} color="#aeb5d3" /></View>
       </View>
 
       {selected ? (
@@ -116,7 +116,7 @@ function AppContent() {
           </View>
           <View style={styles.searchWrap}>
             <Search size={17} color="#7f88ad" />
-            <TextInput value={query} onChangeText={setQuery} placeholder="Search tools and utilities" placeholderTextColor="#777f9f" style={styles.searchInput} returnKeyType="search" />
+            <TextInput value={query} onChangeText={setQuery} placeholder="Search tools and utilities" accessibilityLabel="Search tools and utilities" placeholderTextColor="#777f9f" style={styles.searchInput} returnKeyType="search" />
             {query.length > 0 && <Pressable onPress={() => setQuery("")}><X size={16} color="#8e96b7" /></Pressable>}
           </View>
           <View style={styles.sectionHeader}>
@@ -144,7 +144,7 @@ function AppContent() {
       {!selected && (
         <View style={styles.bottomTabs}>
           {tabs.map(({ id, label, icon: Icon }) => (
-            <Pressable key={id} onPress={() => { setTab(id); setQuery(""); }} style={styles.tabButton}>
+            <Pressable key={id} onPress={() => { setTab(id); setQuery(""); }} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={styles.tabButton}>
               <Icon size={19} color={tab === id ? "#b995ff" : "#7780a3"} />
               <Text style={[styles.tabLabel, tab === id && styles.tabLabelActive]}>{label}</Text>
               {tab === id && <View style={styles.tabIndicator} />}
