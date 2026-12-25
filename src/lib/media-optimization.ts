@@ -19,8 +19,9 @@ export async function optimizeImageForStorage(
       format: "image/webp",
     }, signal);
     return optimized.size < input.size ? optimized : input;
-  } catch {
-    // Optimization is progressive enhancement; preserve the original on unsupported formats or cancellation.
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    // Optimization is progressive enhancement; preserve the original on unsupported formats.
     return input;
   }
 }
