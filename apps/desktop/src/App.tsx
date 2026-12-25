@@ -27,7 +27,7 @@ const navigation: { id: Section; label: string; icon: LucideIcon }[] = [
 ];
 
 function ToolMark({ tool }: { tool: ToolDefinition }) {
-  const Icon = iconMap[tool.icon] ?? FileStack;
+  const Icon = iconMap[tool.icon] ?? FileText;
   return <span className="tool-mark" style={{ color: tool.accent, background: `${tool.accent}18` }}><Icon size={19} strokeWidth={1.8} /></span>;
 }
 
