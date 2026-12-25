@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getClientIp, isRateLimited } from "@/lib/rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { normalizeAnonymousMessagePayload } from "@ping-world/core";
 import {
   activeFlexibleEntitlements,
   computeExpiry,
   resolveTier,
 } from "@/lib/config/premium";
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 8 * 1024;
 
 
@@ -46,29 +46,32 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const recipientId =
-      typeof body.recipientId === "string" ? body.recipientId.trim() : "";
-    const content =
-      typeof body.content === "string"
-        ? body.content.replace(/\u0000/g, "").trim()
-        : "";
-    const senderTag =
-      typeof body.preReply === "string"
-        ? body.preReply.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 120) || null
-        : null;
+    // Honeypot submissions are acknowledged without being persisted.
+    if (typeof body.honeypot === "string" && body.honeypot.trim()) {
+      return NextResponse.json(
+        { success: true },
+        { status: 201, headers: { "Cache-Control": "no-store" } },
+      );
+    }
 
-    if (!UUID_PATTERN.test(recipientId)) {
+    let normalizedPayload;
+    try {
+      normalizedPayload = normalizeAnonymousMessagePayload({
+        recipientId: body.recipientId,
+        content: body.content,
+        senderTag: body.preReply,
+      });
+    } catch (error) {
+      const status = error instanceof RangeError ? 400 : 404;
       return NextResponse.json(
-        { success: false, error: "This inbox could not be found." },
-        { status: 404 },
+        {
+          success: false,
+          error: error instanceof Error ? error.message : "Invalid message request.",
+        },
+        { status },
       );
     }
-    if (content.length < 3 || content.length > 1000) {
-      return NextResponse.json(
-        { success: false, error: "Messages must contain 3 to 1,000 characters." },
-        { status: 400 },
-      );
-    }
+    const { recipientId, content, senderTag } = normalizedPayload;
 
     const admin = getSupabaseAdmin();
     const { data: recipient, error: recipientError } = await admin
