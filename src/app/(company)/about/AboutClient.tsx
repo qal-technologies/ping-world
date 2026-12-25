@@ -23,8 +23,6 @@ export default function AboutPage() {
   const devLink = COMPANY.developer.contact;
   const devName = COMPANY.developer.name;
   const devBrandName = COMPANY.developer.name;
-  const parentName = COMPANY.parent.name;
-  const parentBrandLink = COMPANY.parent.url;
   const devBrandLink = COMPANY.developer.contact;
 
   return (
@@ -87,15 +85,8 @@ export default function AboutPage() {
               <h2 className='text-xl font-bold font-display'>Who We Are</h2>
             </div>
             <p className='text-sm text-pw-muted leading-relaxed'>
-              Ping World is operated as a premier product of{' '}
-              <Link
-                href={parentBrandLink}
-                target='_blank'
-                className='text-pw-primary font-bold inline-flex items-center gap-1 hover:underline'>
-                {parentName} <ExternalLink className='h-3 w-3' />
-              </Link>
-              , a digital solutions group focused on privacy-first,
-              high-efficiency web products.
+              Ping World is an independent digital utility and creator
+              platform focused on privacy-first, high-efficiency workflows.
             </p>
             <p className='text-sm text-pw-muted leading-relaxed'>
               Conceptualized and engineered primarily by{' '}
