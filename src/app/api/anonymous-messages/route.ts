@@ -5,6 +5,18 @@ import { computeExpiry, resolveTier } from "@/lib/config/premium";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 8 * 1024;
+const PRE_REPLY_OPTIONS = new Set([
+  '💜 I felt this deeply',
+  '😭 Why did you wait this long?',
+  '😂 I needed to hear this',
+  '🤐 This stays between us',
+  '🫣 I always knew...',
+  "👀 Say more. I'm listening.",
+  "🙈 I was hoping you'd say that",
+  "🔥 You're brave for sending this",
+  '💭 Thinking about this now...',
+  '🤫 Your secret is safe with me',
+]);
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -47,13 +59,9 @@ export async function POST(request: NextRequest) {
       typeof body.content === "string"
         ? body.content.replace(/\u0000/g, "").trim()
         : "";
-    const preReply =
-      typeof body.preReply === "string" ? body.preReply.trim().slice(0, 120) : null;
-    const senderCountry =
-      typeof body.senderCountry === "string" &&
-      /^[A-Za-z]{2,3}$/.test(body.senderCountry)
-        ? body.senderCountry.toUpperCase()
-        : null;
+    const requestedPreReply =
+      typeof body.preReply === "string" ? body.preReply.trim() : "";
+    const senderTag = PRE_REPLY_OPTIONS.has(requestedPreReply) ? requestedPreReply : null;
 
     if (!UUID_PATTERN.test(recipientId)) {
       return NextResponse.json(
@@ -71,7 +79,7 @@ export async function POST(request: NextRequest) {
     const admin = getSupabaseAdmin();
     const { data: recipient, error: recipientError } = await admin
       .from("profiles")
-      .select("id, tier, message_expiry_days")
+      .select("id, tier, username")
       .eq("id", recipientId)
       .maybeSingle();
 
@@ -83,22 +91,28 @@ export async function POST(request: NextRequest) {
     }
 
     const tier = resolveTier(recipient.tier);
-    const requestedDays = Number(recipient.message_expiry_days);
+    const { data: recipientAuth, error: authError } =
+      await admin.auth.admin.getUserById(recipientId);
+    if (authError || !recipientAuth.user) {
+      return NextResponse.json(
+        { success: false, error: "This inbox is no longer available." },
+        { status: 404 },
+      );
+    }
+    const requestedDays = Number(recipientAuth.user.user_metadata?.message_expiry_days);
     const expiresAt = computeExpiry(
       tier,
-      Number.isFinite(requestedDays) && requestedDays > 0 ? requestedDays : 7,
+      Number.isFinite(requestedDays) && requestedDays > 0 ? requestedDays : 1,
     );
-    const createdAt = new Date().toISOString();
 
     const { data: inserted, error: insertError } = await admin
       .from("messages")
       .insert({
         recipient_id: recipientId,
+        text: content,
         content,
-        pre_reply: preReply || null,
-        sender_country: senderCountry,
+        sender_tag: senderTag,
         is_seen: false,
-        created_at: createdAt,
         expires_at: expiresAt.toISOString(),
       })
       .select("id, created_at, expires_at")
