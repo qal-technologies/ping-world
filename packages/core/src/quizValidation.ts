@@ -178,8 +178,10 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
       }
 
       if (quiz.type === "quiz" && hasAnswerKey(question.correctIndex)) {
-        const keys = Array.isArray(question.correctIndex) ? question.correctIndex : [question.correctIndex];
-        if (keys.some((key) => !optionExists(key, options))) {
+        const keys: unknown[] = Array.isArray(question.correctIndex)
+          ? question.correctIndex as unknown[]
+          : [question.correctIndex];
+        if (keys.some((key: unknown) => !optionExists(key, options))) {
           issues.push({ code: "invalid-answer-key", message: "The correct answer references an option that no longer exists.", questionId: id || undefined });
         }
         if (type === "checkbox" && !Array.isArray(question.correctIndex)) {
