@@ -54,7 +54,11 @@ export function evaluateQuizAnswer(
 ): boolean | undefined {
   if (question.type === "logic") return undefined;
   if (question.type === "upload") {
-    return hasQuizAnswerValue(answer) ? true : undefined;
+    const fileUrl =
+      answer && typeof answer === "object" && "fileUrl" in answer
+        ? (answer as { fileUrl?: unknown }).fileUrl
+        : undefined;
+    return hasQuizAnswerValue(fileUrl) ? true : undefined;
   }
 
   const hasCorrectAnswer =
