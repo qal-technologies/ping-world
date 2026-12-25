@@ -1,36 +1,69 @@
 # Platform Integration — Implementation Status
 
 ## Active branch
+
 `platforms-integration`
 
-## Completed
-- [x] Added shared capability matching, adaptive layout resolution and bounded-concurrency task orchestration.
-- [x] Added platform-neutral product metadata, brand tokens and a serializable tool catalogue.
-- [x] Added framework-neutral interaction, feedback, file, storage and media-engine contracts.
-- [x] Added a dedicated Tauri 2 + React/Vite desktop shell with least-privilege base capabilities.
-- [x] Added an Expo SDK 58 / React Native 0.88 mobile shell with safe-area navigation and adaptive grid density.
-- [x] Added a web adapter for catalogue icon components.
-- [x] Refactored the web modal provider to queue concurrent dialogs and settle pending requests on unmount.
-- [x] Added desktop Cmd/Ctrl+K search focus and Escape-to-close behavior.
-- [x] Removed the desktop renderer's external Google Fonts dependency; it uses system font fallbacks for offline rendering.
-- [x] Improved desktop/mobile navigation and search accessibility semantics.
-- [x] Added automated shared-core regression tests for capabilities, implementation resolution, adaptive layout, bounded concurrency, cancellation and failure propagation.
-- [x] Added GitHub Actions validation for desktop renderer, shared core tests and mobile client.
-- [x] Kept the root npm lockfile and Vercel assumptions unchanged.
+## Completed foundation work
 
-## Validation — latest platform CI run
+- [x] Shared capability matching and implementation resolution.
+- [x] Adaptive layout resolver and bounded-concurrency task orchestration with cancellation, progress and failure propagation.
+- [x] Runtime capability snapshot factory.
+- [x] Versioned user preference model with validation/normalization and privacy-safe defaults.
+- [x] Platform-neutral interaction, feedback, preferences, file, storage and media-engine contracts.
+- [x] Shared Ping World product metadata and compact brand tokens, including semantic surfaces, spacing, motion and elevation.
+- [x] Serializable cross-platform tool catalogue.
+- [x] Curated tool relationships and shared recommendation ranking by curated links, category, tag and keyword similarity.
+- [x] Web recommendation section automatically appended to catalogue-matched tool routes.
+- [x] Browser runtime feature detection without user-agent sniffing or automatic permission prompts.
+- [x] Opt-in Web Audio feedback with a trusted-gesture unlock path; browser haptics are feature-detected.
+- [x] Browser/WebView local storage and versioned preferences adapters for lightweight, non-secret state.
+- [x] Mobile AsyncStorage and preference adapters; mobile haptics use the React Native vibration API.
+- [x] Existing web modal provider queues concurrent requests and settles active/queued promises on unmount.
+- [x] Dedicated Tauri 2 + React/Vite desktop shell with least-privilege base capabilities.
+- [x] Expo / React Native mobile shell with safe-area-aware navigation and adaptive grid density.
+- [x] Desktop keyboard search shortcut and Escape-to-close behavior.
+- [x] Offline desktop font fallback and navigation/search accessibility semantics.
+- [x] GitHub Actions validation for all three clients.
+
+## Latest GitHub Actions validation
+
+For the latest validated foundation commit before this status update:
+
+- [x] Root Next.js production build.
 - [x] Desktop TypeScript check and Vite production build.
-- [x] Shared-core unit tests.
+- [x] Shared-core regression tests.
 - [x] Expo SDK dependency compatibility check.
 - [x] Mobile TypeScript check.
-- [ ] Vercel deployment status for the latest branch commit is still pending.
-- [ ] Full Tauri native packaging and Android/iOS device builds.
 
-## In progress
-- [ ] Connect shared catalogue/config/tokens to the existing web UI without breaking its public exports.
-- [ ] Add platform-specific interaction adapters for dialogs, toast, sound and haptics.
-- [ ] Implement local file access adapters with narrow Tauri permissions and native mobile pickers.
-- [ ] Port existing tool engines incrementally; mark each platform ready only after implementation and tests.
+Vercel currently reports a build-rate-limit status for new branch commits. This is a deployment-provider limit; the GitHub Actions root production build is the independent web build check. Re-check Vercel after its build quota becomes available.
 
-## Important scope note
-Desktop and mobile are functional workspace shells, not complete native versions of the existing web tools. The catalogue intentionally marks their tool integrations as planned. The Tauri shell has not been granted filesystem permissions.
+## Still required before calling platform foundations complete
+
+- [ ] Native desktop and mobile alert/confirm/prompt/toast renderers using the shared interaction contract.
+- [ ] A user-editable settings experience wired to the shared preference repository on all clients.
+- [ ] Mobile runtime capability detection and accessibility preference collection; current mobile shell uses a conservative baseline snapshot.
+- [ ] Native mobile sound feedback; mobile haptics are implemented, but audio is not.
+- [ ] Tauri file picker/read/write adapters with narrow permissions.
+- [ ] Mobile native file picker/read/write adapters.
+- [ ] Full Tauri packaging and physical Android/iOS build/device validation.
+- [ ] Cross-platform smoke tests for navigation, settings, dialogs, feedback, file workflows and failure recovery.
+
+## Website audit and tool quality phase
+
+After the remaining foundation items above are validated, pause new feature expansion and audit the existing website:
+
+1. Inventory every route, page, API route, tool and feature against actual production behavior.
+2. Identify incomplete, duplicated, placeholder, unsafe or broken implementations.
+3. Review authentication, authorization, input validation, secrets, storage, file handling, network calls, dependencies and abuse surfaces.
+4. Review accessibility, responsiveness, interaction feedback, performance, SEO, error states and consistent design.
+5. Research real user complaints and unmet needs from credible public sources, then prioritize improvements by severity, user impact and implementation cost.
+6. Upgrade existing tools to production-quality standards before adding more tools.
+
+## Scope and readiness notes
+
+- Desktop and mobile currently provide functional workspace shells; they are not complete native versions of the existing web tools.
+- Catalogue readiness remains truthful: native tool integrations stay planned until each engine, UI and test set is complete.
+- The Tauri shell still has no broad filesystem permission grants.
+- Browser local storage and mobile AsyncStorage are for lightweight non-secret preferences/state, not credentials or large media files.
+- No changes have been merged into `main`.
