@@ -5,7 +5,12 @@ export interface SegmentTextOptions {
 
 function getSegmenter(granularity: "word" | "sentence" | "grapheme", locale?: string): Intl.Segmenter | null {
   if (typeof Intl === "undefined" || typeof Intl.Segmenter === "undefined") return null;
-  return new Intl.Segmenter(locale, { granularity });
+  try {
+    return new Intl.Segmenter(locale, { granularity });
+  } catch {
+    // Invalid or unsupported locale tags fall back to deterministic Unicode-aware segmentation.
+    return null;
+  }
 }
 
 /** Return Unicode-aware word tokens; punctuation and whitespace are excluded. */
