@@ -39,7 +39,7 @@ A tool describes its capabilities and supported execution modes. A runtime adapt
 Alerts, confirmations, prompts, toasts, sound and haptics are requested through platform-neutral contracts. Each client provides its own renderer and native feedback adapter. Dialog requests must be queued; each request settles exactly once; unmounting or cancellation cannot leave unresolved promises.
 
 - Web dialogs use the existing themed modal provider, which queues concurrent requests.
-- Web and desktop use Web Audio only after a trusted user gesture unlocks the audio context. Sound is opt-in and disabled by default.
+- Web and desktop use Web Audio only after a trusted user gesture unlocks the audio context. Sound is opt-in and disabled by default. Web settings and desktop settings control the shared sound preference; mobile currently exposes sound as unavailable.
 - Web haptics are feature-detected through the browser vibration API; mobile uses the React Native vibration adapter. Unsupported feedback is a no-op and never blocks the primary task.
 - Desktop and mobile now provide platform-native alert, confirm, prompt and toast renderers on the shared request queue. The renderers still require device-level accessibility and lifecycle smoke testing. Full sound parity is not complete: mobile currently has haptics but no native audio adapter.
 
@@ -78,8 +78,8 @@ The existing Next.js application remains at the repository root. Do not move it 
 
 ## Current implementation sequence
 
-1. Complete user-editable settings and mobile runtime/accessibility detection.
-2. Add scoped native file access and validate local-first read/write workflows.
+1. Add scoped native file access and validate local-first read/write workflows.
+2. Add native mobile audio feedback and complete runtime capability reporting.
 3. Smoke-test shared dialogs, toasts, haptics, settings and navigation on actual desktop/mobile devices.
 4. Reconcile all tool routes and catalogue metadata; audit the existing website for incomplete functionality, security, accessibility, performance and UX consistency.
 5. Upgrade existing tools in priority order using shared domain engines and platform-specific interfaces.
