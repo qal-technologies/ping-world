@@ -9,6 +9,10 @@
     "./tasks": "./src/tasks.ts",
     "./adaptive": "./src/adaptive.ts",
     "./recommendations": "./src/recommendations.ts",
-    "./preferences": "./src/preferences.ts"
+    "./preferences": "./src/preferences.ts",
+    "./date": "./src/dateUtils.ts",
+    "./math": "./src/mathUtils.ts",
+    "./text": "./src/textUtils.ts",
+    "./files": "./src/fileUtils.ts"
   }
 }
