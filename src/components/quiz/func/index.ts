@@ -1,6 +1,6 @@
 import type { Question, Quiz } from '@/app/(main)/quiz';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
-import { resolvePipedText } from '@/lib/quiz/quiz-piping';
+import { resolvePipedText } from '@ping-world/core';
 import {
   calculateQuizScore,
   dedupeQuizAnswers,
