@@ -73,7 +73,8 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [x] Add a shared WebP-first storage optimizer with JPEG size comparison for opaque formats, actual MIME validation, cancellation and safe fallbacks.
 - [x] Apply local image optimization before cloud-bound quiz image and response attachment uploads; derive stored file extensions/content types from the encoded output.
 - [x] Preserve PNG transparency and avoid destructive conversion of animated/vector formats.
-- [x] Export independent word, sentence, grapheme, line and paragraph segmentation helpers and counters; reuse them inside text analysis.
+- [x] Export independent word, sentence, grapheme, line and paragraph segmentation helpers and counters; reuse them inside text analysis and grapheme-safe text utilities.
+- [x] Connect the web rich-text editor's live word, character and reading-time metrics to the shared Unicode-aware text-analysis engine.
 - [x] Add reusable QR payload builders and connect the web QR generator to them.
 - [x] Generate the web app manifest from `packages/config/product.json` and remove the duplicated static manifest.
 - [ ] Run and confirm the latest root production build, desktop typecheck/static export and shared-core regression suite after these utility integrations.
