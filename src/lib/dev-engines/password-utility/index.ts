@@ -160,7 +160,9 @@ export class PasswordUtilityEngine {
       for (const group of groups) result.push(generateSecureRandomString(1, group, getBrowserRandomBytes));
     }
     const remaining = length - result.length;
-    result.push(...generateSecureRandomString(remaining, alphabet, getBrowserRandomBytes));
+    if (remaining > 0) {
+      result.push(...generateSecureRandomString(remaining, alphabet, getBrowserRandomBytes));
+    }
 
     for (let index = result.length - 1; index > 0; index--) {
       const swapIndex = randomIndex(index + 1);
