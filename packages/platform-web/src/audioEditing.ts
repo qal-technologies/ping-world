@@ -81,6 +81,7 @@ const NOTE_NAMES = [
 ];
 const A4_FREQ = 440;
 const A4_MIDI = 69;
+const MAX_DECODED_AUDIO_SAMPLES = 60_000_000;
 
 // Major scale intervals (semitones)
 const SCALE_INTERVALS: Record<string, number[]> = {
@@ -416,6 +417,9 @@ export class AudioEditingEngine {
     if (!length || !Number.isFinite(buffer.duration) || buffer.duration <= 0) {
       throw new Error("Audio buffer is empty or invalid.");
     }
+    if (buffer.length * buffer.numberOfChannels > MAX_DECODED_AUDIO_SAMPLES) {
+      throw new Error("This audio is too long or large for safe in-browser analysis.");
+    }
 
     let peak = 0;
     let rmsSum = 0;
@@ -633,6 +637,9 @@ export class AudioEditingEngine {
     const context = new AudioContextConstructor();
     try {
       const decoded = await context.decodeAudioData(await file.arrayBuffer());
+      if (decoded.length * decoded.numberOfChannels > MAX_DECODED_AUDIO_SAMPLES) {
+        throw new Error("This audio is too long or large for safe in-browser analysis.");
+      }
       return {
         ...this.analyzeBuffer(decoded),
         name: file.name,
@@ -645,6 +652,7 @@ export class AudioEditingEngine {
 
   /** Trim and preserve every decoded channel in a valid PCM WAV output. */
   public async trimAudio(file: File, startTime: number, endTime: number): Promise<Blob> {
+    if (file.size > 100 * 1024 * 1024) throw new Error("Audio files must be under 100 MB for local trimming.");
     if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || startTime < 0 || endTime <= startTime) {
       throw new Error("Choose a valid audio trim range.");
     }
@@ -657,6 +665,9 @@ export class AudioEditingEngine {
     const context = new AudioContextConstructor();
     try {
       const decoded = await context.decodeAudioData(await file.arrayBuffer());
+      if (decoded.length * decoded.numberOfChannels > MAX_DECODED_AUDIO_SAMPLES) {
+        throw new Error("This audio is too long or large for safe in-browser trimming.");
+      }
       if (endTime > decoded.duration + 0.05) {
         throw new Error("The selected trim range exceeds the audio duration.");
       }
