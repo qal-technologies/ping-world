@@ -19,6 +19,7 @@ import type { ToolDefinition } from "@ping-world/catalogue";
 import { createMobileFeedbackPort } from "./src/platform/feedback";
 import { mobilePreferences } from "./src/platform/preferences";
 import type { FeedbackPort } from "../../packages/contracts/src";
+import { InteractionProvider } from "./src/platform/InteractionProvider";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": Activity, bell: Bell, brain: Brain, calculator: Calculator,
@@ -171,7 +172,7 @@ function AppContent() {
 }
 
 export default function App() {
-  return <SafeAreaProvider><AppContent /></SafeAreaProvider>;
+  return <SafeAreaProvider><InteractionProvider><AppContent /></InteractionProvider></SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({
