@@ -56,7 +56,11 @@
         "free tools",
         "media editor",
         "document tools"
-      ]
+      ],
+      "countryName": "Nigeria",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Web",
+      "browserRequirements": "Requires JavaScript and a modern web browser."
     }
   },
   "platformIdentity": {
