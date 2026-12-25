@@ -22,20 +22,9 @@ export interface UserPreferences {
 
 export const DEFAULT_PREFERENCES: Readonly<UserPreferences> = {
   version: 1,
-  appearance: {
-    theme: "system",
-    density: "system",
-    motion: "system",
-    transparency: "system",
-  },
-  feedback: {
-    soundEnabled: false,
-    hapticsEnabled: true,
-  },
-  privacy: {
-    preferLocalProcessing: true,
-    usageAnalytics: false,
-  },
+  appearance: { theme: "system", density: "system", motion: "system", transparency: "system" },
+  feedback: { soundEnabled: false, hapticsEnabled: true },
+  privacy: { preferLocalProcessing: true, usageAnalytics: false },
 };
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -46,22 +35,23 @@ function booleanOr(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
 }
 
+function defaultPreferences(): UserPreferences {
+  return {
+    version: 1,
+    appearance: { ...DEFAULT_PREFERENCES.appearance },
+    feedback: { ...DEFAULT_PREFERENCES.feedback },
+    privacy: { ...DEFAULT_PREFERENCES.privacy },
+  };
+}
+
 /** Safely normalizes persisted or imported settings; unknown fields are ignored. */
 export function normalizePreferences(input: unknown): UserPreferences {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return structuredClone(DEFAULT_PREFERENCES);
-  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) return defaultPreferences();
 
   const value = input as Record<string, unknown>;
-  const appearance = value.appearance && typeof value.appearance === "object"
-    ? value.appearance as Record<string, unknown>
-    : {};
-  const feedback = value.feedback && typeof value.feedback === "object"
-    ? value.feedback as Record<string, unknown>
-    : {};
-  const privacy = value.privacy && typeof value.privacy === "object"
-    ? value.privacy as Record<string, unknown>
-    : {};
+  const appearance = value.appearance && typeof value.appearance === "object" ? value.appearance as Record<string, unknown> : {};
+  const feedback = value.feedback && typeof value.feedback === "object" ? value.feedback as Record<string, unknown> : {};
+  const privacy = value.privacy && typeof value.privacy === "object" ? value.privacy as Record<string, unknown> : {};
 
   return {
     version: 1,
