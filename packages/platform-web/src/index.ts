@@ -147,3 +147,4 @@ export function installWebFeedbackUnlock(feedback: FeedbackPort, target?: EventT
   return cleanup;
 }
 export { getBrowserRandomBytes } from "./random";
+export { decryptText, encryptText, generateSecurePassphrase } from "./secureEncryption";
