@@ -1,5 +1,6 @@
 export {
   AudioEditingEngine,
+  applyAudioFades,
 } from "@ping-world/platform-web";
 
 export type {
@@ -10,4 +11,6 @@ export type {
   NoteResult,
   ScaleResult,
   ChordResult,
+  AudioSegmentRange,
+  AudioTrimOptions,
 } from "@ping-world/platform-web";
