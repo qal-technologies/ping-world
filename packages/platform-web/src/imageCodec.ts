@@ -83,7 +83,9 @@ export const browserImageCodec: ImageProcessingCodec<Blob, CanvasImageSource, Bl
       try {
         const context = canvas.getContext("2d", { alpha: format === "image/png" });
         if (!context) throw new Error("A 2D canvas context is unavailable.");
-        context.drawImage(image, 0, 0, width, height);
+        if (format === "image/jpeg") { context.fillStyle = "#ffffff"; context.fillRect(0, 0, width, height); }
+        if (format === "image/jpeg") { context.fillStyle = "#ffffff"; context.fillRect(0, 0, width, height); }
+      context.drawImage(image, 0, 0, width, height);
         throwIfAborted(signal);
         const blob = await canvas.convertToBlob({ type: format, quality });
         throwIfAborted(signal);
