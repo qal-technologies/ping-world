@@ -35,6 +35,7 @@ export function detectBrowserRuntime(platform: Extract<PlatformId, "web" | "desk
   };
 
   if (typeof File !== "undefined" && typeof Blob !== "undefined") available.add("file.read");
+  if (typeof window.AudioContext === "function" || typeof (window as BrowserWindow).webkitAudioContext === "function") available.add("audio.playback");
   if (typeof Blob !== "undefined" && "stream" in Blob.prototype) available.add("file.stream");
   if ("showSaveFilePicker" in window) available.add("file.write");
   if (typeof Worker !== "undefined") available.add("worker");
