@@ -29,3 +29,25 @@ test("text helpers preserve unicode and enforce chunk bounds", () => {
   assert.deepEqual(text.splitTextIntoChunks("one two three four", 8), ["one two", "three", "four"]);
   assert.equal(text.countOccurrences("Aa aa", "aa", false), 2);
 });
+
+const images = require("../../../.pw-core-tests/imageProcessing.js");
+const qr = require("../../../.pw-core-tests/qrPayload.js");
+
+test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
+  assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
+  let disposed = false;
+  const result = await images.processImage("source", {
+    async decode() { return { image: { id: 1 }, width: 4000, height: 2000, dispose() { disposed = true; } }; },
+    async encode(_image, options) { return options; },
+  }, { maxWidth: 1000 });
+  assert.equal(result.width, 1000);
+  assert.equal(result.height, 500);
+  assert.equal(disposed, true);
+});
+
+test("QR payload builder formats common payloads and validates inputs", () => {
+  assert.equal(qr.createQrPayload({ type: "url", value: "https://example.com" }), "https://example.com/");
+  assert.match(qr.createQrPayload({ type: "wifi", ssid: "Office;Guest", password: "a;b" }), /S:Office\\;Guest;/);
+  assert.match(qr.createQrPayload({ type: "contact", name: "Ada Lovelace", email: "ada@example.com" }), /BEGIN:VCARD/);
+  assert.throws(() => qr.createQrPayload({ type: "url", value: "javascript:alert(1)" }), TypeError);
+});
