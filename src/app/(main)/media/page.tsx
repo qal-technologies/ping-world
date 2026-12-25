@@ -10,8 +10,6 @@ import {
   Wand2,
   X,
   Lightbulb,
-  AudioLines,
-  Video,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -48,17 +46,15 @@ export default function ImageToolkitPage() {
   const urlTab = searchParams.get('tab');
   const validModes: StudioMode[] = ['editor', 'profile', 'bizcard', 'audio', 'video'];
   const [studioMode, setStudioMode] = useState<StudioMode>(
-    validModes.includes(urlTab as StudioMode) ? (urlTab as StudioMode) : 'editor',
+    urlTab === 'profile' || urlTab === 'bizcard' ? urlTab : 'editor',
   );
   const [selectedMediaFile, setSelectedMediaFile] = useState<File | null>(null);
 
   const handleTabChange = (val: StudioMode) => {
     setStudioMode(val);
     if (val === 'profile' || val === 'bizcard') setSelectedMediaFile(null);
-    if (val === 'editor' && selectedMediaFile && classifyMediaFile(selectedMediaFile) !== 'image') setSelectedMediaFile(null);
+    if (val === 'profile' || val === 'bizcard') setSelectedMediaFile(null);
     setIsEditorFullscreen(false);
-    if (val === 'audio' && selectedMediaFile && classifyMediaFile(selectedMediaFile) !== 'audio') setSelectedMediaFile(null);
-    if (val === 'video' && selectedMediaFile && classifyMediaFile(selectedMediaFile) !== 'video') setSelectedMediaFile(null);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', val);
     router.replace(url.pathname + url.search, { scroll: false });
@@ -76,6 +72,9 @@ export default function ImageToolkitPage() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [canvasElements, setCanvasElements] = useState<CanvasElement[]>([]);
+  const selectedMediaKind = selectedMediaFile
+    ? classifyMediaFile(selectedMediaFile)
+    : null;
 
   const handleMediaUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -93,7 +92,7 @@ export default function ImageToolkitPage() {
     }
     setSelectedMediaFile(file);
     setIsEditorFullscreen(false);
-    const nextMode: StudioMode = kind === 'image' ? 'editor' : kind;
+    const nextMode: StudioMode = 'editor';
     setStudioMode(nextMode);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', nextMode);
@@ -151,7 +150,7 @@ export default function ImageToolkitPage() {
               [
                 {
                   id: 'editor',
-                  label: 'Image Editor',
+                  label: 'Editor',
                   icon: <Wand2 className='h-4 w-4' />,
                   only: isEditorFullscreen,
                 },
@@ -164,16 +163,6 @@ export default function ImageToolkitPage() {
                   id: 'bizcard',
                   label: 'Business Card',
                   icon: <CreditCard className='h-4 w-4' />,
-                },
-                {
-                  id: 'audio',
-                  label: 'Audio',
-                  icon: <AudioLines className='h-4 w-4' />,
-                },
-                {
-                  id: 'video',
-                  label: 'Video',
-                  icon: <Video className='h-4 w-4' />,
                 },
               ] as { id: StudioMode; label: string; icon: React.ReactNode; only?: boolean }[]
             ).map((m) => (
@@ -225,11 +214,15 @@ export default function ImageToolkitPage() {
           </motion.div>
         )}
 
-        {studioMode === 'audio' && <AudioVisualizer initialFile={selectedMediaFile} />}
+        {studioMode === 'editor' && selectedMediaKind === 'audio' && (
+          <AudioVisualizer initialFile={selectedMediaFile} />
+        )}
 
-        {studioMode === 'video' && <VideoEditor initialFile={selectedMediaFile} />}
+        {studioMode === 'editor' && selectedMediaKind === 'video' && (
+          <VideoEditor initialFile={selectedMediaFile} />
+        )}
 
-        {studioMode === 'editor' &&
+        {studioMode === 'editor' && selectedMediaKind !== 'audio' && selectedMediaKind !== 'video' &&
            <ImageEditor
               canvasElements={canvasElements}
               filters={filters}
