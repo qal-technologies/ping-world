@@ -8,6 +8,7 @@ const {
   createFileAbortError,
   throwIfFileOperationAborted,
   sanitizeExportFileName,
+  generateSecureRandomString,
 } = require("../../../.pw-core-tests");
 
 const mobileRuntime = {
@@ -109,4 +110,20 @@ test("shared file utilities sanitize names and normalize aborts", () => {
   controller.abort();
   assert.throws(() => throwIfFileOperationAborted(controller.signal), { name: "AbortError" });
   assert.equal(createFileAbortError().name, "AbortError");
+});
+
+test("secure random strings reject biased bytes and stay inside the requested alphabet", () => {
+  const alphabet = "0123456789";
+  const generated = generateSecureRandomString(10, alphabet, (length) => {
+    assert.ok(length >= 16);
+    return Uint8Array.from([255, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+  assert.equal(generated, "0123456789");
+  assert.match(generated, /^[0-9]{10}$/);
+});
+
+test("secure random string generation validates its bounds and provider", () => {
+  assert.throws(() => generateSecureRandomString(0, "abc", () => new Uint8Array([1])));
+  assert.throws(() => generateSecureRandomString(8, "a", () => new Uint8Array([1])));
+  assert.throws(() => generateSecureRandomString(8, "abc", () => new Uint8Array()));
 });
