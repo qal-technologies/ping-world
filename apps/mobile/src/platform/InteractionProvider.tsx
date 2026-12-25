@@ -81,7 +81,7 @@ export function InteractionProvider({ children }: { children: ReactNode }) {
       <View pointerEvents="box-none" style={styles.toastStack} accessibilityLiveRegion="polite">
         {toasts.map((item) => <ToastCard key={item.id} toast={item} onDismiss={dismissToast} />)}
       </View>
-      <Modal transparent visible={Boolean(active)} animationType="fade" onRequestClose={() => finish({ action: "cancel" })}>
+      <Modal transparent visible={Boolean(active)} animationType="fade" onRequestClose={() => { finish({ action: "cancel" }); }}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
           <View style={styles.dialog} accessibilityRole="alert" accessibilityLabel={current?.options.title ?? "Notice"}>
             <Text style={styles.kicker}>PING WORLD</Text>
@@ -90,7 +90,7 @@ export function InteractionProvider({ children }: { children: ReactNode }) {
             {mode === "prompt" && (
               <TextInput autoFocus value={inputValue} onChangeText={setInputValue} placeholder={current?.options.placeholder ?? ""}
                 placeholderTextColor="#7881a4" style={styles.input} returnKeyType="done"
-                onSubmitEditing={() => finish({ action: "submit", value: inputValue })} />
+                onSubmitEditing={() => { finish({ action: "submit", value: inputValue }); }} />
             )}
             <View style={styles.actions}>
               {mode !== "alert" && <Pressable style={styles.secondary} onPress={() => finish({ action: "cancel" })}><Text style={styles.secondaryText}>{current?.options.cancelLabel ?? "Cancel"}</Text></Pressable>}
