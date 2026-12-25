@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ping-world/catalogue": "file:../../packages/catalogue",
+    "@ping-world/core": "file:../../packages/core",
     "@ping-world/config": "file:../../packages/config",
     "@ping-world/tokens": "file:../../packages/tokens",
     "expo": "~58.1.5",
