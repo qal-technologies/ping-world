@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   AlignLeft,
   BookOpen,
@@ -30,7 +30,9 @@ function formatDuration(seconds: number): string {
 
 export default function WordCounterPage() {
   const [text, setText] = useState("");
-  const stats = useMemo(() => analyzeText(text), [text]);
+  const analysisText = useDeferredValue(text);
+  const isAnalyzing = analysisText !== text;
+  const stats = useMemo(() => analyzeText(analysisText), [analysisText]);
 
   const handleClear = () => {
     setText("");
@@ -116,7 +118,7 @@ export default function WordCounterPage() {
             className="min-h-[22rem] w-full resize-y rounded-xl border border-white/[0.08] bg-black/20 p-3 text-sm leading-relaxed text-pw-text placeholder:text-pw-muted/50 focus:border-pw-primary/50 focus:outline-none focus:ring-2 focus:ring-pw-primary/15 sm:min-h-[30rem]"
           />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-pw-muted">
-            <span>Analysis stays on this device.</span>
+            <span>{isAnalyzing ? "Updating analysis…" : "Analysis stays on this device."}</span>
             <span>{stats.letters.toLocaleString()} letters · {stats.numbers.toLocaleString()} numbers</span>
           </div>
         </Card>
