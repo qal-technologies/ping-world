@@ -1216,15 +1216,16 @@ export class AutoCorrectEngine {
         };
       }
 
-      const chunks = text.split(/(\s+|[^\w\s'])/);
+      const chunks = text.split(/(\s+|[^\p{L}\p{M}\p{N}_'])/u);
       const corrections: AutoCorrectResult['corrections'] = [];
       const suggestionsSet = new Set<string>();
+      const supportsEnglishDictionary = !config.language || config.language.toLowerCase().startsWith('en');
 
       let charOffset = 0;
       const correctedWords = chunks.map((chunk) => {
-        const lower = chunk.toLowerCase();
+        const lower = chunk.toLocaleLowerCase(config.language);
 
-        if (/^[\w']+$/.test(chunk)) {
+        if (supportsEnglishDictionary && /^[\p{L}\p{M}\p{N}_']+$/u.test(chunk)) {
           // Direct dictionary replacement lookup
           if (this.replacements.has(lower)) {
             const suggestion = this.preserveCase(
@@ -1244,8 +1245,13 @@ export class AutoCorrectEngine {
           }
 
           // Phonetic & stem suffix check fallback
-          if (chunk.length > 2 && !this.isCorrectWithSuffix(lower)) {
-            const closest = this.findClosest(lower, 2);
+          if (/^[a-z][a-z']*$/i.test(chunk) && chunk.length > 2 && !this.isCorrectWithSuffix(lower)) {
+            const maxDistance = config.sensitivity === 'low'
+              ? 1
+              : config.sensitivity === 'high'
+                ? (lower.length >= 5 ? 2 : 1)
+                : (lower.length >= 7 ? 2 : 1);
+            const closest = this.findClosest(lower, maxDistance);
             if (closest && closest.distance <= 2) {
               const suggestion = this.preserveCase(chunk, closest.word);
               corrections.push({
