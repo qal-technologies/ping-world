@@ -29,8 +29,14 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const cancelledRef = useRef(false);
+  const mountedRef = useRef(true);
 
   const acceptFile = useCallback((nextFile: File) => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      cancelledRef.current = true;
+      videoRef.current?.pause();
+      recorderRef.current.stop();
+    }
     if (classifyMediaFile(nextFile) !== 'video') {
       toast.error('Choose a supported video file.');
       return;
@@ -60,15 +66,19 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  useEffect(() => () => {
-    cancelledRef.current = true;
-    videoRef.current?.pause();
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-      recorderRef.current.stop();
-    }
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    recorderRef.current = null;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelledRef.current = true;
+      videoRef.current?.pause();
+      if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+        recorderRef.current.stop();
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      recorderRef.current = null;
+    };
   }, []);
 
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -86,6 +96,16 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
     setDuration(video.duration);
     setTrimStart(0);
     setTrimEnd(video.duration);
+  };
+
+  const handleCancelExport = () => {
+    cancelledRef.current = true;
+    videoRef.current?.pause();
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    }
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    setProgress(0);
   };
 
   const handleExport = async () => {
@@ -148,6 +168,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       recorder = new MediaRecorder(stream, { mimeType });
       recorderRef.current = recorder;
       const chunks: BlobPart[] = [];
+      let totalBytes = 0;
 
       await new Promise<void>((resolve, reject) => {
         if (!recorder) return reject(new Error('Video recorder could not start.'));
@@ -178,7 +199,15 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
         };
 
         activeRecorder.ondataavailable = (event) => {
-          if (event.data.size > 0) chunks.push(event.data);
+          if (event.data.size <= 0 || cancelledRef.current || !allowDownload) return;
+          totalBytes += event.data.size;
+          if (totalBytes > 250 * 1024 * 1024) {
+            allowDownload = false;
+            if (activeRecorder.state !== 'inactive') activeRecorder.stop();
+            reject(new Error('Video export exceeded the 250 MB local memory limit. Choose a shorter range.'));
+            return;
+          }
+          chunks.push(event.data);
         };
         activeRecorder.onerror = () => {
           allowDownload = false;
@@ -194,6 +223,10 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
           const output = new Blob(chunks, { type: activeRecorder.mimeType || 'video/webm' });
           if (output.size === 0) {
             reject(new Error('The browser produced an empty video file.'));
+            return;
+          }
+          if (output.size > 250 * 1024 * 1024) {
+            reject(new Error('Video export exceeded the 250 MB local memory limit. Choose a shorter range.'));
             return;
           }
           const baseName = file.name.replace(/\.[^/.]+$/, '') || 'video';
@@ -222,7 +255,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       stream?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       recorderRef.current = null;
-      if (!cancelledRef.current) setExporting(false);
+      if (mountedRef.current) setExporting(false);
     }
   };
 
@@ -239,7 +272,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/5">
           <Upload className="h-4 w-4" />
           Choose video
-          <input className="sr-only" type="file" accept="video/*" onChange={handleUpload} />
+          <input className="sr-only" type="file" accept="video/*" onChange={handleUpload} disabled={exporting} />
         </label>
       </div>
 
@@ -273,10 +306,16 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
             <span className="text-xs text-pw-muted">
               {duration ? `${(trimEnd - trimStart).toFixed(2)}s selected · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : 'Reading video metadata…'}
             </span>
-            <Button onClick={handleExport} disabled={!duration || exporting || trimEnd <= trimStart} className="gap-2">
-              <Download className="h-4 w-4" />
-              {exporting ? `Exporting ${progress}%` : 'Export trimmed WebM'}
-            </Button>
+            {exporting ? (
+              <Button variant="outline" onClick={handleCancelExport} className="gap-2">
+                Cancel export
+              </Button>
+            ) : (
+              <Button onClick={handleExport} disabled={!duration || trimEnd <= trimStart} className="gap-2">
+                <Download className="h-4 w-4" />
+                Export trimmed WebM
+              </Button>
+            )}
           </div>
           {exporting && (
             <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
