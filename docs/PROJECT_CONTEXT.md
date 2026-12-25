@@ -59,7 +59,7 @@ Availability may differ by platform depending on native capability, security, pe
 
 - Desktop scaffold: `apps/desktop`, Tauri 2 + Next.js static export. It uses the same React/Next development stack without packaging the web app's server routes or server secrets. The renderer build is awaiting fresh CI validation.
 - Mobile scaffold: `apps/mobile`, Expo SDK 58 stable + React Native 0.88 + React 19.3.
-- The platform clients currently expose a native workspace shell and tool catalogue. Tool engines are explicitly marked as planned until ported; do not describe them as working native tools yet.
+- The platform clients expose native workspace shells and a shared tool catalogue. The first Word Counter workflow is now wired to the shared text-analysis engine on desktop and mobile, pending client validation; other native tool engines remain planned. Do not mark a platform feature available until its implementation and tests are complete.
 - Native file operations use shared ports with browser, Tauri and Expo adapters. Desktop access is limited to user-selected paths plus Ping World's app-cache temporary exports; mobile uses the system picker and app document storage. No broad filesystem access is granted.
 
 ## Current implementation status
