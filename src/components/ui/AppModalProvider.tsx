@@ -20,9 +20,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AlertCircle, HelpCircle, CheckCircle2, Info } from 'lucide-react';
-import { DEFAULT_PREFERENCES } from '@ping-world/core';
+import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
 import type { FeedbackPort } from '@ping-world/contracts';
-import { createWebFeedbackPort, installWebFeedbackUnlock } from '@ping-world/platform-web';
+import { createBrowserPreferencesPort, createWebFeedbackPort, installWebFeedbackUnlock } from '@ping-world/platform-web';
 
 interface ModalOptions {
   title?: string;
@@ -63,6 +63,7 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
   const activeRef = useRef<ModalRequest | null>(null);
   const queueRef = useRef<ModalRequest[]>([]);
   const feedbackRef = useRef<FeedbackPort | null>(null);
+  const preferencesRef = useRef(normalizePreferences(DEFAULT_PREFERENCES));
 
   const activateNext = useCallback(() => {
     const next = queueRef.current.shift() ?? null;
@@ -136,6 +137,7 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
   );
 
   const handleConfirm = () => {
+    feedbackRef.current?.play?.('success');
     feedbackRef.current?.vibrate?.(10);
     const request = activeRef.current;
     if (!request) return;
@@ -151,7 +153,9 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    const feedback = createWebFeedbackPort(() => DEFAULT_PREFERENCES);
+    const preferences = createBrowserPreferencesPort();
+    void preferences.load().then((value) => { preferencesRef.current = value; });
+    const feedback = createWebFeedbackPort(() => preferencesRef.current);
     feedbackRef.current = feedback;
     const cleanupUnlock = installWebFeedbackUnlock(feedback);
     return () => {
