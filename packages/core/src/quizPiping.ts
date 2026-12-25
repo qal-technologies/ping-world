@@ -517,7 +517,7 @@ export function resolveStandardTokens(text: string, context: PipingContext): str
   // 2. Score & Stats: @score, @total, @percentage
   const score = context.score ?? 0;
   const total = context.totalQuestions ?? (context.questions?.length || 0);
-  const scorePossible = Number((context as any).scorePossible) || total;
+  const scorePossible = Number(context.scorePossible) || total;
   const pct = scorePossible > 0 ? Math.round((score / scorePossible) * 100) : 0;
 
   result = result.replace(/@score\b/gi, String(score));
