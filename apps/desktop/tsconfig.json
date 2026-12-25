@@ -15,7 +15,11 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "paths": {
+      "@ping-world/core": ["../../packages/core/src/index.ts"],
+      "@ping-world/platform-web": ["../../packages/platform-web/src/index.ts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }
