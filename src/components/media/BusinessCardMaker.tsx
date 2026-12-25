@@ -3,7 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { createBusinessCardQrPayload } from '@ping-world/core';
-import { canvasToBlob } from '@ping-world/platform-web';
+import { captureElementToBlob } from '@ping-world/platform-web';
 import Image from 'next/image';
 import {
   Download,
@@ -1061,22 +1061,13 @@ export default function BusinessCardMaker() {
     if (!source) return;
     setExporting(true);
     try {
-      const { default: html2canvas } = await import('html2canvas-pro');
-      const canvas = await html2canvas(source, {
+      const blob = await captureElementToBlob(source, {
         backgroundColor: null,
-        scale: 6, // ~300 dpi equivalent print quality
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        onclone: (clonedDoc) => {
-          // Remove watermark overlay from exported high-res canvas
-          const watermarkOverlays = clonedDoc.querySelectorAll(
-            '.pointer-events-none.select-none.z-30',
-          );
-          watermarkOverlays.forEach((el) => el.remove());
-        },
+        scale: 6,
+        maxPixels: 8_000_000,
+        type: 'image/png',
+        omitSelectors: ['.pointer-events-none.select-none.z-30'],
       });
-      const blob = await canvasToBlob(canvas, 'image/png');
       const attributedBlob = await tagImageBlob(blob);
       if (attributedBlob.type !== 'image/png') {
         throw new Error('The export metadata step changed the PNG format.');
