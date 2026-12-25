@@ -142,6 +142,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       await new Promise<void>((resolve, reject) => {
         if (!recorder) return reject(new Error('Video recorder could not start.'));
         const activeRecorder = recorder;
+        let allowDownload = true;
         const stopAtEnd = () => {
           const elapsed = Math.max(0, video.currentTime - trimStart);
           setProgress(Math.min(99, Math.round((elapsed / (trimEnd - trimStart)) * 100)));
@@ -154,6 +155,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
           if (activeRecorder.state !== 'inactive') activeRecorder.stop();
         };
         const onError = () => {
+          allowDownload = false;
           if (activeRecorder.state !== 'inactive') activeRecorder.stop();
           reject(new Error('Video playback failed during export.'));
         };
@@ -166,9 +168,13 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
         activeRecorder.ondataavailable = (event) => {
           if (event.data.size > 0) chunks.push(event.data);
         };
-        activeRecorder.onerror = () => reject(new Error('The browser video encoder failed.'));
+        activeRecorder.onerror = () => {
+          allowDownload = false;
+          reject(new Error('The browser video encoder failed.'));
+        };
         activeRecorder.onstop = () => {
           removeListeners();
+          if (!allowDownload) return;
           const output = new Blob(chunks, { type: activeRecorder.mimeType || 'video/webm' });
           if (output.size === 0) {
             reject(new Error('The browser produced an empty video file.'));
@@ -184,7 +190,10 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
         video.addEventListener('ended', onEnded);
         video.addEventListener('error', onError);
         activeRecorder.start(250);
-        video.play().catch(reject);
+        video.play().catch((error) => {
+          allowDownload = false;
+          reject(error);
+        });
       });
 
       toast.success('Trimmed WebM video exported.');
