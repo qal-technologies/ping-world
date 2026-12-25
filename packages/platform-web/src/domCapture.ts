@@ -82,6 +82,7 @@ export async function renderElementToCanvas(
     useCORS: true,
     allowTaint: false,
     imageTimeout: options.imageTimeoutMs ?? 10_000,
+    signal: options.signal,
     onclone: (clonedDocument) => {
       if (options.crossOriginImages !== false) {
         clonedDocument.querySelectorAll("img").forEach((image) => {
