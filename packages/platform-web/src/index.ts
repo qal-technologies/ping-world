@@ -146,3 +146,4 @@ export function installWebFeedbackUnlock(feedback: FeedbackPort, target?: EventT
   eventTarget.addEventListener("touchstart", onGesture, { passive: true });
   return cleanup;
 }
+export { getBrowserRandomBytes } from "./random";
