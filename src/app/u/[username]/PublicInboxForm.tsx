@@ -43,16 +43,6 @@ const PRE_REPLIES = [
   '🤫 Your secret is safe with me',
 ];
 
-function getCountryFromLocale(): string {
-  try {
-    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-    const region = new Intl.Locale(locale).region;
-    return region ?? 'Unknown';
-  } catch {
-    return 'Unknown';
-  }
-}
-
 import { AlertTriangle } from 'lucide-react';
 
 export default function PublicInboxForm({ profile, username }: Props) {
@@ -79,21 +69,26 @@ export default function PublicInboxForm({ profile, username }: Props) {
     return new URLSearchParams(window.location.search).get(key);
   };
 
-  // If offline or local testing with no remote profile found, create a local mock profile
-  const resolvedProfile: Profile = profile || {
-    id: `local-recipient-${username}`,
-    username: username || 'creator',
-    display_name: username || 'Creator',
-    subscription_tier: 'free',
-    custom_question: 'Send me an anonymous question or confession!',
-  };
+  if (!profile) {
+    return (
+      <div className='min-h-[calc(100vh-64px)] flex items-center justify-center px-4'>
+        <Card className='card-glow max-w-md p-8 text-center'>
+          <Lock className='mx-auto mb-4 h-10 w-10 text-pw-muted' />
+          <h2 className='mb-2 text-xl font-bold'>Inbox unavailable</h2>
+          <p className='text-sm text-pw-muted'>This inbox could not be found or is no longer available.</p>
+        </Card>
+      </div>
+    );
+  }
+
+  const resolvedProfile: Profile = profile;
 
   const customQuestionQuery = getParam('question');
   const activePromptQuestion = customQuestionQuery || resolvedProfile.custom_question;
   const activePromptText =
     activePromptQuestion ?
       `"${activePromptQuestion}"`
-    : 'Your identity is completely hidden. Senders will only see your message, nothing else.';
+    : 'Your account details are not attached to the message. Avoid including identifying information in the text.';
 
   const handleSend = async () => {
     if (!message.trim()) {
