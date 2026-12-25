@@ -65,7 +65,7 @@ test("QR payload builder formats common payloads and validates inputs", () => {
 });
 
 test("text segmentation helpers are independently reusable", () => {
-  assert.deepEqual(segments.segmentWords("Hello, world! 你好"), ["Hello", "world", "你", "好"]);
+  assert.deepEqual(segments.segmentWords("Hello, world! don't stop."), ["Hello", "world", "don't", "stop"]);
   assert.deepEqual(segments.segmentSentences("First sentence. Second sentence!"), ["First sentence.", "Second sentence!"]);
   assert.deepEqual(segments.segmentLines("one\\r\\ntwo\\n"), ["one", "two", ""]);
   assert.deepEqual(segments.segmentLines("one\\n\\ntwo", { includeEmpty: false }), ["one", "two"]);
