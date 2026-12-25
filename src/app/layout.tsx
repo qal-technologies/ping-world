@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     emails: PRODUCT.supportEmail,
-    countryName: "Nigeria",
+    countryName: website.countryName,
     siteName: PRODUCT.name,
     title: `${PRODUCT.name} - ${PRODUCT.tagline}`,
     description: PRODUCT.description,
@@ -99,9 +99,9 @@ export default function RootLayout({
         name: PRODUCT.name,
         url: PRODUCT.urls.web,
         description: website.applicationDescription,
-        applicationCategory: "UtilitiesApplication",
-        operatingSystem: "Web",
-        browserRequirements: "Requires JavaScript and a modern web browser.",
+        applicationCategory: website.applicationCategory,
+        operatingSystem: website.operatingSystem,
+        browserRequirements: website.browserRequirements,
         creator: { "@id": organizationId },
       },
       {
