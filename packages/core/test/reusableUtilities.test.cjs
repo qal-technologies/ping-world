@@ -236,3 +236,36 @@ test("business card QR payloads resolve to real URLs, email links or vCards", ()
   assert.match(contact, /FN:Ada Lovelace/);
   assert.match(contact, /TEL:\+441234567890/);
 });
+
+test("quiz validation rejects cyclic direct branching routes", () => {
+  const options = [
+    { id: "yes", text: "Yes" },
+    { id: "no", text: "No" },
+  ];
+  const result = quizValidation.validateQuizDraft({
+    title: "Branch cycle",
+    type: "survey",
+    questions: [
+      { id: "q1", type: "multiple_choice", text: "First?", options, skipTo: "q2" },
+      { id: "q2", type: "multiple_choice", text: "Second?", options, skipTo: "q1" },
+    ],
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((issue) => issue.code === "branch-cycle"));
+});
+
+test("quiz validation requires true-false options and a logic true destination", () => {
+  const trueFalse = quizValidation.validateQuizDraft({
+    title: "Incomplete",
+    type: "survey",
+    questions: [{ id: "q1", type: "true_false", text: "Ready?", options: [{ id: "yes", text: "Yes" }] }],
+  });
+  assert.ok(trueFalse.issues.some((issue) => issue.code === "insufficient-options"));
+
+  const logic = quizValidation.validateQuizDraft({
+    title: "Logic",
+    type: "survey",
+    questions: [{ id: "q1", type: "logic", logicExpression: "answer === true" }],
+  });
+  assert.ok(logic.issues.some((issue) => issue.code === "missing-logic-route"));
+});
