@@ -34,6 +34,12 @@ function fromBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 function randomBytes(length: number): Uint8Array {
   return getBrowserRandomBytes(length);
 }
@@ -50,7 +56,7 @@ async function deriveAesKey(password: string, salt: Uint8Array): Promise<CryptoK
     ["deriveKey"],
   );
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: KDF_ITERATIONS, hash: "SHA-256" },
+    { name: "PBKDF2", salt: toArrayBuffer(salt), iterations: KDF_ITERATIONS, hash: "SHA-256" },
     material,
     { name: "AES-GCM", length: 256 },
     false,
@@ -94,9 +100,9 @@ export async function encryptText(plainText: string, password: string): Promise<
   const iv = randomBytes(12);
   const key = await deriveAesKey(password, salt);
   const encrypted = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: AAD, tagLength: 128 },
+    { name: "AES-GCM", iv: toArrayBuffer(iv), additionalData: toArrayBuffer(AAD), tagLength: 128 },
     key,
-    plaintext,
+    toArrayBuffer(plaintext),
   );
   const payload: EncryptedPayload = {
     format: FORMAT,
@@ -122,7 +128,7 @@ export async function decryptText(input: string, password: string): Promise<stri
   const plaintext = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv, additionalData: AAD, tagLength: 128 },
     key,
-    encrypted,
+    toArrayBuffer(encrypted),
   );
   return new TextDecoder("utf-8", { fatal: true }).decode(plaintext);
 }
