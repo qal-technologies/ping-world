@@ -6,6 +6,7 @@ export type Capability =
   | "file.stream"
   | "media.image"
   | "media.audio"
+  | "audio.playback"
   | "media.video"
   | "worker"
   | "background"
