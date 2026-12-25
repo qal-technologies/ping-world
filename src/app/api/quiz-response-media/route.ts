@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { isQuizResponseMediaPath } from '@ping-world/core';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import { readJsonWithinLimit } from '@/lib/api-auth';
 import { readQuizTierEntitlements } from '@/lib/quiz/quiz-privacy';
@@ -33,9 +34,7 @@ export async function POST(request: NextRequest) {
       !questionId || questionId.length > 100 || !allowedContentType.test(contentType)) {
       return NextResponse.json({ error: 'Invalid response file upload.' }, { status: 400 });
     }
-    const pathParts = objectPath.split('/');
-    const leafPattern = new RegExp(`^${safeSegment(questionId)}-[a-zA-Z0-9_-]{1,100}\\.[a-zA-Z0-9]{1,12}$`);
-    if (objectPath.length > 512 || pathParts.length !== 3 || pathParts[0] !== quizId || pathParts[1] !== attemptId || !leafPattern.test(pathParts[2])) {
+    if (!isQuizResponseMediaPath(objectPath, quizId, attemptId, questionId)) {
       return NextResponse.json({ error: 'Invalid response file path.' }, { status: 400 });
     }
 
