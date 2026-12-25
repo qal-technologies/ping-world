@@ -44,6 +44,14 @@ function segmentWords(text: string): string[] {
   return text.match(/[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
 }
 
+function segmentCharacters(text: string): string[] {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    return Array.from(segmenter.segment(text), (part) => part.segment);
+  }
+  return Array.from(text);
+}
+
 function segmentSentences(text: string): string[] {
   if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
     const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
@@ -78,7 +86,7 @@ export function analyzeText(text: string): TextAnalysis {
   const letters = codePoints.filter((character) => /\p{L}/u.test(character)).length;
   const numbers = codePoints.filter((character) => /\p{N}/u.test(character)).length;
   const charactersWithoutWhitespace = codePoints.filter((character) => !/\s/u.test(character)).length;
-  const wordLengths = words.map((word) => Array.from(word).length);
+  const wordLengths = words.map((word) => segmentCharacters(word).length);
   const averageWordLength = words.length
     ? wordLengths.reduce((sum, length) => sum + length, 0) / words.length
     : 0;
@@ -105,7 +113,7 @@ export function analyzeText(text: string): TextAnalysis {
 
   return {
     words: words.length,
-    characters: codePoints.length,
+    characters: characters.length,
     charactersWithoutWhitespace,
     letters,
     numbers,
