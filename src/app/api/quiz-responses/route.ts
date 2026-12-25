@@ -347,14 +347,11 @@ export async function POST(request: NextRequest) {
       calculateAllBranches ||
       (Boolean(attemptState.__attemptSettings?.quizScroll) &&
         attemptState.__attemptSettings?.quizLayout !== 'scroll_show');
-    const attemptAnswerIds = Object.keys(attemptState).filter((id) =>
-      questionMap.has(String(id)),
-    );
     const pathSource = allQuestionsInPath
-      ? Array.isArray(attempt.question_order) && attempt.question_order.length
+      ? Array.isArray(attempt.question_order)
         ? attempt.question_order
-        : [...storedVisitedIds, ...attemptAnswerIds]
-      : [...storedVisitedIds, ...attemptAnswerIds];
+        : []
+      : storedVisitedIds;
     const verifiedPathIds = Array.from(
       new Set(pathSource.map(String).filter((id) => questionMap.has(id))),
     );
