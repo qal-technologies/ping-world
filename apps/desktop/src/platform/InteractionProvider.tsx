@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { RequestQueue } from "@ping-world/core";
-import type { DialogResult, InteractionPort, DialogOptions } from "../../../../packages/contracts/src";
+import type { DialogResult, InteractionPort, DialogOptions } from "@ping-world/contracts";
 
 type Mode = "alert" | "confirm" | "prompt";
 interface Request { mode: Mode; options: DialogOptions; }
