@@ -1,4 +1,4 @@
-import type { PlatformId } from "@ping-world/core";
+import type { PlatformId } from "../../core/src/capabilities";
 
 export type DialogResult =
   | { action: "confirm" }
