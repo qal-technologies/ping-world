@@ -15,6 +15,11 @@
 - [x] Added serializable cross-platform tool catalogue.
 - [x] Added durable project context brief.
 
+- [x] Scaffold a dedicated Tauri 2 + React/Vite desktop client with a least-privilege base capability.
+- [x] Scaffold an Expo SDK 58 / React Native 0.88 mobile client with responsive native tool catalogue and bottom navigation.
+- [x] Mark desktop/mobile tool support as planned until each native engine is actually ported.
+- [x] Add file access, local storage and media engine ports to the shared contracts.
+
 ## In progress
 - [x] Add TypeScript aliases for shared package source without changing npm lockfile.
 - [ ] Add tests and run typecheck/build.
@@ -22,8 +27,7 @@
 - [x] Add a web compatibility adapter that maps serializable catalogue icon names to Lucide components.
 
 ## Planned
-- [ ] Tauri desktop client (React + Vite renderer).
-- [ ] Expo / React Native mobile client.
+- [ ] Install app dependencies and run desktop/mobile typechecks and builds.
 - [ ] Shared file and media processing contracts.
 - [ ] Platform-specific interaction adapters.
 - [ ] CI workflows for typecheck, tests and platform builds.
