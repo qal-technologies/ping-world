@@ -60,7 +60,7 @@ Availability may differ by platform depending on native capability, security, pe
 - Desktop scaffold: `apps/desktop`, Tauri 2 + React 19 + Vite 8.4.
 - Mobile scaffold: `apps/mobile`, Expo SDK 58 stable + React Native 0.88 + React 19.3.
 - The platform clients currently expose a native workspace shell and tool catalogue. Tool engines are explicitly marked as planned until ported; do not describe them as working native tools yet.
-- Native file operations are represented by shared ports. The Tauri shell currently has only core permissions and no filesystem plugin grants.
+- Native file operations use shared ports with browser, Tauri and Expo adapters. Desktop access is limited to user-selected paths plus Ping World's app-cache temporary exports; mobile uses the system picker and app document storage. No broad filesystem access is granted.
 
 ## Current implementation status
 
@@ -69,8 +69,9 @@ The `platforms-integration` branch contains the first cross-platform foundation 
 - `packages/catalogue`: serializable tool metadata plus curated cross-tool discovery relationships.
 - `packages/config` and `packages/tokens`: shared product metadata and compact brand/design tokens.
 - `packages/contracts`: platform-neutral interaction, feedback, preferences, file, storage and media contracts.
-- `packages/platform-web`: browser capability detection, opt-in Web Audio unlock, haptics, local storage and preference adapters.
-- `apps/mobile/src/platform`: native runtime/accessibility detection, haptics, AsyncStorage, preference and themed interaction adapters.
+- `packages/platform-web`: browser capability detection, opt-in Web Audio unlock, haptics, local storage, preference and chunked file adapters.
+- `apps/mobile/src/platform`: native runtime/accessibility detection, haptics, AsyncStorage, preference, chunked file/share and themed interaction adapters.
+- `apps/desktop/src/platform`: Tauri native file picker, chunked read/write and scoped export adapters.
 - Desktop and mobile each render the shared interaction contract with native dialogs, prompts and toast notifications; request queueing and settlement are shared in `packages/core`. Editable sound/haptics/local-processing preferences are wired to each platform's local preference store; mobile sound remains unavailable until a native audio adapter is added.
 - The web main layout automatically appends shared related-tool recommendations to catalogue-matched tool routes.
 - Desktop and mobile shells consume the shared catalogue/config/core foundations; native tool engines remain planned until implemented and validated.
