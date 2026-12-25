@@ -105,7 +105,7 @@ export default function App() {
               <section className="section-heading"><div><h2>{section === "overview" ? "Your tools" : "All tools"}</h2><p>Choose a tool to view its integration status.</p></div><span className="result-count">{filteredTools.length} tools</span></section>
               <div className="tool-grid">
                 {filteredTools.map((tool) => (
-                  <button className="tool-card" key={tool.id} onClick={() => setSelected(tool)}>
+                  <button className="tool-card" key={tool.id} onClick={() => setSelected(tool)} aria-label={`${tool.title}. ${tool.platforms.desktop === "available" ? "Ready" : "Desktop integration planned"}.`}>
                     <div className="tool-card-top"><ToolMark tool={tool} /><span className={tool.platforms.desktop === "available" ? "status-pill live" : "status-pill planned"}>{tool.platforms.desktop === "available" ? "Ready" : "Planned"}</span></div>
                     <h3>{tool.title}</h3><p>{tool.description}</p>
                     <div className="tool-card-foot"><span>{tool.category}</span><span className="open-mark">↗</span></div>
