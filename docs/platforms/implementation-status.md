@@ -16,10 +16,10 @@
 - [x] Added durable project context brief.
 
 ## In progress
-- [ ] Resolve package imports and root TypeScript paths without changing npm lockfile.
+- [x] Add TypeScript aliases for shared package source without changing npm lockfile.
 - [ ] Add tests and run typecheck/build.
-- [ ] Refactor web modal provider to queue concurrent dialogs safely.
-- [ ] Add web compatibility adapter for existing tool registry.
+- [x] Refactor web modal provider to queue concurrent dialogs safely; preserve the existing hook API and settle queued requests on provider unmount.
+- [x] Add a web compatibility adapter that maps serializable catalogue icon names to Lucide components.
 
 ## Planned
 - [ ] Tauri desktop client (React + Vite renderer).
