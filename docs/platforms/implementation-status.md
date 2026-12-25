@@ -96,3 +96,34 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - Desktop filesystem permissions are scoped to user-selected paths and the app-cache temporary export area; no unrestricted filesystem grant is present.
 - Browser local storage and mobile AsyncStorage are for lightweight non-secret preferences/state, not credentials or large media files.
 - No implementation changes are intended for `main`; all active work is on `platforms-integration`.
+
+
+## Tool quality pass — 25 December 2026
+
+### Implemented in the branch (CI confirmation pending)
+
+- [x] Shared quiz scoring/evaluation, weighted checkbox scoring, latest-answer deduplication and draft validation.
+- [x] Reject invalid choice IDs, broken branch destinations, self-branches and cyclic direct branch routes; validate true/false options and logic true destinations.
+- [x] Include unanswered questions on the actual participant path in category totals; deduplicate answers before scoring on both client and server.
+- [x] Harden quiz CSV export with standards-compliant cell quoting, formula-injection protection and download URL cleanup.
+- [x] Extract browser audio analysis/editing into `packages/platform-web`; add real file playback, sample-derived waveform, estimated BPM/key/frequency bands, decoded-memory bounds and stereo-preserving WAV trimming.
+- [x] Extract image crop, color-key background removal and MIME-verified Canvas export into `packages/platform-web`; enforce device-memory-aware pixel limits.
+- [x] Use the shared PNG encoder and html2canvas modern-color normalization for profile-picture and business-card downloads.
+- [x] Extract business-card QR selection into core; website links are HTTP(S), email links are mailto, and contact fallback is a vCard.
+- [x] Route image/audio/video uploads to their respective editors and reset stale workspace state when changing media modes.
+- [x] Align anonymous inbox sends with deployed database fields; persist inbox preferences in Auth user metadata instead of nonexistent profile columns.
+- [x] Add an RLS-safe public-board endpoint that checks trusted paid access and the owner's explicit public-board preference; remove sender country/timezone collection.
+- [x] Persist inbox read/delete actions with recipient-scoped Supabase mutations and synchronize the local cache afterward.
+- [x] Add regression tests for image pixel operations, audio WAV encoding, business-card QR links, quiz branch cycles and answer deduplication.
+
+### Remaining quality gates
+
+- [ ] Confirm the latest GitHub Actions run for root Next.js build, core tests, platform-web tests, desktop typecheck/export and mobile checks. No new test/build result is claimed yet.
+- [ ] Apply the `DROP POLICY IF EXISTS "Anyone can send anonymous messages" ON public.messages;` statement to the live Supabase project. This was deliberately **not** executed from this code pass. Until applied, direct anonymous Supabase INSERTs can bypass the API rate limit.
+- [ ] Replace the current per-process anonymous rate limiter with a shared atomic store/RPC before public launch.
+- [ ] Decide whether public-board messages require per-message moderation; the legacy `is_approved` column currently has no approval UI and the current board behavior displays active messages when the owner enables the board.
+- [ ] Mature image editing: non-destructive layer stack, masks, undo/redo, selection tools, adjustment layers and batch conversion/export.
+- [ ] Mature audio editing: multi-segment batch export, fades, speed/pitch controls and additional codecs such as MP3/AAC where browser/native encoders are available.
+- [ ] Mature video editing: timeline, split/merge, titles/overlays, audio tracks and an MP4/WebCodecs path where supported; current browser trim output depends on MediaRecorder support and WebM availability.
+- [ ] Mature quiz/form parity: matrix/grid question types, reusable question bank/templates, richer per-answer feedback, autosave/draft recovery, partial submissions, robust multi-page navigation and response analytics.
+- [ ] Test exports and media performance on physical Android/iOS devices and desktop browsers; test large-file failure/cancellation paths.
