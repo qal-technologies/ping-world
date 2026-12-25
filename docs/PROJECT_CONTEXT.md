@@ -106,3 +106,14 @@ GitHub Actions now checks the root Next.js production build, desktop Next.js typ
 - Browser video trim uses MediaRecorder with explicit WebM output, cancellation, track cleanup and a 250 MB output bound; it is not yet a full timeline editor.
 
 - Quiz builder draft writes are serialized and revision-checked so a slower earlier save cannot overwrite a newer edit; participant-side offline draft recovery remains in place.
+
+
+## Current shared tool architecture
+
+- `packages/catalogue` is the serializable source of truth for tool IDs, routes, categories, icons, accents, versions/readiness, short and detailed descriptions, keywords, related tools, access requirements and execution capabilities. Web and native platforms map icon keys to their own icon systems.
+- `packages/config/product.json` is the shared source for billing tiers, flexible add-ons, limits and Pro interface styles. The web premium module is a compatibility layer, not a second pricing database.
+- `packages/core` contains reusable quiz evaluation/validation/piping, media file routing, anonymous message normalization and quiz response upload path validation.
+- `packages/platform-web` contains browser-specific image, DOM capture, audio and video engines. UI components should orchestrate these engines rather than own the processing algorithms.
+- The Media Editor has a single upload surface and conditionally mounts the image, audio or video editor after file classification. Profile picture and business card creation remain separate workspace modes.
+
+Current limitations are tracked in `docs/platforms/implementation-status.md`: server-side quiz branch replay is not yet complete; anonymous rate limiting is still process-local; web audio/video processing is intentionally lightweight and is not a replacement for a native desktop multitrack editor; media export visual regression tests remain outstanding.
