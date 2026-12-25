@@ -1223,7 +1223,7 @@ export class AutoCorrectEngine {
 
       let charOffset = 0;
       const correctedWords = chunks.map((chunk) => {
-        const lower = chunk.toLocaleLowerCase(config.language);
+        const lower = chunk.toLowerCase();
 
         if (supportsEnglishDictionary && /^[\p{L}\p{M}\p{N}_']+$/u.test(chunk)) {
           // Direct dictionary replacement lookup
