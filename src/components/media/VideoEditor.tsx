@@ -27,6 +27,8 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
   const [progress, setProgress] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const cancelledRef = useRef(false);
 
   const acceptFile = useCallback((nextFile: File) => {
     if (classifyMediaFile(nextFile) !== 'video') {
@@ -59,9 +61,14 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
   }, [file]);
 
   useEffect(() => () => {
+    cancelledRef.current = true;
     videoRef.current?.pause();
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      recorderRef.current.stop();
+    }
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    recorderRef.current = null;
   }, []);
 
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -111,6 +118,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       return;
     }
 
+    cancelledRef.current = false;
     setExporting(true);
     setProgress(0);
     video.pause();
@@ -137,6 +145,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       stream = capture.call(video);
       streamRef.current = stream;
       recorder = new MediaRecorder(stream, { mimeType });
+      recorderRef.current = recorder;
       const chunks: BlobPart[] = [];
 
       await new Promise<void>((resolve, reject) => {
@@ -145,7 +154,9 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
         let allowDownload = true;
         const stopAtEnd = () => {
           const elapsed = Math.max(0, video.currentTime - trimStart);
-          setProgress(Math.min(99, Math.round((elapsed / (trimEnd - trimStart)) * 100)));
+          if (!cancelledRef.current) {
+            setProgress(Math.min(99, Math.round((elapsed / (trimEnd - trimStart)) * 100)));
+          }
           if (video.currentTime >= trimEnd && activeRecorder.state !== 'inactive') {
             video.pause();
             activeRecorder.stop();
@@ -174,6 +185,10 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
         };
         activeRecorder.onstop = () => {
           removeListeners();
+          if (cancelledRef.current) {
+            resolve();
+            return;
+          }
           if (!allowDownload) return;
           const output = new Blob(chunks, { type: activeRecorder.mimeType || 'video/webm' });
           if (output.size === 0) {
@@ -205,7 +220,8 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       if (recorder && recorder.state !== 'inactive') recorder.stop();
       stream?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
-      setExporting(false);
+      recorderRef.current = null;
+      if (!cancelledRef.current) setExporting(false);
     }
   };
 
