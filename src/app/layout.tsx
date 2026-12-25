@@ -48,7 +48,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Ping World - Your world of tools.',
+    title: `${COMPANY.name} - ${COMPANY.tagline}`,
     description:
       COMPANY.description,
     site: COMPANY.socials.x,
