@@ -199,6 +199,7 @@ export default function MessageLandingPage() {
         .maybeSingle();
       if (error) throw error;
       if (!data) throw new Error('This message is no longer available.');
+      await HybridStorage.updateLocal(id, 'message', { isSeen: true, is_seen: true });
       setMessages((current) =>
         current.map((message) => message.id === id ? { ...message, isSeen: true } : message),
       );
@@ -222,6 +223,7 @@ export default function MessageLandingPage() {
         .maybeSingle();
       if (error) throw error;
       if (!data) throw new Error('This message is no longer available.');
+      await HybridStorage.removeLocal(id, 'message');
       setMessages((current) => current.filter((message) => message.id !== id));
       toast.success('Anonymous message deleted.');
     } catch {
