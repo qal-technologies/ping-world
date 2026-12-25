@@ -3,7 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { createBusinessCardQrPayload } from '@ping-world/core';
-import { captureElementToBlob } from '@ping-world/platform-web';
+import { captureElementToBlob } from '@ping-world/platform-web/dom-capture';
 import Image from 'next/image';
 import {
   Download,
