@@ -1,0 +1,31 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const dates = require("../../../.pw-core-tests/dateUtils.js");
+const math = require("../../../.pw-core-tests/mathUtils.js");
+const text = require("../../../.pw-core-tests/textUtils.js");
+
+test("date helpers reject invalid values and use calendar-day arithmetic", () => {
+  assert.equal(dates.toValidDate("not-a-date"), null);
+  assert.equal(dates.differenceInCalendarDays("2026-12-24T23:00:00Z", "2026-12-25T01:00:00Z"), 1);
+  assert.equal(dates.isSameCalendarDay("2026-12-25T01:00:00Z", "2026-12-25T23:00:00Z"), true);
+  assert.equal(dates.toISOStringOrNull("invalid"), null);
+});
+
+test("math helpers handle statistics and invalid boundaries", () => {
+  assert.equal(math.clamp(12, 0, 10), 10);
+  assert.equal(math.roundTo(1.005, 2), 1.01);
+  assert.equal(math.percentageChange(0, 10), null);
+  assert.equal(math.greatestCommonDivisor(54, 24), 6);
+  assert.equal(math.leastCommonMultiple(4, 6), 12);
+  assert.deepEqual(math.summarizeNumbers([1, 2, 3, 4]), {
+    count: 4, sum: 10, mean: 2.5, median: 2.5, minimum: 1, maximum: 4,
+    range: 3, populationStandardDeviation: Math.sqrt(1.25),
+  });
+});
+
+test("text helpers preserve unicode and enforce chunk bounds", () => {
+  assert.equal(text.normalizeTextWhitespace("  hello   world\r\n  next  "), "hello world\nnext");
+  assert.equal(text.slugifyText("  Crème brûlée / 東京  "), "crème-brûlée-東京");
+  assert.deepEqual(text.splitTextIntoChunks("one two three four", 8), ["one two", "three", "four"]);
+  assert.equal(text.countOccurrences("Aa aa", "aa", false), 2);
+});
