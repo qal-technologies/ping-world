@@ -3,6 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { createQrPayload } from '@ping-world/core';
+import { canvasToBlob } from '@ping-world/platform-web';
 import Image from 'next/image';
 import {
   Download,
@@ -1096,19 +1097,19 @@ export default function BusinessCardMaker() {
 
   const exportCard = async (side: 'front' | 'back') => {
     const ref = side === 'front' ? frontRef : backRef;
-    if (!ref.current) return;
-    ref.current.dataset.captureRoot ||= crypto.randomUUID();
+    const source = ref.current;
+    if (!source) return;
     setExporting(true);
     try {
       const { default: html2canvas } = await import('html2canvas');
-      const canvas = await html2canvas(ref.current, {
+      const canvas = await html2canvas(source, {
         backgroundColor: null,
         scale: 6, // ~300 dpi equivalent print quality
         useCORS: true,
         allowTaint: false,
         logging: false,
         onclone: (clonedDoc) => {
-          makeHtml2CanvasCloneColorSafe(ref.current!, clonedDoc);
+          makeHtml2CanvasCloneColorSafe(source, clonedDoc);
           // Remove watermark overlay from exported high-res canvas
           const watermarkOverlays = clonedDoc.querySelectorAll(
             '.pointer-events-none.select-none.z-30',
@@ -1116,19 +1117,12 @@ export default function BusinessCardMaker() {
           watermarkOverlays.forEach((el) => el.remove());
         },
       });
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (value) =>
-            value ?
-              resolve(value)
-            : reject(new Error('Could not encode image.')),
-          'image/png',
-        ),
-      );
-      downloadBlob(
-        await tagImageBlob(blob),
-        `business-card-${side}-${Date.now()}.png`,
-      );
+      const blob = await canvasToBlob(canvas, 'image/png');
+      const attributedBlob = await tagImageBlob(blob);
+      if (attributedBlob.type !== 'image/png') {
+        throw new Error('The export metadata step changed the PNG format.');
+      }
+      downloadBlob(attributedBlob, `business-card-${side}-${Date.now()}.png`);
       toast.success(`${side === 'front' ? 'Front' : 'Back'} card exported!`);
     } catch (e) {
       toast.error(`Export failed. Please try again.  ${e}`);
