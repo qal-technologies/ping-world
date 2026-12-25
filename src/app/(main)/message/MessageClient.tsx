@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MessageCircle,
@@ -30,13 +29,12 @@ interface MessageRow {
   isSeen: boolean;
   timestamp: string;
   expires_at?: string;
-  sender_country?: string;
-  sender_timezone?: string;
   pre_reply?: string;
 }
 
 import { useAppContext } from '@/context/AppContext';
 import { cn } from '@/lib/utils';
+import { PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
 
 export default function MessageLandingPage() {
   const { premiumTier, user, isFeatureUnlocked, username } = useAppContext();
@@ -74,24 +72,22 @@ export default function MessageLandingPage() {
         if (user) {
           userId = user.id;
 
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('is_public_inbox, custom_question, message_expiry_days')
-            .eq('id', user.id)
-            .single();
-
+          const metadata = user.user_metadata || {};
           const cachedLinkId =
-            user.user_metadata?.custom_link_id ||
+            metadata.custom_link_id ||
             localStorage.getItem('pw_anon_custom_link_id') ||
             '';
-          setLinkId(cachedLinkId);
-
-          if (profile) {
-            setIsPublicInbox(!!profile.is_public_inbox);
-            setMessageTitle(profile.custom_question || '');
-            if (profile.message_expiry_days) {
-              setExpiryDays(profile.message_expiry_days);
-            }
+          setLinkId(typeof cachedLinkId === 'string' ? cachedLinkId : '');
+          setIsPublicInbox(metadata.is_public_inbox === true);
+          setMessageTitle(
+            typeof metadata.custom_question === 'string'
+              ? metadata.custom_question.slice(0, 160)
+              : '',
+          );
+          const configuredExpiry = Number(metadata.message_expiry_days);
+          if (Number.isFinite(configuredExpiry) && configuredExpiry > 0) {
+            const maxDays = PREMIUM_TIERS[resolveTier(premiumTier)].maxExpiryDays;
+            setExpiryDays(Math.max(1, Math.min(maxDays, Math.round(configuredExpiry))));
           }
         }
 
@@ -107,9 +103,7 @@ export default function MessageLandingPage() {
             isSeen: !!(m.is_seen || m.isSeen),
             timestamp: m.created_at || m.timestamp || new Date().toISOString(),
             expires_at: m.expires_at,
-            sender_country: m.sender_country || 'Unknown',
-            sender_timezone: m.sender_timezone || 'Local',
-            pre_reply: m.pre_reply,
+            pre_reply: m.sender_tag || m.pre_reply || undefined,
           }));
 
         // Fetch messages via HybridStorage (instant local + background sync)
@@ -126,7 +120,7 @@ export default function MessageLandingPage() {
 
     void fetchUserAndMessages();
     return () => { cancelled = true; };
-  }, [user?.id, user?.user_metadata?.custom_link_id]);
+  }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier]);
 
   const handleCopy = (type: 'inbox' | 'public') => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -150,20 +144,29 @@ export default function MessageLandingPage() {
     try {
       if (!user) throw new Error('Not authenticated');
 
-      // 1. Update profiles table with verified columns
-      await HybridStorage.save(
-        'message',
-        {
-          custom_question: messageTitle.trim() || null,
-          message_expiry_days: expiryDays,
+      if (isPublicInbox && !isPremium) {
+        throw new Error('A paid AnonLink entitlement is required to publish a message board.');
+      }
+      const maxDays = PREMIUM_TIERS[resolveTier(premiumTier)].maxExpiryDays;
+      const safeExpiryDays = Math.max(1, Math.min(maxDays, Math.round(Number(expiryDays) || 1)));
+      const safeQuestion = messageTitle.trim().slice(0, 160);
+      const safeLinkId = linkId.trim().slice(0, 40);
+
+      const { error } = await supabase.auth.updateUser({
+        data: {
+          custom_question: safeQuestion || null,
+          message_expiry_days: safeExpiryDays,
           is_public_inbox: isPublicInbox,
-          custom_link_id: linkId.trim() || null,
+          custom_link_id: safeLinkId || null,
           is_anonymous: true,
         },
-        'message',
-      );
+      });
+      if (error) throw error;
 
-      toast.success('Inbox configurations saved successfully!');
+      setExpiryDays(safeExpiryDays);
+      setMessageTitle(safeQuestion);
+      setLinkId(safeLinkId);
+      toast.success('Inbox configurations saved successfully.');
     } catch (err: any) {
       console.error('Failed to save settings:', err);
       toast.error('Failed to save configurations: ' + (err.message || err));
@@ -303,30 +306,12 @@ export default function MessageLandingPage() {
                         {/* Meta Row */}
                         <div className='flex items-center justify-between gap-4 text-[10px] text-pw-muted font-mono mb-4 border-b border-white/5 pb-3'>
                           <div className='flex flex-wrap items-center gap-3'>
-                            <span className='flex items-center gap-1.5 font-bold text-pw-primary border border-pw-primary/20 bg-pw-primary/10 rounded px-2 py-1'>
-                              {(
-                                msg.sender_country &&
-                                msg.sender_country !== 'Unknown'
-                              ) ?
-                                <Image
-                                  src={`https://flagcdn.com/w20/${msg.sender_country.toLowerCase()}.png`}
-                                  alt={msg.sender_country}
-                                  width={16}
-                                  height={12}
-                                  className='w-4 h-3 object-cover rounded-sm border border-white/10 shrink-0'
-                                  unoptimized
-                                  onError={(e) => {
-                                    (
-                                      e.currentTarget as HTMLImageElement
-                                    ).style.display = 'none';
-                                  }}
-                                />
-                              : null}
-                              {msg.sender_country || 'Unknown'}
+                            <span className='font-bold text-pw-primary border border-pw-primary/20 bg-pw-primary/10 rounded px-2 py-1'>
+                              Anonymous
                             </span>
                             <span className='flex items-center gap-1'>
                               <Clock className='h-3 w-3' />{' '}
-                              {msg.sender_timezone}
+                              {new Date(msg.timestamp).toLocaleString()}
                             </span>
                             {msg.expires_at && (
                               <span className='hidden sm:inline-flex items-center gap-1 text-pw-warning'>
