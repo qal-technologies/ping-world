@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { QRCodeSVG } from 'qrcode.react';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
+import { createQrPayload } from '@ping-world/core';
 
 export default function QrCodeGeneratorPage() {
   const searchParams = useSearchParams();
@@ -69,23 +70,29 @@ export default function QrCodeGeneratorPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
 
   useEffect(() => {
-    if (qrType === 'wifi') {
-      const encryption = wifiEncryption === 'nopass' ? '' : wifiEncryption;
-      const hiddenStr = wifiHidden ? 'H:true;' : '';
-      const passStr = encryption ? `P:${wifiPassword};` : '';
-      setData(`WIFI:S:${wifiSsid};T:${encryption};${passStr}${hiddenStr};`);
-    } else if (qrType === 'mail') {
-      const subjectParam =
-        emailSubject ? `?subject=${encodeURIComponent(emailSubject)}` : '';
-      const bodyParam =
-        emailBody ?
-          `${subjectParam ? '&' : '?'}body=${encodeURIComponent(emailBody)}`
-        : '';
-      setData(`mailto:${emailTo}${subjectParam}${bodyParam}`);
-    } else if (qrType === 'sms') {
-      setData(`SMSTO:${smsPhone}:${smsMessage}`);
-    } else if (qrType === 'phone') {
-      setData(`tel:${phoneNumber}`);
+    try {
+      if (qrType === 'wifi') {
+        setData(createQrPayload({
+          type: 'wifi',
+          ssid: wifiSsid,
+          password: wifiPassword,
+          security: wifiEncryption as 'WPA' | 'WEP' | 'nopass',
+          hidden: wifiHidden,
+        }));
+      } else if (qrType === 'mail') {
+        setData(createQrPayload({
+          type: 'email',
+          address: emailTo,
+          subject: emailSubject,
+          body: emailBody,
+        }));
+      } else if (qrType === 'sms') {
+        setData(createQrPayload({ type: 'sms', number: smsPhone, message: smsMessage }));
+      } else if (qrType === 'phone') {
+        setData(createQrPayload({ type: 'phone', number: phoneNumber }));
+      }
+    } catch {
+      if (qrType !== 'url' && qrType !== 'text') setData('');
     }
   }, [
     qrType,
