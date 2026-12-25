@@ -1,5 +1,5 @@
 import { recommendRelatedTools } from "../../core/src/recommendations";
-import type { RecommendationOptions, ToolRecommendation } from "../../core/src/recommendations";
+import type { RecommendationOptions } from "../../core/src/recommendations";
 import { toolDiscoveryMetadata } from "./discovery";
 
 export type ToolCategory = "Engagement" | "Content" | "Media" | "Utility" | "Security";
@@ -50,7 +50,7 @@ export function getToolById(id: string): ToolDefinition | undefined {
 }
 
 /** Single shared recommendation entry point for every platform renderer. */
-export function getRelatedTools(options: RecommendationOptions): ToolRecommendation[] {
+export function getRelatedTools(options: RecommendationOptions) {
   const enriched = tools.map((tool) => ({ ...tool, ...toolDiscoveryMetadata[tool.id] }));
   return recommendRelatedTools(enriched, options);
 }
