@@ -269,3 +269,18 @@ test("quiz validation requires true-false options and a logic true destination",
   });
   assert.ok(logic.issues.some((issue) => issue.code === "missing-logic-route"));
 });
+
+test("shared quiz branching detection covers logic, input and option fallback routes", () => {
+  assert.equal(quizValidation.quizHasBranching([
+    { id: "logic", type: "logic", logicTrueRoute: "q2" },
+  ]), true);
+  assert.equal(quizValidation.quizHasBranching([
+    { id: "input", type: "input", inputBranchRules: [{ keyword: "yes" }] },
+  ]), true);
+  assert.equal(quizValidation.quizHasBranching([
+    { id: "choice", type: "multiple_choice", options: [{ id: "a", elseSkipTo: "q2" }] },
+  ]), true);
+  assert.equal(quizValidation.quizHasBranching([
+    { id: "plain", type: "multiple_choice", options: [{ id: "a" }, { id: "b" }] },
+  ]), false);
+});
