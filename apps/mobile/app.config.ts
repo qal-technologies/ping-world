@@ -1,5 +1,7 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
-import { PLATFORM_IDENTITY, PRODUCT } from "../../packages/config/src";
+import sharedConfig from "../../packages/config/product.json";
+
+const { platformIdentity: PLATFORM_IDENTITY, product: PRODUCT } = sharedConfig;
 
 /** Native app metadata is derived from the shared Ping World product configuration. */
 export default ({ config }: ConfigContext): ExpoConfig => ({
