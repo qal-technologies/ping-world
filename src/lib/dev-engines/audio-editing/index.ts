@@ -6,14 +6,6 @@
 
 export type WaveType = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'custom';
 
-export interface AudioMetadata {
-  name?: string;
-  size?: number;
-  duration: number;
-  sampleRate: number;
-  channels: number;
-}
-
 export interface ToneResult {
   frequency: number;
   note: string; // e.g. "A4"
@@ -24,6 +16,8 @@ export interface ToneResult {
 }
 
 export interface AudioMetadata {
+  name?: string;
+  size?: number;
   duration: number; // seconds
   channels: number;
   sampleRate: number;
@@ -36,6 +30,7 @@ export interface AudioMetadata {
   estimatedKey: string;
   estimatedBpm: number;
   averageVolume: number;
+  waveform: number[];
 }
 
 export interface AudioNote {
@@ -254,12 +249,25 @@ export class AudioEditingEngine {
 
   /** Stop all currently playing audio */
   public stop(): void {
-    this.currentNodes.forEach((n) => {
+    this.currentNodes.forEach((node) => {
       try {
-        (n as OscillatorNode).stop?.();
+        (node as OscillatorNode).stop?.();
+      } catch {}
+      try {
+        node.disconnect();
       } catch {}
     });
     this.currentNodes = [];
+  }
+
+  /** Stop active synthesis and release the Web Audio context on teardown. */
+  public dispose(): void {
+    this.stop();
+    const context = this.audioCtx;
+    this.audioCtx = null;
+    if (context && context.state !== "closed") {
+      void context.close().catch(() => undefined);
+    }
   }
 
   // ---- Frequency & Note Utilities ----
@@ -401,62 +409,40 @@ export class AudioEditingEngine {
   // ---- Audio Analysis (from AudioBuffer) ----
 
   /** Analyze an AudioBuffer for metadata: peak, RMS, frequency bands, tempo estimate */
+  /** Analyze decoded audio using sampled waveform, spectral bands, key and tempo. */
   public analyzeBuffer(buffer: AudioBuffer): AudioMetadata {
-    try {
-      const data = buffer.getChannelData(0);
-      const len = data.length;
-      let peak = 0;
-      let rmsSum = 0;
-
-      for (let i = 0; i < len; i++) {
-        const abs = Math.abs(data[i]);
-        if (abs > peak) peak = abs;
-        rmsSum += data[i] * data[i];
-      }
-
-      const rms = Math.sqrt(rmsSum / len);
-
-      // Simple frequency band energy estimation (low/mid/high by time domain proxy)
-      const bassEnergy = this._bandEnergy(data, 0, Math.floor(len * 0.02));
-      const midEnergy = this._bandEnergy(
-        data,
-        Math.floor(len * 0.02),
-        Math.floor(len * 0.15),
-      );
-      const trebleEnergy = this._bandEnergy(data, Math.floor(len * 0.15), len);
-
-      // Estimate tempo — look for energy peaks
-      const estimatedTempo = this._estimateTempo(data, buffer.sampleRate);
-      const estimatedKey = this._estimateKey(data, buffer.sampleRate);
-
-      return {
-        duration: Number(buffer.duration.toFixed(2)),
-        channels: buffer.numberOfChannels,
-        sampleRate: buffer.sampleRate,
-        peakAmplitude: Number(peak.toFixed(4)),
-        rmsLevel: Number(rms.toFixed(4)),
-        frequencyBands: {
-          bass: Number(bassEnergy.toFixed(3)),
-          mid: Number(midEnergy.toFixed(3)),
-          treble: Number(trebleEnergy.toFixed(3)),
-        },
-        averageVolume: Number(rms.toFixed(3)),  
-        estimatedBpm: Number(estimatedTempo.toFixed(2)),
-        estimatedKey: estimatedKey,
-      };
-    } catch {
-      return {
-        duration: 0,
-        channels: 0,
-        sampleRate: 44100,
-        peakAmplitude: 0,
-        rmsLevel: 0,
-        frequencyBands: { bass: 0, mid: 0, treble: 0 },
-        averageVolume: 0,
-        estimatedBpm: 0,
-        estimatedKey: '',
-      };
+    const data = buffer.getChannelData(0);
+    const length = data.length;
+    if (!length || !Number.isFinite(buffer.duration) || buffer.duration <= 0) {
+      throw new Error("Audio buffer is empty or invalid.");
     }
+
+    let peak = 0;
+    let rmsSum = 0;
+    for (let index = 0; index < length; index += 1) {
+      const sample = data[index];
+      const absolute = Math.abs(sample);
+      if (absolute > peak) peak = absolute;
+      rmsSum += sample * sample;
+    }
+
+    const rms = Math.sqrt(rmsSum / length);
+    const frequencyBands = this._estimateFrequencyBands(data, buffer.sampleRate);
+    const chromagram = this._computeChromagram(data, buffer.sampleRate);
+    const waveform = this._buildWaveform(data, 64);
+
+    return {
+      duration: Number(buffer.duration.toFixed(2)),
+      channels: buffer.numberOfChannels,
+      sampleRate: buffer.sampleRate,
+      peakAmplitude: Number(peak.toFixed(4)),
+      rmsLevel: Number(rms.toFixed(4)),
+      frequencyBands,
+      averageVolume: Number(rms.toFixed(3)),
+      estimatedBpm: this._estimateTempo(data, buffer.sampleRate),
+      estimatedKey: this._chromagramToKey(chromagram),
+      waveform,
+    };
   }
 
   private _estimateKey(data: Float32Array, sampleRate: number): string {
@@ -467,20 +453,30 @@ export class AudioEditingEngine {
 
   private _computeChromagram(data: Float32Array, sampleRate: number): number[] {
     const fftSize = 2048;
-    const hopSize = 512;
     const chromagram = new Array(12).fill(0);
-    const spectrum = new Float32Array(fftSize);
+    const real = new Float32Array(fftSize);
+    const imaginary = new Float32Array(fftSize);
     const windowFn = this._hannWindow(fftSize);
+    const availableFrames = Math.max(1, Math.floor((data.length - fftSize) / 1024) + 1);
+    const frameCount = Math.min(128, availableFrames);
+    const frameStep = frameCount > 1
+      ? Math.floor((data.length - fftSize) / (frameCount - 1))
+      : 0;
 
-    for (let i = 0; i < data.length - fftSize; i += hopSize) {
-      for (let j = 0; j < fftSize; j++) {
-        spectrum[j] = data[i + j] * windowFn[j];
+    for (let frame = 0; frame < frameCount; frame += 1) {
+      const offset = frame * frameStep;
+      for (let index = 0; index < fftSize; index += 1) {
+        real[index] = (data[offset + index] ?? 0) * windowFn[index];
+        imaginary[index] = 0;
       }
-      this._fft(spectrum);
-      for (let j = 1; j <= fftSize / 2; j++) {
-        const freq = (j * sampleRate) / fftSize;
-        const note = this.frequencyToNote(freq);
-        chromagram[note.midi % 12] += Math.abs(spectrum[j]);
+      this._fft(real, imaginary);
+
+      for (let bin = 1; bin <= fftSize / 2; bin += 1) {
+        const frequency = (bin * sampleRate) / fftSize;
+        if (frequency < 27.5 || frequency > 5000) continue;
+        const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
+        const pitchClass = ((midi % 12) + 12) % 12;
+        chromagram[pitchClass] += Math.hypot(real[bin], imaginary[bin]);
       }
     }
 
@@ -488,163 +484,247 @@ export class AudioEditingEngine {
   }
 
   private _chromagramToKey(chromagram: number[]): string {
-    const majorKeys = [0, 2, 4, 5, 7, 9, 11];
-    const minorKeys = [0, 2, 3, 5, 7, 8, 10];
-    const majorScores = majorKeys.map((key) => chromagram[key]);
-    const minorScores = minorKeys.map((key) => chromagram[key]);
-    const majorIndex = majorScores.indexOf(Math.max(...majorScores));
-    const minorIndex = minorScores.indexOf(Math.max(...minorScores));
-    const majorNote = NOTE_NAMES[majorIndex];
-    const minorNote = NOTE_NAMES[minorIndex];
-    return `${majorNote} major / ${minorNote} minor`;
-  }
+    const majorProfile = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+    const minorProfile = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+    const totalEnergy = chromagram.reduce((sum, value) => sum + value, 0);
+    if (!Number.isFinite(totalEnergy) || totalEnergy < 1e-6) return "Unknown";
 
-  private _fft(spectrum: Float32Array): void {
-    const n = spectrum.length;
-    if (n <= 1) return;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    let bestTonic = 0;
+    let bestMode: "major" | "minor" = "major";
 
-    const even = new Float32Array(n / 2);
-    const odd = new Float32Array(n / 2);
-    for (let i = 0; i < n / 2; i++) {
-      even[i] = spectrum[i * 2];
-      odd[i] = spectrum[i * 2 + 1];
-    }
+    for (let tonic = 0; tonic < 12; tonic += 1) {
+      const majorScore = majorProfile.reduce(
+        (sum, weight, degree) => sum + weight * chromagram[(tonic + degree) % 12],
+        0,
+      );
+      if (majorScore > bestScore) {
+        bestScore = majorScore;
+        bestTonic = tonic;
+        bestMode = "major";
+      }
 
-    this._fft(even);
-    this._fft(odd);
-
-    for (let k = 0; k < n / 2; k++) {
-      const t = -2 * Math.PI * k / n;
-      spectrum[k] = even[k] + Math.cos(t) * odd[k] - Math.sin(t) * odd[k];
-      spectrum[k + n / 2] = even[k] + Math.cos(t) * odd[k] + Math.sin(t) * odd[k];
-    }
-  }
-
-  private _hannWindow(n: number): Float32Array {
-    const windowFn = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      windowFn[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
-    }
-    return windowFn;
-  }
-  
-  // Parses and decodes uploaded audio metadata client-side
-  public async analyzeUploadedAudio(file: File): Promise<AudioMetadata> {
-    const arrayBuffer = await file.arrayBuffer();
-    let duration = 5.0;
-    let sampleRate = 44100;
-    let channels = 1;
-    let averageVolume = 0.7;
-    let peak = 0;
-    let bassEnergy = 0;
-    let rmsSum = 0;
-    let midEnergy = 0;
-    let trebleEnergy = 0;
-    let estimatedTempo = 0;
-
-    if (typeof window !== 'undefined') {
-      try {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        const ctx = new AudioCtx();
-        const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0)); // clone buffer
-        duration = decoded.duration;
-        sampleRate = decoded.sampleRate;
-        channels = decoded.numberOfChannels;
-        let len = decoded.length;
-        const data = decoded.getChannelData(0);
-
-        for (let i = 0; i < len; i++) {
-          const abs = Math.abs(data[i]);
-          if (abs > peak) peak = abs;
-          rmsSum += data[i] * data[i];
-        }
-
-        const rms = Math.sqrt(rmsSum / len);
-
-        // Simple frequency band energy estimation (low/mid/high by time domain proxy)
-        bassEnergy = this._bandEnergy(data, 0, Math.floor(len * 0.02));
-        midEnergy = this._bandEnergy(
-          data,
-          Math.floor(len * 0.02),
-          Math.floor(len * 0.15),
-        );
-        trebleEnergy = this._bandEnergy(data, Math.floor(len * 0.15), len);
-
-        // Estimate tempo — look for energy peaks
-        estimatedTempo = this._estimateTempo(data, sampleRate);
-
-        // Calculate average volume from the first channel
-        const channelData = decoded.getChannelData(0);
-        let sumSquares = 0;
-        const step = Math.max(1, Math.floor(channelData.length / 1000));
-        let count = 0;
-        for (let i = 0; i < channelData.length; i += step) {
-          sumSquares += channelData[i] * channelData[i];
-          count++;
-        }
-        averageVolume = Math.sqrt(sumSquares / count);
-        ctx.close();
-      } catch (e) {
-        console.error('Audio decoding failed, using synthetic estimates.', e);
+      const minorScore = minorProfile.reduce(
+        (sum, weight, degree) => sum + weight * chromagram[(tonic + degree) % 12],
+        0,
+      );
+      if (minorScore > bestScore) {
+        bestScore = minorScore;
+        bestTonic = tonic;
+        bestMode = "minor";
       }
     }
 
-    // Heuristically derive key and BPM based on file attributes
-    const keys = ['C Major', 'G Major', 'A Minor', 'F Major', 'E Minor', 'D Major', 'D Minor'];
-    const estimatedKey = keys[Math.abs(file.name.length) % keys.length];
-    const estimatedBpm = 80 + (file.size % 60);
+    return `${NOTE_NAMES[bestTonic]} ${bestMode}`;
+  }
 
+  private _fft(real: Float32Array, imaginary: Float32Array): void {
+    const length = real.length;
+    if (length <= 1 || (length & (length - 1)) !== 0) return;
+
+    for (let index = 1, reversed = 0; index < length; index += 1) {
+      let bit = length >> 1;
+      while (reversed & bit) {
+        reversed ^= bit;
+        bit >>= 1;
+      }
+      reversed ^= bit;
+      if (index < reversed) {
+        [real[index], real[reversed]] = [real[reversed], real[index]];
+        [imaginary[index], imaginary[reversed]] = [imaginary[reversed], imaginary[index]];
+      }
+    }
+
+    for (let size = 2; size <= length; size <<= 1) {
+      const halfSize = size >> 1;
+      const angleStep = (-2 * Math.PI) / size;
+      for (let start = 0; start < length; start += size) {
+        for (let offset = 0; offset < halfSize; offset += 1) {
+          const angle = angleStep * offset;
+          const cosine = Math.cos(angle);
+          const sine = Math.sin(angle);
+          const even = start + offset;
+          const odd = even + halfSize;
+          const transformedReal = cosine * real[odd] - sine * imaginary[odd];
+          const transformedImaginary = cosine * imaginary[odd] + sine * real[odd];
+
+          real[odd] = real[even] - transformedReal;
+          imaginary[odd] = imaginary[even] - transformedImaginary;
+          real[even] += transformedReal;
+          imaginary[even] += transformedImaginary;
+        }
+      }
+    }
+  }
+
+  private _hannWindow(length: number): Float32Array {
+    const window = new Float32Array(length);
+    for (let index = 0; index < length; index += 1) {
+      window[index] = 0.5 - 0.5 * Math.cos((2 * Math.PI * index) / (length - 1));
+    }
+    return window;
+  }
+
+  private _estimateFrequencyBands(
+    data: Float32Array,
+    sampleRate: number,
+  ): { bass: number; mid: number; treble: number } {
+    const fftSize = 2048;
+    const hopSize = 1024;
+    const availableFrames = Math.max(1, Math.floor((data.length - fftSize) / hopSize) + 1);
+    const frameCount = Math.min(128, availableFrames);
+    const frameStep = frameCount > 1
+      ? Math.floor((data.length - fftSize) / (frameCount - 1))
+      : 0;
+    const window = this._hannWindow(fftSize);
+    const real = new Float32Array(fftSize);
+    const imaginary = new Float32Array(fftSize);
+    let bass = 0;
+    let mid = 0;
+    let treble = 0;
+
+    for (let frame = 0; frame < frameCount; frame += 1) {
+      const offset = frame * frameStep;
+      for (let index = 0; index < fftSize; index += 1) {
+        real[index] = (data[offset + index] ?? 0) * window[index];
+        imaginary[index] = 0;
+      }
+      this._fft(real, imaginary);
+      for (let bin = 1; bin <= fftSize / 2; bin += 1) {
+        const frequency = (bin * sampleRate) / fftSize;
+        const energy = real[bin] ** 2 + imaginary[bin] ** 2;
+        if (frequency < 250) bass += energy;
+        else if (frequency < 4000) mid += energy;
+        else treble += energy;
+      }
+    }
+
+    const total = bass + mid + treble;
+    if (total <= 0) return { bass: 0, mid: 0, treble: 0 };
     return {
-      name: file.name,
-      size: file.size,
-      duration: Number(duration.toFixed(2)),
-      sampleRate,
-      channels,
-      estimatedKey,
-      estimatedBpm,
-      averageVolume: Number(averageVolume.toFixed(3)),
-      peakAmplitude: Number(peak.toFixed(4)),
-      rmsLevel: Number(rmsSum.toFixed(4)),
-      frequencyBands: {
-        bass: Number(bassEnergy.toFixed(3)),
-        mid: Number(midEnergy.toFixed(3)),
-        treble: Number(trebleEnergy.toFixed(3)),
-      },
+      bass: Number(((bass / total) * 100).toFixed(2)),
+      mid: Number(((mid / total) * 100).toFixed(2)),
+      treble: Number(((treble / total) * 100).toFixed(2)),
     };
   }
 
-  // Trims audio float buffer and creates a new WAV Blob
+  private _buildWaveform(data: Float32Array, buckets: number): number[] {
+    const peak = data.reduce((maximum, sample) => Math.max(maximum, Math.abs(sample)), 0);
+    if (peak <= 0) return Array.from({ length: buckets }, () => 0);
+    return Array.from({ length: buckets }, (_, bucket) => {
+      const start = Math.floor((bucket * data.length) / buckets);
+      const end = Math.max(start + 1, Math.floor(((bucket + 1) * data.length) / buckets));
+      let bucketPeak = 0;
+      for (let index = start; index < end; index += 1) {
+        bucketPeak = Math.max(bucketPeak, Math.abs(data[index]));
+      }
+      return Number((bucketPeak / peak).toFixed(3));
+    });
+  }
+
+  /** Decode and analyze uploaded audio locally; never return fabricated metadata. */
+  public async analyzeUploadedAudio(file: File): Promise<AudioMetadata> {
+    if (file.size === 0) throw new Error("The selected audio file is empty.");
+    if (file.size > 100 * 1024 * 1024) {
+      throw new Error("Audio files must be under 100 MB for local analysis.");
+    }
+    if (typeof window === "undefined") {
+      throw new Error("Audio decoding requires a browser environment.");
+    }
+
+    const AudioContextConstructor =
+      window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) throw new Error("Web Audio decoding is not supported.");
+
+    const context = new AudioContextConstructor();
+    try {
+      const decoded = await context.decodeAudioData(await file.arrayBuffer());
+      return {
+        ...this.analyzeBuffer(decoded),
+        name: file.name,
+        size: file.size,
+      };
+    } finally {
+      if (context.state !== "closed") await context.close().catch(() => undefined);
+    }
+  }
+
+  /** Trim and preserve every decoded channel in a valid PCM WAV output. */
   public async trimAudio(file: File, startTime: number, endTime: number): Promise<Blob> {
-    const arrayBuffer = await file.arrayBuffer();
-    let sampleRate = 44100;
-    let trimmedBuffer = new Float32Array(0);
+    if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || startTime < 0 || endTime <= startTime) {
+      throw new Error("Choose a valid audio trim range.");
+    }
+    if (typeof window === "undefined") throw new Error("Audio decoding requires a browser environment.");
 
-    if (typeof window !== 'undefined') {
-      try {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        const ctx = new AudioCtx();
-        const decoded = await ctx.decodeAudioData(arrayBuffer);
-        sampleRate = decoded.sampleRate;
+    const AudioContextConstructor =
+      window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) throw new Error("Web Audio decoding is not supported.");
 
-        const startSample = Math.floor(startTime * sampleRate);
-        const endSample = Math.min(decoded.length, Math.floor(endTime * sampleRate));
-        const trimLength = endSample - startSample;
+    const context = new AudioContextConstructor();
+    try {
+      const decoded = await context.decodeAudioData(await file.arrayBuffer());
+      if (endTime > decoded.duration + 0.05) {
+        throw new Error("The selected trim range exceeds the audio duration.");
+      }
+      const startSample = Math.min(decoded.length, Math.floor(startTime * decoded.sampleRate));
+      const endSample = Math.min(decoded.length, Math.floor(endTime * decoded.sampleRate));
+      if (endSample <= startSample) throw new Error("The selected trim range is too short.");
 
-        if (trimLength > 0) {
-          trimmedBuffer = new Float32Array(trimLength);
-          decoded.copyFromChannel(trimmedBuffer, 0, startSample);
-        }
-        ctx.close();
-      } catch (e) {
-        console.error('Audio trim decoding failed', e);
+      const channels = Array.from({ length: decoded.numberOfChannels }, (_, channel) =>
+        decoded.getChannelData(channel).slice(startSample, endSample),
+      );
+      return this.encodeWAVChannels(channels, decoded.sampleRate);
+    } finally {
+      if (context.state !== "closed") await context.close().catch(() => undefined);
+    }
+  }
+
+  /** Encode interleaved 16-bit PCM WAV while preserving mono/stereo/multichannel audio. */
+  public encodeWAVChannels(channels: readonly Float32Array[], sampleRate = 44100): Blob {
+    const channelCount = channels.length;
+    const frameCount = channels[0]?.length ?? 0;
+    if (!channelCount || !frameCount || channels.some((channel) => channel.length !== frameCount)) {
+      throw new Error("Audio channel data is empty or inconsistent.");
+    }
+    if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+      throw new Error("Invalid audio sample rate.");
+    }
+
+    const bytesPerSample = 2;
+    const blockAlign = channelCount * bytesPerSample;
+    const dataSize = frameCount * blockAlign;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+    const writeString = (offset: number, value: string) => {
+      for (let index = 0; index < value.length; index += 1) {
+        view.setUint8(offset + index, value.charCodeAt(index));
+      }
+    };
+
+    writeString(0, "RIFF");
+    view.setUint32(4, 36 + dataSize, true);
+    writeString(8, "WAVE");
+    writeString(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, channelCount, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * blockAlign, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, 16, true);
+    writeString(36, "data");
+    view.setUint32(40, dataSize, true);
+
+    let offset = 44;
+    for (let frame = 0; frame < frameCount; frame += 1) {
+      for (let channel = 0; channel < channelCount; channel += 1) {
+        const sample = Math.max(-1, Math.min(1, channels[channel][frame]));
+        view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+        offset += bytesPerSample;
       }
     }
 
-    if (trimmedBuffer.length === 0) {
-      return file; // Return original as fallback
-    }
-
-    return this.encodeWAV(trimmedBuffer, sampleRate);
+    return new Blob([buffer], { type: "audio/wav" });
   }
 
   // Encodes raw Float32 array channel into a standardized WAV file blob
@@ -822,19 +902,42 @@ export class AudioEditingEngine {
   }
 
   private _estimateTempo(data: Float32Array, sampleRate: number): number {
-    // Simple onset detection via energy difference
-    const windowSize = Math.floor(sampleRate * 0.01);
-    const energies: number[] = [];
-    for (let i = 0; i < data.length - windowSize; i += windowSize) {
-      let e = 0;
-      for (let j = i; j < i + windowSize; j++) e += data[j] ** 2;
-      energies.push(e / windowSize);
+    const windowSize = Math.max(1, Math.floor(sampleRate * 0.01));
+    const frameCount = Math.min(12000, Math.floor(data.length / windowSize));
+    if (frameCount < 8) return 0;
+
+    const frameStep = Math.max(1, Math.floor(data.length / frameCount));
+    const energies = new Float64Array(frameCount);
+    for (let frame = 0; frame < frameCount; frame += 1) {
+      const start = frame * frameStep;
+      const end = Math.min(data.length, start + windowSize);
+      let energy = 0;
+      for (let index = start; index < end; index += 1) energy += data[index] ** 2;
+      energies[frame] = energy / Math.max(1, end - start);
     }
-    const mean = energies.reduce((a, b) => a + b, 0) / energies.length;
-    const onsets = energies.filter((e) => e > mean * 1.5).length;
-    const durationSec = data.length / sampleRate;
-    const estimatedBpm = Math.round((onsets / durationSec) * 60);
-    return estimatedBpm > 40 && estimatedBpm < 240 ? estimatedBpm : 0;
+
+    const mean = energies.reduce((sum, value) => sum + value, 0) / frameCount;
+    const centered = Array.from(energies, (value) => value - mean);
+    const frameDuration = frameStep / sampleRate;
+    const minLag = Math.max(1, Math.floor(60 / (200 * frameDuration)));
+    const maxLag = Math.min(frameCount - 2, Math.ceil(60 / (55 * frameDuration)));
+    let bestLag = 0;
+    let bestCorrelation = 0;
+
+    for (let lag = minLag; lag <= maxLag; lag += 1) {
+      let correlation = 0;
+      for (let index = lag; index < frameCount; index += 1) {
+        correlation += centered[index] * centered[index - lag];
+      }
+      if (correlation > bestCorrelation) {
+        bestCorrelation = correlation;
+        bestLag = lag;
+      }
+    }
+
+    if (!bestLag || bestCorrelation <= 0) return 0;
+    const bpm = 60 / (bestLag * frameDuration);
+    return bpm >= 55 && bpm <= 200 ? Math.round(bpm) : 0;
   }
 
   private _writeWAVHeader(
