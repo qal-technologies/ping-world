@@ -50,6 +50,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/desktop/package.json
       - run: npm install --no-audit --no-fund
+      - run: npm run verify:config
       - run: npm run typecheck
       - run: npm run build
       - run: npm run test:core
