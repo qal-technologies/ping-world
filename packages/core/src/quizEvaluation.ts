@@ -1,5 +1,6 @@
 export interface QuizEvaluationOption {
   id?: string | number;
+  scoreWeight?: number | string | null;
 }
 
 export interface QuizEvaluationQuestion {
