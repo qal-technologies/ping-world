@@ -66,14 +66,13 @@ export default function MessageLandingPage() {
 
   // Load username & messages
   useEffect(() => {
+    let cancelled = false;
     const fetchUserAndMessages = async () => {
       setLoading(true);
       try {
         let userId = '';
         if (user) {
           userId = user.id;
-
-          HybridStorage.getAll('message');
 
           const { data: profile } = await supabase
             .from('profiles')
@@ -96,7 +95,10 @@ export default function MessageLandingPage() {
           }
         }
 
-        if (!userId) return;
+        if (!userId) {
+          if (!cancelled) setMessages([]);
+          return;
+        }
 
         const formatMsgs = (list: any[]): MessageRow[] =>
           (list || []).map((m: any) => ({
@@ -112,18 +114,19 @@ export default function MessageLandingPage() {
 
         // Fetch messages via HybridStorage (instant local + background sync)
         const initial = await HybridStorage.getAll('message', (fresh) => {
-          setMessages(formatMsgs(fresh));
+          if (!cancelled) setMessages(formatMsgs(fresh));
         });
-        setMessages(formatMsgs(initial));
+        if (!cancelled) setMessages(formatMsgs(initial));
       } catch (err) {
         console.error('Failed to load messages:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchUserAndMessages();
-  }, []);
+    void fetchUserAndMessages();
+    return () => { cancelled = true; };
+  }, [user?.id, user?.user_metadata?.custom_link_id]);
 
   const handleCopy = (type: 'inbox' | 'public') => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
