@@ -20,6 +20,12 @@ export interface PasswordStrengthReport {
 const HASH_ITERATIONS = 600_000;
 const HASH_PREFIX = "pwhash:v1";
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 function encodeBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += 0x8000) {
@@ -96,13 +102,13 @@ export class PasswordUtilityEngine {
     const salt = getBrowserRandomBytes(16);
     const material = await crypto.subtle.importKey(
       "raw",
-      new TextEncoder().encode(password),
+      toArrayBuffer(new TextEncoder().encode(password)),
       "PBKDF2",
       false,
       ["deriveBits"],
     );
     const derived = await crypto.subtle.deriveBits(
-      { name: "PBKDF2", salt, iterations: HASH_ITERATIONS, hash: "SHA-256" },
+      { name: "PBKDF2", salt: toArrayBuffer(salt), iterations: HASH_ITERATIONS, hash: "SHA-256" },
       material,
       256,
     );
@@ -129,7 +135,7 @@ export class PasswordUtilityEngine {
         ["deriveBits"],
       );
       const actual = new Uint8Array(await crypto.subtle.deriveBits(
-        { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+        { name: "PBKDF2", salt: toArrayBuffer(salt), iterations, hash: "SHA-256" },
         material,
         256,
       ));
