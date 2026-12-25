@@ -7,7 +7,10 @@ import { getRequestUser, getRequestUserFromToken } from '@/lib/api-auth';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { calculateDobAgeYears, resolvePipedText } from '@/lib/quiz/quiz-piping';
 import { getCountryByCode } from '@/lib/countries/countries-data';
-import { evaluateQuizAnswer as evaluateSharedQuizAnswer } from '@ping-world/core';
+import {
+  calculateWeightedCheckboxScore,
+  evaluateQuizAnswer as evaluateSharedQuizAnswer,
+} from '@ping-world/core';
 import {
   isNotificationRecipientActive,
   sendPushToUser,
@@ -451,34 +454,13 @@ export async function POST(request: NextRequest) {
           };
           if (question.type === 'checkbox') {
             if (hasCustomWeights) {
-              pointsPossible = correctIds.reduce(
-                (sum, id) => sum + weightFor(id),
-                0,
+              const weightedScore = calculateWeightedCheckboxScore(
+                question,
+                answer,
+                correctValue,
               );
-              const selectedIds = (Array.isArray(answer) ? answer : []).map(
-                (value: unknown) => {
-                  const optionIndex = Number(value);
-                  const option =
-                    Number.isInteger(optionIndex) ?
-                      options[optionIndex]
-                    : undefined;
-                  const byId = options.find(
-                    (item: any, index: number) =>
-                      String(item?.id ?? index) === String(value),
-                  );
-                  return String(
-                    byId?.id ??
-                      (option && typeof option === 'object' ?
-                        option.id
-                      : value),
-                  );
-                },
-              );
-              pointsEarned = selectedIds.reduce(
-                (sum: number, id: unknown) =>
-                  correctIds.includes(String(id)) ? sum + weightFor(id) : sum,
-                0,
-              );
+              pointsPossible = weightedScore.possible;
+              pointsEarned = weightedScore.earned;
             } else {
               pointsPossible = 1;
               pointsEarned = correct ? 1 : 0;
