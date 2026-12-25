@@ -93,10 +93,9 @@ export default function TermsPage() {
             Disclaimer
           </h2>
           <p>
-            OUR PLATFORM SERVICES ARE PROVIDED ON AN &quot;AS-IS&quot; AND
-            &quot;AS-AVAILABLE&quot; DISCRETION WITHOUT ANY EXPLICIT WARRANTIES.
-            QAL TECHNOLOGIES SHALL NOT ASSUME LIABILITY FOR DATA DELETIONS OR
-            SECURITY INCIDENTS BEYOND CLIENT-SIDE CONTROL.
+            Ping World services are provided on an "as available" basis, subject
+            to rights and protections that cannot be excluded under applicable
+            law. Nothing in these terms limits mandatory consumer protections.
           </p>
         </section>
 
