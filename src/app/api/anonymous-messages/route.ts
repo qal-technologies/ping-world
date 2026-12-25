@@ -9,18 +9,7 @@ import {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 8 * 1024;
-const PRE_REPLY_OPTIONS = new Set([
-  '💜 I felt this deeply',
-  '😭 Why did you wait this long?',
-  '😂 I needed to hear this',
-  '🤐 This stays between us',
-  '🫣 I always knew...',
-  "👀 Say more. I'm listening.",
-  "🙈 I was hoping you'd say that",
-  "🔥 You're brave for sending this",
-  '💭 Thinking about this now...',
-  '🤫 Your secret is safe with me',
-]);
+
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
@@ -63,9 +52,10 @@ export async function POST(request: NextRequest) {
       typeof body.content === "string"
         ? body.content.replace(/\u0000/g, "").trim()
         : "";
-    const requestedPreReply =
-      typeof body.preReply === "string" ? body.preReply.trim() : "";
-    const senderTag = PRE_REPLY_OPTIONS.has(requestedPreReply) ? requestedPreReply : null;
+    const senderTag =
+      typeof body.preReply === "string"
+        ? body.preReply.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 120) || null
+        : null;
 
     if (!UUID_PATTERN.test(recipientId)) {
       return NextResponse.json(
