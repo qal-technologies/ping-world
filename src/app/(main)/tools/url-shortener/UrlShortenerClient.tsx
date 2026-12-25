@@ -27,6 +27,8 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { useAppContext } from '@/context/AppContext';
 import { formatDate } from '@/lib/utils';
+import { generateSecureRandomString } from '@ping-world/core';
+import { getBrowserRandomBytes } from '@ping-world/platform-web';
 
 interface ClickLog {
   clicked_at: string;
@@ -88,7 +90,7 @@ export default function UrlShortenerPage() {
     const linkId =
       customSuffix.trim() ?
         customSuffix.trim().replace(/[^a-zA-Z0-9-_]/g, '')
-      : Math.random().toString(36).substring(2, 8);
+      : generateSecureRandomString(10, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', getBrowserRandomBytes);
 
     // Validate custom suffix (premium only check)
     if (customSuffix.trim() && !isPremium) {
