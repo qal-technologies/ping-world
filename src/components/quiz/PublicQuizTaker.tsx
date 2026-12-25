@@ -494,9 +494,10 @@ function Taker() {
         visitedQuestionIds: Array.from(
           new Set([
             ...(previous.visitedQuestionIds || []),
-            ...(activeQuestions[currentQuestion]?.id ?
-              [activeQuestions[currentQuestion].id]
-            : []),
+            ...visitedQuestionIds,
+            ...(activeQuestions[currentQuestion]?.id
+              ? [activeQuestions[currentQuestion].id]
+              : []),
           ]),
         ),
         branchHistory,
