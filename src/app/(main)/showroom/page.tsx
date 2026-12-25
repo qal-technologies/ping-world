@@ -1,9 +1,11 @@
-const metadata = {
-    title: 'Showroom',
-    description: 'Showcase your projects, website, app, products and get inspired by others.',
-    keywords: ['Showroom', 'Showcase', 'Inspiration', 'website', 'app', 'product', 'project', 'design', 'development', 'creative', 'inspiration', 'showcase', 'showroom', 'pingworld', 'pingwrld', 'pingwrld showroom', 'pingwrld showcase', 'pingwrld inspiration', 'pingwrld website', 'pingwrld app', 'pingwrld product', 'pingwrld project', 'pingwrld design', 'pingwrld development', 'pingwrld creative', 'pingwrld inspiration', 'pingwrld showcase', 'pingwrld showroom','Ping World', 'pingworld', 'pingwrld', 'qal tech', 'qal technologies', 'trending', 'trend'],
-}
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
+export const metadata = createProductPageMetadata({
+  title: "Showroom",
+  description: "Explore projects, websites, apps and creative work shared by the Ping World community.",
+  path: "/showroom",
+  keywords: ["showcase", "creative projects", "product gallery"],
+});
 export default function Showroom () {
     return (
         <div>
