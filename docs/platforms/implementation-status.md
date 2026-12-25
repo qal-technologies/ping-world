@@ -108,7 +108,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [x] Harden quiz CSV export with standards-compliant cell quoting, formula-injection protection and download URL cleanup.
 - [x] Extract browser audio analysis/editing into `packages/platform-web`; add real file playback, sample-derived waveform, estimated BPM/key/frequency bands, decoded-memory bounds, stereo-preserving WAV trimming, up-to-50-segment batch extraction and fade processing.
 - [x] Add selected-range audio preview, fade-in/fade-out controls, multi-range segment selection and individual WAV downloads.
-- [x] Extract image crop, color-key background removal and MIME-verified Canvas export into `packages/platform-web`; enforce device-memory-aware pixel limits.
+- [x] Extract image crop, color-key background removal, transparent-edge trimming, white JPEG flattening and MIME-verified Canvas export into `packages/platform-web`; enforce device-memory-aware pixel limits.
 - [x] Use the shared PNG encoder and html2canvas modern-color normalization for profile-picture and business-card downloads.
 - [x] Extract business-card QR selection into core; website links are HTTP(S), email links are mailto, and contact fallback is a vCard.
 - [x] Route image/audio/video uploads to their respective editors and reset stale workspace state when changing media modes.
