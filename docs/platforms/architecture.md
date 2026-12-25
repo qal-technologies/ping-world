@@ -53,6 +53,7 @@ The catalogue is serializable and contains platform readiness states. UI rendere
 - Prefer streams, transferable buffers and chunked pipelines over repeated full-file copies.
 - Provide cancellation and progress events.
 - Validate MIME types and file signatures where relevant; do not trust filename extensions.
+- Keep text segmentation primitives (`segmentWords`, `segmentSentences`, `segmentCharacters`, `segmentLines`, `segmentParagraphs` and their counters) independently exported from the core package; higher-level text analysis composes these primitives instead of maintaining private duplicates.
 - Use web workers, native workers or platform-specific processors behind the same task contract.
 - Treat file permissions as scoped capabilities and request access only when needed.
 - Shared file/media contracts are implemented with browser, Tauri and Expo adapters for user-selected files, bounded chunk reads/writes, cancellation checks, cleanup, and optional share/release operations. Browser fallback exports are capped to avoid unbounded memory use. Native file operations are not yet connected to individual tool engines.
