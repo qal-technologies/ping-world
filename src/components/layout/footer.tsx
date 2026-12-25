@@ -86,16 +86,6 @@ export const Footer = () => {
             <p className='text-sm text-pw-muted leading-relaxed max-w-xs'>
               {COMPANY.description}
             </p>
-            <p className='text-xs text-pw-muted mt-3'>
-              A{' '}
-              <Link
-                href={COMPANY.parent.url}
-                target='_blank'
-                className='font-bold text-pw-primary'>
-                {COMPANY.parent.name}
-              </Link>{' '}
-              brand
-            </p>
           </div>
 
           {/* Navigation */}
