@@ -8,20 +8,20 @@
 
 - [x] Shared capability matching and implementation resolution.
 - [x] Adaptive layout resolver and bounded-concurrency task orchestration with cancellation, progress and failure propagation.
-- [x] Runtime capability snapshot factory.
+- [x] Runtime capability snapshot factory and browser feature detection without user-agent sniffing or automatic permission prompts.
+- [x] Mobile runtime/accessibility detection for touch, haptics and reduced-motion preference.
 - [x] Versioned user preference model with validation/normalization and privacy-safe defaults.
+- [x] User-editable shared preferences on web, desktop and mobile: sound/haptics/local-processing controls where supported, with platform-local persistence.
 - [x] Platform-neutral interaction, feedback, preferences, file, storage and media-engine contracts.
 - [x] Framework-agnostic serial request queue with exactly-once settlement, mode-aware cancellation and cleanup; covered by shared-core tests.
+- [x] Web, desktop and mobile alert, confirmation, prompt and toast renderers backed by the shared interaction contract and request queue.
 - [x] Shared Ping World product metadata and compact brand tokens, including semantic surfaces, spacing, motion and elevation.
 - [x] Serializable cross-platform tool catalogue.
 - [x] Curated tool relationships and shared recommendation ranking by curated links, category, tag and keyword similarity.
 - [x] Web recommendation section automatically appended to catalogue-matched tool routes.
-- [x] Browser runtime feature detection without user-agent sniffing or automatic permission prompts.
-- [x] Opt-in Web Audio feedback with a trusted-gesture unlock path; browser haptics are feature-detected.
+- [x] Opt-in Web Audio feedback with trusted-gesture unlock; browser/desktop haptics are feature-detected and mobile uses React Native vibration.
 - [x] Browser/WebView local storage and versioned preferences adapters for lightweight, non-secret state.
-- [x] Mobile AsyncStorage and preference adapters; mobile haptics use the React Native vibration API.
-- [x] Web dialogs use the shared request queue and settle concurrent requests on cancellation/unmount.
-- [x] Desktop and mobile themed alert, confirmation, prompt and toast renderers use the same request queue and shared interaction contract.
+- [x] Mobile AsyncStorage and preference adapters.
 - [x] Dedicated Tauri 2 + React/Vite desktop shell with least-privilege base capabilities.
 - [x] Expo / React Native mobile shell with safe-area-aware navigation and adaptive grid density.
 - [x] Desktop keyboard search shortcut and Escape-to-close behavior.
@@ -30,7 +30,7 @@
 
 ## Latest GitHub Actions validation
 
-Latest validated code commit: `637e6be0a926ea72510eef743bd1f0f043301241`.
+Latest validated code commit: `843eab7e576f88c0a91204ed3c04be86e2103be1`.
 
 - [x] Root Next.js production build.
 - [x] Desktop TypeScript check and Vite production build.
@@ -42,11 +42,10 @@ Vercel currently reports a build-rate-limit status for new branch commits. This 
 
 ## Still required before calling platform foundations complete
 
-- [ ] User-editable settings experience wired to the shared preference repository on web, desktop and mobile.
-- [ ] Mobile runtime capability detection and accessibility preference collection; current mobile shell uses a conservative baseline snapshot.
-- [ ] Native mobile sound feedback; mobile haptics are implemented, but audio is not.
 - [ ] Tauri file picker/read/write adapters with narrow permissions.
 - [ ] Mobile native file picker/read/write adapters.
+- [ ] Native mobile audio feedback; mobile haptics are implemented, but audio is not.
+- [ ] Complete runtime capability reporting on mobile beyond currently detected touch, haptics and reduced motion.
 - [ ] Full Tauri packaging and physical Android/iOS build/device validation.
 - [ ] Cross-platform smoke tests for navigation, settings, dialogs, feedback, file workflows and failure recovery.
 
