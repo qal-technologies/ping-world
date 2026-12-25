@@ -1741,7 +1741,7 @@ async function externalizeResponseMedia(quizId: string, response: any) {
           ?.replace(/[^a-zA-Z0-9]/g, '')
           .slice(0, 12) ||
         'bin';
-      const path = `${safeStorageSegment(quizId)}/${safeStorageSegment(String(response.submissionId || response.attemptId || 'pending'))}/${safeStorageSegment(String(answer.questionId || index))}-${await blobFingerprint(blob)}.${extension}`;
+      const path = `${safeStorageSegment(quizId)}/${safeStorageSegment(String(response.attemptId))}/${safeStorageSegment(String(answer.questionId || index))}-${await blobFingerprint(blob)}.${extension}`;
       if (!response.attemptId || !response.attemptToken) {
         throw new Error(
           'This response upload has no active attempt authorization. Keep the response saved locally and retry from the assessment.',
@@ -1759,6 +1759,7 @@ async function externalizeResponseMedia(quizId: string, response: any) {
           questionId: String(answer.questionId || ''),
           objectPath: path,
           contentType,
+          fileSize: blob.size,
         }),
       });
       const signed = await signingResponse.json().catch(() => null);
