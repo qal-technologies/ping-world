@@ -1,0 +1,96 @@
+export interface QuizEvaluationOption {
+  id?: string | number;
+}
+
+export interface QuizEvaluationQuestion {
+  id?: string;
+  type: string;
+  options?: readonly QuizEvaluationOption[];
+  caseSensitive?: boolean;
+}
+
+export type ExpectedAnswerResolver = (expected: string) => string;
+
+export function hasQuizAnswerValue(value: unknown): boolean {
+  if (value === undefined || value === null || value === "") return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "string") return value.trim().length > 0;
+  return typeof value === "number" || typeof value === "boolean";
+}
+
+export function normalizeQuizOptionValue(
+  question: QuizEvaluationQuestion,
+  value: unknown,
+): string {
+  const raw =
+    value && typeof value === "object" && "id" in value
+      ? (value as { id: unknown }).id
+      : value;
+  const options = question.options ?? [];
+  const byId = options.find(
+    (option, index) => String(option.id ?? index) === String(raw),
+  );
+  if (byId) {
+    const index = options.indexOf(byId);
+    return String(byId.id ?? index);
+  }
+
+  const optionIndex = Number(raw);
+  const option = Number.isInteger(optionIndex) ? options[optionIndex] : undefined;
+  return option ? String(option.id ?? optionIndex) : String(raw ?? "");
+}
+
+/**
+ * Shared quiz answer evaluation. Browser and server callers use this same
+ * implementation so answer keys, stable option IDs and index-based legacy
+ * answers cannot drift between preview scores and persisted results.
+ */
+export function evaluateQuizAnswer(
+  question: QuizEvaluationQuestion,
+  answer: unknown,
+  correctAnswer: unknown,
+  resolveExpectedText?: ExpectedAnswerResolver,
+): boolean | undefined {
+  if (question.type === "logic") return undefined;
+  if (question.type === "upload") {
+    return hasQuizAnswerValue(answer) ? true : undefined;
+  }
+
+  const hasCorrectAnswer =
+    correctAnswer !== null &&
+    correctAnswer !== undefined &&
+    correctAnswer !== "" &&
+    !(Array.isArray(correctAnswer) && correctAnswer.length === 0);
+
+  if (!hasCorrectAnswer) {
+    return hasQuizAnswerValue(answer) ? true : undefined;
+  }
+
+  if (question.type === "input") {
+    const actual = String(answer ?? "").trim();
+    const rawExpected = String(correctAnswer ?? "").trim();
+    const expected = (resolveExpectedText?.(rawExpected) ?? rawExpected).trim();
+    return question.caseSensitive
+      ? actual === expected
+      : actual.toLocaleLowerCase() === expected.toLocaleLowerCase();
+  }
+
+  if (question.type === "true_false") {
+    return String(answer ?? "").trim().toLowerCase() ===
+      String(correctAnswer ?? "").trim().toLowerCase();
+  }
+
+  if (question.type === "checkbox") {
+    const expected = (Array.isArray(correctAnswer) ? correctAnswer : [correctAnswer])
+      .map((value) => normalizeQuizOptionValue(question, value))
+      .sort();
+    const actual = (Array.isArray(answer) ? answer : [answer])
+      .map((value) => normalizeQuizOptionValue(question, value))
+      .sort();
+    return actual.length === expected.length &&
+      actual.every((value, index) => value === expected[index]);
+  }
+
+  return normalizeQuizOptionValue(question, answer) ===
+    normalizeQuizOptionValue(question, correctAnswer);
+}
