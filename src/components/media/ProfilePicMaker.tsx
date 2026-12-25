@@ -27,7 +27,6 @@ import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
-import { makeHtml2CanvasCloneColorSafe } from '@/lib/image/html2canvas-color-safety';
 import { cn } from '@/lib/utils';
 import {
   TRENDY_OBJECT_MOCKS,
@@ -173,7 +172,7 @@ export default function ProfilePicMaker() {
     if (!source) return;
     setExporting(true);
     try {
-      const { default: html2canvas } = await import('html2canvas');
+      const { default: html2canvas } = await import('html2canvas-pro');
 
       const canvas = await html2canvas(source, {
         backgroundColor: null,
@@ -182,8 +181,6 @@ export default function ProfilePicMaker() {
         allowTaint: false,
         logging: false,
         foreignObjectRendering: true,
-        onclone: (clonedDoc) =>
-          makeHtml2CanvasCloneColorSafe(source, clonedDoc),
       });
       const blob = await canvasToBlob(canvas, 'image/png');
       const attributedBlob = await tagImageBlob(blob);
