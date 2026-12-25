@@ -78,7 +78,8 @@ export default function PublicBoardClient({ profile, username }: Props) {
             .select('id, content, pre_reply, sender_country, created_at')
             .eq('recipient_id', profile.id)
             .gt('expires_at', nowStr)
-            .order('created_at', { ascending: false });
+            .order('created_at', { ascending: false })
+            .limit(100);
 
           if (msgsErr) throw msgsErr;
           setMessages(msgs || []);
@@ -114,7 +115,7 @@ export default function PublicBoardClient({ profile, username }: Props) {
     return (
       <div className='min-h-[calc(100vh-64px)] flex flex-col items-center justify-center gap-4 px-4'>
         <div className='h-8 w-8 rounded-full border-2 border-pw-primary border-t-transparent animate-spin' />
-        <p className='text-xs text-pw-muted font-mono'>Decrypting public messages...</p>
+        <p className='text-xs text-pw-muted font-mono'>Loading public messages...</p>
       </div>
     );
   }
