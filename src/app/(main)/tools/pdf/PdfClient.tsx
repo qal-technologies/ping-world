@@ -1,5 +1,6 @@
 'use client';
 
+import { PRODUCT } from "@ping-world/config";
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
