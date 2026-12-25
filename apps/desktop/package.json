@@ -12,7 +12,8 @@
     "tauri": "npm run verify:config && tauri",
     "test:core": "tsc -p ../../packages/core/tsconfig.test.json && node --test ../../packages/core/test/*.test.cjs",
     "verify:config": "node scripts/verify-config.mjs",
-    "dev:tauri": "npm run verify:config && tauri dev"
+    "dev:tauri": "npm run verify:config && tauri dev",
+    "test:platform": "tsc -p ../../packages/platform-web/tsconfig.test.json && node --test ../../packages/platform-web/test/*.test.cjs"
   },
   "dependencies": {
     "@ping-world/catalogue": "file:../../packages/catalogue",
