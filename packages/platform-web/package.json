@@ -10,5 +10,8 @@
     "./video-editing": "./src/videoEditing.ts",
     "./preferences": "./src/preferences.ts",
     "./dom-capture": "./src/domCapture.ts"
+  },
+  "dependencies": {
+    "html2canvas-pro": "2.6.9"
   }
 }
