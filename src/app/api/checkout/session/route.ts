@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { PRODUCT } from '@ping-world/config';
 import { getRequestUser, readJsonWithinLimit } from '@/lib/api-auth';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import {
@@ -13,8 +14,6 @@ interface CheckoutBody {
   billingCycle: 'monthly' | 'yearly';
   selectedFlexibleToolId?: string;
   autoRenew?: boolean;
-  price?: number;
-  currency?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -60,9 +59,11 @@ export async function POST(req: NextRequest) {
       tier,
       billingCycle,
       selectedFlexibleToolId,
-      currency = 'USD',
       autoRenew = true,
     } = body;
+    // Prices are defined in USD on the server. Never let a caller change the
+    // Stripe currency without a trusted server-side conversion and rounding rule.
+    const currency = 'USD';
     if (
       !['flexible', 'standard', 'pro'].includes(tier) ||
       !['monthly', 'yearly'].includes(billingCycle) ||
@@ -156,7 +157,17 @@ export async function POST(req: NextRequest) {
 
     if (stripeSecretKey) {
       // Live Stripe Checkout Session Creation via direct HTTP API
-      const safeOrigin = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
+      const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL || PRODUCT.urls.web;
+      let safeOrigin = new URL(PRODUCT.urls.web).origin;
+      try {
+        const parsedOrigin = new URL(configuredOrigin);
+        if (parsedOrigin.protocol === 'https:' ||
+          (process.env.NODE_ENV !== 'production' && parsedOrigin.hostname === 'localhost')) {
+          safeOrigin = parsedOrigin.origin;
+        }
+      } catch {
+        // Keep the canonical product origin if deployment configuration is malformed.
+      }
       const params = new URLSearchParams();
       params.append('payment_method_types[]', 'card');
       params.append('mode', 'subscription');
