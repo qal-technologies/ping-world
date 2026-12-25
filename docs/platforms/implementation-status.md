@@ -12,16 +12,18 @@
 - [x] Added a web adapter for catalogue icon components.
 - [x] Refactored the web modal provider to queue concurrent dialogs and settle pending requests on unmount.
 - [x] Added desktop Cmd/Ctrl+K search focus and Escape-to-close behavior.
-- [x] Removed the desktop renderer's external Google Fonts dependency; it now uses system font fallbacks for offline rendering.
-- [x] Added GitHub Actions validation for desktop, mobile and shared core tests.
+- [x] Removed the desktop renderer's external Google Fonts dependency; it uses system font fallbacks for offline rendering.
+- [x] Improved desktop/mobile navigation and search accessibility semantics.
+- [x] Added automated shared-core regression tests for capabilities, implementation resolution, adaptive layout, bounded concurrency, cancellation and failure propagation.
+- [x] Added GitHub Actions validation for desktop renderer, shared core tests and mobile client.
 - [x] Kept the root npm lockfile and Vercel assumptions unchanged.
 
-## Validation
-- [x] Desktop TypeScript check and Vite production build passed on the latest PR commit.
-- [x] Mobile Expo dependency compatibility check passed on the latest PR commit.
-- [x] Mobile TypeScript check passed on the latest PR commit.
-- [x] Vercel status checks passed for the latest PR commit.
-- [ ] New shared-core unit tests: added in this change; awaiting CI execution.
+## Validation — latest platform CI run
+- [x] Desktop TypeScript check and Vite production build.
+- [x] Shared-core unit tests.
+- [x] Expo SDK dependency compatibility check.
+- [x] Mobile TypeScript check.
+- [ ] Vercel deployment status for the latest branch commit is still pending.
 - [ ] Full Tauri native packaging and Android/iOS device builds.
 
 ## In progress
