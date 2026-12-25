@@ -39,7 +39,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { cn } from '@/lib/utils';
-import html2canvas from 'html2canvas';
+import html2canvas from 'html2canvas-pro';
 
 // --- Types ---
 interface ChatMessage {
