@@ -42,7 +42,7 @@ function fallbackSegmentCharacters(text: string): string[] {
     const codePoint = character.codePointAt(0) ?? 0;
     const isRegionalIndicator = codePoint >= 0x1f1e6 && codePoint <= 0x1f1ff;
     const isCombining =
-      /\\p{M}/u.test(character) ||
+      /\p{M}/u.test(character) ||
       (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff) ||
       codePoint === 0x20e3 ||
       (codePoint >= 0xe0020 && codePoint <= 0xe007f) ||
