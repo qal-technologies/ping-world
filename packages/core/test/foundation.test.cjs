@@ -5,6 +5,7 @@ const {
   normalizePreferences,
   DEFAULT_PREFERENCES,
   createRuntimeCapabilities,
+  RequestQueue,
 } = require("../../../.pw-core-tests");
 
 const tools = [
@@ -54,4 +55,29 @@ test("runtime snapshots create isolated capability and input sets with safe defa
   assert.equal(snapshot.reducedMotion, true);
   assert.equal(snapshot.reducedTransparency, false);
   assert.equal(snapshot.memoryClass, "standard");
+});
+
+test("request queue serializes decisions and settles each promise once", async () => {
+  const queue = new RequestQueue(() => "cancelled");
+  const first = queue.enqueue({ label: "first" });
+  const second = queue.enqueue({ label: "second" });
+  const firstSnapshot = queue.getSnapshot();
+  assert.equal(firstSnapshot.options.label, "first");
+  assert.equal(queue.settle("accepted"), true);
+  assert.equal(await first, "accepted");
+  assert.equal(queue.getSnapshot().options.label, "second");
+  assert.equal(queue.settle("declined"), true);
+  assert.equal(await second, "declined");
+  assert.equal(queue.settle("ignored"), false);
+});
+
+test("request queue disposal settles active and pending requests and rejects new work safely", async () => {
+  const queue = new RequestQueue(() => "cancelled");
+  const active = queue.enqueue({ label: "active" });
+  const pending = queue.enqueue({ label: "pending" });
+  queue.dispose();
+  assert.equal(await active, "cancelled");
+  assert.equal(await pending, "cancelled");
+  assert.equal(await queue.enqueue({ label: "after-dispose" }), "cancelled");
+  assert.equal(queue.getSnapshot(), null);
 });
