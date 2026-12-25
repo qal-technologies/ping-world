@@ -9,6 +9,7 @@ import { tools } from "@ping-world/catalogue";
 import type { ToolDefinition } from "@ping-world/catalogue";
 import { PRODUCT } from "@ping-world/config";
 import { DEFAULT_PREFERENCES, normalizePreferences } from "@ping-world/core";
+import type { UserPreferences } from "@ping-world/core";
 import { createBrowserPreferencesPort, createWebFeedbackPort, installWebFeedbackUnlock } from "@ping-world/platform-web";
 import { InteractionProvider } from "./platform/InteractionProvider";
 
@@ -35,7 +36,10 @@ function ToolMark({ tool }: { tool: ToolDefinition }) {
 }
 
 export default function App() {
-  const preferencesRef = useRef(normalizePreferences(DEFAULT_PREFERENCES));
+  const [preferences, setPreferences] = useState<UserPreferences>(() => normalizePreferences(DEFAULT_PREFERENCES));
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const preferencesRef = useRef(preferences);
+  const preferencesPort = useMemo(() => createBrowserPreferencesPort(), []);
   const feedback = useMemo(() => createWebFeedbackPort(() => preferencesRef.current), []);
   const [section, setSection] = useState<Section>("overview");
   const [query, setQuery] = useState("");
@@ -44,12 +48,15 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    void createBrowserPreferencesPort().load().then((value) => {
-      if (active) preferencesRef.current = value;
+    void preferencesPort.load().then((value) => {
+      if (active) {
+        preferencesRef.current = value;
+        setPreferences(value);
+      }
     });
     const cleanup = installWebFeedbackUnlock(feedback);
     return () => { active = false; cleanup(); };
-  }, [feedback]);
+  }, [feedback, preferencesPort]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -62,6 +69,13 @@ export default function App() {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [selected]);
+
+  const persistPreferences = (next: UserPreferences) => {
+    setPreferences(next);
+    preferencesRef.current = next;
+    setSettingsError(null);
+    void preferencesPort.save(next).catch(() => setSettingsError("Your settings could not be saved on this device."));
+  };
 
   const filteredTools = useMemo(() => tools.filter((tool) => {
     const term = query.trim().toLowerCase();
@@ -144,7 +158,14 @@ export default function App() {
           ) : section === "workspace" ? (
             <section className="empty-state"><span className="empty-icon"><FolderOpen size={25} /></span><h1>Your workspace is ready.</h1><p>Saved projects, recent files and ongoing tasks will appear here as their local engines are connected.</p><button className="primary-button" onClick={() => setSection("tools")}>Browse tools</button></section>
           ) : (
-            <section className="empty-state"><span className="empty-icon"><Settings2 size={25} /></span><h1>Workspace settings</h1><p>Theme, storage, privacy, device capabilities and accessibility controls will live here.</p><div className="settings-row"><span>Appearance</span><strong>Ping World dark theme</strong></div><div className="settings-row"><span>Processing preference</span><strong>Local-first when supported</strong></div></section>
+            <section className="settings-view">
+              <div className="settings-heading"><span className="empty-icon"><Settings2 size={25} /></span><div><h1>Workspace settings</h1><p>Control feedback and privacy preferences for this device.</p></div></div>
+              <button type="button" className="settings-row" aria-pressed={preferences.feedback.soundEnabled} onClick={() => persistPreferences({ ...preferences, feedback: { ...preferences.feedback, soundEnabled: !preferences.feedback.soundEnabled } })}><span><strong>Sound feedback</strong><small>Subtle Web Audio cues after the first user gesture.</small></span><b>{preferences.feedback.soundEnabled ? "ON" : "OFF"}</b></button>
+              <button type="button" className="settings-row" aria-pressed={preferences.feedback.hapticsEnabled} onClick={() => persistPreferences({ ...preferences, feedback: { ...preferences.feedback, hapticsEnabled: !preferences.feedback.hapticsEnabled } })}><span><strong>Haptic feedback</strong><small>Use vibration when this device supports it.</small></span><b>{preferences.feedback.hapticsEnabled ? "ON" : "OFF"}</b></button>
+              <button type="button" className="settings-row" aria-pressed={preferences.privacy.preferLocalProcessing} onClick={() => persistPreferences({ ...preferences, privacy: { ...preferences.privacy, preferLocalProcessing: !preferences.privacy.preferLocalProcessing } })}><span><strong>Prefer local processing</strong><small>Keep supported file and media work on this device.</small></span><b>{preferences.privacy.preferLocalProcessing ? "ON" : "OFF"}</b></button>
+              <div className="settings-row"><span><strong>Appearance</strong><small>Current workspace theme</small></span><b>Ping World dark</b></div>
+              {settingsError && <p className="settings-error" role="alert">{settingsError}</p>}
+            </section>
           )}
           <footer className="footer-note"><span>{PRODUCT.name}</span><span>Hybrid workspace · {PRODUCT.version}</span></footer>
         </div>
