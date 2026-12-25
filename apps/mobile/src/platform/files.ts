@@ -4,23 +4,10 @@ import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } fro
 
 const assets = new Map<string, File>();
 let nextAssetId = 1;
-const DEFAULT_CHUNK_BYTES = 256 * 1024;
-const MAX_CHUNK_BYTES = 1024 * 1024;
+const DEFAULT_CHUNK_BYTES = DEFAULT_FILE_CHUNK_BYTES;
+const MAX_CHUNK_BYTES = MAX_FILE_CHUNK_BYTES;
 
-function abortError(): Error {
-  const error = new Error("The file operation was cancelled.");
-  error.name = "AbortError";
-  return error;
-}
-
-function assertNotAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) throw abortError();
-}
-
-function safeName(value: string): string {
-  const cleaned = value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 140);
-  return cleaned || "ping-world-export.bin";
-}
+import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES } from "../../../../packages/core/src/fileUtils";
 
 function toAsset(file: File, id: string): FileAsset {
   return {
@@ -68,7 +55,7 @@ export const mobileFiles: FileAccessPort = {
 
     try {
       while (true) {
-        assertNotAborted(options.signal);
+        throwIfFileOperationAborted(options.signal);
         if (handle.size !== null && handle.offset !== null && handle.offset >= handle.size) break;
         const chunk = await handle.readBytes(chunkBytes);
         if (chunk.byteLength === 0) break;
@@ -80,8 +67,8 @@ export const mobileFiles: FileAccessPort = {
   },
 
   async writeChunks(options: FileWriteOptions, chunks: AsyncIterable<Uint8Array>, signal) {
-    assertNotAborted(signal);
-    const name = safeName(options.suggestedName);
+    throwIfFileOperationAborted(signal);
+    const name = sanitizeExportFileName(options.suggestedName);
     const file = new File(Paths.document, `${Date.now()}-${nextAssetId}-${name}`);
     file.create();
     const handle = file.open(FileMode.WriteOnly);
@@ -90,9 +77,9 @@ export const mobileFiles: FileAccessPort = {
 
     try {
       for await (const sourceChunk of chunks) {
-        assertNotAborted(signal);
+        throwIfFileOperationAborted(signal);
         for (let offset = 0; offset < sourceChunk.byteLength; offset += MAX_CHUNK_BYTES) {
-          assertNotAborted(signal);
+          throwIfFileOperationAborted(signal);
           const chunk = sourceChunk.subarray(offset, Math.min(offset + MAX_CHUNK_BYTES, sourceChunk.byteLength));
           await handle.writeBytes(chunk);
           sizeBytes += chunk.byteLength;
