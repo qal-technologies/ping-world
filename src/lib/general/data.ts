@@ -288,15 +288,13 @@ export const tools = [
   },
 ];
 
+/** Legacy compatibility facade; all values come from the canonical product config. */
 export const companyData = {
-  webDomain: 'https://ping-world.site',
-  webEmail: 'pingworld.com@gmail.com',
-  launchDate: 'August 1, 2026',
-  parentBrandLink: 'https://basic-alley.com',
-  parentName: 'Basic Alley LLC',
-  parenNameShort: 'Basic Alley',
-  devName: 'Paschal Ngaoka',
-  devLink: 'https://wa.me/2349016561308',
-  devBrandName: 'PoshCodes',
-  devBrandLink: 'https://pascodes-tech.netlify.app',
-};
+  webDomain: COMPANY.domain,
+  webEmail: COMPANY.supportEmail,
+  launchDate: COMPANY.launchDate,
+  devName: COMPANY.developer.name,
+  devLink: COMPANY.developer.contact,
+  devBrandName: COMPANY.developer.name,
+  devBrandLink: COMPANY.developer.url,
+} as const;
