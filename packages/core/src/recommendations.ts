@@ -3,7 +3,6 @@ export type RecommendationAvailability = "available" | "beta" | "planned" | "una
 
 export interface RecommendableTool {
   id: string;
-  href: string;
   title: string;
   description: string;
   category: string;
@@ -20,8 +19,8 @@ export interface RecommendationOptions {
   includeBeta?: boolean;
 }
 
-export interface ToolRecommendation {
-  tool: RecommendableTool;
+export interface ToolRecommendation<T extends RecommendableTool = RecommendableTool> {
+  tool: T;
   score: number;
   reasons: readonly ("curated" | "category" | "tag" | "keyword")[];
 }
@@ -47,7 +46,7 @@ function tokens(value: string): Set<string> {
 export function recommendRelatedTools<T extends RecommendableTool>(
   catalogue: readonly T[],
   options: RecommendationOptions,
-): ToolRecommendation[] {
+): ToolRecommendation<T>[] {
   const current = catalogue.find((tool) => tool.id === options.currentToolId);
   if (!current || options.limit === 0) return [];
 
@@ -61,7 +60,7 @@ export function recommendRelatedTools<T extends RecommendableTool>(
     ...(current.keywords ?? []).flatMap((keyword) => [...tokens(keyword)]),
   ]);
   const relatedIds = new Set(current.relatedToolIds ?? []);
-  const results: Array<ToolRecommendation & { index: number }> = [];
+  const results: Array<ToolRecommendation<T> & { index: number }> = [];
 
   catalogue.forEach((candidate, index) => {
     if (candidate.id === current.id) return;
