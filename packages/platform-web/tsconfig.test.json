@@ -24,6 +24,8 @@
     "src/imageOptimization.ts",
     "../core/src/imageProcessing.ts",
     "src/audioEditing.ts",
-    "src/imageCanvasEngine.ts"
+    "src/imageCanvasEngine.ts",
+    "src/videoEditing.ts",
+    "../core/src/mediaFileRouting.ts"
   ]
 }
