@@ -265,3 +265,107 @@ export function countQuestions({
 
   return `${count} ${tag('question')}${showLogic && logic > 0 ? `, ${logic} ${tag('logic')}` : ''}`;
 }
+
+
+// Compatibility helpers used by the quiz builder, taker and result views.
+export function describeAcceptedFiles(accept = '') {
+  const value = accept.toLowerCase();
+  const labels = [
+    value.includes('image') || /\.(png|jpe?g|gif|webp|svg|avif)/.test(value) ?
+      'images'
+    : '',
+    value.includes('video') || /\.(mp4|mov|webm|mkv)/.test(value) ?
+      'videos'
+    : '',
+    value.includes('audio') || /\.(mp3|wav|m4a|ogg|aac)/.test(value) ?
+      'audio'
+    : '',
+    /\.(pdf|docx?|txt|rtf|odt)/.test(value) || value.includes('pdf') ?
+      'documents'
+    : '',
+    /\.(zip|7z|rar)/.test(value) ? 'archives' : '',
+  ].filter(Boolean);
+  return labels.length ? labels.join(', ') : accept || 'supported files';
+}
+
+export function formatAnswerRevision(value: any, question: Question): string {
+  if (value?.fileName) return String(value.fileName);
+  const values = Array.isArray(value?.answer) ? value.answer : [value?.answer];
+  const options = question.options || [];
+  return values
+    .map((item: any) => {
+      const option = options.find(
+        (candidate: any, index: number) =>
+          String(candidate?.id ?? index) === String(item) ||
+          String(index) === String(item),
+      );
+      return String(option?.text ?? item ?? 'No answer');
+    })
+    .filter(Boolean)
+    .join(', ');
+}
+
+export function isAnswerAttempted(answer: any): boolean {
+  if (!answer || answer.passed) return false;
+  if (answer.fileUrl) return true;
+  const value = answer.answer;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'string') return value.trim().length > 0;
+  return typeof value === 'number' || typeof value === 'boolean';
+}
+
+export function keepAnswerRevision(previous: any, next: any) {
+  if (!previous) return next;
+  const history =
+    Array.isArray(previous.answerHistory) ? [...previous.answerHistory] : [];
+  const priorValue = {
+    answer: previous.answer,
+    fileName: previous.fileName,
+    fileUrl: previous.fileUrl,
+    fileType: previous.fileType,
+    correct: previous.correct,
+    recordedAt:
+      previous.updatedAt || previous.recordedAt || new Date().toISOString(),
+  };
+  const stableValue = (value: any): any => {
+    if (Array.isArray(value))
+      return value
+        .map(stableValue)
+        .sort((left, right) =>
+          JSON.stringify(left).localeCompare(JSON.stringify(right)),
+        );
+    if (value && typeof value === 'object')
+      return Object.fromEntries(
+        Object.keys(value)
+          .sort()
+          .map((key) => [key, stableValue(value[key])]),
+      );
+    return typeof value === 'string' ? value.trim() : value ?? null;
+  };
+  const normalize = (value: any) => JSON.stringify(stableValue(value));
+  const sameAnswer =
+    normalize(previous.answer) === normalize(next.answer) &&
+    String(previous.fileUrl || '') === String(next.fileUrl || '') &&
+    String(previous.fileName || '') === String(next.fileName || '');
+  if (
+    !sameAnswer &&
+    (isAnswerAttempted(previous) || previous?.passed === true)
+  ) {
+    // Keep a bounded history. A question can be revisited often, and an upload
+    // data URL in every revision would otherwise exceed attempt snapshot limits.
+    if (
+      typeof priorValue.fileUrl === 'string' &&
+      priorValue.fileUrl.startsWith('data:')
+    ) {
+      priorValue.fileUrl = '';
+      priorValue.fileName = priorValue.fileName || 'Previous uploaded file';
+    }
+    history.push(priorValue);
+    if (history.length > 5) history.splice(0, history.length - 5);
+  }
+  return {
+    ...next,
+    ...(history.length ? { answerHistory: history } : {}),
+    updatedAt: new Date().toISOString(),
+  };
+}
