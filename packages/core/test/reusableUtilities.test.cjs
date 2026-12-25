@@ -35,6 +35,7 @@ test("text helpers preserve unicode and enforce chunk bounds", () => {
 
 const images = require("../../../.pw-core-tests/imageProcessing.js");
 const qr = require("../../../.pw-core-tests/qrPayload.js");
+const mediaRouting = require("../../../.pw-core-tests/mediaFileRouting.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -102,4 +103,12 @@ test("grapheme fallback preserves combining marks, joined emoji and flags", () =
   } finally {
     Object.defineProperty(Intl, "Segmenter", { configurable: true, writable: true, value: originalSegmenter });
   }
+});
+
+test("media routing classifies only supported image, audio and video inputs", () => {
+  assert.equal(mediaRouting.classifyMediaFile({ name: "photo.webp", type: "image/webp" }), "image");
+  assert.equal(mediaRouting.classifyMediaFile({ name: "track.mp3", type: "application/octet-stream" }), "audio");
+  assert.equal(mediaRouting.classifyMediaFile({ name: "clip.mov", type: "" }), "video");
+  assert.equal(mediaRouting.classifyMediaFile({ name: "notes.pdf", type: "application/pdf" }), "unsupported");
+  assert.equal(mediaRouting.classifyMediaFile({ name: "fake.mp4", type: "application/pdf" }), "unsupported");
 });
