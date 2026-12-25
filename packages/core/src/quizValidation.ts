@@ -50,7 +50,7 @@ export interface QuizValidationResult {
   issues: QuizValidationIssue[];
 }
 
-const CHOICE_TYPES = new Set(["multiple_choice", "dropdown", "checkbox"]);
+const CHOICE_TYPES = new Set(["multiple_choice", "true_false", "dropdown", "checkbox"]);
 
 function hasAnswerKey(value: unknown): boolean {
   return value !== undefined &&
@@ -205,6 +205,9 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
 
     if (type === "logic" && !String(question.logicExpression ?? "").trim()) {
       issues.push({ code: "missing-logic-expression", message: "Add a condition to this logic step.", questionId: id || undefined });
+    }
+    if (type === "logic" && !String(question.logicTrueRoute ?? "").trim()) {
+      issues.push({ code: "missing-logic-route", message: "Choose where the logic step should route when its condition is true.", questionId: id || undefined });
     }
   }
 
