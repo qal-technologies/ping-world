@@ -43,7 +43,7 @@ function fallbackSegmentCharacters(text: string): string[] {
       (codePoint >= 0xe0020 && codePoint <= 0xe007f) ||
       codePoint === 0xfe0e ||
       codePoint === 0xfe0f;
-    const isJoiner = character === "\\u200d";
+    const isJoiner = character === "\u200d";
 
     if (!current) {
       current = character;
@@ -54,8 +54,8 @@ function fallbackSegmentCharacters(text: string): string[] {
     if (
       isCombining ||
       isJoiner ||
-      current.endsWith("\\u200d") ||
-      (current === "\\r" && character === "\\n")
+      current.endsWith("\u200d") ||
+      (current === "\r" && character === "\n")
     ) {
       current += character;
       if (isRegionalIndicator) regionalIndicatorCount = 0;
