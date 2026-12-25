@@ -5,7 +5,7 @@ import EncryptionClient from "./EncryptionClient";
 
 export const metadata = createProductPageMetadata({
   title: "Encryption & Decryption",
-  description: "Encrypt and decrypt text locally using modern authenticated cryptography. Review algorithm choices and key-handling guidance before protecting important data.",
+  description: "Encrypt and decrypt text locally using authenticated AES-256-GCM with PBKDF2-SHA-256 key derivation. Your passphrase is never embedded in a share link.",
   path: "/tools/encryption",
   keywords: ["AES encryption","text encryption","decrypt text","browser cryptography"],
   
