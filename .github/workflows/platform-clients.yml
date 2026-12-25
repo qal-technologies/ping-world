@@ -1,19 +1,6 @@
 name: Platform client checks
 
 on:
-  push:
-    branches: [platforms-integration]
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - "src/**"
-      - "public/**"
-      - "package.json"
-      - "package-lock.json"
-      - "next.config.*"
-      - "src/lib/platform/**"
-      - "tsconfig.json"
-      - ".github/workflows/platform-clients.yml"
   pull_request:
     branches: [main]
     paths:
@@ -30,6 +17,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: platform-clients-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   web-app:
