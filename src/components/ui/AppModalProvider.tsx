@@ -150,11 +150,16 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const preferences = createBrowserPreferencesPort();
-    void preferences.load().then((value) => { preferencesRef.current = value; });
+    const syncPreferences = () => {
+      void preferences.load().then((value) => { preferencesRef.current = value; });
+    };
+    syncPreferences();
+    window.addEventListener('pw_platform_preferences', syncPreferences);
     const feedback = createWebFeedbackPort(() => preferencesRef.current);
     feedbackRef.current = feedback;
     const cleanupUnlock = installWebFeedbackUnlock(feedback);
     return () => {
+      window.removeEventListener('pw_platform_preferences', syncPreferences);
       cleanupUnlock();
       feedbackRef.current = null;
     };
