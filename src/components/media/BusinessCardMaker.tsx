@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { createQrPayload } from '@ping-world/core';
+import { createBusinessCardQrPayload } from '@ping-world/core';
 import { canvasToBlob } from '@ping-world/platform-web';
 import Image from 'next/image';
 import {
@@ -287,45 +287,6 @@ const LAYOUT_DEFINITIONS: {
 ];
 
 /* ─────────────────────────────── Card Preview ───────────────────────── */
-
-function getBusinessCardQrValue(data: CardData): string {
-  const website = data.website.trim();
-  if (website) {
-    try {
-      const normalizedWebsite = /^[a-z][a-z0-9+.-]*:\/\//i.test(website)
-        ? website
-        : `https://${website}`;
-      return createQrPayload({ type: 'url', value: normalizedWebsite });
-    } catch {
-      // Fall through to an email/contact card if the website is incomplete.
-    }
-  }
-
-  const email = data.email.trim();
-  if (email) {
-    try {
-      return createQrPayload({ type: 'email', address: email });
-    } catch {
-      // Keep the card useful even while an email field is being edited.
-    }
-  }
-
-  const contactName = data.name.trim() || data.company.trim() || 'Business contact';
-  try {
-    return createQrPayload({
-      type: 'contact',
-      name: contactName,
-      phone: data.phone.trim() || undefined,
-      organization: data.company.trim() || undefined,
-    });
-  } catch {
-    return createQrPayload({
-      type: 'contact',
-      name: contactName,
-      organization: data.company.trim() || undefined,
-    });
-  }
-}
 
 function BusinessCardPreview({
   data,
@@ -1068,7 +1029,7 @@ export default function BusinessCardMaker() {
   const backRef = useRef<HTMLDivElement>(null);
 
   const template = TEMPLATES.find((t) => t.id === templateId) ?? TEMPLATES[0];
-  const qrValue = getBusinessCardQrValue(data);
+  const qrValue = createBusinessCardQrPayload(data);
 
   const set = (k: keyof CardData) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setData((prev) => ({ ...prev, [k]: e.target.value }));
