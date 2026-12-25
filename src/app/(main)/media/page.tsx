@@ -55,6 +55,8 @@ export default function ImageToolkitPage() {
   const handleTabChange = (val: StudioMode) => {
     setStudioMode(val);
     if (val === 'profile' || val === 'bizcard') setSelectedMediaFile(null);
+    if (val === 'editor' && selectedMediaFile && classifyMediaFile(selectedMediaFile) !== 'image') setSelectedMediaFile(null);
+    setIsEditorFullscreen(false);
     if (val === 'audio' && selectedMediaFile && classifyMediaFile(selectedMediaFile) !== 'audio') setSelectedMediaFile(null);
     if (val === 'video' && selectedMediaFile && classifyMediaFile(selectedMediaFile) !== 'video') setSelectedMediaFile(null);
     const url = new URL(window.location.href);
@@ -90,6 +92,7 @@ export default function ImageToolkitPage() {
       return;
     }
     setSelectedMediaFile(file);
+    setIsEditorFullscreen(false);
     const nextMode: StudioMode = kind === 'image' ? 'editor' : kind;
     setStudioMode(nextMode);
     const url = new URL(window.location.href);
