@@ -51,7 +51,7 @@ function ToolCard({ tool, onPress, width, feedback }: { tool: ToolDefinition; on
   const Icon = iconMap[tool.icon] ?? FileText;
   const ready = tool.platforms.mobile === "available";
   return (
-    <Pressable onPress={() => { feedback.vibrate?.(10); onPress(); }} accessibilityRole="button" accessibilityLabel={`${tool.title}. ${ready ? "Ready" : "Planned"}.`} accessibilityHint="Opens this tool integration overview." style={({ pressed }) => [styles.toolCard, { width }, pressed && styles.pressed]}>
+    <Pressable onPress={() => { feedback.vibrate?.(10); void feedback.play?.("notification"); onPress(); }} accessibilityRole="button" accessibilityLabel={`${tool.title}. ${ready ? "Ready" : "Planned"}.`} accessibilityHint="Opens this tool integration overview." style={({ pressed }) => [styles.toolCard, { width }, pressed && styles.pressed]}>
       <View style={styles.toolCardTop}>
         <View style={[styles.toolIcon, { backgroundColor: `${tool.accent}20` }]}>
           <Icon size={19} color={tool.accent} strokeWidth={1.8} />
@@ -179,7 +179,10 @@ function AppContent() {
             <View style={styles.settingCopy}><Text style={styles.settingLabel}>Prefer local processing</Text><Text style={styles.settingHint}>Keep file and media work on this device where supported.</Text></View>
             <Text style={[styles.settingToggle, preferences.privacy.preferLocalProcessing && styles.settingToggleOn]}>{preferences.privacy.preferLocalProcessing ? "ON" : "OFF"}</Text>
           </Pressable>
-          <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingLabel}>Sound feedback</Text><Text style={styles.settingHint}>Native audio feedback is not available yet.</Text></View><Text style={styles.settingUnavailable}>NOT AVAILABLE</Text></View>
+          <Pressable style={styles.settingRow} accessibilityRole="switch" accessibilityState={{ checked: preferences.feedback.soundEnabled }} onPress={() => { void mobileFeedback.play?.("notification"); persistPreferences({ ...preferences, feedback: { ...preferences.feedback, soundEnabled: !preferences.feedback.soundEnabled } }); }}>
+            <View style={styles.settingCopy}><Text style={styles.settingLabel}>Sound feedback</Text><Text style={styles.settingHint}>Play a subtle, local sound for key interactions.</Text></View>
+            <Text style={[styles.settingToggle, preferences.feedback.soundEnabled && styles.settingToggleOn]}>{preferences.feedback.soundEnabled ? "ON" : "OFF"}</Text>
+          </Pressable>
           <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingLabel}>Appearance</Text><Text style={styles.settingHint}>Ping World dark theme</Text></View><Text style={styles.settingValueInline}>DARK</Text></View>
           <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingLabel}>Motion accessibility</Text><Text style={styles.settingHint}>Device preference: {runtime.reducedMotion ? "Reduced motion" : "Standard motion"}</Text></View><Text style={styles.settingValueInline}>{runtime.reducedMotion ? "REDUCED" : "SYSTEM"}</Text></View>
           {settingsError && <Text accessibilityRole="alert" style={styles.settingsError}>{settingsError}</Text>}
@@ -189,7 +192,7 @@ function AppContent() {
       {!selected && (
         <View style={styles.bottomTabs}>
           {tabs.map(({ id, label, icon: Icon }) => (
-            <Pressable key={id} onPress={() => { mobileFeedback.vibrate?.(6); setTab(id); setQuery(""); }} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={styles.tabButton}>
+            <Pressable key={id} onPress={() => { mobileFeedback.vibrate?.(6); void mobileFeedback.play?.("notification"); setTab(id); setQuery(""); }} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={styles.tabButton}>
               <Icon size={19} color={tab === id ? "#b995ff" : "#7780a3"} />
               <Text style={[styles.tabLabel, tab === id && styles.tabLabelActive]}>{label}</Text>
               {tab === id && <View style={styles.tabIndicator} />}
