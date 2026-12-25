@@ -1,4 +1,4 @@
-import { captureElementToBlob as captureDomElementToBlob } from '@ping-world/platform-web';
+import { captureElementToBlob as captureDomElementToBlob } from '@ping-world/platform-web/dom-capture';
 
 /** Compatibility facade for the composer; rendering and encoding live in the shared engine. */
 export function captureElementToBlob(
