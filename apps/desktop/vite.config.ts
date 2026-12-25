@@ -12,6 +12,7 @@ export default defineConfig({
       "@ping-world/config": fileURLToPath(new URL("../../packages/config/src/index.ts", import.meta.url)),
       "@ping-world/tokens": fileURLToPath(new URL("../../packages/tokens/src/index.ts", import.meta.url)),
       "@ping-world/core": fileURLToPath(new URL("../../packages/core/src/index.ts", import.meta.url)),
+      "@ping-world/platform-web": fileURLToPath(new URL("../../packages/platform-web/src/index.ts", import.meta.url)),
     },
   },
   server: {
