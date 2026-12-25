@@ -142,7 +142,7 @@ test("shared quiz grading resolves piped input text and handles unanswered keys"
     true,
   );
   assert.equal(quizEvaluation.evaluateQuizAnswer(question, "", "answer"), false);
-  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "free response", null), true);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "free response", null), undefined);
   assert.equal(quizEvaluation.evaluateQuizAnswer(question, undefined, null), undefined);
 });
 
