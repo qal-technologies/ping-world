@@ -43,3 +43,5 @@ next-env.d.ts
 
 # generated shared-core test output
 /.pw-core-tests/
+
+/.pw-platform-tests/
