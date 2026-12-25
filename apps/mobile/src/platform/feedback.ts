@@ -1,19 +1,18 @@
-import { Vibration } from "react-native";
+import * as Haptics from "expo-haptics";
 import type { FeedbackPort } from "../../../../packages/contracts/src";
 import type { UserPreferences } from "../../../../packages/core/src/preferences";
 
-/** Native haptics adapter. Unsupported or disabled haptics safely degrade to no-op. */
+/** Native haptics adapter; respects user preference and degrades safely. */
 export function createMobileFeedbackPort(getPreferences: () => UserPreferences): FeedbackPort {
   return {
     vibrate(pattern) {
       if (!getPreferences().feedback.hapticsEnabled) return;
-      try {
-        if (pattern === undefined) Vibration.vibrate(12);
-        else if (typeof pattern === "number") Vibration.vibrate(pattern);
-        else Vibration.vibrate([...pattern]);
-      } catch {
-        // Device haptics are optional and must never interrupt a user task.
-      }
+      const action = Array.isArray(pattern)
+        ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
+        : typeof pattern === "number" && pattern >= 18
+          ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+          : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      return action.catch(() => undefined);
     },
   };
 }
