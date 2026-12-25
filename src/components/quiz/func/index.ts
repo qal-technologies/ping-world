@@ -3,6 +3,7 @@ import { decodeStoredCorrectAnswer as Decode } from '@/lib/quiz/quiz-evaluation'
 import { resolvePipedText } from '@/lib/quiz/quiz-piping';
 import {
   calculateWeightedCheckboxScore,
+  dedupeQuizAnswers,
   evaluateQuizAnswer as evaluateSharedQuizAnswer,
   normalizeQuizOptionValue,
 } from '@ping-world/core';
@@ -49,9 +50,10 @@ export function calculateQuizPoints(
   pathIds: string[],
 ) {
   const byId = new Map(questions.map((question) => [question.id, question]));
-  const latestAnswers = new Map<string, any>();
-  for (const answer of answers) latestAnswers.set(String(answer.questionId), answer);
-  const uniqueAnswers = Array.from(latestAnswers.values());
+  const uniqueAnswers = dedupeQuizAnswers(
+    answers,
+    new Set(questions.map((question) => String(question.id))),
+  );
   const answerIds = new Set(uniqueAnswers.map((answer) => String(answer.questionId)));
   let earned = 0;
   let possible = 0;
@@ -262,24 +264,30 @@ export function decodeStoredCorrectAnswer(value: unknown): unknown {
 export function calculateCategoryScores(
   questions: Question[],
   answers: any[],
+  pathIds?: string[],
 ): Record<string, { correct: number; total: number }> {
-  if (!questions || !answers || answers.length === 0) return {};
+  if (!questions?.length) return {};
   const catStats: Record<string, { correct: number; total: number }> = {};
-  const qMap = new Map(questions.map((quest) => [quest.id, quest]));
+  const qMap = new Map(questions.map((question) => [String(question.id), question]));
+  const uniqueAnswers = dedupeQuizAnswers(
+    answers || [],
+    new Set(questions.map((question) => String(question.id))),
+  );
+  const answerById = new Map(
+    uniqueAnswers.map((answer) => [String(answer.questionId), answer]),
+  );
+  const ids = pathIds?.length
+    ? Array.from(new Set(pathIds.map(String)))
+    : uniqueAnswers.map((answer) => String(answer.questionId));
 
-  answers.forEach((ans) => {
-    const question = qMap.get(ans.questionId);
-    if (question && question.category && question.category.trim() !== '') {
-      const cat = question.category.trim();
-      if (!catStats[cat]) {
-        catStats[cat] = { correct: 0, total: 0 };
-      }
-      catStats[cat].total += 1;
-      if (ans.correct) {
-        catStats[cat].correct += 1;
-      }
-    }
-  });
+  for (const id of ids) {
+    const question = qMap.get(id);
+    if (!question || question.type === 'logic' || !question.category?.trim()) continue;
+    const category = question.category.trim();
+    if (!catStats[category]) catStats[category] = { correct: 0, total: 0 };
+    catStats[category].total += 1;
+    if (answerById.get(id)?.correct === true) catStats[category].correct += 1;
+  }
 
   return catStats;
 }
@@ -321,13 +329,14 @@ export function hasActiveBranching(questions: Question[]): boolean {
   if (!Array.isArray(questions)) return false;
   return questions.some(
     (q) =>
-      Boolean(q.skipTo) ||
-      Boolean(q.skipToCat) ||
+      Boolean(q.skipTo || q.skipToCat || q.elseSkipTo || q.elseSkipToCat) ||
+      Boolean(q.logicExpression || q.logicTrueRoute || q.logicFalseRoute) ||
       (Array.isArray(q.inputBranchRules) && q.inputBranchRules.length > 0) ||
       (Array.isArray(q.options) &&
         q.options.some(
           (o: any) =>
-            typeof o === 'object' && Boolean(o?.skipTo || o?.skipToCat),
+            typeof o === 'object' &&
+            Boolean(o?.skipTo || o?.skipToCat || o?.elseSkipTo || o?.elseSkipToCat || o?.branchCondition),
         )),
   );
 }
