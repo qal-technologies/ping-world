@@ -7,3 +7,4 @@ export * from "./runtime";
 export * from "./requestQueue";
 export * from "./fileUtils";
 export * from "./secureRandom";
+export * from "./password";
