@@ -83,7 +83,7 @@ export default function PublicInboxForm({ profile, username }: Props) {
 
   const resolvedProfile: Profile = profile;
 
-  const customQuestionQuery = getParam('question');
+  const customQuestionQuery = getParam('question')?.slice(0, 160) || null;
   const activePromptQuestion = customQuestionQuery || resolvedProfile.custom_question;
   const activePromptText =
     activePromptQuestion ?
