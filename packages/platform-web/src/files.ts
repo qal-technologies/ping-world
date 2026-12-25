@@ -1,3 +1,4 @@
+import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as DEFAULT_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES, MAX_BROWSER_BLOB_EXPORT_BYTES } from "../../core/src/fileUtils";
 import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } from "../../contracts/src/files";
 
 interface BrowserWritable {
@@ -16,11 +17,7 @@ type BrowserSavePicker = (options: {
 
 const assets = new Map<string, File>();
 let nextAssetId = 1;
-const CHUNK_BYTES = DEFAULT_FILE_CHUNK_BYTES;
-const MAX_CHUNK_BYTES = MAX_FILE_CHUNK_BYTES;
-const MAX_FALLBACK_EXPORT_BYTES = 64 * MAX_FILE_CHUNK_BYTES;
 
-import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES, MAX_BROWSER_BLOB_EXPORT_BYTES } from "../../core/src/fileUtils";
 
 function toAsset(file: File, id: string): FileAsset {
   return {
@@ -147,7 +144,7 @@ export function createBrowserFileAccessPort(): FileAccessPort {
       for await (const sourceChunk of chunks) {
         throwIfFileOperationAborted(signal);
         sizeBytes += sourceChunk.byteLength;
-        if (sizeBytes > MAX_FALLBACK_EXPORT_BYTES) {
+        if (sizeBytes > MAX_BROWSER_BLOB_EXPORT_BYTES) {
           throw new Error("This browser cannot stream a large file to disk. Use a browser with direct file-save support.");
         }
         const copy = sourceChunk.buffer.slice(
