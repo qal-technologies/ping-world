@@ -96,3 +96,54 @@ export function createQrPayload(input: QrPayloadInput): string {
     }
   }
 }
+
+
+export interface BusinessCardQrData {
+  website?: string | null;
+  email?: string | null;
+  name?: string | null;
+  company?: string | null;
+  phone?: string | null;
+}
+
+/** Prefer a real website URL, then a mailto link, then a standards-based vCard. */
+export function createBusinessCardQrPayload(data: BusinessCardQrData): string {
+  const website = data.website?.trim() ?? "";
+  if (website) {
+    try {
+      const normalized = /^[a-z][a-z0-9+.-]*:\/\//i.test(website)
+        ? website
+        : `https://${website}`;
+      const parsed = new URL(normalized);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return createQrPayload({ type: "url", value: parsed.toString() });
+      }
+    } catch {
+      // Continue to a valid email or contact card when the website is incomplete.
+    }
+  }
+
+  const email = data.email?.trim() ?? "";
+  if (email) {
+    try {
+      return createQrPayload({ type: "email", address: email });
+    } catch {
+      // Fall through to the contact card.
+    }
+  }
+
+  const name = data.name?.trim() || data.company?.trim() || "Business contact";
+  const contact = {
+    type: "contact" as const,
+    name,
+    organization: data.company?.trim() || undefined,
+  };
+  try {
+    return createQrPayload({
+      ...contact,
+      phone: data.phone?.trim() || undefined,
+    });
+  } catch {
+    return createQrPayload(contact);
+  }
+}
