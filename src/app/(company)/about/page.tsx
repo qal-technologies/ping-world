@@ -1,13 +1,13 @@
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type {Metadata} from "next";
 import AboutClient from "./AboutClient";
 
-export const metadata: Metadata = {
-  title: "About",
-  description:
-    "Ping World is a browser-native creator and utility platform built for everyone - free where it matters, premium where it counts. Operated by Basic Alley LLC.",
-  keywords: ["About Ping World", "Basic Alley LLC", "Poshcodes", "Creator Tools", "Privacy-First Platform"]
-};
+export const metadata = createProductPageMetadata({
+  title: "About Ping World",
+  description: "Learn about Ping World, a hybrid creator and utility platform built around useful tools, thoughtful workflows and privacy-aware experiences.",
+  path: "/about",
+  keywords: ["about Ping World","creator tools","utility platform"],
+});
 
 export default function AboutPage () {
   return (
