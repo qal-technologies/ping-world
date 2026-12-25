@@ -176,3 +176,26 @@ test("quiz draft validation accepts supported end and category routes", () => {
   });
   assert.equal(valid.valid, true);
 });
+
+test("weighted checkbox scoring is bounded and penalizes wrong selections", () => {
+  const question = {
+    type: "checkbox",
+    options: [
+      { id: "a", scoreWeight: 2 },
+      { id: "b", scoreWeight: 1 },
+      { id: "c", scoreWeight: 1 },
+    ],
+  };
+  assert.deepEqual(
+    quizEvaluation.calculateWeightedCheckboxScore(question, ["a", "b"], ["a", "b"]),
+    { earned: 3, possible: 3 },
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateWeightedCheckboxScore(question, ["a", "b", "c"], ["a", "b"]),
+    { earned: 2, possible: 3 },
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateWeightedCheckboxScore(question, ["a", "a", "b"], ["a", "b"]),
+    { earned: 3, possible: 3 },
+  );
+});
