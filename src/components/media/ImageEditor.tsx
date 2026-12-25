@@ -48,7 +48,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { classifyMediaFile } from '@ping-world/core';
-import { canvasToBlob, cropImageToCanvas, removeColorBackground } from '@ping-world/platform-web';
+import { canvasToBlob, cropImageToCanvas, detectBrowserRuntime, removeColorBackground } from '@ping-world/platform-web';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { ThemedSlider } from '../ui/themed-slider';
@@ -68,6 +68,11 @@ interface Filter {
     invert: number;
   };
 }
+
+const getMaxImagePixels = () =>
+  detectBrowserRuntime().memoryClass === 'constrained'
+    ? 12_000_000
+    : 40_000_000;
 
 const DEFAULT_FILTER_VALUES = {
   brightness: 100,
@@ -293,9 +298,15 @@ export default function ImageEditor ({
 
   // Extract dimensions when img loads
   const handleImageLoad = () => {
-    if(imgRef.current) {
+    if (imgRef.current) {
       const w = imgRef.current.naturalWidth;
       const h = imgRef.current.naturalHeight;
+      if (w * h > getMaxImagePixels()) {
+        setImage(null);
+        setFileName('');
+        toast.error('This image exceeds the safe pixel limit for the current device.');
+        return;
+      }
       setOriginalWidth(w);
       setOriginalHeight(h);
       setResizeWidth(w);
@@ -367,6 +378,7 @@ export default function ImageEditor ({
         imgRef.current,
         bgRemoveColor,
         bgTolerance,
+        getMaxImagePixels(),
       );
       setImage(processed.toDataURL('image/png'));
       toast.success('Background pixels removed successfully!');
@@ -390,6 +402,7 @@ export default function ImageEditor ({
           height: (cropBox.h / 100) * sourceH,
         },
         filterString,
+        getMaxImagePixels(),
       );
       setImage(processed.toDataURL('image/png'));
       setCropBox({ x: 10, y: 10, w: 80, h: 80 });
@@ -431,7 +444,7 @@ export default function ImageEditor ({
       1,
       Math.min(8192, Math.round(resizeHeight || img.naturalHeight)),
     );
-    if(sourceWidth * sourceHeight > 40_000_000) {
+    if(sourceWidth * sourceHeight > getMaxImagePixels()) {
       toast.error(
         'Requested export exceeds the 40-megapixel limit. Reduce the dimensions first.',
       );
