@@ -6,7 +6,7 @@ import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import { readJsonWithinLimit } from '@/lib/api-auth';
 import { getRequestUser, getRequestUserFromToken } from '@/lib/api-auth';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
-import { calculateDobAgeYears, resolvePipedText } from '@/lib/quiz/quiz-piping';
+import { calculateDobAgeYears, resolvePipedText } from '@ping-world/core';
 import { getCountryByCode } from '@/lib/countries/countries-data';
 import {
   calculateWeightedCheckboxScore,
