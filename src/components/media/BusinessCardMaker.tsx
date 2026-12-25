@@ -41,7 +41,6 @@ import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
-import { makeHtml2CanvasCloneColorSafe } from '@/lib/image/html2canvas-color-safety';
 import { cn } from '@/lib/utils';
 import { useAppContext } from '@/context/AppContext';
 import { motion } from 'framer-motion';
@@ -1062,7 +1061,7 @@ export default function BusinessCardMaker() {
     if (!source) return;
     setExporting(true);
     try {
-      const { default: html2canvas } = await import('html2canvas');
+      const { default: html2canvas } = await import('html2canvas-pro');
       const canvas = await html2canvas(source, {
         backgroundColor: null,
         scale: 6, // ~300 dpi equivalent print quality
@@ -1070,7 +1069,6 @@ export default function BusinessCardMaker() {
         allowTaint: false,
         logging: false,
         onclone: (clonedDoc) => {
-          makeHtml2CanvasCloneColorSafe(source, clonedDoc);
           // Remove watermark overlay from exported high-res canvas
           const watermarkOverlays = clonedDoc.querySelectorAll(
             '.pointer-events-none.select-none.z-30',
