@@ -39,7 +39,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { cn } from '@/lib/utils';
-import { renderElementToCanvas, canvasToBlob } from '@ping-world/platform-web';
+import { renderElementToCanvas } from '@ping-world/platform-web/dom-capture';
+import { canvasToBlob } from '@ping-world/platform-web/image-canvas';
 
 // --- Types ---
 interface ChatMessage {
