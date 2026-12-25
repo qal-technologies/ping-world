@@ -47,6 +47,7 @@ import { AlertTriangle } from 'lucide-react';
 
 export default function PublicInboxForm({ profile, username }: Props) {
   const [message, setMessage] = useState('');
+  const [honeypot, setHoneypot] = useState('');
   const [selectedPreReply, setSelectedPreReply] = useState<string>('');
   const [isSending, setIsSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -114,6 +115,7 @@ export default function PublicInboxForm({ profile, username }: Props) {
           recipientId: resolvedProfile.id,
           content: message.trim(),
           preReply: selectedPreReply || null,
+          honeypot,
         }),
       });
       const result = (await response.json().catch(() => null)) as
@@ -226,7 +228,22 @@ export default function PublicInboxForm({ profile, username }: Props) {
             <label className='text-xs font-bold uppercase tracking-widest text-pw-muted block mb-3'>
               Your anonymous message
             </label>
-            <textarea
+            <div
+            aria-hidden='true'
+            className='absolute left-[-10000px] top-auto h-px w-px overflow-hidden'
+          >
+            <label htmlFor='website-verification-field'>Website</label>
+            <input
+              id='website-verification-field'
+              name='website'
+              type='text'
+              tabIndex={-1}
+              autoComplete='off'
+              value={honeypot}
+              onChange={(event) => setHoneypot(event.target.value)}
+            />
+          </div>
+          <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={
