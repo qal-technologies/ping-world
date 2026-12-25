@@ -29,7 +29,7 @@ function normalizePhoneNumber(value: string): string {
 }
 
 function escapeWifiValue(value: string): string {
-  return value.replace(/[\\;,:"]/g, (character) => `\\${character}`);
+  return value.replace(/[\\;,:"]/g, (character) => `\${character}`);
 }
 
 /** Build standards-based QR payload text independently of any QR rendering library. */
@@ -55,10 +55,10 @@ export function createQrPayload(input: QrPayloadInput): string {
       return `mailto:${address}${query ? `?${query}` : ""}`;
     }
     case "phone":
-      return \`tel:\${normalizePhoneNumber(input.number)}\`;
+      return `tel:${normalizePhoneNumber(input.number)}`;
     case "sms": {
       const number = normalizePhoneNumber(input.number);
-      return input.message ? \`SMSTO:\${number}:\${input.message}\` : \`SMSTO:\${number}\`;
+      return input.message ? `SMSTO:${number}:${input.message}` : `SMSTO:${number}`;
     }
     case "wifi": {
       const ssid = requireValue(input.ssid, "Wi-Fi network name");
@@ -68,31 +68,31 @@ export function createQrPayload(input: QrPayloadInput): string {
       }
       if (security !== "nopass" && !input.password) throw new TypeError("A password is required for secured Wi-Fi networks.");
       const password = security !== "nopass" && input.password
-        ? \`P:\${escapeWifiValue(input.password)};\`
+        ? `P:${escapeWifiValue(input.password)};`
         : "";
-      return \`WIFI:T:\${security};S:\${escapeWifiValue(ssid)};\${password}H:\${input.hidden ? "true" : "false"};;\`;
+      return `WIFI:T:${security};S:${escapeWifiValue(ssid)};${password}H:${input.hidden ? "true" : "false"};;`;
     }
     case "contact": {
       const name = escapeVCardValue(requireValue(input.name, "Contact name"));
-      const lines = ["BEGIN:VCARD", "VERSION:3.0", \`FN:\${name}\`];
-      if (input.phone) lines.push(\`TEL:\${normalizePhoneNumber(input.phone)}\`);
+      const lines = ["BEGIN:VCARD", "VERSION:3.0", `FN:${name}`];
+      if (input.phone) lines.push(`TEL:${normalizePhoneNumber(input.phone)}`);
       if (input.email) {
         const email = requireValue(input.email, "Contact email");
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
           throw new TypeError("Enter a valid contact email.");
         }
-        lines.push(\`EMAIL:\${escapeVCardValue(email)}\`);
+        lines.push(`EMAIL:${escapeVCardValue(email)}`);
       }
-      if (input.organization) lines.push(\`ORG:\${escapeVCardValue(input.organization)}\`);
+      if (input.organization) lines.push(`ORG:${escapeVCardValue(input.organization)}`);
       if (input.website) {
         const website = new URL(requireValue(input.website, "Contact website"));
         if (website.protocol !== "http:" && website.protocol !== "https:") {
           throw new TypeError("Contact websites must use HTTP or HTTPS.");
         }
-        lines.push(\`URL:\${website.toString()}\`);
+        lines.push(`URL:${website.toString()}`);
       }
       lines.push("END:VCARD");
-      return lines.join("\\r\\n");
+      return lines.join("\r\n");
     }
   }
 }
