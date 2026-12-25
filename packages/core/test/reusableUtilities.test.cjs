@@ -43,6 +43,15 @@ test("image planning preserves aspect ratio and processing releases decoded reso
   assert.equal(result.width, 1000);
   assert.equal(result.height, 500);
   assert.equal(disposed, true);
+
+  const detailed = await images.processImageWithMetadata("source", {
+    async decode() { return { image: {}, width: 300, height: 150 }; },
+    async encode(_image, options) { return options; },
+  }, { maxWidth: 100 });
+  assert.equal(detailed.sourceWidth, 300);
+  assert.equal(detailed.sourceHeight, 150);
+  assert.equal(detailed.width, 100);
+  assert.equal(detailed.height, 50);
 });
 
 test("QR payload builder formats common payloads and validates inputs", () => {
