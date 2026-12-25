@@ -1,6 +1,10 @@
 import type { Question, Quiz } from '@/app/(main)/quiz';
 import { decodeStoredCorrectAnswer as Decode } from '@/lib/quiz/quiz-evaluation';
 import { resolvePipedText } from '@/lib/quiz/quiz-piping';
+import {
+  evaluateQuizAnswer as evaluateSharedQuizAnswer,
+  normalizeQuizOptionValue,
+} from '@ping-world/core';
 
 export function getAssessmentDeviceKey(): string {
   if (typeof window === 'undefined') return '';
@@ -33,23 +37,8 @@ export function getPrivateQuizAccessToken(quizId: string): string {
   }
 }
 
-export function normalizeOptionValue(
-  question: Question,
-  value: unknown,
-): string {
-  const raw =
-    value && typeof value === 'object' && 'id' in (value as any) ?
-      (value as any).id
-    : value;
-  const options = question.options || [];
-  const byId = options.find(
-    (option: any, index: number) => String(option?.id ?? index) === String(raw),
-  );
-  if (byId) return String((byId as any)?.id ?? raw);
-  const index = Number(raw);
-  return Number.isInteger(index) && options[index] ?
-      String((options[index] as any)?.id ?? raw)
-    : String(raw);
+export function normalizeOptionValue(question: Question, value: unknown): string {
+  return normalizeQuizOptionValue(question, value);
 }
 
 export function calculateQuizPoints(
@@ -59,7 +48,10 @@ export function calculateQuizPoints(
   pathIds: string[],
 ) {
   const byId = new Map(questions.map((question) => [question.id, question]));
-  const answerIds = new Set(answers.map((answer) => String(answer.questionId)));
+  const latestAnswers = new Map<string, any>();
+  for (const answer of answers) latestAnswers.set(String(answer.questionId), answer);
+  const uniqueAnswers = Array.from(latestAnswers.values());
+  const answerIds = new Set(uniqueAnswers.map((answer) => String(answer.questionId)));
   let earned = 0;
   let possible = 0;
   const addPossibleForQuestion = (question: Question, answer?: any) => {
@@ -138,8 +130,10 @@ export function calculateQuizPoints(
       const selected = Array.isArray(answer?.answer) ? answer.answer : [];
       if (answered)
         earned += selected.reduce(
-          (sum: number, id: unknown) =>
-            ids.includes(String(id)) ? sum + weightFor(id) : sum,
+          (sum: number, id: unknown) => {
+            const normalizedId = normalizeOptionValue(question, id);
+            return ids.includes(normalizedId) ? sum + weightFor(normalizedId) : sum;
+          },
           0,
         );
       return;
@@ -148,12 +142,12 @@ export function calculateQuizPoints(
     possible += points;
     if (answered && answer?.correct === true) earned += points;
   };
-  for (const answer of answers) {
+  for (const answer of uniqueAnswers) {
     const question = byId.get(String(answer.questionId));
     if (question && question.type !== 'logic')
       addPossibleForQuestion(question, answer);
   }
-  for (const id of pathIds) {
+  for (const id of new Set(pathIds.map(String))) {
     if (answerIds.has(String(id))) continue;
     const question = byId.get(String(id));
     if (question && question.type !== 'logic') addPossibleForQuestion(question);
@@ -312,61 +306,16 @@ export function evaluateQuizAnswer({
   };
 }): boolean | undefined {
   if (isSurvey || !question) return false;
-  if (question.type === 'upload') return true;
 
   const decodedCorrect = decodeStoredCorrectAnswer(correctKey);
-  if (
-    decodedCorrect === null ||
-    decodedCorrect === undefined ||
-    decodedCorrect === '' ||
-    (Array.isArray(decodedCorrect) && decodedCorrect.length === 0)
-  ) {
-    // Questions without an answer key are informational/passable: an actual
-    // submitted answer receives credit, while a passed item stays neutral.
-    return (
-        answer !== undefined &&
-          answer !== null &&
-          answer !== '' &&
-          !(Array.isArray(answer) && answer.length === 0)
-      ) ?
-        true
-      : undefined;
-  }
-
-  if (question.type === 'checkbox') {
-    const correctIds = (
-      Array.isArray(decodedCorrect) ? decodedCorrect : [decodedCorrect]).map(
-      (value: unknown) => normalizeOptionValue(question, value),
-    );
-    const selectedIds = (Array.isArray(answer) ? answer : []).map(
-      (value: unknown) => normalizeOptionValue(question, value),
-    );
-    return (
-      selectedIds.length === correctIds.length &&
-      selectedIds.every((value) => correctIds.includes(value))
-    );
-  } else if (question.type === 'input') {
-    const userAns = String(answer || '').trim();
-
-    const targetAns = String(
-      resolvePipedText(
-        JSON.stringify(decodedCorrect),
-        context || {},
-        false,
-        String(decodedCorrect),
-      ).trim(),
-    ).trim();
-    return question.caseSensitive ?
-        userAns === targetAns
-      : userAns.toLowerCase() === targetAns.toLowerCase();
-  } else if (question.type === 'true_false') {
-    return (
-      String(answer).toLowerCase() === String(decodedCorrect).toLowerCase()
-    );
-  }
-  return (
-    normalizeOptionValue(question, answer) ===
-    normalizeOptionValue(question, decodedCorrect)
+  return evaluateSharedQuizAnswer(
+    question,
+    answer,
+    decodedCorrect,
+    question.type === 'input'
+      ? (rawExpected) =>
+          resolvePipedText(rawExpected, context || {}, false, rawExpected).trim()
+      : undefined,
   );
 }
 
