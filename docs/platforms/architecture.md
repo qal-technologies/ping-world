@@ -18,7 +18,7 @@ Ping World is a hybrid, adaptive multi-utility platform. The existing Next.js ap
 ## Platform strategy
 
 - **Web:** Keep the existing Next.js 16 application and its current routes/deployment. Refactor incrementally to consume shared packages.
-- **Desktop:** Tauri 2 shell with a dedicated React + Vite renderer. Native file/system capabilities are exposed through narrow adapters and explicit permissions. Do not embed the hosted website as a substitute for an offline desktop client.
+- **Desktop:** Tauri 2 shell. Prefer reusing the existing Next.js application for the renderer to avoid a second tool UI. The current Next/Vercel app contains server route handlers and dynamic routes, so static export is not an assumed solution. Validate a local Next standalone sidecar (including a bundled Node runtime, safe handling of server-only secrets, local API boundaries and offline behavior) before replacing the temporary Vite renderer. Never bundle service-role or payment secrets into the desktop app.
 - **Mobile:** Expo / React Native with native navigation, safe-area-aware layouts, native pickers and touch-first controls. Do not treat the web app as the mobile UI.
 - **Shared:** Framework-agnostic core, product configuration, design tokens, platform contracts and tool catalogue. Web-specific browser APIs live in `packages/platform-web`; native mobile adapters live with the Expo app.
 
@@ -88,7 +88,7 @@ The existing Next.js application remains at the repository root. Do not move it 
 ## Decision record
 
 - Keep the existing web app at the repository root.
-- Use Tauri for desktop and Expo for mobile; each has a dedicated UI.
+- Use Tauri for desktop and Expo for mobile; keep the desktop renderer aligned with the existing Next.js app if local-server packaging and security validation pass.
 - Do not add a second package manager or regenerate the root npm lockfile as a side effect of architecture scaffolding.
 - Keep native dependencies aligned with the selected Expo SDK using Expo's compatibility tooling.
 - Keep native permissions least-privilege and feature-specific.
