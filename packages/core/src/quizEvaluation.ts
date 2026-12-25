@@ -256,7 +256,7 @@ export function calculateQuizScore(
       Number(option.scoreWeight) >= 0,
     );
     let points = 1;
-    if (hasCustomWeights) {
+    if (hasCustomWeights && question.type !== "input") {
       const correctId = normalizeQuizOptionValue(question, correctAnswer);
       const option = options.find((candidate, index) =>
         String(candidate.id ?? index) === correctId ||
