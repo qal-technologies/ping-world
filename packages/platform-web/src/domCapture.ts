@@ -1,4 +1,3 @@
-import html2canvas from "html2canvas-pro";
 import { canvasToBlob } from "./imageCanvasEngine";
 
 export type DomCaptureImageType = "image/png" | "image/jpeg" | "image/webp";
@@ -75,6 +74,10 @@ export async function renderElementToCanvas(
   const dimensions = resolveDomCaptureDimensions(bounds.width, bounds.height, scale, maxPixels);
   throwIfAborted(options.signal);
 
+  // Load the DOM renderer only when a capture is requested. This keeps the
+  // framework-independent helpers importable in Node and avoids loading the
+  // browser renderer into tools that only need image codecs or file routing.
+  const { default: html2canvas } = await import("html2canvas-pro");
   const canvas = await html2canvas(element, {
     scale,
     backgroundColor: options.backgroundColor ?? null,
