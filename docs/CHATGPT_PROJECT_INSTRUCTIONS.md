@@ -14,7 +14,7 @@ Build Ping World into a hybrid, dynamic, highly adaptive multi-utility platform 
 
 ## Architecture
 - Keep the existing Next.js web app at the repository root.
-- Desktop: Tauri 2 + React/Vite renderer in `apps/desktop`.
+- Desktop: Tauri 2 + Next.js static-export renderer in `apps/desktop`.
 - Mobile: Expo/React Native in `apps/mobile`.
 - Shared TypeScript logic and contracts live in `packages/`.
 - Share domain logic, not every UI component. Build platform-appropriate navigation and controls.
