@@ -89,3 +89,40 @@ button.settings-row:hover{border-color:rgba(152,92,255,.38);background:rgba(152,
 .settings-row small{font-size:9px;color:#858eae;line-height:1.45}
 .settings-row b{flex:none;min-width:42px;text-align:center;padding:7px 8px;border-radius:8px;background:rgba(152,92,255,.13);color:#c8b1ff;font-size:8px;letter-spacing:.08em}
 .settings-error{color:#ff91a4;font-size:10px;margin-top:12px}
+
+/* Native word counter workspace */
+.word-counter-workspace{max-width:1180px}
+.word-counter-heading{margin:4px 0 22px}
+.word-counter-heading h1{font-size:clamp(27px,3vw,36px);letter-spacing:-.05em;margin:8px 0}
+.word-counter-heading p{max-width:650px;color:#9299b9;font-size:11px;line-height:1.7;margin:0}
+.word-counter-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:14px;align-items:start}
+.word-counter-editor,.word-counter-panel,.word-counter-metric{border:1px solid var(--pw-border);border-radius:13px;background:rgba(9,12,35,.82)}
+.word-counter-editor{padding:14px;position:sticky;top:12px}
+.word-counter-label,.word-counter-editor-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#858eae;font-size:9px}
+.word-counter-label{margin-bottom:10px}
+.word-counter-label label{color:#e8eaff;font-size:11px;font-weight:650}
+.word-counter-editor textarea{width:100%;min-height:460px;resize:vertical;padding:12px;border:1px solid rgba(143,151,255,.13);border-radius:10px;outline:none;background:rgba(0,0,0,.2);color:#f8f9ff;font-size:12px;line-height:1.7}
+.word-counter-editor textarea:focus{border-color:#985cff80;box-shadow:0 0 0 3px #985cff18}
+.word-counter-editor textarea::placeholder{color:#626b8e}
+.word-counter-editor-foot{margin-top:9px;flex-wrap:wrap}
+.word-counter-results{display:grid;gap:10px;min-width:0}
+.word-counter-actions{display:flex;gap:8px;justify-content:flex-end}
+.word-counter-actions button{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--pw-border);border-radius:8px;background:#ffffff08;color:#c4cbe3;font-size:9px}
+.word-counter-actions button:disabled{opacity:.4;cursor:not-allowed}
+.word-counter-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.word-counter-metric{padding:12px;min-width:0}
+.word-counter-metric>span{display:flex;align-items:center;gap:6px;color:#858eae;font-size:9px}
+.word-counter-metric>strong{display:block;margin-top:8px;color:#f8f9ff;font-size:21px;font-variant-numeric:tabular-nums}
+.word-counter-panel{padding:13px}
+.word-counter-panel h2{display:flex;align-items:center;gap:7px;margin:0 0 12px;color:#e8eaff;font-size:11px;font-weight:700}
+.word-counter-time-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.word-counter-time-grid small{display:block;color:#858eae;font-size:9px}
+.word-counter-time-grid strong{display:block;margin-top:5px;color:#f8f9ff;font-size:17px}
+.word-counter-stat{display:flex;justify-content:space-between;gap:10px;padding:5px 0;color:#858eae;font-size:9px}
+.word-counter-stat strong{color:#e5e8fb;text-align:right;text-transform:capitalize;font-size:9px}
+.word-counter-footnote,.word-counter-empty{margin:9px 0 0;color:#777f9f;font-size:9px;line-height:1.5}
+.word-counter-keywords{display:flex;flex-wrap:wrap;gap:7px}
+.word-counter-keywords span{padding:6px 8px;border:1px solid var(--pw-border);border-radius:7px;background:#ffffff06;color:#dce0f8;font-size:9px}
+.word-counter-keywords b{margin-left:5px;color:#b995ff}
+.word-counter-notice{margin:0;color:#72ddb0;font-size:9px}
+@media(max-width:900px){.word-counter-layout{grid-template-columns:1fr}.word-counter-editor{position:static}.word-counter-editor textarea{min-height:300px}}
