@@ -8,9 +8,9 @@ import {
   Copy,
   FileText,
   Hash,
-  Mic,
   Sparkles,
   Trash2,
+  Type as TypeIcon,
 } from "lucide-react";
 import { analyzeText } from "@ping-world/core";
 import { Button } from "@/components/ui/button";
@@ -195,7 +195,7 @@ export default function WordCounterPage() {
 
           <Card className="border-white/[0.07] bg-white/[0.025] p-4">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold">
-              <Mic className="h-4 w-4 text-pw-secondary" /> Frequent terms
+              <Hash className="h-4 w-4 text-pw-secondary" /> Frequent terms
             </h2>
             {stats.topKeywords.length ? (
               <div className="flex flex-wrap gap-2">
@@ -215,4 +215,3 @@ export default function WordCounterPage() {
   );
 }
 
-import { Type as TypeIcon } from "lucide-react";
