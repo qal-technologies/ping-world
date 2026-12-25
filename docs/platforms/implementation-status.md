@@ -23,7 +23,7 @@
 - [x] Opt-in Web Audio feedback with trusted-gesture unlock; browser/desktop haptics are feature-detected and mobile uses React Native vibration.
 - [x] Browser/WebView local storage and versioned preferences adapters for lightweight, non-secret state.
 - [x] Mobile AsyncStorage and preference adapters.
-- [x] Dedicated Tauri 2 + React/Vite desktop shell with least-privilege base capabilities.
+- [x] Tauri 2 desktop shell with least-privilege base capabilities (current Vite renderer is transitional; Next.js reuse is under validation).
 - [x] Expo / React Native mobile shell with safe-area-aware navigation and adaptive grid density.
 - [x] Desktop keyboard search shortcut and Escape-to-close behavior.
 - [x] Offline desktop font fallback and navigation/search accessibility semantics.
