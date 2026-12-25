@@ -53,7 +53,7 @@ export function analyzeText(text: string): TextAnalysis {
 
   const words = segmentWords(text);
   const sentences = segmentSentences(text);
-  const paragraphs = text.trim().split(/\n\s*\n+/u).map((part) => part.trim()).filter(Boolean);
+  const paragraphs = segmentParagraphs(text);
   const codePoints = Array.from(text);
   const characters = segmentCharacters(text);
   const letters = codePoints.filter((character) => /\p{L}/u.test(character)).length;
