@@ -1,154 +1,218 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  FileText,
-  Trash2,
-  Sparkles,
+  AlignLeft,
+  BookOpen,
   Clock,
-  BookOpen
+  Copy,
+  FileText,
+  Hash,
+  Mic,
+  Sparkles,
+  Trash2,
 } from "lucide-react";
+import { analyzeText } from "@ping-world/core";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
+const MAX_TEXT_LENGTH = 1_000_000;
+
+function formatDuration(seconds: number): string {
+  if (seconds === 0) return "—";
+  if (seconds < 60) return `~${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return remainingSeconds ? `~${minutes}m ${remainingSeconds}s` : `~${minutes}m`;
+}
+
 export default function WordCounterPage() {
   const [text, setText] = useState("");
+  const stats = useMemo(() => analyzeText(text), [text]);
 
   const handleClear = () => {
     setText("");
-    toast.success("Text cleared!");
+    toast.success("Text cleared.");
   };
 
-  const getStats = () => {
-    const raw = text.trim();
-    if (!raw) {
-      return {
-        words: 0,
-        chars: 0,
-        sentences: 0,
-        paragraphs: 0,
-        readTime: 0,
-        readability: "Easy"
-      };
+  const handleCopySummary = async () => {
+    const summary = [
+      `Words: ${stats.words}`,
+      `Characters: ${stats.characters}`,
+      `Characters without whitespace: ${stats.charactersWithoutWhitespace}`,
+      `Sentences: ${stats.sentences}`,
+      `Paragraphs: ${stats.paragraphs}`,
+      `Estimated reading time: ${formatDuration(stats.readingTimeSeconds)}`,
+      `Estimated speaking time: ${formatDuration(stats.speakingTimeSeconds)}`,
+      `Average words per sentence: ${stats.averageWordsPerSentence}`,
+      `Text complexity estimate: ${stats.complexity}`,
+      `Frequent terms: ${stats.topKeywords.map((item) => `${item.word} (${item.count})`).join(", ") || "—"}`,
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(summary);
+      toast.success("Analysis summary copied.");
+    } catch {
+      toast.error("Clipboard access was unavailable.");
     }
-
-    const words = raw.split(/\s+/).filter(w => w.length > 0).length;
-    const chars = text.length;
-    const sentences = raw.split(/[.!?]+/).filter(s => s.trim().length > 0).length;
-    const paragraphs = raw.split(/\n+/).filter(p => p.trim().length > 0).length;
-
-    // Estimate read time: ~200 WPM
-    const readTime = Math.max(1, Math.round((words / 200) * 60));
-
-    // Basic readability index based on character density per word
-    const density = chars / Math.max(1, words);
-    let readability = "Easy";
-    if (density > 6.5) readability = "Complex";
-    else if (density > 5.2) readability = "Medium";
-
-    return {
-      words,
-      chars,
-      sentences,
-      paragraphs,
-      readTime,
-      readability
-    };
   };
 
-  const stats = getStats();
+  const complexityLabel = stats.complexity[0].toUpperCase() + stats.complexity.slice(1);
 
   return (
-    <div className='container mx-auto px-6 py-12 max-w-5xl min-h-[calc(100vh-64px)] pb-20'>
-      <div className='flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12'>
+    <div className="container mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 min-h-[calc(100vh-64px)] pb-16">
+      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className='badge mb-4'>
-            <FileText className='h-3.5 w-3.5' />
+          <div className="badge mb-3">
+            <FileText className="h-3.5 w-3.5" />
             Content Suite
           </div>
-          <h1 className='text-4xl font-extrabold font-display leading-[1.1]'>
-            Lexical <span className='gradient-text'>Analyzer.</span>
+          <h1 className="text-3xl font-extrabold font-display leading-tight sm:text-4xl">
+            Text <span className="gradient-text">Analyzer.</span>
           </h1>
-          <p className='mt-2 text-pw-muted'>
-            Count words, characters, sentences, paragraphs, and estimate complexity in real-time.
+          <p className="mt-2 max-w-2xl text-sm text-pw-muted">
+            Unicode-aware word, character and structure analysis. Your text is processed locally in this workspace.
           </p>
         </div>
-        {text && (
+        <div className="flex flex-wrap gap-2">
           <Button
-            variant='outline'
-            onClick={handleClear}
-            className='bg-white/5 border-white/10 hover:bg-white/10 gap-2 h-11 px-6'>
-            <Trash2 className='h-4 w-4' /> Clear Text
+            variant="outline"
+            onClick={handleCopySummary}
+            disabled={!text.trim()}
+            className="h-9 gap-2 border-white/10 bg-white/5 px-3 text-xs"
+          >
+            <Copy className="h-3.5 w-3.5" /> Copy analysis
           </Button>
-        )}
+          <Button
+            variant="outline"
+            onClick={handleClear}
+            disabled={!text}
+            className="h-9 gap-2 border-white/10 bg-white/5 px-3 text-xs"
+          >
+            <Trash2 className="h-3.5 w-3.5" /> Clear
+          </Button>
+        </div>
       </div>
 
-      <div className='grid grid-cols-1 lg:grid-cols-12 gap-8'>
-        {/* Input Panel */}
-        <div className='lg:col-span-8 space-y-6'>
-          <Card className='card-glow p-6 relative'>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Paste or type your content here to begin analyzing..."
-              className="w-full h-96 bg-transparent text-pw-text text-sm leading-relaxed placeholder:text-pw-muted/40 focus:outline-none resize-none border-none"
-            />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(19rem,1fr)]">
+        <Card className="card-glow min-w-0 p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <label htmlFor="text-analysis-input" className="flex items-center gap-2 text-sm font-semibold">
+              <AlignLeft className="h-4 w-4 text-pw-primary" /> Your text
+            </label>
+            <span className="text-[10px] tabular-nums text-pw-muted">
+              {text.length.toLocaleString()} / {MAX_TEXT_LENGTH.toLocaleString()}
+            </span>
+          </div>
+          <textarea
+            id="text-analysis-input"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            maxLength={MAX_TEXT_LENGTH}
+            placeholder="Paste or type your content here…"
+            spellCheck
+            className="min-h-[22rem] w-full resize-y rounded-xl border border-white/[0.08] bg-black/20 p-3 text-sm leading-relaxed text-pw-text placeholder:text-pw-muted/50 focus:border-pw-primary/50 focus:outline-none focus:ring-2 focus:ring-pw-primary/15 sm:min-h-[30rem]"
+          />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-pw-muted">
+            <span>Analysis stays on this device.</span>
+            <span>{stats.letters.toLocaleString()} letters · {stats.numbers.toLocaleString()} numbers</span>
+          </div>
+        </Card>
+
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: "Words", value: stats.words, icon: Hash },
+              { label: "Characters", value: stats.characters, icon: TypeIcon },
+              { label: "Sentences", value: stats.sentences, icon: AlignLeft },
+              { label: "Paragraphs", value: stats.paragraphs, icon: BookOpen },
+            ].map((metric) => {
+              const Icon = metric.icon;
+              return (
+                <Card key={metric.label} className="min-w-0 border-white/[0.07] bg-white/[0.025] p-3.5">
+                  <div className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-pw-muted">
+                    <Icon className="h-3.5 w-3.5" /> {metric.label}
+                  </div>
+                  <div className="text-2xl font-bold tabular-nums text-pw-text">{metric.value.toLocaleString()}</div>
+                </Card>
+              );
+            })}
+          </div>
+
+          <Card className="border-white/[0.07] bg-white/[0.025] p-4">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold">
+              <Clock className="h-4 w-4 text-pw-secondary" /> Time estimates
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-[10px] text-pw-muted">Reading · 200 WPM</p>
+                <p className="mt-1 text-lg font-bold tabular-nums">{formatDuration(stats.readingTimeSeconds)}</p>
+              </div>
+              <div>
+                <p className="text-[10px] text-pw-muted">Speaking · 130 WPM</p>
+                <p className="mt-1 text-lg font-bold tabular-nums">{formatDuration(stats.speakingTimeSeconds)}</p>
+              </div>
+            </div>
           </Card>
-        </div>
 
-        {/* Real-time Stats Panel */}
-        <div className='lg:col-span-4 flex flex-col gap-6'>
-          <Card className='card-glow p-8 space-y-6'>
-            <h3 className="text-lg font-bold flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-pw-primary" /> Analysis Stats
-            </h3>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl border border-white/5 bg-white/[0.02]">
-                <p className="text-[10px] text-pw-muted font-bold uppercase tracking-wider">Words</p>
-                <span className="text-2xl font-bold font-display text-pw-text">{stats.words}</span>
+          <Card className="border-white/[0.07] bg-white/[0.025] p-4">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold">
+              <Sparkles className="h-4 w-4 text-pw-primary" /> Text structure
+            </h2>
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-pw-muted">Characters excluding whitespace</span>
+                <strong className="tabular-nums">{stats.charactersWithoutWhitespace.toLocaleString()}</strong>
               </div>
-              <div className="p-4 rounded-xl border border-white/5 bg-white/[0.02]">
-                <p className="text-[10px] text-pw-muted font-bold uppercase tracking-wider">Characters</p>
-                <span className="text-2xl font-bold font-display text-pw-text">{stats.chars}</span>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-pw-muted">Average words per sentence</span>
+                <strong className="tabular-nums">{stats.averageWordsPerSentence}</strong>
               </div>
-              <div className="p-4 rounded-xl border border-white/5 bg-white/[0.02]">
-                <p className="text-[10px] text-pw-muted font-bold uppercase tracking-wider">Sentences</p>
-                <span className="text-2xl font-bold font-display text-pw-text">{stats.sentences}</span>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-pw-muted">Longest sentence</span>
+                <strong className="tabular-nums">{stats.longestSentenceWords} words</strong>
               </div>
-              <div className="p-4 rounded-xl border border-white/5 bg-white/[0.02]">
-                <p className="text-[10px] text-pw-muted font-bold uppercase tracking-wider">Paragraphs</p>
-                <span className="text-2xl font-bold font-display text-pw-text">{stats.paragraphs}</span>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-pw-muted">Average word length</span>
+                <strong className="tabular-nums">{stats.averageWordLength} characters</strong>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-pw-muted">Complexity estimate</span>
+                <strong className={cn(
+                  "capitalize",
+                  stats.complexity === "simple" && "text-pw-success",
+                  stats.complexity === "moderate" && "text-pw-warning",
+                  stats.complexity === "complex" && "text-pw-danger",
+                )}>{complexityLabel}</strong>
               </div>
             </div>
+            <p className="mt-3 text-[10px] leading-relaxed text-pw-muted">
+              Complexity is a lightweight structural estimate, not a formal readability or grade-level score.
+            </p>
+          </Card>
 
-            <div className="space-y-4 pt-4 border-t border-white/5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-pw-muted flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-pw-secondary" /> Read Time
-                </span>
-                <span className="font-mono font-bold text-pw-text">{stats.readTime} seconds</span>
+          <Card className="border-white/[0.07] bg-white/[0.025] p-4">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold">
+              <Mic className="h-4 w-4 text-pw-secondary" /> Frequent terms
+            </h2>
+            {stats.topKeywords.length ? (
+              <div className="flex flex-wrap gap-2">
+                {stats.topKeywords.map((item) => (
+                  <span key={item.word} className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px]">
+                    {item.word} <strong className="ml-1 text-pw-primary">{item.count}</strong>
+                  </span>
+                ))}
               </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-pw-muted flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-pw-success" /> Readability
-                </span>
-                <span className={cn(
-                  "font-bold px-2 py-0.5 rounded-full border text-[10px]",
-                  stats.readability === "Easy" && "text-pw-success bg-pw-success/10 border-pw-success/20",
-                  stats.readability === "Medium" && "text-pw-warning bg-pw-warning/10 border-pw-warning/20",
-                  stats.readability === "Complex" && "text-pw-danger bg-pw-danger/10 border-pw-danger/20"
-                )}>
-                  {stats.readability}
-                </span>
-              </div>
-            </div>
+            ) : (
+              <p className="text-xs text-pw-muted">Frequent terms appear here as you type.</p>
+            )}
           </Card>
         </div>
       </div>
     </div>
   );
 }
+
+import { Type as TypeIcon } from "lucide-react";
