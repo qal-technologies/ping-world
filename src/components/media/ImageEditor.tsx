@@ -46,6 +46,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { toast } from 'sonner';
+import { classifyMediaFile } from '@ping-world/core';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { ThemedSlider } from '../ui/themed-slider';
@@ -181,6 +182,7 @@ export default function ImageEditor ({
   isEditorFullscreen,
   setIsEditorFullscreen,
   image,
+  initialFile = null,
   setImage,
   setShowToolbar,
   showToolbar,
@@ -200,6 +202,7 @@ export default function ImageEditor ({
   setCanvasElements,
 }: {
   image: string | null;
+  initialFile?: File | null;
   setImage: (v: string | null) => void;
   isEditorFullscreen: boolean;
   setIsEditorFullscreen: (v: boolean) => void;
@@ -564,59 +567,61 @@ export default function ImageEditor ({
     </div>
   );
 
-    const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-  
-      if (!file.type.startsWith('image/')) {
-        // if(file.type.startsWith('video/') || ['video', 'mp4'].includes(file.type)) {
-        //   setEditFor('video');
-        // }else  if(file.type.startsWith('audio/') || ['audio', 'mp3'].includes(file.type)) {
-        //   setEditFor('audio');
-        // } else {
-        e.target.value = '';
-        return toast.error('Please upload an image or video file.');
-        // }
+  const loadImageFile = (file: File) => {
+    if (classifyMediaFile(file) !== 'image') {
+      toast.error('This editor accepts image files only.');
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error('Choose an image under 25 MB for in-browser editing.');
+      return;
+    }
+
+    setFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result;
+      if (typeof result !== 'string') {
+        toast.error('Could not read this image.');
+        return;
       }
-      if (file.size > 25 * 1024 * 1024) {
-        e.target.value = '';
-        return toast.error('Choose an image under 25 MB for in-browser editing.');
-      }
-  
-      setFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result;
-        if (typeof result !== 'string')
-          return toast.error('Could not read this image.');
-        const probe = new Image();
-        probe.onload = () => {
-          if (
-            !probe.naturalWidth ||
-            !probe.naturalHeight ||
-            probe.naturalWidth * probe.naturalHeight > 40_000_000
-          ) {
-            setImage(null);
-            return toast.error(
-              'This image exceeds the 40-megapixel editing limit.',
-            );
-          }
-          setImage(result);
-          setIsEditorFullscreen(true);
-          setCanvasElements([]);
-          setFilters(DEFAULT_FILTER_VALUES);
-          setRotation(0);
-          setFlipH(false);
-          setFlipV(false);
-          setZoom(1);
-          setPan({ x: 0, y: 0 });
-        };
-        probe.onerror = () => toast.error('This image could not be decoded.');
-        probe.src = result;
+      const probe = new Image();
+      probe.onload = () => {
+        if (
+          !probe.naturalWidth ||
+          !probe.naturalHeight ||
+          probe.naturalWidth * probe.naturalHeight > 40_000_000
+        ) {
+          setImage(null);
+          toast.error('This image exceeds the 40-megapixel editing limit.');
+          return;
+        }
+        setImage(result);
+        setIsEditorFullscreen(true);
+        setCanvasElements([]);
+        setFilters(DEFAULT_FILTER_VALUES);
+        setRotation(0);
+        setFlipH(false);
+        setFlipV(false);
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
       };
-      reader.onerror = () => toast.error('Could not read this image.');
-      reader.readAsDataURL(file);
+      probe.onerror = () => toast.error('This image could not be decoded.');
+      probe.src = result;
     };
+    reader.onerror = () => toast.error('Could not read this image.');
+    reader.readAsDataURL(file);
+  };
+
+  useEffect(() => {
+    if (initialFile) loadImageFile(initialFile);
+  }, [initialFile]);
+
+  const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) loadImageFile(file);
+  };
 
   if(!image ){
     return (
