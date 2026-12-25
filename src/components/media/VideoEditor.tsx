@@ -5,7 +5,7 @@ import { Download, Film, Upload, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { isSupportedVideoFile, VideoEditingEngine } from '@ping-world/platform-web';
+import { isSupportedVideoFile, VideoEditingEngine } from '@ping-world/platform-web/video-editing';
 import { downloadBlob } from '@/lib/image/download-blob';
 
 interface VideoEditorProps {
