@@ -36,6 +36,7 @@ test("text helpers preserve unicode and enforce chunk bounds", () => {
 const images = require("../../../.pw-core-tests/imageProcessing.js");
 const qr = require("../../../.pw-core-tests/qrPayload.js");
 const mediaRouting = require("../../../.pw-core-tests/mediaFileRouting.js");
+const quizEvaluation = require("../../../.pw-core-tests/quizEvaluation.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -111,4 +112,34 @@ test("media routing classifies only supported image, audio and video inputs", ()
   assert.equal(mediaRouting.classifyMediaFile({ name: "clip.mov", type: "" }), "video");
   assert.equal(mediaRouting.classifyMediaFile({ name: "notes.pdf", type: "application/pdf" }), "unsupported");
   assert.equal(mediaRouting.classifyMediaFile({ name: "fake.mp4", type: "application/pdf" }), "unsupported");
+});
+
+test("shared quiz grading normalizes legacy option indexes and stable IDs", () => {
+  const question = {
+    type: "multiple_choice",
+    options: [{ id: "red", text: "Red" }, { id: "blue", text: "Blue" }],
+  };
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, 1, "blue"), true);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "blue", 1), true);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "red", "blue"), false);
+});
+
+test("shared quiz grading compares checkbox sets independent of order", () => {
+  const question = {
+    type: "checkbox",
+    options: [{ id: "a" }, { id: "b" }, { id: "c" }],
+  };
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, ["b", "a"], ["a", "b"]), true);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, [0, 2], ["a", "b"]), false);
+});
+
+test("shared quiz grading resolves piped input text and handles unanswered keys", () => {
+  const question = { type: "input", caseSensitive: false, options: [] };
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(question, "PORT HARCOURT", "@city", (value) => value.replace("@city", "Port Harcourt")),
+    true,
+  );
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "", "answer"), false);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "free response", null), true);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, undefined, null), undefined);
 });
