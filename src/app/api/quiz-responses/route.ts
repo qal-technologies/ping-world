@@ -382,16 +382,6 @@ export async function POST(request: NextRequest) {
           pointsPossible = 1;
           pointsEarned = 1;
         }
-      } else if (
-        quiz.type === 'quiz' &&
-        !hasCorrectAnswer &&
-        hasSubmittedValue &&
-        !candidate.passed
-      ) {
-        // A keyed answer is the only basis for marking something incorrect.
-        correct = true;
-        pointsPossible = 1;
-        pointsEarned = 1;
       } else if (quiz.type === 'quiz' && hasCorrectAnswer) {
         const pipingContext = {
           userData: attempt?.user_data || submitted.userData || {},
