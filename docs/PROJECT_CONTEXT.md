@@ -35,7 +35,7 @@ Developer brand: Poshcodes
 - Existing brand palette: navy/near-black background, violet primary (#985cff), blue secondary (#2255fd), cyan accent (#22d4fd), plus semantic success/warning/danger colors.
 - Existing typography: Syne display, Space Grotesk body, JetBrains Mono.
 - Canonical product and platform identity: `packages/config/product.json`, exposed through `packages/config/src/index.ts`. `src/lib/config/company.ts` is a backwards-compatible website facade; `src/lib/general/data.ts` derives legacy `companyData` from it.
-- Existing website tool registry: `src/lib/general/data.ts`. It still mixes Lucide React components with serializable metadata; cross-platform catalogue is in `packages/catalogue`. New cross-platform catalogue should use icon-name strings and platform adapters, while the web UI can keep a compatibility layer.
+- Shared tool registry: `packages/catalogue` is the serializable source of truth. `src/lib/general/data.ts` is now a compatibility facade that exposes the web icon adapter and canonical company data. New cross-platform catalogue should use icon-name strings and platform adapters, while the web UI can keep a compatibility layer.
 - Existing modal provider: src/components/ui/AppModalProvider.tsx. It currently stores only one resolver; concurrent prompts can overwrite earlier promises. Refactor carefully to queue dialogs and preserve its public hook API.
 - Existing web UI uses Sonner and custom themed modal components. Preserve the user's theme and API compatibility where possible.
 
