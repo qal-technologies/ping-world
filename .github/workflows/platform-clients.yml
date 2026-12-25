@@ -37,7 +37,7 @@ jobs:
       - run: npm run build
 
   desktop-renderer:
-    name: Desktop renderer typecheck and build
+    name: Desktop Next.js typecheck and static export
     runs-on: ubuntu-latest
     defaults:
       run:
