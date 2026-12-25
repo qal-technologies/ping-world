@@ -10,11 +10,14 @@ import {
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { tools } from "@ping-world/catalogue";
-import { resolveAdaptiveLayout } from "@ping-world/core";
+import { DEFAULT_PREFERENCES, resolveAdaptiveLayout } from "@ping-world/core";
 import type { RuntimeCapabilities } from "@ping-world/core";
 import { brand } from "@ping-world/tokens";
 import { PRODUCT } from "@ping-world/config";
 import type { ToolDefinition } from "@ping-world/catalogue";
+import { createMobileFeedbackPort } from "./src/platform/feedback";
+
+const mobileFeedback = createMobileFeedbackPort(() => DEFAULT_PREFERENCES);
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": Activity, bell: Bell, brain: Brain, calculator: Calculator,
@@ -45,7 +48,7 @@ function ToolCard({ tool, onPress, width }: { tool: ToolDefinition; onPress: () 
   const Icon = iconMap[tool.icon] ?? FileText;
   const ready = tool.platforms.mobile === "available";
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${tool.title}. ${ready ? "Ready" : "Planned"}.`} accessibilityHint="Opens this tool integration overview." style={({ pressed }) => [styles.toolCard, { width }, pressed && styles.pressed]}>
+    <Pressable onPress={() => { mobileFeedback.vibrate?.(10); onPress(); }} accessibilityRole="button" accessibilityLabel={`${tool.title}. ${ready ? "Ready" : "Planned"}.`} accessibilityHint="Opens this tool integration overview." style={({ pressed }) => [styles.toolCard, { width }, pressed && styles.pressed]}>
       <View style={styles.toolCardTop}>
         <View style={[styles.toolIcon, { backgroundColor: `${tool.accent}20` }]}>
           <Icon size={19} color={tool.accent} strokeWidth={1.8} />
@@ -144,7 +147,7 @@ function AppContent() {
       {!selected && (
         <View style={styles.bottomTabs}>
           {tabs.map(({ id, label, icon: Icon }) => (
-            <Pressable key={id} onPress={() => { setTab(id); setQuery(""); }} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={styles.tabButton}>
+            <Pressable key={id} onPress={() => { mobileFeedback.vibrate?.(6); setTab(id); setQuery(""); }} accessibilityRole="tab" accessibilityState={{ selected: tab === id }} style={styles.tabButton}>
               <Icon size={19} color={tab === id ? "#b995ff" : "#7780a3"} />
               <Text style={[styles.tabLabel, tab === id && styles.tabLabelActive]}>{label}</Text>
               {tab === id && <View style={styles.tabIndicator} />}
