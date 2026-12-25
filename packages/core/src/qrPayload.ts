@@ -29,7 +29,7 @@ function normalizePhoneNumber(value: string): string {
 }
 
 function escapeWifiValue(value: string): string {
-  return value.replace(/[\\;,:"]/g, (character) => `\${character}`);
+  return value.replace(/[\\;,:"]/g, (character) => "\\" + character);
 }
 
 /** Build standards-based QR payload text independently of any QR rendering library. */
