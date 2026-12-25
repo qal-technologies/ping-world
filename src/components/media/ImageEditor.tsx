@@ -370,7 +370,18 @@ export default function ImageEditor ({
     canvas.height = img.naturalHeight;
     ctx.drawImage(img, 0, 0);
 
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    if (canvas.width * canvas.height > 40_000_000) {
+      toast.error('Background removal is limited to 40 megapixels.');
+      return;
+    }
+
+    let imgData: ImageData;
+    try {
+      imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    } catch {
+      toast.error('This image cannot be processed by the browser canvas.');
+      return;
+    }
     const data = imgData.data;
 
     // Parse the hex tolerance color
@@ -414,16 +425,22 @@ export default function ImageEditor ({
     const cropW = (cropBox.w / 100) * sourceW;
     const cropH = (cropBox.h / 100) * sourceH;
 
-    canvas.width = cropW;
-    canvas.height = cropH;
+    if (cropW < 1 || cropH < 1 || cropW * cropH > 40_000_000) {
+      toast.error('Choose a valid crop area within the 40-megapixel limit.');
+      return;
+    }
 
-    // Apply active filters onto cropped drawing
-    ctx.filter = filterString;
-    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-
-    setImage(canvas.toDataURL('image/png'));
-    setCropBox({x: 10, y: 10, w: 80, h: 80});
-    toast.success('Image cropped successfully!');
+    try {
+      canvas.width = Math.round(cropW);
+      canvas.height = Math.round(cropH);
+      ctx.filter = filterString;
+      ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
+      setImage(canvas.toDataURL('image/png'));
+      setCropBox({ x: 10, y: 10, w: 80, h: 80 });
+      toast.success('Image cropped successfully!');
+    } catch {
+      toast.error('The browser could not process this crop.');
+    }
   };
 
   const filterString = `
@@ -589,12 +606,15 @@ export default function ImageEditor ({
       toast.error('This editor accepts image files only.');
       return;
     }
+    if (file.type === 'image/svg+xml' || /\\.svg$/i.test(file.name)) {
+      toast.error('SVG files are not supported by this pixel editor yet. Export the SVG as PNG or WebP first.');
+      return;
+    }
     if (file.size > 25 * 1024 * 1024) {
       toast.error('Choose an image under 25 MB for in-browser editing.');
       return;
     }
 
-    setFileName(file.name);
     const reader = new FileReader();
     reader.onload = (event) => {
       const result = event.target?.result;
@@ -613,6 +633,7 @@ export default function ImageEditor ({
           toast.error('This image exceeds the 40-megapixel editing limit.');
           return;
         }
+        setFileName(file.name);
         setImage(result);
         setIsEditorFullscreen(true);
         setCanvasElements([]);
@@ -628,7 +649,7 @@ export default function ImageEditor ({
     };
     reader.onerror = () => toast.error('Could not read this image.');
     reader.readAsDataURL(file);
-  }, [setImage, setIsEditorFullscreen, setCanvasElements, setFilters, setRotation, setFlipH, setFlipV, setZoom, setPan]);
+  }, [setFileName, setImage, setIsEditorFullscreen, setCanvasElements, setFilters, setRotation, setFlipH, setFlipV, setZoom, setPan]);
 
   useEffect(() => {
     if (initialFile) loadImageFile(initialFile);
