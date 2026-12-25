@@ -367,8 +367,8 @@ test("shared quiz scoring suppresses scores for surveys and deduplicates revisit
 test("anonymous message payload validation normalizes content and sender tags", () => {
   const payload = anonymousMessages.normalizeAnonymousMessagePayload({
     recipientId: "550e8400-e29b-41d4-a716-446655440000",
-    content: "  Hello\\u0000 there  ",
-    senderTag: "  Reply\\u0000\\nTag  ",
+    content: "  Hello\u0000 there  ",
+    senderTag: "  Reply\u0000\nTag  ",
   });
   assert.equal(payload.content, "Hello there");
   assert.equal(payload.senderTag, "ReplyTag");
