@@ -309,12 +309,21 @@ function getBusinessCardQrValue(data: CardData): string {
     }
   }
 
-  return createQrPayload({
-    type: 'contact',
-    name: data.name.trim() || data.company.trim() || 'Business contact',
-    phone: data.phone.trim() || undefined,
-    organization: data.company.trim() || undefined,
-  });
+  const contactName = data.name.trim() || data.company.trim() || 'Business contact';
+  try {
+    return createQrPayload({
+      type: 'contact',
+      name: contactName,
+      phone: data.phone.trim() || undefined,
+      organization: data.company.trim() || undefined,
+    });
+  } catch {
+    return createQrPayload({
+      type: 'contact',
+      name: contactName,
+      organization: data.company.trim() || undefined,
+    });
+  }
 }
 
 function BusinessCardPreview({
@@ -1065,9 +1074,23 @@ export default function BusinessCardMaker() {
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Choose an image file for the business logo.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Choose a logo image under 10 MB.');
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = (ev) => setLogoDataUrl(ev.target?.result as string);
+    reader.onload = (ev) => {
+      const result = ev.target?.result;
+      if (typeof result === 'string') setLogoDataUrl(result);
+      else toast.error('Could not read the logo image.');
+    };
+    reader.onerror = () => toast.error('Could not read the logo image.');
     reader.readAsDataURL(file);
   };
 
