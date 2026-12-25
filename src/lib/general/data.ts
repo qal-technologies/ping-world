@@ -1,4 +1,5 @@
 // Organized categories and tagged all utilities with consistent, simple tag attributes.
+import { COMPANY } from '@/lib/config/company';
 import {
   Brain,
   ImageIcon,
