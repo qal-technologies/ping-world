@@ -40,6 +40,7 @@ import { Input } from '../ui/input';
 import { motion } from 'framer-motion';
 import {
   useEffect,
+  useCallback,
   useRef,
   useState,
   type Dispatch,
@@ -567,7 +568,7 @@ export default function ImageEditor ({
     </div>
   );
 
-  const loadImageFile = (file: File) => {
+  const loadImageFile = useCallback((file: File) => {
     if (classifyMediaFile(file) !== 'image') {
       toast.error('This editor accepts image files only.');
       return;
@@ -611,11 +612,11 @@ export default function ImageEditor ({
     };
     reader.onerror = () => toast.error('Could not read this image.');
     reader.readAsDataURL(file);
-  };
+  }, [setImage, setIsEditorFullscreen, setCanvasElements, setFilters, setRotation, setFlipH, setFlipV, setZoom, setPan]);
 
   useEffect(() => {
     if (initialFile) loadImageFile(initialFile);
-  }, [initialFile]);
+  }, [initialFile, loadImageFile]);
 
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
