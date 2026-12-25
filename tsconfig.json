@@ -75,6 +75,7 @@
   "exclude": [
     "node_modules",
     "apps/mobile",
-    "apps/desktop"
+    "apps/desktop",
+    "packages/platform-web/src/types/html2canvas-pro.d.ts"
   ]
 }
