@@ -6,6 +6,7 @@
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID REFERENCES auth.users ON DELETE CASCADE PRIMARY KEY,
   username TEXT UNIQUE,
+  full_name TEXT,
   display_name TEXT,
   tier TEXT DEFAULT 'free',
   avatar_url TEXT,
