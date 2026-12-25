@@ -1,4 +1,5 @@
 import type { PlatformId } from "../../core/src/capabilities";
+import type { UserPreferences } from "../../core/src/preferences";
 
 export type DialogResult =
   | { action: "confirm" }
@@ -21,14 +22,26 @@ export interface InteractionPort {
   toast(message: string, options?: { durationMs?: number; tone?: "info" | "success" | "warning" | "error" }): void;
 }
 
+export type FeedbackKind = "success" | "warning" | "error" | "notification";
+export type HapticPattern = number | readonly number[];
+
 export interface FeedbackPort {
-  play?(kind: "success" | "warning" | "error" | "notification"): Promise<void> | void;
-  vibrate?(pattern?: number | readonly number[]): Promise<void> | void;
+  /** Call from a trusted user gesture to unlock browser audio where required. */
+  unlock?(): Promise<void> | void;
+  play?(kind: FeedbackKind): Promise<void> | void;
+  vibrate?(pattern?: HapticPattern): Promise<void> | void;
+}
+
+export interface PreferencesPort {
+  load(): Promise<UserPreferences>;
+  save(preferences: UserPreferences): Promise<void>;
+  reset(): Promise<UserPreferences>;
 }
 
 export interface PlatformServices {
   platform: PlatformId;
   interactions: InteractionPort;
   feedback: FeedbackPort;
+  preferences: PreferencesPort;
 }
 export * from "./files";
