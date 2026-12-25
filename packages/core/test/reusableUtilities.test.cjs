@@ -88,3 +88,17 @@ test("text segmentation helpers are independently reusable", () => {
   assert.equal(segments.countLines("One\nTwo"), 2);
   assert.deepEqual(segments.segmentCharacters("A😀e\u0301"), ["A", "😀", "e\u0301"]);
 });
+
+test("grapheme fallback preserves combining marks, joined emoji and flags", () => {
+  const originalSegmenter = Intl.Segmenter;
+  Object.defineProperty(Intl, "Segmenter", { configurable: true, value: undefined });
+  const combiningCharacter = String.fromCharCode(0x0301);
+  try {
+    assert.deepEqual(
+      segments.segmentCharacters("A😀e" + combiningCharacter + "👩🏽‍💻🇳🇬"),
+      ["A", "😀", "e" + combiningCharacter, "👩🏽‍💻", "🇳🇬"],
+    );
+  } finally {
+    Object.defineProperty(Intl, "Segmenter", { configurable: true, writable: true, value: originalSegmenter });
+  }
+});
