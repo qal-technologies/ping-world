@@ -20,15 +20,32 @@ Ping World is a hybrid, adaptive multi-utility platform. The existing Next.js ap
 - **Web:** Keep the existing Next.js 16 application and its current routes/deployment. Refactor incrementally to consume shared packages.
 - **Desktop:** Tauri 2 shell with a dedicated React + Vite renderer. Native file/system capabilities are exposed through narrow adapters and explicit permissions. Do not embed the hosted website as a substitute for an offline desktop client.
 - **Mobile:** Expo / React Native with native navigation, safe-area-aware layouts, native pickers and touch-first controls. Do not treat the web app as the mobile UI.
-- **Shared packages:** Framework-agnostic core, product configuration, design tokens, platform contracts and tool catalogue.
+- **Shared:** Framework-agnostic core, product configuration, design tokens, platform contracts and tool catalogue. Web-specific browser APIs live in `packages/platform-web`; native mobile adapters live with the Expo app.
 
 ## Capability model
 
-A tool describes its capabilities and supported execution modes. A runtime adapter reports what the current platform can do. A resolver chooses the highest-priority compatible implementation and returns a clear unsupported result when none is available. Capability detection must be feature-based, not based only on user-agent strings.
+A tool describes its capabilities and supported execution modes. A runtime adapter reports what the current platform can do. A resolver chooses the highest-priority compatible implementation and returns a clear unsupported result when none is available. Capability detection must be feature-based, not based only on user-agent strings. Detection reports API availability only; it must not silently request permissions or claim that a camera, microphone or filesystem operation is authorized.
 
-## Interaction services
+## Shared settings and persistence
 
-Alerts, confirmations, prompts, toasts, sound and haptics are requested through a platform-neutral interaction contract. Each client provides its own renderer and native feedback adapter. Dialog requests are queued; each request settles exactly once; unmounting or cancellation cannot leave unresolved promises.
+- `UserPreferences` is a versioned, normalized shared model for theme, density, motion, transparency, sound, haptics and privacy defaults.
+- `PreferencesPort` and `StoragePort` keep persistence independent of UI frameworks.
+- Browser and desktop WebView use local storage for lightweight, non-secret preferences. Mobile uses AsyncStorage for lightweight, non-secret preferences.
+- Never store secrets or large file payloads in these preference stores. Sensitive material requires a purpose-built secure storage design.
+- Local processing is preferred by default; network processing and analytics require explicit product decisions and consent.
+
+## Interaction and feedback services
+
+Alerts, confirmations, prompts, toasts, sound and haptics are requested through platform-neutral contracts. Each client provides its own renderer and native feedback adapter. Dialog requests must be queued; each request settles exactly once; unmounting or cancellation cannot leave unresolved promises.
+
+- Web dialogs use the existing themed modal provider, which queues concurrent requests.
+- Web and desktop use Web Audio only after a trusted user gesture unlocks the audio context. Sound is opt-in and disabled by default.
+- Web haptics are feature-detected through the browser vibration API; mobile uses the React Native vibration adapter. Unsupported feedback is a no-op and never blocks the primary task.
+- Native desktop/mobile dialog and toast renderers are still a required foundation task; do not claim full interaction parity yet.
+
+## Tool catalogue and discovery
+
+The catalogue is serializable and contains platform readiness states. UI renderers map icon names to their own icon libraries. Related-tool discovery is shared and deterministic: curated relationships rank first, then category, tag and keyword overlap. It excludes the current tool and filters out tools unavailable on the active platform. It requires no tracking or personal data. Each renderer owns the recommendation presentation.
 
 ## Media and file processing
 
@@ -38,40 +55,41 @@ Alerts, confirmations, prompts, toasts, sound and haptics are requested through 
 - Validate MIME types and file signatures where relevant; do not trust filename extensions.
 - Use web workers, native workers or platform-specific processors behind the same task contract.
 - Treat file permissions as scoped capabilities and request access only when needed.
+- Shared file/media contracts exist; native file picker/read/write adapters are not complete yet.
 
-## Repository layout target
+## Repository layout
 
 ```text
 apps/
-  web/       # future migration only; existing Next root stays in place initially
   desktop/   # Tauri + React/Vite
   mobile/    # Expo + React Native
 packages/
-  core/      # pure domain logic and orchestration
-  config/    # canonical product/company metadata
-  contracts/ # platform ports and capability types
-  tokens/    # brand and semantic design tokens
-  catalogue/ # tool definitions without UI component imports
+  core/        # framework-agnostic domain logic and orchestration
+  config/      # canonical product metadata
+  contracts/   # platform ports and capability types
+  tokens/      # brand and semantic design tokens
+  catalogue/   # serializable tool definitions and discovery metadata
+  platform-web/# browser runtime, feedback and storage adapters
 docs/
   platforms/ # architecture, decisions, implementation status
 ```
 
-The first migration is additive. Do not move the current Next app or alter deployment assumptions until the new clients and shared packages are validated.
+The existing Next.js application remains at the repository root. Do not move it or alter deployment assumptions without a separate validated migration.
 
 ## Current implementation sequence
 
-1. Establish platform-neutral contracts, tokens, product config and task primitives.
-2. Add a serializable tool catalogue; retain a web-only adapter for existing Lucide icon components.
-3. Introduce a queued interaction service and adapt the existing web provider without breaking its API.
-4. Add desktop shell and validate native file workflows.
-5. Add mobile shell and validate native navigation, safe areas and file workflows.
-6. Move individual tools behind shared domain services incrementally.
-7. Add CI checks for type safety, lint, unit tests, bundle size and platform builds.
+1. Complete shared runtime, preferences, design, feedback and interaction foundations.
+2. Finish desktop/mobile interaction adapters and feature-based runtime detection.
+3. Add scoped native file access and validate local-first read/write workflows.
+4. Reconcile all tool routes and catalogue metadata; audit the existing website for incomplete functionality, security, accessibility, performance and UX consistency.
+5. Upgrade existing tools in priority order using shared domain engines and platform-specific interfaces.
+6. Add further tools only when existing workflows and quality gates are stable.
 
 ## Decision record
 
-- Keep the existing web app at the repository root during the first phase.
+- Keep the existing web app at the repository root.
 - Use Tauri for desktop and Expo for mobile; each has a dedicated UI.
-- Do not add a second package manager or regenerate the lockfile as a side effect of architecture scaffolding.
-- Pin compatible native dependencies using the relevant Expo/Tauri tooling when the app shells are introduced.
-- Every meaningful milestone must include build/typecheck evidence; never report an unrun check as passing.
+- Do not add a second package manager or regenerate the root npm lockfile as a side effect of architecture scaffolding.
+- Keep native dependencies aligned with the selected Expo SDK using Expo's compatibility tooling.
+- Keep native permissions least-privilege and feature-specific.
+- Every meaningful milestone must include build/typecheck/test evidence; never report an unrun check as passing.
