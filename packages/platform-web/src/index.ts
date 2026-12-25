@@ -5,6 +5,7 @@ import type { UserPreferences } from "../../core/src/preferences";
 export { createBrowserStoragePort } from "./storage";
 export { createBrowserPreferencesPort } from "./preferences";
 export { createBrowserFileAccessPort } from "./files";
+export { browserImageCodec } from "./imageCodec";
 
 type BrowserWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
