@@ -7,6 +7,8 @@
     ".": "./src/index.ts",
     "./audio-editing": "./src/audioEditing.ts",
     "./image-canvas": "./src/imageCanvasEngine.ts",
-    "./video-editing": "./src/videoEditing.ts"
+    "./video-editing": "./src/videoEditing.ts",
+    "./preferences": "./src/preferences.ts",
+    "./dom-capture": "./src/domCapture.ts"
   }
 }
