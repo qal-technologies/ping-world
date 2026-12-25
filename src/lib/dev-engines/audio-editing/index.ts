@@ -445,12 +445,6 @@ export class AudioEditingEngine {
     };
   }
 
-  private _estimateKey(data: Float32Array, sampleRate: number): string {
-    const chromagram = this._computeChromagram(data, sampleRate);
-    const key = this._chromagramToKey(chromagram);
-    return key;
-  }
-
   private _computeChromagram(data: Float32Array, sampleRate: number): number[] {
     const fftSize = 2048;
     const chromagram = new Array(12).fill(0);
@@ -893,12 +887,6 @@ export class AudioEditingEngine {
     }
     if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
     return this.audioCtx;
-  }
-
-  private _bandEnergy(data: Float32Array, start: number, end: number): number {
-    let sum = 0;
-    for (let i = start; i < end; i++) sum += data[i] ** 2;
-    return Math.sqrt(sum / Math.max(end - start, 1));
   }
 
   private _estimateTempo(data: Float32Array, sampleRate: number): number {
