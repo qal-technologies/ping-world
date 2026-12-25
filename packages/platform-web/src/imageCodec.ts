@@ -71,7 +71,7 @@ export const browserImageCodec: ImageProcessingCodec<Blob, CanvasImageSource, Bl
       }
     }
     const decoded = await decodeWithElement(source, signal);
-    return { ...decoded };
+    return { ...decoded, dispose: () => { decoded.image.src = ""; } };
   },
 
   async encode(image, options, signal) {
@@ -80,13 +80,18 @@ export const browserImageCodec: ImageProcessingCodec<Blob, CanvasImageSource, Bl
 
     if (typeof OffscreenCanvas !== "undefined") {
       const canvas = new OffscreenCanvas(width, height);
-      const context = canvas.getContext("2d", { alpha: format === "image/png" });
-      if (!context) throw new Error("A 2D canvas context is unavailable.");
-      context.drawImage(image, 0, 0, width, height);
-      throwIfAborted(signal);
-      const blob = await canvas.convertToBlob({ type: format, quality });
-      throwIfAborted(signal);
-      return blob;
+      try {
+        const context = canvas.getContext("2d", { alpha: format === "image/png" });
+        if (!context) throw new Error("A 2D canvas context is unavailable.");
+        context.drawImage(image, 0, 0, width, height);
+        throwIfAborted(signal);
+        const blob = await canvas.convertToBlob({ type: format, quality });
+        throwIfAborted(signal);
+        return blob;
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     }
 
     if (typeof document === "undefined") throw new Error("Canvas image encoding is unavailable.");
