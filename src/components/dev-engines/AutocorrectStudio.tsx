@@ -27,7 +27,7 @@ export default function AutocorrectStudio() {
     setTypos(result.corrections);
 
     // Commit a correction only at a word boundary; keep the preview current either way.
-    const reachedWordBoundary = /[\\s.,!?;:)]$/u.test(val);
+    const reachedWordBoundary = /[\s.,!?;:)]$/u.test(val);
     if (reachedWordBoundary && result.correctedText !== val) {
       setHistory((previous) => [...previous, val].slice(-5));
       setInputText(result.correctedText);
@@ -118,7 +118,7 @@ export default function AutocorrectStudio() {
           </label>
           <div className="p-4 rounded-xl bg-black/40 border border-white/5 font-mono text-sm text-pw-text min-h-[100px] leading-relaxed whitespace-pre-wrap">
             {inputText ? (
-              <span>{inputText}</span>
+              <span>{correctedText}</span>
             ) : (
               <span className="text-pw-muted italic">Suggestions will appear here as you type...</span>
             )}
