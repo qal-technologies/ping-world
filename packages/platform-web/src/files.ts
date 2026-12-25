@@ -1,4 +1,4 @@
-import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as DEFAULT_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES, MAX_BROWSER_BLOB_EXPORT_BYTES } from "../../core/src/fileUtils";
+import { throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES, MAX_BROWSER_BLOB_EXPORT_BYTES } from "../../core/src/fileUtils";
 import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } from "../../contracts/src/files";
 
 interface BrowserWritable {
