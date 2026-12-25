@@ -121,7 +121,7 @@ export const desktopFiles: FileAccessPort = {
         assertNotAborted(options.signal);
         const buffer = new Uint8Array(Math.min(chunkBytes, info.size - offset));
         const bytesRead = await handle.read(buffer);
-        if (bytesRead <= 0) break;
+        if (bytesRead === null || bytesRead <= 0) break;
         offset += bytesRead;
         yield buffer.subarray(0, bytesRead);
       }
