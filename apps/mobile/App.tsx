@@ -10,6 +10,10 @@ import {
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { tools } from "@ping-world/catalogue";
+import { resolveAdaptiveLayout } from "@ping-world/core";
+import type { RuntimeCapabilities } from "@ping-world/core";
+import { brand } from "@ping-world/tokens";
+import { PRODUCT } from "@ping-world/config";
 import type { ToolDefinition } from "@ping-world/catalogue";
 
 const iconMap: Record<string, LucideIcon> = {
@@ -21,6 +25,15 @@ const iconMap: Record<string, LucideIcon> = {
 };
 
 type Tab = "home" | "tools" | "library" | "settings";
+const MOBILE_RUNTIME: RuntimeCapabilities = {
+  platform: "mobile",
+  available: new Set(),
+  reducedMotion: false,
+  reducedTransparency: false,
+  memoryClass: "standard",
+  input: new Set<"touch" | "pointer" | "keyboard" | "pen">(["touch"]),
+};
+
 const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "home", label: "Home", icon: Home },
   { id: "tools", label: "Tools", icon: Grid2X2 },
@@ -49,11 +62,12 @@ function ToolCard({ tool, onPress, width }: { tool: ToolDefinition; onPress: () 
 }
 
 function AppContent() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const layout = resolveAdaptiveLayout({ width, height }, MOBILE_RUNTIME);
   const [tab, setTab] = useState<Tab>("home");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ToolDefinition | null>(null);
-  const columns = width >= 900 ? 3 : width < 390 ? 1 : 2;
+  const columns = layout.columns;
   const horizontalPadding = width >= 700 ? 28 : 18;
   const gap = 11;
   const cardWidth = (width - horizontalPadding * 2 - gap * (columns - 1)) / columns;
@@ -73,7 +87,7 @@ function AppContent() {
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <View style={styles.brandMark}><Globe size={19} color="#c4a6ff" /></View>
-          <View><Text style={styles.brandName}>Ping World</Text><Text style={styles.brandTag}>YOUR WORLD OF TOOLS</Text></View>
+          <View><Text style={styles.brandName}>{PRODUCT.name}</Text><Text style={styles.brandTag}>YOUR WORLD OF TOOLS</Text></View>
         </View>
         <Pressable style={styles.bellButton} accessibilityLabel="Notifications"><Bell size={18} color="#aeb5d3" /></Pressable>
       </View>
@@ -147,21 +161,21 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: "#020311" },
+  safeArea: { flex: 1, backgroundColor: brand.color.background },
   header: { minHeight: 64, paddingHorizontal: 19, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: "rgba(143,151,255,.12)" },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   brandMark: { width: 34, height: 34, borderRadius: 11, borderWidth: 1, borderColor: "rgba(152,92,255,.55)", backgroundColor: "rgba(152,92,255,.16)", alignItems: "center", justifyContent: "center" },
-  brandName: { color: "#f8f9ff", fontSize: 16, fontWeight: "700" },
+  brandName: { color: brand.color.text, fontSize: 16, fontWeight: "700" },
   brandTag: { color: "#777fa7", fontSize: 7, letterSpacing: 1.4, marginTop: 2 },
   bellButton: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: "rgba(143,151,255,.14)", alignItems: "center", justifyContent: "center" },
   hero: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 18 },
   eyebrow: { color: "#858eaf", fontSize: 9, fontWeight: "700", letterSpacing: 1.7 },
-  heroTitle: { color: "#f8f9ff", fontSize: 28, fontWeight: "800", letterSpacing: -1, marginTop: 8 },
+  heroTitle: { color: brand.color.text, fontSize: 28, fontWeight: "800", letterSpacing: -1, marginTop: 8 },
   heroSubtitle: { color: "#929abc", fontSize: 11, marginTop: 6 },
   searchWrap: { height: 43, marginHorizontal: 19, paddingHorizontal: 12, borderWidth: 1, borderColor: "rgba(143,151,255,.15)", borderRadius: 11, flexDirection: "row", alignItems: "center", gap: 9, backgroundColor: "rgba(255,255,255,.025)" },
   searchInput: { flex: 1, color: "#f8f9ff", fontSize: 11, paddingVertical: 0 },
   sectionHeader: { paddingHorizontal: 20, paddingTop: 23, paddingBottom: 12, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
-  sectionTitle: { color: "#f8f9ff", fontSize: 16, fontWeight: "700" },
+  sectionTitle: { color: brand.color.text, fontSize: 16, fontWeight: "700" },
   sectionSubtitle: { color: "#7f87a9", fontSize: 9, marginTop: 3 },
   countText: { color: "#838bab", fontSize: 8, letterSpacing: 1 },
   toolCard: { minHeight: 148, padding: 13, borderRadius: 13, borderWidth: 1, borderColor: "rgba(143,151,255,.13)", backgroundColor: "#090c23" },
@@ -180,8 +194,8 @@ const styles = StyleSheet.create({
   bottomTabs: { minHeight: 62, borderTopWidth: 1, borderTopColor: "rgba(143,151,255,.14)", backgroundColor: "#050719", flexDirection: "row", justifyContent: "space-around", alignItems: "center", paddingBottom: 2 },
   tabButton: { minWidth: 58, height: 54, alignItems: "center", justifyContent: "center", gap: 4 },
   tabLabel: { color: "#7780a3", fontSize: 8, fontWeight: "600" },
-  tabLabelActive: { color: "#c5aaff" },
-  tabIndicator: { position: "absolute", top: 0, width: 24, height: 2, borderRadius: 2, backgroundColor: "#985cff" },
+  tabLabelActive: { color: brand.color.primary },
+  tabIndicator: { position: "absolute", top: 0, width: 24, height: 2, borderRadius: 2, backgroundColor: brand.color.primary },
   detail: { flex: 1, paddingHorizontal: 22, paddingTop: 24 },
   backButton: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 26 },
   backText: { color: "#aeb5d3", fontSize: 10 },
