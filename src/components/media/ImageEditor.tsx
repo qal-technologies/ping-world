@@ -48,6 +48,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { classifyMediaFile } from '@ping-world/core';
+import { canvasToBlob, cropImageToCanvas, removeColorBackground } from '@ping-world/platform-web';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { ThemedSlider } from '../ui/themed-slider';
@@ -358,88 +359,43 @@ export default function ImageEditor ({
     // }
   };
 
-  // Perform background color thresholding (Local client background removal)
+  // Run reusable pixel color-keying locally in the browser.
   const performBgRemoval = () => {
-    if(!image || !canvasRef.current || !imgRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    if(!ctx) return;
-
-    const img = imgRef.current;
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    ctx.drawImage(img, 0, 0);
-
-    if (canvas.width * canvas.height > 40_000_000) {
-      toast.error('Background removal is limited to 40 megapixels.');
-      return;
-    }
-
-    let imgData: ImageData;
+    if (!image || !imgRef.current) return;
     try {
-      imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    } catch {
-      toast.error('This image cannot be processed by the browser canvas.');
-      return;
-    }
-    const data = imgData.data;
-
-    // Parse the hex tolerance color
-    const targetHex = bgRemoveColor.replace('#', '');
-    const tr = parseInt(targetHex.substring(0, 2), 16);
-    const tg = parseInt(targetHex.substring(2, 4), 16);
-    const tb = parseInt(targetHex.substring(4, 6), 16);
-
-    for(let i = 0; i < data.length; i += 4) {
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-
-      const diff = Math.sqrt(
-        Math.pow(r - tr, 2) + Math.pow(g - tg, 2) + Math.pow(b - tb, 2),
+      const processed = removeColorBackground(
+        imgRef.current,
+        bgRemoveColor,
+        bgTolerance,
       );
-
-      if(diff < bgTolerance) {
-        data[i + 3] = 0; // Make transparent
-      }
+      setImage(processed.toDataURL('image/png'));
+      toast.success('Background pixels removed successfully!');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Background removal failed.');
     }
-
-    ctx.putImageData(imgData, 0, 0);
-    setImage(canvas.toDataURL('image/png'));
-    toast.success('Background pixels removed successfully!');
   };
 
-  // Apply crop selection locally
+  // Apply crop selection through the shared browser image engine.
   const performCrop = () => {
-    if(!image || !canvasRef.current || !imgRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    if(!ctx) return;
-
-    const img = imgRef.current;
-    const sourceW = img.naturalWidth;
-    const sourceH = img.naturalHeight;
-
-    const cropX = (cropBox.x / 100) * sourceW;
-    const cropY = (cropBox.y / 100) * sourceH;
-    const cropW = (cropBox.w / 100) * sourceW;
-    const cropH = (cropBox.h / 100) * sourceH;
-
-    if (cropW < 1 || cropH < 1 || cropW * cropH > 40_000_000) {
-      toast.error('Choose a valid crop area within the 40-megapixel limit.');
-      return;
-    }
-
+    if (!image || !imgRef.current) return;
+    const sourceW = imgRef.current.naturalWidth;
+    const sourceH = imgRef.current.naturalHeight;
     try {
-      canvas.width = Math.round(cropW);
-      canvas.height = Math.round(cropH);
-      ctx.filter = filterString;
-      ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
-      setImage(canvas.toDataURL('image/png'));
+      const processed = cropImageToCanvas(
+        imgRef.current,
+        {
+          x: (cropBox.x / 100) * sourceW,
+          y: (cropBox.y / 100) * sourceH,
+          width: (cropBox.w / 100) * sourceW,
+          height: (cropBox.h / 100) * sourceH,
+        },
+        filterString,
+      );
+      setImage(processed.toDataURL('image/png'));
       setCropBox({ x: 10, y: 10, w: 80, h: 80 });
       toast.success('Image cropped successfully!');
-    } catch {
-      toast.error('The browser could not process this crop.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The browser could not process this crop.');
     }
   };
 
@@ -454,7 +410,7 @@ export default function ImageEditor ({
         invert(${filters.invert}%)
       `;
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if(!image || !canvasRef.current || !imgRef.current) return;
 
     const canvas = canvasRef.current;
@@ -533,32 +489,20 @@ export default function ImageEditor ({
 
     const formatLabel = exportFormat.split('/')[1] || 'png';
 
-    // Native toBlob keeps large exports out of base64 strings.
+    // Shared encoder verifies the browser returned the requested MIME type.
     try {
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          toast.error('Export failed. Could not generate the image file.');
-          return;
-        }
-        if (blob.type !== exportFormat) {
-          toast.error(`This browser cannot export ${formatLabel.toUpperCase()} in this session. Choose PNG or JPEG instead.`);
-          return;
-        }
-        void (async () => {
-          try {
-            const attributedBlob = await tagImageBlob(blob);
-            downloadBlob(
-              attributedBlob,
-              `pingworld-${fileName.split('.')[0] || 'img'}${Date.now()}.${formatLabel}`,
-            );
-            toast.success(`Image exported as ${formatLabel.toUpperCase()} successfully!`);
-          } catch {
-            toast.error('The image was rendered but could not be prepared for download.');
-          }
-        })();
-      }, exportFormat);
-    } catch {
-      toast.error('Your browser could not encode this image format.');
+      const blob = await canvasToBlob(canvas, exportFormat, 0.92);
+      const attributedBlob = await tagImageBlob(blob);
+      if (attributedBlob.type !== exportFormat) {
+        throw new Error('The image metadata step changed the selected export format.');
+      }
+      downloadBlob(
+        attributedBlob,
+        `pingworld-${fileName.split('.')[0] || 'img'}${Date.now()}.${formatLabel}`,
+      );
+      toast.success(`Image exported as ${formatLabel.toUpperCase()} successfully!`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The browser could not prepare this image for download.');
     }
   };
 
