@@ -21,7 +21,7 @@ export const PW_MEDIA_PREFIX = 'pw_media_enc_v1::';
 export const PW_MEDIA_SUFFIX = '::pw_tag_end';
 
 /**
- * Encrypts / tags a Base64 text data URL with PingWorld verification tags and optional metadata.
+ * Wraps a data URL with a Base64-encoded metadata header and Ping World marker. This is tagging, not encryption or access control.
  */
 export function packPingWorldMediaUrl(
   rawUrl: string,
@@ -43,7 +43,7 @@ export function packPingWorldMediaUrl(
 }
 
 /**
- * Decrypts / unpacks a PingWorld tagged media URL back to its pure data URL with metadata.
+ * Unpacks the metadata header and data URL. The marker does not provide confidentiality or tamper protection.
  */
 export function unpackPingWorldMediaUrl(taggedUrl: string | null | undefined): {
   url: string;
