@@ -1252,7 +1252,7 @@ export class AutoCorrectEngine {
                 ? (lower.length >= 5 ? 2 : 1)
                 : (lower.length >= 7 ? 2 : 1);
             const closest = this.findClosest(lower, maxDistance);
-            if (closest && closest.distance <= 2) {
+            if (closest && closest.distance <= maxDistance) {
               const suggestion = this.preserveCase(chunk, closest.word);
               corrections.push({
                 word: chunk,
