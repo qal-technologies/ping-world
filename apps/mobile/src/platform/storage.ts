@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { StoragePort } from "../../../../packages/contracts/src/files";
+import { PLATFORM_IDENTITY } from "../../../../packages/config/src";
 
-const PREFIX = "ping-world:";
+const PREFIX = PLATFORM_IDENTITY.mobile.storageNamespace;
 
 /** AsyncStorage adapter for preferences and lightweight non-secret app state. */
 export const mobileStorage: StoragePort = {
