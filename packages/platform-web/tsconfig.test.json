@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "CommonJS",
     "moduleResolution": "Node",
     "strict": true,
@@ -15,6 +19,9 @@
   "include": [
     "src/secureEncryption.ts",
     "src/random.ts",
-    "../core/src/secureRandom.ts"
+    "../core/src/secureRandom.ts",
+    "src/imageCodec.ts",
+    "src/imageOptimization.ts",
+    "../core/src/imageProcessing.ts"
   ]
 }
