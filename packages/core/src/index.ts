@@ -17,3 +17,4 @@ export * from "./qrPayload";
 export * from "./textSegmentation";
 export * from "./mediaFileRouting";
 export * from "./quizEvaluation";
+export * from "./quizValidation";
