@@ -166,15 +166,19 @@ export default function QrCodeGeneratorPage() {
       btoa(unescape(encodeURIComponent(svgData)));
   };
 
-  const copyToClipboard = () => {
+  const copyToClipboard = async () => {
     if (!data) {
       toast.error('No QR data to copy!');
       return;
     }
-    navigator.clipboard.writeText(data);
-    setIsCopied(true);
-    toast.success('QR data copied to clipboard!');
-    setTimeout(() => setIsCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(data);
+      setIsCopied(true);
+      toast.success('QR data copied to clipboard!');
+      setTimeout(() => setIsCopied(false), 2000);
+    } catch {
+      toast.error('Clipboard access is unavailable. Check browser permissions and try again.');
+    }
   };
 
   const handleShare = async () => {
@@ -191,10 +195,12 @@ export default function QrCodeGeneratorPage() {
         toast.error('Sharing cancelled or failed');
       }
     } else {
-      navigator.clipboard.writeText(data);
-      toast.success(
-        'Share not supported in this browser. QR data copied instead!',
-      );
+      try {
+        await navigator.clipboard.writeText(data);
+        toast.success('Share is unavailable here, so the QR data was copied instead.');
+      } catch {
+        toast.error('Sharing and clipboard access are unavailable in this browser.');
+      }
     }
   };
 
