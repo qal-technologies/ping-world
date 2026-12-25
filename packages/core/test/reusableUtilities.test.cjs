@@ -37,6 +37,7 @@ const images = require("../../../.pw-core-tests/imageProcessing.js");
 const qr = require("../../../.pw-core-tests/qrPayload.js");
 const mediaRouting = require("../../../.pw-core-tests/mediaFileRouting.js");
 const quizEvaluation = require("../../../.pw-core-tests/quizEvaluation.js");
+const quizValidation = require("../../../.pw-core-tests/quizValidation.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -142,4 +143,36 @@ test("shared quiz grading resolves piped input text and handles unanswered keys"
   assert.equal(quizEvaluation.evaluateQuizAnswer(question, "", "answer"), false);
   assert.equal(quizEvaluation.evaluateQuizAnswer(question, "free response", null), true);
   assert.equal(quizEvaluation.evaluateQuizAnswer(question, undefined, null), undefined);
+});
+
+test("quiz draft validation catches incomplete questions and invalid routes", () => {
+  const invalid = quizValidation.validateQuizDraft({
+    title: "Assessment",
+    type: "quiz",
+    questions: [{
+      id: "q1",
+      type: "multiple_choice",
+      text: "",
+      options: [{ id: "a", text: "A" }],
+      correctIndex: "missing",
+      skipTo: "deleted-question",
+    }],
+  });
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.issues.some((issue) => issue.code === "missing-question-text"));
+  assert.ok(invalid.issues.some((issue) => issue.code === "insufficient-options"));
+  assert.ok(invalid.issues.some((issue) => issue.code === "invalid-answer-key"));
+  assert.ok(invalid.issues.some((issue) => issue.code === "unknown-branch-target"));
+});
+
+test("quiz draft validation accepts supported end and category routes", () => {
+  const valid = quizValidation.validateQuizDraft({
+    title: "Branching assessment",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "multiple_choice", text: "Choose", category: "Start", options: [{ id: "a", text: "A" }, { id: "b", text: "B" }], correctIndex: "a", skipTo: "end" },
+      { id: "q2", type: "input", text: "Explain", category: "Details", options: [], correctIndex: "" },
+    ],
+  });
+  assert.equal(valid.valid, true);
 });
