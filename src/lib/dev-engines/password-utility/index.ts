@@ -1,4 +1,4 @@
-import { generateSecureRandomString } from "../../../../packages/core/src/secureRandom";
+import { generateSecurePassword } from "../../../../packages/core/src/password";
 import { getBrowserRandomBytes } from "../../../../packages/platform-web/src/random";
 
 export interface PasswordStrengthReport {
@@ -143,31 +143,15 @@ export class PasswordUtilityEngine {
     }
   }
 
-  /** Generate a password with CSPRNG bytes, required character classes and unbiased shuffling. */
+  /** Generate a password with CSPRNG bytes and unbiased shuffling. */
   public generate(length = 16, requireAll = true): string {
-    if (!Number.isInteger(length) || length < 4 || length > 128) {
-      throw new RangeError("Password length must be between 4 and 128 characters.");
-    }
     const lowers = "abcdefghijklmnopqrstuvwxyz";
     const uppers = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const numbers = "0123456789";
     const symbols = "!@#$%^&*()_+-=[]{}|;:,.<>?";
-    const groups = [lowers, uppers, numbers, symbols];
-    const alphabet = requireAll ? groups.join("") : lowers + uppers + numbers + symbols;
-    const result: string[] = [];
-
-    if (requireAll) {
-      for (const group of groups) result.push(generateSecureRandomString(1, group, getBrowserRandomBytes));
-    }
-    const remaining = length - result.length;
-    if (remaining > 0) {
-      result.push(...generateSecureRandomString(remaining, alphabet, getBrowserRandomBytes));
-    }
-
-    for (let index = result.length - 1; index > 0; index--) {
-      const swapIndex = randomIndex(index + 1);
-      [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-    }
-    return result.join("");
+    const sets = requireAll
+      ? [lowers, uppers, numbers, symbols]
+      : [lowers + uppers + numbers + symbols];
+    return generateSecurePassword(length, sets, getBrowserRandomBytes);
   }
 }
