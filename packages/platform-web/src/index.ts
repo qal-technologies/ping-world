@@ -151,3 +151,6 @@ export { getBrowserRandomBytes } from "./random";
 export { decryptText, encryptText, generateSecurePassphrase } from "./secureEncryption";
 export { optimizeImageForStorage } from "./imageOptimization";
 export type { ImageStorageOptimizationOptions } from "./imageOptimization";
+
+export { AudioEditingEngine } from "./audioEditing";
+export type { WaveType, ToneResult, AudioMetadata, AudioNote, NoteResult, ScaleResult, ChordResult } from "./audioEditing";
