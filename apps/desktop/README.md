@@ -9,7 +9,7 @@ Tauri 2 + Next.js App Router static-export renderer. The desktop client uses the
 3. From this directory run `npm install`.
 4. Run `npm run tauri dev` to open the desktop development window.
 5. Run `npm run typecheck` and `npm run build` to validate the Next.js renderer.
-6. Run `npm run tauri build` to package the native desktop application.
+6. Run `npm run tauri -- build` to package the native desktop application.
 
 The renderer uses Next.js static export. It contains no server API routes and must never include server-only secrets. The existing web backend remains the authority for authenticated network-dependent operations. Local-first tool engines should be shared through `packages/`.
 
