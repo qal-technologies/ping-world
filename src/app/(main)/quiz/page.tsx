@@ -65,7 +65,7 @@ import {
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { exportQuizFeedbackPdf } from '@/lib/quiz/pdf-export';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
-import { type Quiz, type QuestionType, quizHaptic } from '.';
+import { type Quiz, quizHaptic } from '.';
 import { supabase } from '@/lib/supabase';
 import { useInAppNotification } from '@/lib/notifications/useInAppNotification';
 import NextImage from 'next/image';
