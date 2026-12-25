@@ -172,13 +172,14 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       toast.error('Choose a valid audio range first.');
       return;
     }
-    setSegments((current) => {
-      if (current.length >= 50) {
-        toast.error('A batch can contain at most 50 segments.');
-        return current;
-      }
-      return [...current, { startTime: trimStart, endTime: trimEnd }];
-    });
+    if (segments.length >= 50) {
+      toast.error('A batch can contain at most 50 segments.');
+      return;
+    }
+    setSegments((current) => [
+      ...current,
+      { startTime: trimStart, endTime: trimEnd },
+    ]);
   };
 
   const handleExportSegments = async () => {
@@ -189,9 +190,12 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
     setIsBatchExporting(true);
     try {
       audioPreviewRef.current?.pause();
+      const maxBatchFadeSeconds = Math.min(
+        ...ranges.map((range) => Math.max(0, (range.endTime - range.startTime) / 2)),
+      );
       const blobs = await engineRef.current.trimAudioSegments(uploadedFile, ranges, {
-        fadeInSeconds,
-        fadeOutSeconds,
+        fadeInSeconds: Math.min(fadeInSeconds, maxBatchFadeSeconds),
+        fadeOutSeconds: Math.min(fadeOutSeconds, maxBatchFadeSeconds),
       });
       const baseName = uploadedFile.name.replace(/\\.[^/.]+$/, '') || 'audio';
       const outputs = blobs.map((blob, index) => ({
