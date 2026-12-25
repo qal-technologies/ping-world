@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import {
-  Activity, ArrowLeft, Bell, CheckCircle2, Clock3, Command, FileStack,
-  FolderOpen, Grid2X2, Home, LayoutDashboard, Search, Settings2, Sparkles,
-  X,
+  ArrowLeft, AudioLines, Bell, Brain, Calculator, CheckCircle2, Clock3, Compass,
+  FileText, FolderOpen, Globe, Grid2X2, Home, ImageIcon, Link2, Lock, Mail,
+  MessageCircle, Palette, PenTool, QrCode, Search, Settings2, Trophy, Type, X, Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { tools } from "@ping-world/catalogue";
@@ -10,11 +10,11 @@ import type { ToolDefinition } from "@ping-world/catalogue";
 import { PRODUCT } from "@ping-world/config";
 
 const iconMap: Record<string, LucideIcon> = {
-  "audio-lines": Activity, bell: Bell, brain: Sparkles, calculator: Grid2X2,
-  compass: Activity, "file-text": FileStack, globe: Activity, image: LayoutDashboard,
-  link: Command, lock: CheckCircle2, mail: FileStack, "message-circle": Bell,
-  palette: Sparkles, "pen-tool": FileStack, "qr-code": Grid2X2, trophy: CheckCircle2,
-  type: FileStack, zap: Activity,
+  "audio-lines": AudioLines, bell: Bell, brain: Brain, calculator: Calculator,
+  compass: Compass, "file-text": FileText, globe: Globe, image: ImageIcon,
+  link: Link2, lock: Lock, mail: Mail, "message-circle": MessageCircle,
+  palette: Palette, "pen-tool": PenTool, "qr-code": QrCode, trophy: Trophy,
+  type: Type, zap: Zap,
 };
 
 type Section = "overview" | "tools" | "workspace" | "settings";
