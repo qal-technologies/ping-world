@@ -21,6 +21,7 @@ import { mobilePreferences } from "./src/platform/preferences";
 import { detectMobileRuntime } from "./src/platform/runtime";
 import type { FeedbackPort } from "../../packages/contracts/src";
 import { InteractionProvider } from "./src/platform/InteractionProvider";
+import WordCounterTool from "./src/tools/WordCounterTool";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": Activity, bell: Bell, brain: Brain, calculator: Calculator,
@@ -123,7 +124,9 @@ function AppContent() {
         <View style={styles.bellButton} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Bell size={18} color="#aeb5d3" /></View>
       </View>
 
-      {selected ? (
+      {selected ? selected.id === "word-counter" ? (
+        <WordCounterTool onBack={() => setSelected(null)} />
+      ) : (
         <View style={styles.detail}>
           <Pressable style={styles.backButton} onPress={() => setSelected(null)}><X size={16} color="#aeb5d3" /><Text style={styles.backText}>Close tool overview</Text></Pressable>
           <View style={[styles.toolIcon, styles.detailIcon, { backgroundColor: `${selected.accent}20` }]}>
