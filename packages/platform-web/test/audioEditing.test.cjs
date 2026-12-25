@@ -64,3 +64,50 @@ test("audio fades reject durations longer than the selected segment", () => {
     /exceed the selected audio segment/i,
   );
 });
+
+test("audio engine decodes once and exports multiple selected segments", async () => {
+  const originalWindow = global.window;
+  const channels = [
+    Float32Array.from([0, 0.25, 0.5, 0.75]),
+    Float32Array.from([1, 0.75, 0.5, 0.25]),
+  ];
+  class MockAudioContext {
+    state = "running";
+    async decodeAudioData() {
+      return {
+        length: 4,
+        numberOfChannels: 2,
+        duration: 4,
+        sampleRate: 1,
+        getChannelData(index) { return channels[index]; },
+      };
+    }
+    async close() { this.state = "closed"; }
+  }
+  Object.defineProperty(global, "window", {
+    configurable: true,
+    writable: true,
+    value: { AudioContext: MockAudioContext },
+  });
+
+  try {
+    const engine = new AudioEditingEngine();
+    const file = new File([new Uint8Array([1])], "sample.wav");
+    const blobs = await engine.trimAudioSegments(file, [
+      { startTime: 0, endTime: 2 },
+      { startTime: 2, endTime: 4 },
+    ]);
+    assert.equal(blobs.length, 2);
+    assert.ok(blobs.every((blob) => blob.type === "audio/wav"));
+    const first = new DataView(await blobs[0].arrayBuffer());
+    assert.equal(first.getUint16(22, true), 2);
+    assert.equal(first.getUint32(40, true), 8);
+  } finally {
+    if (originalWindow === undefined) delete global.window;
+    else Object.defineProperty(global, "window", {
+      configurable: true,
+      writable: true,
+      value: originalWindow,
+    });
+  }
+});
