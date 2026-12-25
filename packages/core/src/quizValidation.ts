@@ -254,20 +254,52 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
     edges.add(destination);
     branchEdges.set(sourceId, edges);
   };
+  const firstQuestionByCategory = new Map<string, string>();
+  for (const question of questions) {
+    const category = String(question.category ?? "").trim();
+    const questionId = String(question.id ?? "").trim();
+    if (category && questionId && !firstQuestionByCategory.has(category)) {
+      firstQuestionByCategory.set(category, questionId);
+    }
+  }
+  const addCategoryEdge = (sourceId: string, targetCategory?: string) => {
+    const category = String(targetCategory ?? "").trim();
+    const destination = firstQuestionByCategory.get(category);
+    if (destination) addDirectEdge(sourceId, destination);
+  };
+  const addRouteEdge = (
+    sourceId: string,
+    targetId?: string,
+    targetCategory?: string,
+  ) => {
+    const target = String(targetId ?? "").trim();
+    if (target.startsWith("group:")) addCategoryEdge(sourceId, target.slice(6));
+    else addDirectEdge(sourceId, target);
+    addCategoryEdge(sourceId, targetCategory);
+  };
+
+  // A normal next-question transition is also a possible route. Including it
+  // catches cycles where one explicit jump goes backwards into the normal flow.
+  for (let index = 0; index < questions.length - 1; index += 1) {
+    addDirectEdge(
+      String(questions[index].id ?? "").trim(),
+      String(questions[index + 1].id ?? "").trim(),
+    );
+  }
 
   for (const question of questions) {
     const sourceId = String(question.id ?? "").trim();
     if (!sourceId) continue;
-    addDirectEdge(sourceId, question.skipTo);
-    addDirectEdge(sourceId, question.elseSkipTo);
-    addDirectEdge(sourceId, question.logicTrueRoute);
-    addDirectEdge(sourceId, question.logicFalseRoute);
+    addRouteEdge(sourceId, question.skipTo, question.skipToCat);
+    addRouteEdge(sourceId, question.elseSkipTo, question.elseSkipToCat);
+    addRouteEdge(sourceId, question.logicTrueRoute);
+    addRouteEdge(sourceId, question.logicFalseRoute);
     for (const rule of question.inputBranchRules ?? []) {
-      addDirectEdge(sourceId, rule.skipTo);
+      addRouteEdge(sourceId, rule.skipTo, rule.skipToCat);
     }
     for (const option of question.options ?? []) {
-      addDirectEdge(sourceId, option.skipTo);
-      addDirectEdge(sourceId, option.elseSkipTo);
+      addRouteEdge(sourceId, option.skipTo, option.skipToCat);
+      addRouteEdge(sourceId, option.elseSkipTo, option.elseSkipToCat);
     }
   }
 
