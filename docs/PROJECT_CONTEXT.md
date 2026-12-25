@@ -62,26 +62,19 @@ Availability may differ by platform depending on native capability, security, pe
 - The platform clients currently expose a native workspace shell and tool catalogue. Tool engines are explicitly marked as planned until ported; do not describe them as working native tools yet.
 - Native file operations are represented by shared ports. The Tauri shell currently has only core permissions and no filesystem plugin grants.
 
-## Implementation status
+## Current implementation status
 
-Initial shared foundation has been added on `platforms-integration`:
-- docs/platforms/architecture.md
-- packages/core: capability matching and bounded task orchestration
-- packages/config: platform-neutral product metadata
-- packages/tokens: shared brand tokens
-- packages/contracts: interaction and feedback ports
-- packages/catalogue: serializable tool definitions
+The `platforms-integration` branch contains the first cross-platform foundation layer:
+- `packages/core`: capability matching, runtime snapshot construction, adaptive layout, bounded task orchestration, safe preference normalization and related-tool ranking.
+- `packages/catalogue`: serializable tool metadata plus curated cross-tool discovery relationships.
+- `packages/config` and `packages/tokens`: shared product metadata and compact brand/design tokens.
+- `packages/contracts`: platform-neutral interaction, feedback, preferences, file, storage and media contracts.
+- `packages/platform-web`: browser capability detection, opt-in Web Audio unlock, haptics, local storage and preference adapters.
+- `apps/mobile/src/platform`: native haptics, AsyncStorage and preference adapters.
+- The web main layout automatically appends shared related-tool recommendations to catalogue-matched tool routes.
+- Desktop and mobile shells consume the shared catalogue/config/core foundations; native tool engines remain planned until implemented and validated.
 
-This is scaffolding, not yet wired into the web app and not yet validated by a full build. Next steps:
-1. Add package resolution/workspace strategy without breaking npm lockfile or Vercel deployment.
-2. Add unit tests for capability resolution and task cancellation/concurrency.
-3. Refactor modal provider into a queued, promise-safe interaction service.
-4. Wire existing web catalogue through a backward-compatible Lucide adapter.
-5. Scaffold desktop and mobile clients, then validate their toolchains.
-6. Migrate individual tool engines incrementally and add CI/build checks.
-
-## Build validation
-A GitHub Actions workflow checks the desktop renderer build and the mobile Expo dependency compatibility/typecheck. Full native Tauri packaging and physical Android/iOS validation remain separate tasks.
+GitHub Actions now checks the root Next.js production build, desktop TypeScript/Vite build and shared-core tests, plus Expo compatibility and mobile TypeScript. Full Tauri packaging and physical Android/iOS validation remain separate gates. Vercel has recently returned a build-rate-limit status for new branch commits; this is an infrastructure limit, not a confirmed application build error.
 
 ## Working rules
 
