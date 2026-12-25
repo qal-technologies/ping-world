@@ -22,6 +22,7 @@ import { tools } from '@/lib/general/data';
 import FeedbackWidget from '@/components/shared/FeedbackWidget';
 import { useAppContext } from '@/context/AppContext';
 import { toast } from 'sonner';
+import { resolveTier, tierAtLeast, type PremiumTier } from '@/lib/config/premium';
 
 export default function ToolsHubPage() {
   const { premiumTier } = useAppContext();
@@ -57,12 +58,20 @@ export default function ToolsHubPage() {
     };
   }, []);
 
-  const handleToolClick = (e: React.MouseEvent, tool: any) => {
-    if ((tool as any).proOnly && premiumTier !== 'pro') {
-      e.preventDefault();
-      toast.info(
-        `⭐ PRO Tool: "${tool.title}" is exclusive to Pro subscribers. Upgrade your plan to gain access!`,
-      );
+  const canOpenTool = (tool: (typeof tools)[number]) =>
+    tierAtLeast(
+      resolveTier(premiumTier),
+      (tool.access?.minimumTier ?? 'free') as PremiumTier,
+    );
+
+  const handleToolClick = (
+    event: React.MouseEvent,
+    tool: (typeof tools)[number],
+  ) => {
+    if (!canOpenTool(tool)) {
+      event.preventDefault();
+      const requiredTier = tool.access?.minimumTier ?? 'free';
+      toast.info(`${tool.title} requires the ${requiredTier} plan.`);
     }
   };
 
@@ -168,14 +177,9 @@ export default function ToolsHubPage() {
               if (e.target.value) {
                 const targetHref = e.target.value;
                 const toolObj = TOOLS.find((t) => t.href === targetHref);
-                if (
-                  toolObj &&
-                  (toolObj as any).proOnly &&
-                  premiumTier !== 'pro'
-                ) {
-                  toast.info(
-                    `⭐ PRO Tool: "${toolObj.title}" is exclusive to Pro subscribers.`,
-                  );
+                if (toolObj && !canOpenTool(toolObj)) {
+                  const requiredTier = toolObj.access?.minimumTier ?? 'free';
+                  toast.info(`${toolObj.title} requires the ${requiredTier} plan.`);
                   return;
                 }
                 router.push(targetHref);
@@ -422,9 +426,14 @@ const ToolCard = ({
                 <div className='text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/2.5 border border-white/5 text-pw-muted'>
                   {tool.category}
                 </div>
-                {(tool as any).proOnly && (
+                {tool.access?.minimumTier && tool.access.minimumTier !== 'free' && (
                   <span className='text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 text-amber-500'>
-                    PRO
+                    {tool.access.minimumTier.toUpperCase()}
+                  </span>
+                )}
+                {tool.access?.flexibleFeatureId && (
+                  <span className='text-[8px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-pw-primary/10 border border-pw-primary/20 text-pw-primary'>
+                    Add-on
                   </span>
                 )}
               </div>
