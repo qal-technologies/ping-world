@@ -1,0 +1,99 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getClientIp, isRateLimited } from "@/lib/rate-limiter";
+import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import {
+  activeFlexibleEntitlements,
+  resolveTier,
+} from "@/lib/config/premium";
+
+export async function GET(request: NextRequest) {
+  const ip = getClientIp(request);
+  if (isRateLimited(ip, "api:public-inbox-read", 60, 60_000).limited) {
+    return NextResponse.json(
+      { isPublic: false, messages: [], error: "Please slow down and try again." },
+      { status: 429, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const username = request.nextUrl.searchParams.get("username")?.trim().toLowerCase();
+  if (!username || username.length > 40 || !/^[a-z0-9_.-]+$/.test(username)) {
+    return NextResponse.json(
+      { isPublic: false, messages: [], error: "This public board could not be found." },
+      { status: 404, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  try {
+    const admin = getSupabaseAdmin();
+    const { data: profile, error: profileError } = await admin
+      .from("profiles")
+      .select("id, tier")
+      .eq("username", username)
+      .maybeSingle();
+
+    if (profileError || !profile) {
+      return NextResponse.json(
+        { isPublic: false, messages: [], error: "This public board could not be found." },
+        { status: 404, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const { data: authResult, error: authError } =
+      await admin.auth.admin.getUserById(profile.id);
+    if (authError || !authResult.user) {
+      return NextResponse.json(
+        { isPublic: false, messages: [] },
+        { status: 404, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const tier = resolveTier(profile.tier);
+    const flexibleAnonLink = activeFlexibleEntitlements(
+      authResult.user.app_metadata,
+    ).some((entry) => entry.toolId === "anonlink");
+    const hasPaidAccess = tier !== "free" || flexibleAnonLink;
+    const isPublic = authResult.user.user_metadata?.is_public_inbox === true;
+
+    if (!hasPaidAccess || !isPublic) {
+      return NextResponse.json(
+        { isPublic: false, messages: [] },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const now = new Date().toISOString();
+    const { data: rows, error: messagesError } = await admin
+      .from("messages")
+      .select("id, content, sender_tag, created_at, expires_at")
+      .eq("recipient_id", profile.id)
+      .gt("expires_at", now)
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (messagesError) {
+      console.error("[public-inbox] Message query failed:", messagesError.code);
+      return NextResponse.json(
+        { isPublic: true, messages: [], error: "Messages are temporarily unavailable." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const messages = (rows ?? []).map((row) => ({
+      id: row.id,
+      content: row.content,
+      pre_reply: row.sender_tag || null,
+      created_at: row.created_at,
+      expires_at: row.expires_at,
+    }));
+
+    return NextResponse.json(
+      { isPublic: true, messages },
+      { status: 200, headers: { "Cache-Control": "no-store" } },
+    );
+  } catch {
+    return NextResponse.json(
+      { isPublic: false, messages: [], error: "Public messages are temporarily unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+}
