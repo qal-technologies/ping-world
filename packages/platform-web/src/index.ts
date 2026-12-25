@@ -4,6 +4,7 @@ import type { FeedbackPort } from "../../contracts/src";
 import type { UserPreferences } from "../../core/src/preferences";
 export { createBrowserStoragePort } from "./storage";
 export { createBrowserPreferencesPort } from "./preferences";
+export { createBrowserFileAccessPort } from "./files";
 
 type BrowserWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
