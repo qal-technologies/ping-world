@@ -72,7 +72,7 @@ export function evaluateQuizAnswer(
     const expected = (resolveExpectedText?.(rawExpected) ?? rawExpected).trim();
     return question.caseSensitive
       ? actual === expected
-      : actual.toLocaleLowerCase() === expected.toLocaleLowerCase();
+      : actual.toLowerCase() === expected.toLowerCase();
   }
 
   if (question.type === "true_false") {
