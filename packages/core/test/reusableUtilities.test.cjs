@@ -232,7 +232,7 @@ test("business card QR payloads resolve to real URLs, email links or vCards", ()
     company: "Analytical Engines",
     phone: "+441234567890",
   });
-  assert.match(contact, /^BEGIN:VCARD\\r\\n/);
+  assert.match(contact, /^BEGIN:VCARD\r\n/);
   assert.match(contact, /FN:Ada Lovelace/);
-  assert.match(contact, /TEL:\\+441234567890/);
+  assert.match(contact, /TEL:\+441234567890/);
 });
