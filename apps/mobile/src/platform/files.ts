@@ -41,13 +41,10 @@ function register(file: File): FileAsset {
 /** Native local-first file adapter. Opaque IDs prevent path leakage into domain logic. */
 export const mobileFiles: FileAccessPort = {
   async pick(options: FilePickOptions = {}) {
-    const mimeTypes = options.acceptedMimeTypes?.length
-      ? [...options.acceptedMimeTypes]
-      : ["*/*"];
-
+    const mimeTypes = options.acceptedMimeTypes?.length ? [...options.acceptedMimeTypes] : undefined;
     const result = options.multiple
-      ? await File.pickFileAsync({ multipleFiles: true, mimeTypes })
-      : await File.pickFileAsync({ mimeTypes });
+      ? await File.pickFileAsync({ multipleFiles: true, ...(mimeTypes ? { mimeTypes } : {}) })
+      : await File.pickFileAsync(mimeTypes ? { mimeTypes } : {});
 
     if (result.canceled || !result.result) return [];
     const selected = Array.isArray(result.result) ? result.result : [result.result];
