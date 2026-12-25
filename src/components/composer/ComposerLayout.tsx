@@ -387,9 +387,9 @@ export function ComposerLayout() {
                 </button>
 
                 <button
-                  title='Post to social platforms'
+                  title='Direct publishing is unavailable until secure per-user social account connections are implemented'
                   onClick={handlePostToSocials}
-                  disabled={isPosting}
+                  disabled={true}
                   className={cn(
                     'px-4 text-xs h-10 rounded-full flex items-center gap-3 border',
                     !isPosting || state.baseContent ?
@@ -398,7 +398,7 @@ export function ComposerLayout() {
                   )}
                   style={{ borderRadius: '200px' }}>
                   <CheckCircle className='w-4 h-4' />
-                  {isPosting ? 'Posting...' : 'Post'}
+                  {isPosting ? 'Posting...' : 'Publishing unavailable'}
                 </button>
                 <button
                   title='Add New Social Platform'
