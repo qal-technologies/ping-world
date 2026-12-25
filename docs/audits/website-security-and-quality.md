@@ -16,6 +16,7 @@
 | Rate limiter | The in-memory map was unbounded and relied on a background cleanup interval; proxy IP extraction used the first forwarded value. | Added bounded storage, opportunistic cleanup, no background interval and validated proxy address extraction. **This remains per-process and is not a distributed production rate limiter.** |
 | Checkout | A caller could submit a different Stripe currency, and redirect origin could be derived from the request host. | Currency is server-controlled (USD until a trusted conversion path exists); redirect origin comes from canonical product configuration or a validated deployment origin. |
 | Social publishing | All users could trigger posts through application-wide environment tokens; missing credentials returned simulated success. | Publishing now fails closed with an explicit unavailable response until per-user OAuth, scoped token storage, ownership checks and revocation exist. No shared provider tokens are used. |
+| AI API | The route placed the Gemini key in the request URL, used an outdated model ID, accepted weakly validated payloads and had no provider timeout. | The key is sent in the documented header; model and limits are centralized; request fields and provider output are validated; request bodies are bounded and provider calls time out. |
 | Product identity | Website metadata and native app identifiers contained parent-company attribution. | Added canonical `packages/config/product.json`; removed Basic Alley identifiers/attribution from the reviewed pages and native app IDs. Desktop/mobile IDs are checked against the shared config in CI. |
 | SEO metadata | Tool pages duplicated metadata and included outdated company claims and inconsistent descriptions. | Added a shared metadata factory backed by the canonical product configuration and migrated the audited public tool routes. |
 
@@ -30,7 +31,7 @@
 7. **HTML and rich content:** audit sanitization and output encoding in the text editor, email builder, chat/post mockups, quiz explanations and public profile/showroom content.
 8. **Storage and account sync:** audit localStorage/IndexedDB contents, ownership checks, RLS policies, offline conflict resolution, cache invalidation and logout cleanup.
 9. **AI endpoints:** audit request quotas, provider key handling, prompt/data retention, timeout/cancellation, output validation and user-facing disclosure.
-10. **All pages and tools:** verify actual functionality, keyboard/touch accessibility, responsive layouts, reduced motion, errors, loading states, performance, discoverability and related-tool recommendations.
+11. **All pages and tools:** verify actual functionality, keyboard/touch accessibility, responsive layouts, reduced motion, errors, loading states, performance, discoverability and related-tool recommendations.
 
 ## Audit rules
 
