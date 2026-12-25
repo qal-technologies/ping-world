@@ -236,26 +236,28 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
     }
   }
 
-  const visiting = new Set<string>();
-  const visited = new Set<string>();
-  let cycleFound = false;
-  const visit = (id: string): boolean => {
-    if (visiting.has(id)) return true;
-    if (visited.has(id)) return false;
-    visiting.add(id);
-    for (const destination of branchEdges.get(id) ?? []) {
-      if (visit(destination)) return true;
-    }
-    visiting.delete(id);
-    visited.add(id);
-    return false;
-  };
-  for (const id of branchEdges.keys()) {
-    if (visit(id)) {
-      cycleFound = true;
-      break;
+  const inDegree = new Map<string, number>(
+    Array.from(ids, (id) => [id, 0] as const),
+  );
+  for (const destinations of branchEdges.values()) {
+    for (const destination of destinations) {
+      inDegree.set(destination, (inDegree.get(destination) ?? 0) + 1);
     }
   }
+  const ready = Array.from(inDegree)
+    .filter(([, degree]) => degree === 0)
+    .map(([id]) => id);
+  let processed = 0;
+  for (let cursor = 0; cursor < ready.length; cursor += 1) {
+    const id = ready[cursor];
+    processed += 1;
+    for (const destination of branchEdges.get(id) ?? []) {
+      const nextDegree = (inDegree.get(destination) ?? 0) - 1;
+      inDegree.set(destination, nextDegree);
+      if (nextDegree === 0) ready.push(destination);
+    }
+  }
+  const cycleFound = processed !== ids.size;
   if (cycleFound) {
     issues.push({
       code: "branch-cycle",
