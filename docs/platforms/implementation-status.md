@@ -112,6 +112,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [x] Use the shared PNG encoder and html2canvas modern-color normalization for profile-picture and business-card downloads.
 - [x] Extract business-card QR selection into core; website links are HTTP(S), email links are mailto, and contact fallback is a vCard.
 - [x] Route image/audio/video uploads to their respective editors and reset stale workspace state when changing media modes.
+- [x] Bound browser video trim exports to 250 MB, add cancellation, stop captured tracks and prevent replacement uploads from silently interrupting an active export.
 - [x] Align anonymous inbox sends with deployed database fields; persist inbox preferences in Auth user metadata instead of nonexistent profile columns.
 - [x] Add an RLS-safe public-board endpoint that checks trusted paid access and the owner's explicit public-board preference; remove sender country/timezone collection.
 - [x] Persist inbox read/delete actions with recipient-scoped Supabase mutations and synchronize the local cache afterward.
