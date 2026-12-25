@@ -83,6 +83,7 @@ test("text segmentation helpers are independently reusable", () => {
   assert.deepEqual(segments.segmentLines("one\n\ntwo", { includeEmpty: false }), ["one", "two"]);
   assert.deepEqual(segments.segmentParagraphs("one\n\ntwo\n\nthree"), ["one", "two", "three"]);
   assert.equal(segments.countWords("one two three"), 3);
+  assert.equal(segments.countWords("one two", "not_a_valid_locale_tag!"), 2);
   assert.equal(segments.countSentences("One. Two."), 2);
   assert.equal(segments.countParagraphs("One\n\nTwo"), 2);
   assert.equal(segments.countLines("One\nTwo"), 2);
