@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Settings,
@@ -19,6 +19,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
+import type { UserPreferences } from '@ping-world/core';
+import { createBrowserPreferencesPort } from '@ping-world/platform-web';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '@/components/ui/AppModalProvider';
 import { Navigo } from '@/lib/navigo';
@@ -83,9 +86,22 @@ function SettingsContent() {
   const [inAppPosition, setInAppPosition] = useState<'top' | 'bottom'>('top');
   const [inAppSound, setInAppSound] = useState(true);
   const [inAppHaptics, setInAppHaptics] = useState(true);
+  const preferencesPort = useMemo(() => createBrowserPreferencesPort(), []);
+  const [platformPreferences, setPlatformPreferences] = useState<UserPreferences>(() => normalizePreferences(DEFAULT_PREFERENCES));
   const [isUpdatingPush, setIsUpdatingPush] = useState(false);
   const [pushPermission, setPushPermission] =
     useState<NotificationPermission>('default');
+
+  useEffect(() => {
+    let active = true;
+    void preferencesPort.load().then((value) => {
+      if (!active) return;
+      setPlatformPreferences(value);
+      setInAppSound(value.feedback.soundEnabled);
+      setInAppHaptics(value.feedback.hapticsEnabled);
+    });
+    return () => { active = false; };
+  }, [preferencesPort]);
 
   const notificationStorageKey = user?.id ? `pw_settings_${user.id}` : '';
   const persistNotificationPreference = async (
@@ -162,8 +178,23 @@ function SettingsContent() {
     value: boolean,
   ) => {
     if (!user?.id) return;
-    if (key === 'inAppSound') setInAppSound(value);
-    else setInAppHaptics(value);
+    const nextPlatformPreferences = normalizePreferences({
+      ...platformPreferences,
+      feedback: {
+        ...platformPreferences.feedback,
+        [key === 'inAppSound' ? 'soundEnabled' : 'hapticsEnabled']: value,
+      },
+    });
+    try {
+      await preferencesPort.save(nextPlatformPreferences);
+      setPlatformPreferences(nextPlatformPreferences);
+      if (key === 'inAppSound') setInAppSound(value);
+      else setInAppHaptics(value);
+      window.dispatchEvent(new Event('pw_platform_preferences'));
+    } catch {
+      toast.error('Could not save this device preference.');
+      return;
+    }
     try {
       const current = JSON.parse(
         localStorage.getItem(notificationStorageKey) || '{}',
@@ -190,6 +221,20 @@ function SettingsContent() {
         error.message,
       );
     window.dispatchEvent(new Event('pw_notification_preferences'));
+  };
+
+  const persistLocalProcessingPreference = async (value: boolean) => {
+    const next = normalizePreferences({
+      ...platformPreferences,
+      privacy: { ...platformPreferences.privacy, preferLocalProcessing: value },
+    });
+    try {
+      await preferencesPort.save(next);
+      setPlatformPreferences(next);
+      window.dispatchEvent(new Event('pw_platform_preferences'));
+    } catch {
+      toast.error('Could not save the local-processing preference on this device.');
+    }
   };
 
   // Safe Auth Guard check using Supabase session to prevent redirect loops
@@ -234,14 +279,11 @@ function SettingsContent() {
     const placement =
       localPreferences.inAppPosition ?? preferences.inAppPosition;
     setInAppPosition(placement === 'bottom' ? 'bottom' : 'top');
-    setInAppSound(
-      localPreferences.inAppSound !== false && preferences.inAppSound !== false,
-    );
-    setInAppHaptics(
-      localPreferences.inAppHaptics !== false &&
-        preferences.inAppHaptics !== false,
-    );
-  }, [user]);
+    const savedSound = localPreferences.inAppSound ?? preferences.inAppSound;
+    const savedHaptics = localPreferences.inAppHaptics ?? preferences.inAppHaptics;
+    setInAppSound(typeof savedSound === 'boolean' ? savedSound : platformPreferences.feedback.soundEnabled);
+    setInAppHaptics(typeof savedHaptics === 'boolean' ? savedHaptics : platformPreferences.feedback.hapticsEnabled);
+  }, [user, platformPreferences.feedback.soundEnabled, platformPreferences.feedback.hapticsEnabled]);
 
   const handleToggleWebPush = async () => {
     if (isUpdatingPush) return;
@@ -727,6 +769,13 @@ function SettingsContent() {
                   />
                 </label>
               </div>
+              <label className='flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/3 px-3 py-3'>
+                <span>
+                  <span className='block text-xs font-bold text-white'>Prefer local processing</span>
+                  <span className='text-[10px] text-pw-muted'>Keep supported file and media processing on this device.</span>
+                </span>
+                <input type='checkbox' checked={platformPreferences.privacy.preferLocalProcessing} onChange={(event) => void persistLocalProcessingPreference(event.target.checked)} className='h-4 w-4 shrink-0 accent-pw-primary' />
+              </label>
               <div className='flex items-center justify-between p-2 px-3 rounded-2xl bg-white/3 bkblur border border-white/5'>
                 <div className='flex items-center gap-3'>
                   <Bell className='h-4 w-4 text-pw-primary' />
