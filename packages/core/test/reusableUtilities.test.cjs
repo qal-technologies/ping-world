@@ -199,3 +199,19 @@ test("weighted checkbox scoring is bounded and penalizes wrong selections", () =
     { earned: 3, possible: 3 },
   );
 });
+
+test("quiz answer deduplication keeps the latest answer and filters unknown IDs", () => {
+  const answers = [
+    { questionId: "q1", answer: "first" },
+    { questionId: "unknown", answer: "ignored" },
+    { questionId: "q1", answer: "latest" },
+    { questionId: "q2", answer: "second" },
+  ];
+  assert.deepEqual(
+    quizEvaluation.dedupeQuizAnswers(answers, new Set(["q1", "q2"])),
+    [
+      { questionId: "q1", answer: "latest" },
+      { questionId: "q2", answer: "second" },
+    ],
+  );
+});
