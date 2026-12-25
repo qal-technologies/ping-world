@@ -65,6 +65,27 @@
   --sidebar-ring: var(--pw-primary);
 }
 
+/* Pro appearance presets are applied through shared preferences and never
+   replace the default Ping World palette for non-Pro accounts. */
+:root[data-pw-pro-style="violet"] {
+  --pw-primary: #a78bfa;
+  --pw-secondary: #7c3aed;
+}
+
+:root[data-pw-pro-style="cyan"] {
+  --pw-primary: #22d4fd;
+  --pw-secondary: #0ea5e9;
+}
+
+:root[data-pw-pro-style="amber"] {
+  --pw-primary: #f59e0b;
+  --pw-secondary: #d97706;
+}
+
+:root[data-pw-pro-style="compact"] {
+  --radius: 0.45rem;
+}
+
 /* ─── Tailwind Theme Extension ──────────────────────────────── */
 @theme inline {
   /* Brand utilities */
