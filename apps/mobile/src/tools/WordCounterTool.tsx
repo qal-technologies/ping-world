@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View, Pressable } from "react-native";
 import { ArrowLeft, Clock3, Hash, Type, FileText, Trash2 } from "lucide-react-native";
 import { analyzeText } from "@ping-world/core";
@@ -74,7 +74,7 @@ export default function WordCounterTool({ onBack }: { onBack: () => void }) {
   );
 }
 
-function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
   return <View style={styles.metric}><View style={styles.metricLabel}>{icon}<Text style={styles.muted}>{label}</Text></View><Text style={styles.metricValue}>{value.toLocaleString()}</Text></View>;
 }
 
