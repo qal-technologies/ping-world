@@ -306,6 +306,11 @@ function BusinessCardPreview({
   isExporting?: boolean;
   isPremium?: boolean;
 }) {
+  const qrActionLabel =
+    qrValue.startsWith('mailto:') ? 'EMAIL LINK'
+    : /^https?:\/\//i.test(qrValue) ? 'WEBSITE LINK'
+    : 'CONTACT CARD';
+
   const activeLayout = layoutType || template.layoutType || 'classic-split';
 
   return (
@@ -474,7 +479,7 @@ function BusinessCardPreview({
                 style={{ borderColor: `${template.accent}66` }}>
                 <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-9 w-9 rounded-sm" />
                 <span className='text-[7px] font-bold tracking-tighter'>
-                  SCAN_NODE
+                  {qrActionLabel}
                 </span>
               </div>
             </div>
