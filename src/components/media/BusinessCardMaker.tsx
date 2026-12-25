@@ -39,6 +39,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
+import { downloadBlob } from '@/lib/image/download-blob';
 import { makeHtml2CanvasCloneColorSafe } from '@/lib/image/html2canvas-color-safety';
 import { cn } from '@/lib/utils';
 import { useAppContext } from '@/context/AppContext';
@@ -871,7 +872,7 @@ function BusinessCardPreview({
             : /* Holo Back */
               <div className='flex flex-col items-center justify-center h-full space-y-2 text-center'>
                 <div className='p-2 rounded-xl bg-white/10 border border-white/20 shadow-inner'>
-                  <QrCode className='h-10 w-10 text-white' />
+                  <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-10 w-10 rounded-sm" />
                 </div>
                 <p className='text-[9px] font-bold text-white uppercase tracking-widest'>
                   TAP OR SCAN TO CONNECT
@@ -1101,11 +1102,10 @@ export default function BusinessCardMaker() {
           'image/png',
         ),
       );
-      const url = URL.createObjectURL(await tagImageBlob(blob));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `business-card-${side}-${Date.now()}.png`;
-      a.click();
+      downloadBlob(
+        await tagImageBlob(blob),
+        `business-card-${side}-${Date.now()}.png`,
+      );
       toast.success(`${side === 'front' ? 'Front' : 'Back'} card exported!`);
     } catch (e) {
       toast.error(`Export failed. Please try again.  ${e}`);
