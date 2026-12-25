@@ -157,3 +157,6 @@ export type { WaveType, ToneResult, AudioMetadata, AudioNote, NoteResult, ScaleR
 
 export { parseHexColor, applyColorKeyToPixels, removeColorBackground, cropImageToCanvas, canvasToBlob, getAlphaBounds, trimTransparentCanvas } from "./imageCanvasEngine";
 export type { ImageCropRect, RgbColor, PixelBounds } from "./imageCanvasEngine";
+
+export { VideoEditingEngine, isSupportedVideoFile, selectSupportedVideoMimeType, validateVideoTrimRange } from "./videoEditing";
+export type { VideoTrimRange, VideoTrimOptions } from "./videoEditing";
