@@ -215,3 +215,24 @@ test("quiz answer deduplication keeps the latest answer and filters unknown IDs"
     ],
   );
 });
+
+test("business card QR payloads resolve to real URLs, email links or vCards", () => {
+  assert.equal(
+    qr.createBusinessCardQrPayload({ website: "example.com", email: "hello@example.com" }),
+    "https://example.com/",
+  );
+  assert.equal(
+    qr.createBusinessCardQrPayload({ email: "hello@example.com" }),
+    "mailto:hello@example.com",
+  );
+  const contact = qr.createBusinessCardQrPayload({
+    website: "javascript:alert(1)",
+    email: "invalid",
+    name: "Ada Lovelace",
+    company: "Analytical Engines",
+    phone: "+441234567890",
+  });
+  assert.match(contact, /^BEGIN:VCARD\\r\\n/);
+  assert.match(contact, /FN:Ada Lovelace/);
+  assert.match(contact, /TEL:\\+441234567890/);
+});
