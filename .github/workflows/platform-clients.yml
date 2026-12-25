@@ -19,9 +19,13 @@ on:
     paths:
       - "apps/**"
       - "packages/**"
-      - "src/components/ui/AppModalProvider.tsx"
-      - "src/lib/platform/**"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
       - "tsconfig.json"
+      - ".github/workflows/platform-clients.yml"
   workflow_dispatch:
 
 permissions:
@@ -57,7 +61,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: npm run test:core
-      - uses: dtolnay/rust-toolchain@1.94.0
+      - uses: dtolnay/rust-toolchain@1.97.0
       - name: Install Tauri Linux build dependencies
         run: |
           sudo apt-get update
