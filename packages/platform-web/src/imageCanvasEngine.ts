@@ -80,19 +80,30 @@ export function applyColorKeyToPixels(
   pixels: Uint8ClampedArray,
   target: RgbColor,
   tolerance: number,
+  feather = 0,
 ): void {
   if (pixels.length % 4 !== 0) throw new RangeError("Pixel data must contain complete RGBA values.");
   if (!Number.isFinite(tolerance) || tolerance < 0 || tolerance > 442) {
     throw new RangeError("Color tolerance must be between 0 and 442.");
   }
+  if (!Number.isFinite(feather) || feather < 0 || feather > 255) {
+    throw new RangeError("Edge feather must be between 0 and 255.");
+  }
 
   const toleranceSquared = tolerance * tolerance;
+  const featherEdge = tolerance + feather;
+  const featherEdgeSquared = featherEdge * featherEdge;
   for (let index = 0; index < pixels.length; index += 4) {
     const red = pixels[index] - target.r;
     const green = pixels[index + 1] - target.g;
     const blue = pixels[index + 2] - target.b;
-    if (red * red + green * green + blue * blue < toleranceSquared) {
+    const distanceSquared = red * red + green * green + blue * blue;
+    if (distanceSquared <= toleranceSquared) {
       pixels[index + 3] = 0;
+    } else if (feather > 0 && distanceSquared < featherEdgeSquared) {
+      const distance = Math.sqrt(distanceSquared);
+      const remainingAlpha = Math.max(0, Math.min(1, (distance - tolerance) / feather));
+      pixels[index + 3] = Math.round(pixels[index + 3] * remainingAlpha);
     }
   }
 }
@@ -128,6 +139,7 @@ export function removeColorBackground(
   color: string,
   tolerance: number,
   maxPixels = 40_000_000,
+  feather = 0,
 ): HTMLCanvasElement {
   const { width, height } = getImageDimensions(image);
   const { canvas, context } = createCanvas(width, height, maxPixels);
@@ -139,7 +151,7 @@ export function removeColorBackground(
   } catch {
     throw new Error("This image cannot be processed by the browser canvas.");
   }
-  applyColorKeyToPixels(pixels.data, parseHexColor(color), tolerance);
+  applyColorKeyToPixels(pixels.data, parseHexColor(color), tolerance, feather);
   context.putImageData(pixels, 0, 0);
   return canvas;
 }
