@@ -20,7 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AlertCircle, HelpCircle, CheckCircle2, Info } from 'lucide-react';
-import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
+import { DEFAULT_PREFERENCES, normalizePreferences, RequestQueue } from '@ping-world/core';
 import type { FeedbackPort } from '@ping-world/contracts';
 import { createBrowserPreferencesPort, createWebFeedbackPort, installWebFeedbackUnlock } from '@ping-world/platform-web';
 
@@ -40,7 +40,6 @@ type ModalValue = void | boolean | string | null;
 interface ModalRequest {
   mode: ModalMode;
   options: ModalOptions;
-  resolve: (value: ModalValue) => void;
 }
 
 interface AppModalContextType {
@@ -58,36 +57,22 @@ function cancelledValue(mode: ModalMode): ModalValue {
 }
 
 export function AppModalProvider({ children }: { children: ReactNode }) {
-  const [active, setActive] = useState<ModalRequest | null>(null);
+  const queueRef = useRef<RequestQueue<ModalRequest, ModalValue> | null>(null);
+  if (!queueRef.current) {
+    queueRef.current = new RequestQueue((request) => cancelledValue(request.mode));
+  }
+  const queue = queueRef.current;
+  const [active, setActive] = useState(() => queue.getSnapshot());
   const [inputValue, setInputValue] = useState('');
-  const activeRef = useRef<ModalRequest | null>(null);
-  const queueRef = useRef<ModalRequest[]>([]);
   const feedbackRef = useRef<FeedbackPort | null>(null);
   const preferencesRef = useRef(normalizePreferences(DEFAULT_PREFERENCES));
 
-  const activateNext = useCallback(() => {
-    const next = queueRef.current.shift() ?? null;
-    activeRef.current = next;
-    setActive(next);
-    setInputValue(next?.mode === 'prompt' ? next.options.defaultValue ?? '' : '');
-  }, []);
-
-  const enqueue = useCallback((request: ModalRequest) => {
-    queueRef.current.push(request);
-    if (!activeRef.current) activateNext();
-  }, [activateNext]);
-
-  const settle = useCallback((value: ModalValue) => {
-    const request = activeRef.current;
-    if (!request) return;
-    activeRef.current = null;
-    request.resolve(value);
-    activateNext();
-  }, [activateNext]);
+  const enqueue = useCallback((request: ModalRequest) => queue.enqueue(request), [queue]);
+  const settle = useCallback((value: ModalValue) => queue.settle(value), [queue]);
 
   const showAlert = useCallback(
     (message: string, opts?: Omit<ModalOptions, 'message'>): Promise<void> =>
-      new Promise((resolve) => enqueue({
+      enqueue({
         mode: 'alert',
         options: {
           ...opts,
@@ -96,14 +81,13 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
           confirmText: opts?.confirmText || 'OK',
           type: opts?.type || 'info',
         },
-        resolve: (value) => resolve(value as void),
-      })),
+      }).then(() => undefined),
     [enqueue],
   );
 
   const showConfirm = useCallback(
     (message: string, opts?: Omit<ModalOptions, 'message'>): Promise<boolean> =>
-      new Promise((resolve) => enqueue({
+      enqueue({
         mode: 'confirm',
         options: {
           ...opts,
@@ -113,14 +97,13 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
           cancelText: opts?.cancelText || 'Cancel',
           type: opts?.type || 'warning',
         },
-        resolve: (value) => resolve(value as boolean),
-      })),
+      }).then((value) => value === true),
     [enqueue],
   );
 
   const showPrompt = useCallback(
     (message: string, opts?: Omit<ModalOptions, 'message'>): Promise<string | null> =>
-      new Promise((resolve) => enqueue({
+      enqueue({
         mode: 'prompt',
         options: {
           ...opts,
@@ -131,25 +114,38 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
           placeholder: opts?.placeholder || '',
           type: opts?.type || 'info',
         },
-        resolve: (value) => resolve(value as string | null),
-      })),
+      }).then((value) => typeof value === 'string' ? value : null),
     [enqueue],
   );
+
+  useEffect(() => {
+    const syncActive = () => {
+      const next = queue.getSnapshot();
+      setActive(next);
+      setInputValue(next?.options.mode === 'prompt' ? next.options.options.defaultValue ?? '' : '');
+    };
+    const unsubscribe = queue.subscribe(syncActive);
+    syncActive();
+    return () => {
+      unsubscribe();
+      queue.cancelAll();
+    };
+  }, [queue]);
 
   const handleConfirm = () => {
     feedbackRef.current?.play?.('success');
     feedbackRef.current?.vibrate?.(10);
-    const request = activeRef.current;
+    const request = active?.options;
     if (!request) return;
-    if (request.mode === 'prompt') settle(inputValue);
-    else if (request.mode === 'confirm') settle(true);
+    if (active.options.mode === 'prompt') settle(inputValue);
+    else if (active.options.mode === 'confirm') settle(true);
     else settle(undefined);
   };
 
   const handleCancel = () => {
     feedbackRef.current?.vibrate?.(6);
-    const request = activeRef.current;
-    if (request) settle(cancelledValue(request.mode));
+    const request = active?.options;
+    if (request) settle(cancelledValue(active.options.mode));
   };
 
   useEffect(() => {
@@ -164,17 +160,8 @@ export function AppModalProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  useEffect(() => () => {
-    const current = activeRef.current;
-    activeRef.current = null;
-    if (current) current.resolve(cancelledValue(current.mode));
-    for (const request of queueRef.current.splice(0)) {
-      request.resolve(cancelledValue(request.mode));
-    }
-  }, []);
-
-  const options = active?.options ?? { title: '', message: '' };
-  const mode = active?.mode ?? 'alert';
+  const options = active?.options.options ?? { title: '', message: '' };
+  const mode = active?.options.mode ?? 'alert';
   const IconComponent =
     options.type === 'danger'
       ? AlertCircle
