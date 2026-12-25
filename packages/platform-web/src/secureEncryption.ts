@@ -50,7 +50,7 @@ async function deriveAesKey(password: string, salt: Uint8Array): Promise<CryptoK
   }
   const material = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(password),
+    toArrayBuffer(new TextEncoder().encode(password)),
     "PBKDF2",
     false,
     ["deriveKey"],
@@ -126,7 +126,7 @@ export async function decryptText(input: string, password: string): Promise<stri
   const encrypted = fromBase64Url(payload.data);
   const key = await deriveAesKey(password, salt);
   const plaintext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv, additionalData: AAD, tagLength: 128 },
+    { name: "AES-GCM", iv: toArrayBuffer(iv), additionalData: toArrayBuffer(AAD), tagLength: 128 },
     key,
     toArrayBuffer(encrypted),
   );
