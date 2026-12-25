@@ -8,5 +8,9 @@
     "rootDir": "./src",
     "outDir": "../../.pw-core-tests"
   },
-  "include": ["src/**/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/quizEvaluation.ts",
+    "src/quizValidation.ts"
+  ]
 }
