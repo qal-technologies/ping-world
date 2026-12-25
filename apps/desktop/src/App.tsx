@@ -8,8 +8,8 @@ import type { LucideIcon } from "lucide-react";
 import { tools } from "@ping-world/catalogue";
 import type { ToolDefinition } from "@ping-world/catalogue";
 import { PRODUCT } from "@ping-world/config";
-import { DEFAULT_PREFERENCES } from "@ping-world/core";
-import { createWebFeedbackPort, installWebFeedbackUnlock } from "@ping-world/platform-web";
+import { DEFAULT_PREFERENCES, normalizePreferences } from "@ping-world/core";
+import { createBrowserPreferencesPort, createWebFeedbackPort, installWebFeedbackUnlock } from "@ping-world/platform-web";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": AudioLines, bell: Bell, brain: Brain, calculator: Calculator,
@@ -34,13 +34,21 @@ function ToolMark({ tool }: { tool: ToolDefinition }) {
 }
 
 export default function App() {
-  const feedback = useMemo(() => createWebFeedbackPort(() => DEFAULT_PREFERENCES), []);
+  const preferencesRef = useRef(normalizePreferences(DEFAULT_PREFERENCES));
+  const feedback = useMemo(() => createWebFeedbackPort(() => preferencesRef.current), []);
   const [section, setSection] = useState<Section>("overview");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ToolDefinition | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => installWebFeedbackUnlock(feedback), [feedback]);
+  useEffect(() => {
+    let active = true;
+    void createBrowserPreferencesPort().load().then((value) => {
+      if (active) preferencesRef.current = value;
+    });
+    const cleanup = installWebFeedbackUnlock(feedback);
+    return () => { active = false; cleanup(); };
+  }, [feedback]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
