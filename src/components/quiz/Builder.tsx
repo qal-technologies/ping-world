@@ -92,6 +92,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import NextImage from 'next/image';
+import { validateQuizDraft } from '@ping-world/core';
 
 export default function QuizBuilder({
   quiz,
@@ -775,6 +776,21 @@ export default function QuizBuilder({
           </Button>
           <Button
             onClick={async () => {
+              const validation = validateQuizDraft(editedQuiz);
+              if (!validation.valid) {
+                const firstIssue = validation.issues[0];
+                toast.error(firstIssue?.message || 'Please review the assessment before saving.');
+                if (firstIssue?.questionId) {
+                  const invalidIndex = editedQuiz.questions.findIndex(
+                    (question) => question.id === firstIssue.questionId,
+                  );
+                  if (invalidIndex >= 0) setCurrentStep(invalidIndex);
+                } else {
+                  setCurrentStep(-1);
+                }
+                return;
+              }
+
               const hasExpired = await isExpired(editedQuiz);
               if (hasExpired) {
                 toast.warning(
@@ -786,8 +802,16 @@ export default function QuizBuilder({
                 (q) =>
                   q.skipTo ||
                   q.skipToCat ||
+                  q.elseSkipTo ||
+                  q.elseSkipToCat ||
+                  q.logicExpression ||
+                  q.logicTrueRoute ||
+                  q.logicFalseRoute ||
+                  q.inputBranchRules?.length ||
                   q.options?.some(
-                    (o) => typeof o === 'object' && (o.skipTo || o.skipToCat),
+                    (o) =>
+                      typeof o === 'object' &&
+                      (o.skipTo || o.skipToCat || o.elseSkipTo || o.elseSkipToCat || o.branchCondition),
                   ),
               );
               if (
@@ -2393,9 +2417,16 @@ export default function QuizBuilder({
                       (q) =>
                         q.skipTo ||
                         q.skipToCat ||
+                        q.elseSkipTo ||
+                        q.elseSkipToCat ||
+                        q.logicExpression ||
+                        q.logicTrueRoute ||
+                        q.logicFalseRoute ||
+                        q.inputBranchRules?.length ||
                         q.options?.some(
                           (o) =>
-                            typeof o === 'object' && (o.skipTo || o.skipToCat),
+                            typeof o === 'object' &&
+                            (o.skipTo || o.skipToCat || o.elseSkipTo || o.elseSkipToCat || o.branchCondition),
                         ),
                     ) &&
                       editedQuiz.randomizeOptions && (
