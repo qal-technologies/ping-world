@@ -2,6 +2,7 @@ import type { Capability, PlatformId, RuntimeCapabilities } from "../../core/src
 import { createRuntimeCapabilities } from "../../core/src/runtime";
 import type { FeedbackPort } from "../../contracts/src";
 import type { UserPreferences } from "../../core/src/preferences";
+export { createBrowserStoragePort } from "./storage";
 
 type BrowserWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
@@ -23,13 +24,10 @@ function safeStorageAvailable(): boolean {
 
 /** Detects API availability without requesting permissions or relying on user-agent strings. */
 export function detectBrowserRuntime(platform: Extract<PlatformId, "web" | "desktop"> = "web"): RuntimeCapabilities {
-  if (typeof window === "undefined" || typeof navigator === "undefined") {
-    return createRuntimeCapabilities({ platform });
-  }
+  if (typeof window === "undefined" || typeof navigator === "undefined") return createRuntimeCapabilities({ platform });
 
   const available = new Set<Capability>();
   const nav = navigator as Navigator & { deviceMemory?: number; gpu?: unknown };
-  const media = nav.mediaDevices;
   const matches = (query: string) => {
     try { return window.matchMedia(query).matches; } catch { return false; }
   };
@@ -41,7 +39,7 @@ export function detectBrowserRuntime(platform: Extract<PlatformId, "web" | "desk
   if ("serviceWorker" in nav) available.add("background");
   if (typeof fetch === "function") available.add("network");
   if (safeStorageAvailable()) available.add("persistent-storage");
-  if (media?.getUserMedia) {
+  if (nav.mediaDevices?.getUserMedia) {
     available.add("camera");
     available.add("microphone");
   }
@@ -61,9 +59,7 @@ export function detectBrowserRuntime(platform: Extract<PlatformId, "web" | "desk
   const cores = nav.hardwareConcurrency;
   const memoryClass = (memory !== undefined && memory <= 2) || (cores !== undefined && cores <= 2)
     ? "constrained"
-    : (memory !== undefined && memory >= 8 && cores !== undefined && cores >= 8)
-      ? "high"
-      : "standard";
+    : (memory !== undefined && memory >= 8 && cores !== undefined && cores >= 8) ? "high" : "standard";
 
   return createRuntimeCapabilities({
     platform,
@@ -83,13 +79,9 @@ function audioContext(): AudioContext | null {
   try { return new Constructor(); } catch { return null; }
 }
 
-/**
- * Web Audio feedback is opt-in. AudioContext is created/resumed only after a trusted
- * user gesture, avoiding autoplay-policy failures and keeping initial page load silent.
- */
+/** Web Audio is opt-in and is unlocked only after a trusted user gesture. */
 export function createWebFeedbackPort(getPreferences: () => UserPreferences): FeedbackPort {
   let context: AudioContext | null = null;
-
   const unlock = () => {
     if (!context) context = audioContext();
     if (context?.state === "suspended") void context.resume().catch(() => undefined);
@@ -98,8 +90,7 @@ export function createWebFeedbackPort(getPreferences: () => UserPreferences): Fe
   return {
     unlock,
     play(kind) {
-      if (!getPreferences().feedback.soundEnabled) return;
-      if (!context || context.state !== "running") return;
+      if (!getPreferences().feedback.soundEnabled || !context || context.state !== "running") return;
       try {
         const tone = TONES[kind];
         const oscillator = context.createOscillator();
@@ -116,15 +107,14 @@ export function createWebFeedbackPort(getPreferences: () => UserPreferences): Fe
         oscillator.start(now);
         oscillator.stop(now + tone.duration + 0.01);
       } catch {
-        // Feedback is progressive enhancement and must never interrupt the task.
+        // Feedback must never interrupt the primary action.
       }
     },
     vibrate(pattern) {
-      if (!getPreferences().feedback.hapticsEnabled || typeof navigator === "undefined") return;
-      if (typeof navigator.vibrate !== "function") return;
+      if (!getPreferences().feedback.hapticsEnabled || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
       try {
-        const result = navigator.vibrate(pattern === undefined ? 12 : pattern as number | number[]);
-        void result;
+        const vibrationPattern = pattern === undefined ? 12 : typeof pattern === "number" ? pattern : [...pattern];
+        navigator.vibrate(vibrationPattern);
       } catch {
         // Unsupported haptics are a no-op.
       }
@@ -132,21 +122,21 @@ export function createWebFeedbackPort(getPreferences: () => UserPreferences): Fe
   };
 }
 
-/** Installs one-time, passive gesture listeners to unlock audio and returns cleanup. */
+/** Installs one-time passive gesture listeners to unlock audio and returns cleanup. */
 export function installWebFeedbackUnlock(feedback: FeedbackPort, target?: EventTarget): () => void {
   if (typeof document === "undefined") return () => undefined;
   const eventTarget = target ?? document;
   let unlocked = false;
+  const cleanup = () => {
+    eventTarget.removeEventListener("pointerdown", onGesture);
+    eventTarget.removeEventListener("keydown", onGesture);
+    eventTarget.removeEventListener("touchstart", onGesture);
+  };
   const onGesture = () => {
     if (unlocked) return;
     unlocked = true;
     cleanup();
     void feedback.unlock?.();
-  };
-  const cleanup = () => {
-    eventTarget.removeEventListener("pointerdown", onGesture);
-    eventTarget.removeEventListener("keydown", onGesture);
-    eventTarget.removeEventListener("touchstart", onGesture);
   };
   eventTarget.addEventListener("pointerdown", onGesture, { passive: true });
   eventTarget.addEventListener("keydown", onGesture);
