@@ -34,6 +34,7 @@ import {
   ObjectMockItem,
 } from '@/components/profile/ProfileAvatarDesigner';
 import { motion } from 'framer-motion';
+import { canvasToBlob } from '@ping-world/platform-web';
 
 const BORDER_PALETTES = [
   { name: 'Angel White', stops: ['#615B5B', '#ffff'] },
@@ -168,13 +169,13 @@ export default function ProfilePicMaker() {
   };
 
   const handleExport = async () => {
-    if (!previewRef.current) return;
-    previewRef.current.dataset.captureRoot ||= crypto.randomUUID();
+    const source = previewRef.current;
+    if (!source) return;
     setExporting(true);
     try {
       const { default: html2canvas } = await import('html2canvas');
 
-      const canvas = await html2canvas(previewRef.current, {
+      const canvas = await html2canvas(source, {
         backgroundColor: null,
         scale: 4,
         useCORS: true,
@@ -182,21 +183,14 @@ export default function ProfilePicMaker() {
         logging: false,
         foreignObjectRendering: true,
         onclone: (clonedDoc) =>
-          makeHtml2CanvasCloneColorSafe(previewRef.current!, clonedDoc),
+          makeHtml2CanvasCloneColorSafe(source, clonedDoc),
       });
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (value) =>
-            value ?
-              resolve(value)
-            : reject(new Error('Could not encode image.')),
-          'image/png',
-        ),
-      );
-      downloadBlob(
-        await tagImageBlob(blob),
-        `pingworld-avatar-${Date.now()}.png`,
-      );
+      const blob = await canvasToBlob(canvas, 'image/png');
+      const attributedBlob = await tagImageBlob(blob);
+      if (attributedBlob.type !== 'image/png') {
+        throw new Error('The export metadata step changed the PNG format.');
+      }
+      downloadBlob(attributedBlob, `pingworld-avatar-${Date.now()}.png`);
       toast.success('Profile avatar exported!');
     } catch (e) {
       toast.error(`Export failed. Please try again. ${e}`);
