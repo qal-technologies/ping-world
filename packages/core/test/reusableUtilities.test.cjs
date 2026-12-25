@@ -4,6 +4,7 @@ const dates = require("../../../.pw-core-tests/dateUtils.js");
 const math = require("../../../.pw-core-tests/mathUtils.js");
 const text = require("../../../.pw-core-tests/textUtils.js");
 const segments = require("../../../.pw-core-tests/textSegmentation.js");
+const preferences = require("../../../.pw-core-tests/preferences.js");
 
 test("date helpers reject invalid values and use calendar-day arithmetic", () => {
   assert.equal(dates.toValidDate("not-a-date"), null);
@@ -283,4 +284,17 @@ test("shared quiz branching detection covers logic, input and option fallback ro
   assert.equal(quizValidation.quizHasBranching([
     { id: "plain", type: "multiple_choice", options: [{ id: "a" }, { id: "b" }] },
   ]), false);
+});
+
+test("preferences normalize Pro appearance to the safe default when invalid", () => {
+  const defaults = preferences.normalizePreferences({});
+  assert.equal(defaults.appearance.proStyle, "classic");
+  const selected = preferences.normalizePreferences({
+    appearance: { proStyle: "cyan" },
+  });
+  assert.equal(selected.appearance.proStyle, "cyan");
+  const invalid = preferences.normalizePreferences({
+    appearance: { proStyle: "javascript:alert(1)" },
+  });
+  assert.equal(invalid.appearance.proStyle, "classic");
 });
