@@ -1267,19 +1267,20 @@ export class AutoCorrectEngine {
       });
 
       const correctedText = correctedWords.join('');
+      const totalWords = countWords(text, config.language);
+      const maxSuggestions = Number.isFinite(config.maxSuggestions)
+        ? Math.max(0, Math.min(50, Math.floor(config.maxSuggestions!)))
+        : 8;
       return {
         originalText: text,
         correctedText,
         corrections,
-        suggestions: Array.from(suggestionsSet).slice(
-          0,
-          config.maxSuggestions || 8,
-        ),
+        suggestions: Array.from(suggestionsSet).slice(0, maxSuggestions),
         stats: {
-          totalWords: countWords(text, config.language),
+          totalWords,
           correctedCount: corrections.length,
-          accuracy: countWords(text, config.language) > 0
-            ? Math.max(0, (countWords(text, config.language) - corrections.length) / countWords(text, config.language))
+          accuracy: totalWords > 0
+            ? Math.max(0, (totalWords - corrections.length) / totalWords)
             : 0,
         },
       };
