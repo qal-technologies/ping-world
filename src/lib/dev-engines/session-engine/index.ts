@@ -133,7 +133,7 @@ export class SessionEngine {
       const provider = cryptoProvider();
       const signingKey = await provider.subtle.importKey(
         "raw",
-        new TextEncoder().encode(secret),
+        toArrayBuffer(new TextEncoder().encode(secret)),
         { name: "HMAC", hash: "SHA-256" },
         false,
         ["verify"],
