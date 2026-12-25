@@ -9,7 +9,7 @@ Ping World is a hybrid, dynamic and adaptive multi-utility platform. It includes
 Live web product: https://ping-world.vercel.app  
 Repository: https://github.com/qal-technologies/ping-world  
 Active development branch: `platforms-integration`  
-Parent brand: Basic Alley  
+Product identity: Ping World (independent app identity)  
 Developer brand: Poshcodes
 
 ## User's product and engineering expectations
@@ -57,7 +57,7 @@ Availability may differ by platform depending on native capability, security, pe
 
 ## Platform client baseline
 
-- Desktop scaffold: `apps/desktop`, Tauri 2 + React 19 + Vite 8.4.
+- Desktop scaffold: `apps/desktop`, Tauri 2. Its current Vite/React shell is transitional; Next.js reuse is being evaluated against local-server packaging and the existing server-dependent route surface.
 - Mobile scaffold: `apps/mobile`, Expo SDK 58 stable + React Native 0.88 + React 19.3.
 - The platform clients currently expose a native workspace shell and tool catalogue. Tool engines are explicitly marked as planned until ported; do not describe them as working native tools yet.
 - Native file operations use shared ports with browser, Tauri and Expo adapters. Desktop access is limited to user-selected paths plus Ping World's app-cache temporary exports; mobile uses the system picker and app document storage. No broad filesystem access is granted.
