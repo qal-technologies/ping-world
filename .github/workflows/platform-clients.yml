@@ -6,7 +6,11 @@ on:
     paths:
       - "apps/**"
       - "packages/**"
-      - "src/components/ui/AppModalProvider.tsx"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
       - "src/lib/platform/**"
       - "tsconfig.json"
       - ".github/workflows/platform-clients.yml"
