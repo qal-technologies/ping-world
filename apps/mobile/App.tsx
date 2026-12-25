@@ -11,7 +11,7 @@ import {
 import type { LucideIcon } from "lucide-react-native";
 import { tools } from "@ping-world/catalogue";
 import { DEFAULT_PREFERENCES, normalizePreferences, resolveAdaptiveLayout } from "@ping-world/core";
-import type { UserPreferences } from "../../../packages/core/src/preferences";
+import type { UserPreferences } from "../../packages/core/src/preferences";
 import type { RuntimeCapabilities } from "@ping-world/core";
 import { brand } from "@ping-world/tokens";
 import { PRODUCT } from "@ping-world/config";
