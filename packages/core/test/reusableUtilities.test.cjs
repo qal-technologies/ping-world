@@ -41,6 +41,7 @@ const quizEvaluation = require("../../../.pw-core-tests/quizEvaluation.js");
 const quizValidation = require("../../../.pw-core-tests/quizValidation.js");
 const anonymousMessages = require("../../../.pw-core-tests/anonymousMessages.js");
 const quizResponseMedia = require("../../../.pw-core-tests/quizResponseMedia.js");
+const quizPiping = require("../../../.pw-core-tests/quizPiping.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -433,4 +434,20 @@ test("quiz draft validation accepts a forward category route without a loop", ()
     ],
   });
   assert.equal(valid.valid, true);
+});
+
+test("shared quiz piping resolves participant details and arithmetic expressions", () => {
+  const context = { userData: { name: "Ada Lovelace" }, score: 7 };
+  assert.equal(quizPiping.resolvePipedText("Hello @name", context), "Hello Ada Lovelace");
+  assert.equal(quizPiping.resolvePipedText("Total: @eval:{2 + 3 * 4}", context), "Total: 14");
+  assert.equal(quizPiping.resolvePipedText("Value: @eval:{(2 + 3) * 4}", context), "Value: 20");
+});
+
+test("shared quiz conditions support text and numeric comparisons", () => {
+  const context = { userData: { name: "Ada" }, score: 7 };
+  assert.equal(quizPiping.evaluateQuizCondition("@name MATCH 'Ada'", context), true);
+  assert.equal(quizPiping.evaluateQuizCondition("@name MATCH 'ada'", context), false);
+  assert.equal(quizPiping.evaluateQuizCondition("@name match 'ada'", context), true);
+  assert.equal(quizPiping.evaluateQuizCondition("@score >= 5", context), true);
+  assert.equal(quizPiping.evaluateQuizCondition("@score < 5", context), false);
 });
