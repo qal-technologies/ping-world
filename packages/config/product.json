@@ -301,7 +301,8 @@
           "description": "The familiar Ping World interface.",
           "primary": "#985cff",
           "density": "comfortable",
-          "layout": "balanced"
+          "layout": "balanced",
+          "secondary": "#2255fd"
         },
         {
           "id": "violet",
@@ -309,7 +310,8 @@
           "description": "A refined violet-forward workspace.",
           "primary": "#985cff",
           "density": "comfortable",
-          "layout": "balanced"
+          "layout": "balanced",
+          "secondary": "#7c3aed"
         },
         {
           "id": "cyan",
@@ -317,7 +319,8 @@
           "description": "A cooler cyan-forward workspace.",
           "primary": "#22d4fd",
           "density": "comfortable",
-          "layout": "balanced"
+          "layout": "balanced",
+          "secondary": "#0ea5e9"
         },
         {
           "id": "amber",
@@ -325,7 +328,8 @@
           "description": "A warm amber-forward workspace.",
           "primary": "#f59e0b",
           "density": "comfortable",
-          "layout": "balanced"
+          "layout": "balanced",
+          "secondary": "#d97706"
         },
         {
           "id": "compact",
@@ -333,7 +337,8 @@
           "description": "A denser layout for information-heavy workspaces.",
           "primary": "#985cff",
           "density": "compact",
-          "layout": "compact"
+          "layout": "compact",
+          "secondary": "#2255fd"
         }
       ]
     }
