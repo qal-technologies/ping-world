@@ -10,6 +10,7 @@ const {
   sanitizeExportFileName,
   generateSecureRandomString,
   generateSecurePassword,
+  analyzeText,
 } = require("../../../.pw-core-tests");
 
 const mobileRuntime = {
@@ -147,4 +148,26 @@ test("shared password generation includes every selected character class", () =>
   assert.match(generated, /[0-9]/);
   assert.match(generated, /[!@#$%]/);
   assert.throws(() => generateSecurePassword(8, [], provider));
+});
+
+test("text analysis handles empty input, Unicode words and paragraph structure", () => {
+  const empty = analyzeText("  \n  ");
+  assert.equal(empty.words, 0);
+  assert.equal(empty.sentences, 0);
+  assert.equal(empty.paragraphs, 0);
+
+  const result = analyzeText("Café 東京 123 👋\n\nمرحبا world!");
+  assert.equal(result.words, 5);
+  assert.equal(result.sentences, 1);
+  assert.equal(result.paragraphs, 2);
+  assert.ok(result.charactersWithoutWhitespace < result.characters);
+});
+
+test("text analysis calculates reading estimates and keyword frequency", () => {
+  const text = Array.from({ length: 200 }, (_, index) => index % 2 === 0 ? "signal" : "workflow").join(" ");
+  const result = analyzeText(text);
+  assert.equal(result.words, 200);
+  assert.equal(result.readingTimeSeconds, 60);
+  assert.equal(result.speakingTimeSeconds, 93);
+  assert.equal(result.topKeywords[0].count, 100);
 });
