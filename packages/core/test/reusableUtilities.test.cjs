@@ -451,3 +451,33 @@ test("shared quiz conditions support text and numeric comparisons", () => {
   assert.equal(quizPiping.evaluateQuizCondition("@score >= 5", context), true);
   assert.equal(quizPiping.evaluateQuizCondition("@score < 5", context), false);
 });
+
+test("quiz upload scoring requires a file reference, not a filename", () => {
+  const question = { id: "upload-1", type: "upload", options: [] };
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(question, { answer: "fake-file-name.pdf" }, null),
+    undefined,
+  );
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(question, { fileUrl: "quiz-1/attempt-1/upload-1-a.pdf" }, null),
+    true,
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(
+      [question],
+      [{ questionId: "upload-1", answer: "fake-file-name.pdf" }],
+      {},
+      ["upload-1"],
+    ),
+    { earned: 0, possible: 1 },
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(
+      [question],
+      [{ questionId: "upload-1", fileUrl: "quiz-1/attempt-1/upload-1-a.pdf" }],
+      {},
+      ["upload-1"],
+    ),
+    { earned: 1, possible: 1 },
+  );
+});
