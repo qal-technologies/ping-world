@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   applicationName: COMPANY.name,
   category: 'Productivity & Utilities',
   classification: 'Web Application',
-  publisher: COMPANY.parent.name,
+  publisher: COMPANY.name,
   creator: COMPANY.name,
   robots: {
     index: true,
@@ -28,7 +28,6 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true },
   },
   authors: [
-    { name: COMPANY.parent.name, url: COMPANY.parent.url },
     { name: COMPANY.name, url: COMPANY.domain },
     { name: COMPANY.developer.name, url: COMPANY.developer.url },
     { name: 'Paschal Ngaoka', url: 'https://pasqal-dev.site' },
@@ -103,19 +102,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const organizationId = `${COMPANY.domain}/#organization`;
-  const parentOrganizationId = `${COMPANY.parent.url}/#organization`;
 
   const appSchema = {
     '@context': 'https://schema.org',
 
     '@graph': [
-      {
-        '@type': 'Organization',
-        '@id': parentOrganizationId,
-        name: COMPANY.parent.name,
-        url: COMPANY.parent.url,
-      },
-
       {
         '@type': 'Organization',
         '@id': organizationId,
@@ -125,9 +116,6 @@ export default function RootLayout({
         sameAs: Object.values(COMPANY.socials).filter((s) =>
           s.startsWith('https://'),
         ),
-        parentOrganization: {
-          '@id': parentOrganizationId,
-        },
       },
 
       {
