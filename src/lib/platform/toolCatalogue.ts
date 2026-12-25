@@ -3,7 +3,7 @@ import {
   Link2, Lock, Mail, MessageCircle, Palette, PenTool, QrCode, Trophy, Type, Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { tools as catalogue } from "../../../../packages/catalogue/src";
+import { tools as catalogue } from "../../../packages/catalogue/src";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": AudioLines,
