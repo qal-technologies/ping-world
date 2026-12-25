@@ -1,5 +1,5 @@
-import { createRuntimeCapabilities } from "../../../../packages/core/src/runtime";
-import type { RuntimeCapabilities } from "../../../../packages/core/src/capabilities";
+import { createRuntimeCapabilities } from "@ping-world/core";
+import type { RuntimeCapabilities } from "@ping-world/core";
 import { detectBrowserRuntime } from "@ping-world/platform-web";
 
 /** Merges browser feature detection with capabilities provided by the Tauri native adapters. */
