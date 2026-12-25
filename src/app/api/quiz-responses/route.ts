@@ -326,18 +326,50 @@ export async function POST(request: NextRequest) {
           );
       }
     }
-    if (
-      (quiz.settings as Record<string, unknown> | null)?.isPrivate &&
-      !attempt
-    ) {
+    // Every remote submission must be tied to a verified, server-stored
+    // attempt. The final request body is not authoritative for the question path.
+    if (!attempt) {
       return NextResponse.json(
-        { error: 'Private assessments require a verified attempt.' },
+        { error: 'A verified assessment attempt is required.' },
         { status: 403 },
       );
     }
+
+    const attemptState =
+      attempt.answers && typeof attempt.answers === 'object'
+        ? attempt.answers
+        : {};
+    const storedVisitedIds = Array.isArray(attemptState.__visitedQuestionIds)
+      ? attemptState.__visitedQuestionIds.map(String)
+      : [];
+    const calculateAllBranches = attemptState.__calculateAllBranches === true;
+    const allQuestionsInPath =
+      calculateAllBranches ||
+      (Boolean(attemptState.__attemptSettings?.quizScroll) &&
+        attemptState.__attemptSettings?.quizLayout !== 'scroll_show');
+    const attemptAnswerIds = Object.keys(attemptState).filter((id) =>
+      questionMap.has(String(id)),
+    );
+    const pathSource = allQuestionsInPath
+      ? Array.isArray(attempt.question_order) && attempt.question_order.length
+        ? attempt.question_order
+        : [...storedVisitedIds, ...attemptAnswerIds]
+      : [...storedVisitedIds, ...attemptAnswerIds];
+    const verifiedPathIds = Array.from(
+      new Set(pathSource.map(String).filter((id) => questionMap.has(id))),
+    );
+    if (!verifiedPathIds.length) {
+      return NextResponse.json(
+        { error: 'The saved attempt has no verified question path. Please refresh and try again.' },
+        { status: 409 },
+      );
+    }
+
     // Treat questionId as the response key. Repeated client entries must not
-    // increase earned or possible points; the latest value wins on revisits.
-    rawAnswers = dedupeQuizAnswers(rawAnswers, new Set(questionMap.keys()));
+    // increase earned or possible points; the latest saved value wins on revisits.
+    const verifiedPathSet = new Set(verifiedPathIds);
+    rawAnswers = dedupeQuizAnswers(rawAnswers, new Set(questionMap.keys()))
+      .filter((answer: any) => verifiedPathSet.has(String(answer.questionId)));
 
     const uploadCandidates: Array<{
       path: string;
@@ -815,35 +847,14 @@ export async function POST(request: NextRequest) {
         .filter(hasSubmittedAnswer)
         .map((answer: any) => String(answer.questionId)),
     ).size;
-    const storedVisitedIds =
-      Array.isArray(attempt?.answers?.__visitedQuestionIds) ?
-        attempt.answers.__visitedQuestionIds.map(String)
-      : [];
-    const calculateAllBranches =
-      attempt ?
-        attempt.answers?.__calculateAllBranches === true
-      : (quiz.settings as any)?.calculateAllBranches === true;
-    const allQuestionsInPath =
-      calculateAllBranches ||
-      (attempt ?
-        Boolean(attempt.answers?.__attemptSettings?.quizScroll) &&
-        attempt.answers?.__attemptSettings?.quizLayout !== 'scroll_show'
-      : Boolean((quiz.settings as any)?.quizScroll) &&
-        (quiz.settings as any)?.quizLayout !== 'scroll_show');
-    const reachedFlowIds =
-      allQuestionsInPath ?
-        (
-          attempt?.question_order ||
-          questions.map((question: any) => String(question.id))
-        ).map(String)
-      : Array.from(
-          new Set([
-            ...(attempt ? storedVisitedIds : []),
-            ...answers.map((answer: any) => String(answer.questionId)),
-          ]),
-        );
-    const logicQuestionIds = new Set(questions.filter((question: any) => question.type === 'logic').map((question: any) => String(question.id)));
-    const currentPathQuestionIds = reachedFlowIds.filter((id: string) => !logicQuestionIds.has(String(id)));
+    const logicQuestionIds = new Set(
+      questions
+        .filter((question: any) => question.type === 'logic')
+        .map((question: any) => String(question.id)),
+    );
+    const currentPathQuestionIds = verifiedPathIds.filter(
+      (id: string) => !logicQuestionIds.has(String(id)),
+    );
     if (!['timeout', 'violation'].includes(String(submitted.submissionReason || ''))) {
       const answeredQuestionIds = new Set(
         answers.filter(hasSubmittedAnswer).map((answer: any) => String(answer.questionId)),
@@ -864,10 +875,9 @@ export async function POST(request: NextRequest) {
       ...questionMap.keys(),
     ]);
     const branchHistory = (
-      Array.isArray(attempt?.answers?.__branchHistory) ?
-        attempt.answers.__branchHistory
-      : Array.isArray(submitted.branchHistory) ? submitted.branchHistory
-      : [])
+      Array.isArray(attempt.answers?.__branchHistory)
+        ? attempt.answers.__branchHistory
+        : [])
       .slice(-200)
       .flatMap((entry: any) => {
         if (
