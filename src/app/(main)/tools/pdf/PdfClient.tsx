@@ -193,8 +193,8 @@ PingWorld is an open utility website, with engagement, creativity, design, devel
 * Multi-source database synchronization integrity
 
 This template also showcases rich text annotations, inline footnotes, custom list listings, and hyperlinked references:
-* Read our <a href="https://ping-world.vercel.app/about">About Page</a>
-* Explore other <a href="https://ping-world.vercel.app/tools">Tools</a>
+* Read our <a href="${PRODUCT.urls.web}/about">About Page</a>
+* Explore other <a href="${PRODUCT.urls.web}/tools">Tools</a>
 * Contact <a href="https://wa.me/2349016561308">Developer</a>
 
 To load brand logo graphics directly inside your text content streams, use the Image Palette tool! Pre-loaded brand assets have been supplied for immediate visual formatting: [img:company_logo]`,
