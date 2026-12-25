@@ -16,7 +16,6 @@ import { cn } from '@/lib/utils';
 import ProfilePicMaker from '@/components/media/ProfilePicMaker';
 import BusinessCardMaker from '@/components/media/BusinessCardMaker';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAppContext } from '@/context/AppContext';
 import AudioVisualizer from '@/components/dev-engines/AudioVisualizer';
 import VideoEditor from '@/components/media/VideoEditor';
 import { classifyMediaFile } from '@ping-world/core';
@@ -36,7 +35,6 @@ export type CanvasElement = {
 };
 
 export default function ImageToolkitPage() {
-  useAppContext();
   const searchParams = useSearchParams();
   const router = useRouter();
 
