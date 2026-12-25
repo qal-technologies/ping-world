@@ -13,13 +13,20 @@ const MAX_BODY_BYTES = 8 * 1024;
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
-  if (
-    isRateLimited(ip, "api:anonymous-message", 8, 60_000).limited ||
-    isRateLimited(ip, "api:anonymous-message-daily", 50, 24 * 60 * 60_000).limited
-  ) {
+  const minuteLimit = isRateLimited(ip, "api:anonymous-message", 8, 60_000);
+  const dailyLimit = isRateLimited(ip, "api:anonymous-message-daily", 50, 24 * 60 * 60_000);
+  const blockedBy = minuteLimit.limited ? minuteLimit : dailyLimit.limited ? dailyLimit : null;
+  if (blockedBy) {
+    const retryAfter = Math.max(1, Math.ceil((blockedBy.reset - Date.now()) / 1000));
     return NextResponse.json(
-      { success: false, error: "Too many messages. Please try again later." },
-      { status: 429 },
+      { success: false, error: "Too many messages. Please try again later.", retryAfter },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(retryAfter),
+          "Cache-Control": "no-store",
+        },
+      },
     );
   }
 
