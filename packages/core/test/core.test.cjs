@@ -162,6 +162,7 @@ test("text analysis handles empty input, Unicode words and paragraph structure",
   assert.equal(result.paragraphs, 1);
   assert.equal(analyzeText("First line.\n\nSecond line.").paragraphs, 2);
   assert.ok(result.charactersWithoutWhitespace < result.characters);
+  assert.equal(analyzeText("👩‍💻").characters, 1);
 });
 
 test("text analysis calculates reading estimates and keyword frequency", () => {
