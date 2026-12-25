@@ -34,15 +34,15 @@ Developer brand: Poshcodes
 - Existing package manager is npm and the repository has package-lock.json. Do not introduce a second package manager or change lockfile assumptions casually.
 - Existing brand palette: navy/near-black background, violet primary (#985cff), blue secondary (#2255fd), cyan accent (#22d4fd), plus semantic success/warning/danger colors.
 - Existing typography: Syne display, Space Grotesk body, JetBrains Mono.
-- Existing company metadata source: src/lib/config/company.ts. It is the canonical source to reconcile against; src/lib/general/data.ts also contains older duplicated companyData values that should not be blindly propagated.
-- Existing tool registry: src/lib/general/data.ts. It currently mixes Lucide React components with serializable tool metadata. New cross-platform catalogue should use icon-name strings and platform adapters, while the web UI can keep a compatibility layer.
+- Canonical product and platform identity: `packages/config/product.json`, exposed through `packages/config/src/index.ts`. `src/lib/config/company.ts` is a backwards-compatible website facade; `src/lib/general/data.ts` derives legacy `companyData` from it.
+- Existing website tool registry: `src/lib/general/data.ts`. It still mixes Lucide React components with serializable metadata; cross-platform catalogue is in `packages/catalogue`. New cross-platform catalogue should use icon-name strings and platform adapters, while the web UI can keep a compatibility layer.
 - Existing modal provider: src/components/ui/AppModalProvider.tsx. It currently stores only one resolver; concurrent prompts can overwrite earlier promises. Refactor carefully to queue dialogs and preserve its public hook API.
 - Existing web UI uses Sonner and custom themed modal components. Preserve the user's theme and API compatibility where possible.
 
 ## Platform architecture
 
 - Web: existing Next.js app.
-- Desktop: Tauri 2 + dedicated React/Vite renderer. Avoid simply wrapping the hosted website; desktop must support local workflows and platform-native capabilities. Use narrow, explicit filesystem permissions.
+- Desktop: Tauri 2 + a dedicated Next.js App Router renderer in `apps/desktop`, built with static export and bundled locally. No Vite renderer and no packaged Node server. Keep server-only web APIs and secrets out of the desktop client; use shared engines and explicit remote API adapters for network-dependent features. Use narrow, explicit filesystem permissions.
 - Mobile: Expo / React Native with a dedicated native UI and navigation.
 - Shared: framework-agnostic TypeScript packages for domain logic, product configuration, design tokens, platform contracts, capability resolution, task orchestration and serializable tool definitions.
 - Share business logic, not every UI component. Each platform gets its own renderer and interaction patterns.
@@ -57,7 +57,7 @@ Availability may differ by platform depending on native capability, security, pe
 
 ## Platform client baseline
 
-- Desktop scaffold: `apps/desktop`, Tauri 2. Its current Vite/React shell is transitional; Next.js reuse is being evaluated against local-server packaging and the existing server-dependent route surface.
+- Desktop scaffold: `apps/desktop`, Tauri 2 + Next.js static export. It uses the same React/Next development stack without packaging the web app's server routes or server secrets. The renderer build is awaiting fresh CI validation.
 - Mobile scaffold: `apps/mobile`, Expo SDK 58 stable + React Native 0.88 + React 19.3.
 - The platform clients currently expose a native workspace shell and tool catalogue. Tool engines are explicitly marked as planned until ported; do not describe them as working native tools yet.
 - Native file operations use shared ports with browser, Tauri and Expo adapters. Desktop access is limited to user-selected paths plus Ping World's app-cache temporary exports; mobile uses the system picker and app document storage. No broad filesystem access is granted.
@@ -76,7 +76,7 @@ The `platforms-integration` branch contains the first cross-platform foundation 
 - The web main layout automatically appends shared related-tool recommendations to catalogue-matched tool routes.
 - Desktop and mobile shells consume the shared catalogue/config/core foundations; native tool engines remain planned until implemented and validated.
 
-GitHub Actions now checks the root Next.js production build, desktop TypeScript/Vite build and shared-core tests, plus Expo compatibility and mobile TypeScript. Full Tauri packaging and physical Android/iOS validation remain separate gates. Vercel has recently returned a build-rate-limit status for new branch commits; this is an infrastructure limit, not a confirmed application build error.
+GitHub Actions now checks the root Next.js production build, desktop Next.js typecheck and static export and shared-core tests, plus Expo compatibility and mobile TypeScript. Full Tauri packaging and physical Android/iOS validation remain separate gates. Vercel has recently returned a build-rate-limit status for new branch commits; this is an infrastructure limit, not a confirmed application build error.
 
 ## Working rules
 
