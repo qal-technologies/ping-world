@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { AudioEditingEngine } = require("../../../.pw-platform-tests/platform-web/src/audioEditing.js");
+const { AudioEditingEngine, applyAudioFades } = require("../../../.pw-platform-tests/platform-web/src/audioEditing.js");
 
 test("audio engine exports valid interleaved stereo PCM WAV", async () => {
   const engine = new AudioEditingEngine();
@@ -43,4 +43,24 @@ test("audio synthesis reports unsupported outside browser environments", () => {
   const result = engine.generateTone(440);
   assert.equal(result.note, "A4");
   assert.equal(result.status, "unsupported");
+});
+
+test("audio fades are applied to copied channels without mutating source samples", () => {
+  const source = Float32Array.from([1, 1, 1, 1, 1]);
+  const [faded] = applyAudioFades([source], 1, {
+    fadeInSeconds: 2,
+    fadeOutSeconds: 2,
+  });
+  assert.deepEqual(Array.from(faded), [0, 1, 1, 1, 0]);
+  assert.deepEqual(Array.from(source), [1, 1, 1, 1, 1]);
+});
+
+test("audio fades reject durations longer than the selected segment", () => {
+  assert.throws(
+    () => applyAudioFades([new Float32Array(5)], 1, {
+      fadeInSeconds: 3,
+      fadeOutSeconds: 3,
+    }),
+    /exceed the selected audio segment/i,
+  );
 });
