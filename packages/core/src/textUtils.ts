@@ -1,16 +1,26 @@
+function segmentGraphemes(value: string): string[] {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    return Array.from(segmenter.segment(value), (part) => part.segment);
+  }
+  return Array.from(value);
+}
+
 /** Normalize line endings and collapse horizontal whitespace without merging paragraphs. */
 export function normalizeTextWhitespace(value: string): string {
   return value.replace(/\r\n?/g, "\n").split("\n").map((line) => line.replace(/[\t\f\v ]+/g, " ").trim()).join("\n").trim();
 }
 
+/** Truncate by user-perceived grapheme clusters so emoji and combined characters stay intact. */
 export function truncateText(value: string, maximumLength: number, suffix = "…"): string {
   if (!Number.isInteger(maximumLength) || maximumLength < 0) {
     throw new RangeError("maximumLength must be a non-negative integer.");
   }
-  if (value.length <= maximumLength) return value;
+  const graphemes = segmentGraphemes(value);
+  if (graphemes.length <= maximumLength) return value;
   if (maximumLength === 0) return "";
-  const ending = suffix.slice(0, maximumLength);
-  return value.slice(0, maximumLength - ending.length).trimEnd() + ending;
+  const ending = segmentGraphemes(suffix).slice(0, maximumLength);
+  return graphemes.slice(0, maximumLength - ending.length).join("").trimEnd() + ending.join("");
 }
 
 /** Create a URL-friendly slug while retaining letters from non-Latin scripts. */
@@ -23,20 +33,28 @@ export function slugifyText(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** Split long text into bounded chunks, preferring whitespace boundaries. */
+/** Split long text into bounded grapheme-safe chunks, preferring whitespace boundaries. */
 export function splitTextIntoChunks(value: string, maximumChunkLength: number): string[] {
   if (!Number.isInteger(maximumChunkLength) || maximumChunkLength < 1) {
     throw new RangeError("maximumChunkLength must be a positive integer.");
   }
   const chunks: string[] = [];
-  let remaining = value;
+  let remaining = segmentGraphemes(value);
   while (remaining.length > maximumChunkLength) {
-    let splitAt = remaining.lastIndexOf(" ", maximumChunkLength);
-    if (splitAt <= 0) splitAt = maximumChunkLength;
-    chunks.push(remaining.slice(0, splitAt));
-    remaining = remaining.slice(splitAt).trimStart();
+    let splitAt = maximumChunkLength;
+    for (let index = maximumChunkLength; index > 0; index -= 1) {
+      if (/\s/u.test(remaining[index - 1])) {
+        splitAt = index - 1;
+        break;
+      }
+    }
+    if (splitAt === 0) splitAt = maximumChunkLength;
+    chunks.push(remaining.slice(0, splitAt).join("").trimEnd());
+    remaining = remaining.slice(splitAt);
+    while (remaining.length && /^\s+$/u.test(remaining[0])) remaining.shift();
   }
-  if (remaining.length) chunks.push(remaining);
+  const finalChunk = remaining.join("");
+  if (finalChunk) chunks.push(finalChunk);
   return chunks;
 }
 
