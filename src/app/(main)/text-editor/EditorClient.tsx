@@ -180,13 +180,12 @@ export default function EditorPage() {
 
   const handleCloudSync = () => {
     if (isEditorUnlocked) {
-      // handleDbSave();
-      toast.success(
-        'Cloud sync executed! Local notes are fully secured in the PingWorld Cloud.',
+      toast.info(
+        'Cloud sync is not connected yet. Your notes remain saved on this device.',
       );
     } else {
       toast.error(
-        'Cloud backup is a Premium feature. Upgrade to enable auto cloud sync!',
+        'Cloud backup is a Premium feature. Upgrade to enable cloud sync when it becomes available.',
       );
     }
   };
