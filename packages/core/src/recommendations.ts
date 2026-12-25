@@ -3,6 +3,7 @@ export type RecommendationAvailability = "available" | "beta" | "planned" | "una
 
 export interface RecommendableTool {
   id: string;
+  href: string;
   title: string;
   description: string;
   category: string;
