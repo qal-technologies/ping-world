@@ -33,7 +33,7 @@
       "classification": "Web Application",
       "themeColor": "#0A0C1B",
       "logoPath": "/images/logo.png",
-      "manifestPath": "/manifest.json",
+      "manifestPath": "/manifest.webmanifest",
       "applicationDescription": "A collection of productivity, content creation, media and utility tools for everyday digital workflows.",
       "keywords": [
         "Ping World tools",
@@ -60,7 +60,11 @@
       "countryName": "Nigeria",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Web",
-      "browserRequirements": "Requires JavaScript and a modern web browser."
+      "browserRequirements": "Requires JavaScript and a modern web browser.",
+      "backgroundColor": "#02040f",
+      "display": "standalone",
+      "orientation": "portrait",
+      "startUrl": "/"
     }
   },
   "platformIdentity": {
