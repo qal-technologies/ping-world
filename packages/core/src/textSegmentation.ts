@@ -29,7 +29,13 @@ const unicodeMarkPattern = (() => {
 
 function hasLetterOrNumber(value: string): boolean {
   if (unicodeLetterOrNumberPattern) return unicodeLetterOrNumberPattern.test(value);
-  return /[A-Za-z0-9]/.test(value) || /[^\s.,!?…;:()[\]{}"“”‘’]/.test(value);
+  if (/[A-Za-z0-9]/.test(value)) return true;
+  return Array.from(value).some((character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint >= 0x80 &&
+      !(codePoint >= 0x2000 && codePoint <= 0x206f) &&
+      !(codePoint >= 0x3000 && codePoint <= 0x303f);
+  });
 }
 
 function isCombiningMark(character: string, codePoint: number): boolean {
@@ -72,7 +78,7 @@ export function segmentWords(text: string, locale?: string): string[] {
       .map((part) => part.segment);
   }
   if (unicodeWordPattern) return text.match(unicodeWordPattern) ?? [];
-  return text.match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*/g) ?? text.split(/\s+/).filter(Boolean);
+  return text.split(/\s+/).filter(Boolean);
 }
 
 /** Return sentences without surrounding whitespace, using locale-aware boundaries when available. */
