@@ -1808,10 +1808,13 @@ function Taker() {
   );
 
   const computedCategoryScores = useMemo(() => {
-    if (!quiz || userAnswers.length === 0) return {};
-    return calculateCategoryScores(quiz.questions, userAnswers);
-  }, [quiz, userAnswers]);
-  const categoryScores = serverCategoryScores || computedCategoryScores;
+    if (!quiz || scorePathIds.length === 0) return {};
+    return calculateCategoryScores(quiz.questions, userAnswers, scorePathIds);
+  }, [quiz, userAnswers, scorePathIds.join('|')]);
+  const categoryScores =
+    serverCategoryScores && Object.keys(serverCategoryScores).length > 0
+      ? serverCategoryScores
+      : computedCategoryScores;
 
   const confirmLeaveQuiz = (onConfirm: () => void) => {
     pendingUnloadCb.current = onConfirm;
