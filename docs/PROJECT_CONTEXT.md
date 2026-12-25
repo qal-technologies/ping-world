@@ -70,9 +70,9 @@ The `platforms-integration` branch contains the first cross-platform foundation 
 - `packages/config` and `packages/tokens`: shared product metadata and compact brand/design tokens.
 - `packages/contracts`: platform-neutral interaction, feedback, preferences, file, storage and media contracts.
 - `packages/platform-web`: browser capability detection, opt-in Web Audio unlock, haptics, local storage, preference and chunked file adapters.
-- `apps/mobile/src/platform`: native runtime/accessibility detection, haptics, AsyncStorage, preference, chunked file/share and themed interaction adapters.
+- `apps/mobile/src/platform`: native runtime/accessibility detection, Expo Audio feedback, Expo Haptics, AsyncStorage, preferences, chunked file/share and themed interaction adapters.
 - `apps/desktop/src/platform`: Tauri native file picker, chunked read/write and scoped export adapters.
-- Desktop and mobile each render the shared interaction contract with native dialogs, prompts and toast notifications; request queueing and settlement are shared in `packages/core`. Editable sound/haptics/local-processing preferences are wired to each platform's local preference store; mobile sound remains unavailable until a native audio adapter is added.
+- Desktop and mobile each render the shared interaction contract with native dialogs, prompts and toast notifications; request queueing and settlement are shared in `packages/core`. Editable sound/haptics/local-processing preferences are wired to each platform's local preference store; mobile sound uses one reusable, locally cached Expo Audio player; microphone and background-audio permissions are disabled.
 - The web main layout automatically appends shared related-tool recommendations to catalogue-matched tool routes.
 - Desktop and mobile shells consume the shared catalogue/config/core foundations; native tool engines remain planned until implemented and validated.
 
