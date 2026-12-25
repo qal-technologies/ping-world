@@ -24,6 +24,10 @@ const MIME_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
   "video/*": ["mp4", "mov", "webm", "mkv"],
 };
 
+function fileName(path: string): string {
+  return path.split(/[\\\\/]/).pop() || "untitled";
+}
+
 const EXTENSION_MIME: Readonly<Record<string, string>> = {
   pdf: "application/pdf", json: "application/json", txt: "text/plain", md: "text/markdown",
   csv: "text/csv", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg",
