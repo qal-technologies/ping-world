@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, AudioLines, Bell, Brain, Calculator, CheckCircle2, Clock3, Compass,
   FileText, FolderOpen, Globe, Grid2X2, Home, ImageIcon, Link2, Lock, Mail,
@@ -35,6 +35,19 @@ export default function App() {
   const [section, setSection] = useState<Section>("overview");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ToolDefinition | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (event.key === "Escape" && selected) setSelected(null);
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [selected]);
 
   const filteredTools = useMemo(() => tools.filter((tool) => {
     const term = query.trim().toLowerCase();
@@ -72,7 +85,7 @@ export default function App() {
         <header className="topbar">
           <div className="breadcrumbs"><span>Ping World</span><span className="crumb-separator">/</span><strong>{selected?.title ?? title}</strong></div>
           <div className="topbar-actions">
-            <div className="search-box"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search tools..." aria-label="Search tools" /><kbd>⌘ K</kbd></div>
+            <div className="search-box"><Search size={16} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search tools..." aria-label="Search tools" /></div>
             <button className="icon-button" aria-label="Notifications"><Bell size={17} /></button>
             <button className="icon-button" aria-label="Settings" onClick={() => setSection("settings")}><Settings2 size={17} /></button>
           </div>
