@@ -5,16 +5,7 @@ import { PRODUCT } from "@ping-world/config";
 export const metadata: Metadata = {
   title: `${PRODUCT.name} - ${PRODUCT.tagline}`,
   description: PRODUCT.description,
-  keywords: [
-    PRODUCT.name,
-    "Quiz Generator",
-    "Creator tools",
-    "Anonymous Messaging",
-    "Content Editing",
-    "Link Shortener",
-    "PDF tools",
-    "Media tools",
-  ],
+  keywords: PRODUCT.website.keywords,
   alternates: { canonical: "/" },
 };
 
