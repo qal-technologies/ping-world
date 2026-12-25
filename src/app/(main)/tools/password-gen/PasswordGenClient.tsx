@@ -2,7 +2,7 @@
 import { ThemedSlider } from '@/components/ui/themed-slider';
 
 import { useState } from 'react';
-import { generateSecureRandomString } from '@ping-world/core';
+import { generateSecurePassword } from '@ping-world/core';
 import { getBrowserRandomBytes } from '@ping-world/platform-web';
 import SimilarTools from '@/components/shared/SimilarTools';
 import {
@@ -28,19 +28,20 @@ export default function PasswordGeneratorPage() {
   const [isCopied, setIsCopied] = useState(false);
 
   const generatePassword = () => {
-    let charset = '';
-    if (includeUppercase) charset += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    if (includeLowercase) charset += 'abcdefghijklmnopqrstuvwxyz';
-    if (includeNumbers) charset += '0123456789';
-    if (includeSymbols) charset += '!@#$%^&*()_+~`|}{[]:;?><,./-=';
+    const selectedSets = [
+      includeUppercase ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : '',
+      includeLowercase ? 'abcdefghijklmnopqrstuvwxyz' : '',
+      includeNumbers ? '0123456789' : '',
+      includeSymbols ? '!@#$%^&*()_+`|}{[]:;?><,./-=' : '',
+    ].filter(Boolean);
 
-    if (!charset) {
+    if (!selectedSets.length) {
       toast.error('Please select at least one character type!');
       return;
     }
 
     try {
-      setPassword(generateSecureRandomString(length, charset, getBrowserRandomBytes));
+      setPassword(generateSecurePassword(length, selectedSets, getBrowserRandomBytes));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Secure password generation failed.');
     }
