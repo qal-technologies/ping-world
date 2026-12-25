@@ -63,9 +63,9 @@ export function evaluateQuizAnswer(
     correctAnswer !== "" &&
     !(Array.isArray(correctAnswer) && correctAnswer.length === 0);
 
-  if (!hasCorrectAnswer) {
-    return hasQuizAnswerValue(answer) ? true : undefined;
-  }
+  // An answered free-response question is not automatically correct.
+  // Without an answer key, it must remain ungraded for manual review.
+  if (!hasCorrectAnswer) return undefined;
 
   if (question.type === "input") {
     const actual = String(answer ?? "").trim();
