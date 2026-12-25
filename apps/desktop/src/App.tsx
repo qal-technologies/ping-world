@@ -1,0 +1,127 @@
+import { useMemo, useState } from "react";
+import {
+  Activity, ArrowLeft, Bell, CheckCircle2, Clock3, Command, FileStack,
+  FolderOpen, Grid2X2, Home, LayoutDashboard, Search, Settings2, Sparkles,
+  X,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { tools } from "@ping-world/catalogue";
+import type { ToolDefinition } from "@ping-world/catalogue";
+import { PRODUCT } from "@ping-world/config";
+
+const iconMap: Record<string, LucideIcon> = {
+  "audio-lines": Activity, bell: Bell, brain: Sparkles, calculator: Grid2X2,
+  compass: Activity, "file-text": FileStack, globe: Activity, image: LayoutDashboard,
+  link: Command, lock: CheckCircle2, mail: FileStack, "message-circle": Bell,
+  palette: Sparkles, "pen-tool": FileStack, "qr-code": Grid2X2, trophy: CheckCircle2,
+  type: FileStack, zap: Activity,
+};
+
+type Section = "overview" | "tools" | "workspace" | "settings";
+
+const navigation: { id: Section; label: string; icon: LucideIcon }[] = [
+  { id: "overview", label: "Overview", icon: Home },
+  { id: "tools", label: "All tools", icon: Grid2X2 },
+  { id: "workspace", label: "Workspace", icon: FolderOpen },
+  { id: "settings", label: "Settings", icon: Settings2 },
+];
+
+function ToolMark({ tool }: { tool: ToolDefinition }) {
+  const Icon = iconMap[tool.icon] ?? FileStack;
+  return <span className="tool-mark" style={{ color: tool.accent, background: `${tool.accent}18` }}><Icon size={19} strokeWidth={1.8} /></span>;
+}
+
+export default function App() {
+  const [section, setSection] = useState<Section>("overview");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<ToolDefinition | null>(null);
+
+  const filteredTools = useMemo(() => tools.filter((tool) => {
+    const term = query.trim().toLowerCase();
+    return !term || [tool.title, tool.description, tool.category, tool.tag].some((value) => value.toLowerCase().includes(term));
+  }), [query]);
+
+  const title = section === "overview" ? "Your workspace" : navigation.find((item) => item.id === section)?.label ?? "Workspace";
+
+  return (
+    <div className="desktop-shell">
+      <aside className="sidebar">
+        <div className="brand-lockup">
+          <div className="brand-symbol"><span /></div>
+          <div><strong>Ping World</strong><small>YOUR WORLD OF TOOLS</small></div>
+        </div>
+        <div className="workspace-label">WORKSPACE</div>
+        <nav className="side-nav" aria-label="Main navigation">
+          {navigation.map(({ id, label, icon: Icon }) => (
+            <button key={id} className={section === id ? "nav-item active" : "nav-item"} onClick={() => { setSection(id); setSelected(null); }}>
+              <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
+              {id === "tools" && <span className="nav-count">{tools.length}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="local-card">
+            <span className="status-dot" />
+            <div><strong>Local workspace</strong><small>Ready for local tools</small></div>
+          </div>
+          <div className="user-chip"><div className="user-avatar">PW</div><div><strong>{PRODUCT.people.developer}</strong><small>Personal workspace</small></div></div>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="breadcrumbs"><span>Ping World</span><span className="crumb-separator">/</span><strong>{selected?.title ?? title}</strong></div>
+          <div className="topbar-actions">
+            <div className="search-box"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search tools..." aria-label="Search tools" /><kbd>⌘ K</kbd></div>
+            <button className="icon-button" aria-label="Notifications"><Bell size={17} /></button>
+            <button className="icon-button" aria-label="Settings" onClick={() => setSection("settings")}><Settings2 size={17} /></button>
+          </div>
+        </header>
+
+        <div className="content-scroll">
+          {selected ? (
+            <section className="detail-view">
+              <button className="back-button" onClick={() => setSelected(null)}><ArrowLeft size={16} /> Back to tools</button>
+              <div className="detail-card">
+                <ToolMark tool={selected} />
+                <span className="eyebrow">TOOL OVERVIEW</span>
+                <h1>{selected.title}</h1>
+                <p>{selected.description}</p>
+                <div className="availability"><span className="availability-live">Web version available</span><span className="availability-planned">Desktop integration planned</span></div>
+                <div className="notice-panel"><Clock3 size={18} /><div><strong>Desktop engine integration is next</strong><p>This workspace shell is ready. The tool's processing engine and native file workflows will be connected in a later implementation pass.</p></div></div>
+              </div>
+            </section>
+          ) : section === "overview" || section === "tools" ? (
+            <>
+              <section className="welcome-row">
+                <div><div className="eyebrow">YOUR DIGITAL WORKSPACE</div><h1>{section === "overview" ? "Everything, in its place." : "Explore your tools."}</h1><p>A focused workspace for creating, editing and getting things done.</p></div>
+                <div className="date-chip"><span className="status-dot" /> Desktop workspace</div>
+              </section>
+              <section className="metrics-row">
+                <div className="metric-card"><span className="metric-icon purple"><Grid2X2 size={17} /></span><div><strong>{tools.length}</strong><small>Tools in catalogue</small></div></div>
+                <div className="metric-card"><span className="metric-icon cyan"><CheckCircle2 size={17} /></span><div><strong>Web</strong><small>Existing tools online</small></div></div>
+                <div className="metric-card"><span className="metric-icon amber"><Clock3 size={17} /></span><div><strong>In progress</strong><small>Native integrations</small></div></div>
+              </section>
+              <section className="section-heading"><div><h2>{section === "overview" ? "Your tools" : "All tools"}</h2><p>Choose a tool to view its integration status.</p></div><span className="result-count">{filteredTools.length} tools</span></section>
+              <div className="tool-grid">
+                {filteredTools.map((tool) => (
+                  <button className="tool-card" key={tool.id} onClick={() => setSelected(tool)}>
+                    <div className="tool-card-top"><ToolMark tool={tool} /><span className={tool.platforms.desktop === "available" ? "status-pill live" : "status-pill planned"}>{tool.platforms.desktop === "available" ? "Ready" : "Planned"}</span></div>
+                    <h3>{tool.title}</h3><p>{tool.description}</p>
+                    <div className="tool-card-foot"><span>{tool.category}</span><span className="open-mark">↗</span></div>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : section === "workspace" ? (
+            <section className="empty-state"><span className="empty-icon"><FolderOpen size={25} /></span><h1>Your workspace is ready.</h1><p>Saved projects, recent files and ongoing tasks will appear here as their local engines are connected.</p><button className="primary-button" onClick={() => setSection("tools")}>Browse tools</button></section>
+          ) : (
+            <section className="empty-state"><span className="empty-icon"><Settings2 size={25} /></span><h1>Workspace settings</h1><p>Theme, storage, privacy, device capabilities and accessibility controls will live here.</p><div className="settings-row"><span>Appearance</span><strong>Ping World dark theme</strong></div><div className="settings-row"><span>Processing preference</span><strong>Local-first when supported</strong></div></section>
+          )}
+          <footer className="footer-note"><span>{PRODUCT.name}</span><span>Hybrid workspace · {PRODUCT.version}</span></footer>
+        </div>
+      </main>
+      {selected && <button className="detail-dismiss" aria-label="Close details" onClick={() => setSelected(null)}><X size={17} /></button>}
+    </div>
+  );
+}
