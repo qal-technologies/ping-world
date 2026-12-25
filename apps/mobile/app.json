@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Ping World",
+    "slug": "ping-world-mobile",
+    "scheme": "pingworld",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.basic-alley.pingworld"
+    },
+    "android": {
+      "package": "com.basicalley.pingworld",
+      "adaptiveIcon": {
+        "backgroundColor": "#020311"
+      }
+    }
+  }
+}
