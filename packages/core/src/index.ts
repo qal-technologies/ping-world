@@ -14,3 +14,4 @@ export * from "./mathUtils";
 export * from "./textUtils";
 export * from "./imageProcessing";
 export * from "./qrPayload";
+export * from "./textSegmentation";
