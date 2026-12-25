@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
 import type { UserPreferences, ProInterfaceStyle } from '@ping-world/core';
 import { BILLING } from '@ping-world/config';
-import { createBrowserPreferencesPort } from '@ping-world/platform-web';
+import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '@/components/ui/AppModalProvider';
 import { Navigo } from '@/lib/navigo';
