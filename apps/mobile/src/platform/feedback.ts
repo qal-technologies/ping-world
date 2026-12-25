@@ -1,5 +1,5 @@
 import { Vibration } from "react-native";
-import type { FeedbackPort } from "@ping-world/contracts";
+import type { FeedbackPort } from "../../../../packages/contracts/src";
 import type { UserPreferences } from "../../../../packages/core/src/preferences";
 
 /** Native haptics adapter. Unsupported or disabled haptics safely degrade to no-op. */
