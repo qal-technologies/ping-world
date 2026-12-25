@@ -65,11 +65,18 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [x] Centralize website SEO, locale, theme colour, logo, manifest and application-description metadata in `packages/config/product.json`; the web root layout consumes this configuration directly.
 - [x] Synchronize Tauri and Expo application names, versions, schemes and identifiers from the canonical product configuration before native commands.
 - [x] Add desktop and mobile Word Counter workspaces using the shared Unicode-aware `packages/core/src/textAnalysis.ts` engine.
-- [x] Add focused shared-core regression tests for text analysis. Desktop/mobile catalogue readiness remains `planned` until the client checks and platform smoke tests pass.\n- [x] Add reusable date, math and grapheme-safe text utilities to `packages/core`, with direct package exports.\n- [x] Add codec-independent image processing with dimension planning, cancellation, progress, output metadata and cleanup.\n- [x] Add a browser image codec using `ImageBitmap`/`OffscreenCanvas` with a DOM canvas fallback.\n- [x] Reuse the shared image engine in media upload optimization and PDF image compression.
+- [x] Add focused shared-core regression tests for text analysis. Desktop/mobile catalogue readiness remains `planned` until the client checks and platform smoke tests pass.
+- [x] Add reusable date, math and grapheme-safe text utilities to `packages/core`, with direct package exports.
+- [x] Add codec-independent image processing with dimension planning, cancellation, progress, output metadata and cleanup.
+- [x] Add a browser image codec using `ImageBitmap`/`OffscreenCanvas` with a DOM canvas fallback.
+- [x] Reuse the shared image engine in media upload optimization and PDF image compression.
 - [x] Add a shared WebP-first storage optimizer with JPEG size comparison for opaque formats, actual MIME validation, cancellation and safe fallbacks.
 - [x] Apply local image optimization before cloud-bound quiz image and response attachment uploads; derive stored file extensions/content types from the encoded output.
 - [x] Preserve PNG transparency and avoid destructive conversion of animated/vector formats.
-- [x] Export independent word, sentence, grapheme, line and paragraph segmentation helpers and counters; reuse them inside text analysis.\n- [x] Add reusable QR payload builders and connect the web QR generator to them.\n- [x] Generate the web app manifest from `packages/config/product.json` and remove the duplicated static manifest.\n- [ ] Run and confirm the latest root production build, desktop typecheck/static export and shared-core regression suite after these utility integrations.
+- [x] Export independent word, sentence, grapheme, line and paragraph segmentation helpers and counters; reuse them inside text analysis.
+- [x] Add reusable QR payload builders and connect the web QR generator to them.
+- [x] Generate the web app manifest from `packages/config/product.json` and remove the duplicated static manifest.
+- [ ] Run and confirm the latest root production build, desktop typecheck/static export and shared-core regression suite after these utility integrations.
 
 1. Inventory every route, page, API route, tool and feature against actual production behavior.
 2. Identify incomplete, duplicated, placeholder, unsafe or broken implementations.
