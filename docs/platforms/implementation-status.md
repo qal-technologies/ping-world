@@ -130,3 +130,43 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [ ] Mature video editing: timeline, split/merge, titles/overlays, audio tracks and an MP4/WebCodecs path where supported; current browser trim output depends on MediaRecorder support and WebM availability.
 - [ ] Mature quiz/form parity: matrix/grid question types, reusable question bank/templates, richer per-answer feedback, autosave/draft recovery, partial submissions, robust multi-page navigation and response analytics.
 - [ ] Test exports and media performance on physical Android/iOS devices and desktop browsers; test large-file failure/cancellation paths.
+
+
+## Tool quality hardening — 2026-12-26
+
+### Shared engines and metadata
+- Added shared quiz evaluation and score calculation, including stable option-ID/index normalization, short-answer piping, weighted checkbox partial credit and duplicate-answer handling.
+- Added quiz draft validation for incomplete questions, invalid answer keys, missing route targets and branch cycles (including category and normal-progression edges).
+- Moved quiz piping and conditional evaluation into `packages/core`; the old app module is now a compatibility adapter for media-tag helpers.
+- Added shared anonymous message payload normalization and attempt-scoped quiz response media path validation.
+- Centralized tool metadata in `packages/catalogue` with short/detailed descriptions, keywords, related IDs, access requirements, execution capabilities and platform readiness. Billing and Pro style configuration are in `packages/config/product.json`.
+
+### Quiz
+- Client and server use shared answer evaluation and weighted checkbox scoring. Unkeyed written responses are excluded from automatic marks and remain manually reviewable.
+- Server scoring no longer trusts client-supplied correctness flags in answer history. Duplicate answers are deduplicated, and the score denominator excludes ungraded open responses.
+- Remote submissions require a verified attempt. The scoring path is derived from saved attempt state rather than the final response payload; the attempt snapshot records the visited-question set.
+- Upload answers are checked against the current quiz/attempt/question path and verified against the response storage bucket before they can earn credit. Per-question size limits are checked at signing and again against stored object metadata.
+- Save-time validation blocks malformed drafts and detected route cycles.
+- Remaining limitation: the server uses persisted visited IDs as the path authority but does not yet independently recompute every conditional branch from the saved answers. Do not use this as a high-stakes proctored assessment until that server-side branch replay and stronger abuse controls are complete.
+
+### Media
+- The Editor view now starts with one image/audio/video upload surface. File classification selects the relevant editor; no separate image/audio/video tabs were added.
+- The image editor, audio visualizer and video editor receive the selected file through their initial-file contracts. The image editor no longer imports a type from its parent route; shared canvas types live in `src/components/media/types.ts`.
+- Profile-picture and business-card exports use the shared DOM capture engine and the `html2canvas-pro` dependency. Business-card QR payloads resolve to a valid website URL, a `mailto:` link, or a vCard fallback.
+- Audio analysis now provides a sampled waveform, estimated key/tempo and frequency-band data. The UI displays the analyzed waveform for uploaded audio and a generated oscillator preview when no file is loaded. Audio trimming uses the shared engine and WAV encoding.
+- Video trimming is routed through the shared video engine, with browser-side limits and cancellation. It is still a lightweight browser export path, not a full multitrack/frame-accurate editor.
+- Remaining limitation: profile/business-card exports have been migrated to the corrected capture path, but browser-level visual regression/export verification is still required across Chromium, Firefox and WebKit. Image editing also needs further feature and UX parity work with mature editors.
+
+### Anonymous inbox
+- Shared validation normalizes recipient IDs, message content and sender tags; control characters are removed from sender metadata.
+- Public inbox submission has a nonintrusive honeypot. Public board reads are bounded, and a missing recipient no longer creates a fake local inbox.
+- Privacy copy no longer promises that the message itself cannot contain identifying details.
+- Remaining limitation: rate limiting is process-local/in-memory. Production-scale abuse protection needs a shared database or edge-backed limiter, monitoring and moderation/reporting workflows.
+
+### Pro interface and pricing
+- Pricing, tier limits, flexible add-ons and Pro style palettes are read from the shared config package.
+- Tool discovery now checks the catalogue's `access.minimumTier` rather than obsolete per-card `proOnly` flags.
+- Settings include the first Pro-only style selector and persist its accent/style preference through the shared preferences contract. Platform-specific layout refinements and end-to-end entitlement checks remain in progress.
+
+### Verification state
+- Do not infer test success from commits. The latest GitHub workflow run must finish with successful jobs before marking these changes verified. Vercel build-rate limits have previously prevented a web deployment check; this is separate from local TypeScript/test validation.
