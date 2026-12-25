@@ -2,6 +2,7 @@ import type { Question, Quiz } from '@/app/(main)/quiz';
 import { decodeStoredCorrectAnswer as Decode } from '@/lib/quiz/quiz-evaluation';
 import { resolvePipedText } from '@/lib/quiz/quiz-piping';
 import {
+  calculateWeightedCheckboxScore,
   evaluateQuizAnswer as evaluateSharedQuizAnswer,
   normalizeQuizOptionValue,
 } from '@ping-world/core';
@@ -126,16 +127,13 @@ export function calculateQuizPoints(
       return;
     }
     if (question.type === 'checkbox') {
-      possible += ids.reduce((sum, id) => sum + weightFor(id), 0);
-      const selected = Array.isArray(answer?.answer) ? answer.answer : [];
-      if (answered)
-        earned += selected.reduce(
-          (sum: number, id: unknown) => {
-            const normalizedId = normalizeOptionValue(question, id);
-            return ids.includes(normalizedId) ? sum + weightFor(normalizedId) : sum;
-          },
-          0,
-        );
+      const weightedScore = calculateWeightedCheckboxScore(
+        question,
+        answer?.answer,
+        normalized,
+      );
+      possible += weightedScore.possible;
+      if (answered) earned += weightedScore.earned;
       return;
     }
     const points = custom ? weightFor(normalized) : 1;
