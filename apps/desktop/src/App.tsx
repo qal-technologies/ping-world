@@ -66,7 +66,7 @@ export default function App() {
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
           {navigation.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={section === id ? "nav-item active" : "nav-item"} onClick={() => { setSection(id); setSelected(null); }}>
+            <button key={id} aria-current={section === id ? "page" : undefined} className={section === id ? "nav-item active" : "nav-item"} onClick={() => { setSection(id); setSelected(null); }}>
               <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
               {id === "tools" && <span className="nav-count">{tools.length}</span>}
             </button>
@@ -75,7 +75,7 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="local-card">
             <span className="status-dot" />
-            <div><strong>Local workspace</strong><small>Ready for local tools</small></div>
+            <div><strong>Desktop workspace</strong><small>Native tools planned</small></div>
           </div>
           <div className="user-chip"><div className="user-avatar">PW</div><div><strong>{PRODUCT.people.developer}</strong><small>Personal workspace</small></div></div>
         </div>
@@ -86,7 +86,7 @@ export default function App() {
           <div className="breadcrumbs"><span>Ping World</span><span className="crumb-separator">/</span><strong>{selected?.title ?? title}</strong></div>
           <div className="topbar-actions">
             <div className="search-box"><Search size={16} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search tools..." aria-label="Search tools" /></div>
-            <button className="icon-button" aria-label="Notifications"><Bell size={17} /></button>
+            <span className="icon-button" aria-hidden="true"><Bell size={17} /></span>
             <button className="icon-button" aria-label="Settings" onClick={() => setSection("settings")}><Settings2 size={17} /></button>
           </div>
         </header>
