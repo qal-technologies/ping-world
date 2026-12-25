@@ -1,29 +1,26 @@
-/** Resize still images for display/storage while retaining the source in local state. */
-export async function optimizeImageForStorage(input: Blob, maxDimension = 2400, quality = 0.82): Promise<Blob> {
-  if (!input.type.startsWith('image/') || input.type === 'image/svg+xml' || input.type === 'image/gif') return input;
-  if (typeof createImageBitmap === 'undefined') return input;
+import { processImage } from "@ping-world/core";
+import { browserImageCodec } from "@ping-world/platform-web";
 
-  let bitmap: ImageBitmap | undefined;
-  try {
-    bitmap = await createImageBitmap(input);
-    if (!bitmap.width || !bitmap.height) return input;
-    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
-    if (scale === 1 && input.size < 180 * 1024) return input;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext('2d', { alpha: true });
-    if (!context) return input;
-    context.drawImage(bitmap, 0, 0, width, height);
-    const compressed = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
-    return compressed && compressed.size < input.size ? compressed : input;
-  } catch {
-    // Keep unusual/unsupported formats intact rather than failing a submission.
+/** Reusable local image optimization shared by media, uploads and document workflows. */
+export async function optimizeImageForStorage(
+  input: Blob,
+  maxDimension = 2400,
+  quality = 0.82,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  if (!input.type.startsWith("image/") || input.type === "image/svg+xml" || input.type === "image/gif") {
     return input;
-  } finally {
-    bitmap?.close();
+  }
+  try {
+    const optimized = await processImage(input, browserImageCodec, {
+      maxWidth: maxDimension,
+      maxHeight: maxDimension,
+      quality,
+      format: "image/webp",
+    }, signal);
+    return optimized.size < input.size ? optimized : input;
+  } catch {
+    // Optimization is progressive enhancement; preserve the original on unsupported formats or cancellation.
+    return input;
   }
 }
