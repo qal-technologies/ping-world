@@ -64,9 +64,9 @@ export async function optimizeImageForStorage(
   const webp = await encodeCandidate(input, "image/webp", maxDimension, quality, options.signal);
   let smallest = webp && webp.size < input.size ? webp : input;
 
-  // JPEG is a safe fallback for opaque raster formats, but never use it for
-  // PNG because doing so could silently remove transparency.
-  if (type !== "image/png" && (!webp || webp.size >= input.size)) {
+  // Compare a JPEG candidate for opaque raster formats. PNG stays on the
+  // WebP path so alpha transparency is never silently flattened.
+  if (type !== "image/png") {
     const jpeg = await encodeCandidate(input, "image/jpeg", maxDimension, quality, options.signal);
     if (jpeg && jpeg.size < smallest.size) smallest = jpeg;
   }
