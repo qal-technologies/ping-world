@@ -445,6 +445,10 @@ export default function ImageEditor ({
     if(!ctx) return;
 
     const img = imgRef.current;
+    if (!img.complete || !img.naturalWidth || !img.naturalHeight) {
+      toast.error('Wait for the image to finish loading before exporting.');
+      return;
+    }
     // Swap output dimensions for quarter-turn rotations so the image stays inside the canvas.
     const sourceWidth = Math.max(
       1,
@@ -512,21 +516,33 @@ export default function ImageEditor ({
 
     const formatLabel = exportFormat.split('/')[1] || 'png';
 
-    // Native HTML5 toBlob saving prevents download truncation on large images
-    canvas.toBlob(async (blob) => {
-      if(!blob) {
-        toast.error('Export failed. Could not generate image blob.');
-        return;
-      }
-      const attributedBlob = await tagImageBlob(blob);
-      downloadBlob(
-        attributedBlob,
-        `pingworld-${fileName.split('.')[0] || 'img'}${Date.now()}.${formatLabel}`,
-      );
-      toast.success(
-        `Image exported as ${formatLabel.toUpperCase()} successfully!`,
-      );
-    }, exportFormat);
+    // Native toBlob keeps large exports out of base64 strings.
+    try {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          toast.error('Export failed. Could not generate the image file.');
+          return;
+        }
+        if (blob.type !== exportFormat) {
+          toast.error(`This browser cannot export ${formatLabel.toUpperCase()} in this session. Choose PNG or JPEG instead.`);
+          return;
+        }
+        void (async () => {
+          try {
+            const attributedBlob = await tagImageBlob(blob);
+            downloadBlob(
+              attributedBlob,
+              `pingworld-${fileName.split('.')[0] || 'img'}${Date.now()}.${formatLabel}`,
+            );
+            toast.success(`Image exported as ${formatLabel.toUpperCase()} successfully!`);
+          } catch {
+            toast.error('The image was rendered but could not be prepared for download.');
+          }
+        })();
+      }, exportFormat);
+    } catch {
+      toast.error('Your browser could not encode this image format.');
+    }
   };
 
   // Dynamic slider input fallback styling for extreme compatibility
