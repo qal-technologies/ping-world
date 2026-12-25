@@ -49,7 +49,8 @@ export function splitTextIntoChunks(value: string, maximumChunkLength: number): 
       }
     }
     if (splitAt === 0) splitAt = maximumChunkLength;
-    chunks.push(remaining.slice(0, splitAt).join("").trimEnd());
+    const chunk = remaining.slice(0, splitAt).join("").trimEnd();
+    if (chunk) chunks.push(chunk);
     remaining = remaining.slice(splitAt);
     while (remaining.length && /^\s+$/u.test(remaining[0])) remaining.shift();
   }
