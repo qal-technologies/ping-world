@@ -5,7 +5,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Play, Square, Volume2, Music, Download, Upload, Sliders, AudioLines, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { AudioEditingEngine, type AudioMetadata, type AudioSegmentRange } from '@ping-world/platform-web/audio-editing';
+import { AudioEditingEngine, createOscillatorPreview, type AudioMetadata, type AudioSegmentRange } from '@ping-world/platform-web/audio-editing';
 import { toast } from 'sonner';
 import { tagWavBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
@@ -391,6 +391,32 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
               />
             </div>
           )}
+
+          <Card className="p-4 rounded-xl bg-pw-surface/40 border border-white/5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-bold uppercase tracking-wide text-pw-primary">Waveform</span>
+              <span className="text-[10px] text-pw-muted">
+                {uploadedFile && audioMetadata ? 'Analyzed audio' : `${waveType} oscillator preview`}
+              </span>
+            </div>
+            <div
+              role="img"
+              aria-label={uploadedFile && audioMetadata ? 'Waveform generated from the selected audio file' : `Preview of a ${waveType} oscillator waveform`}
+              className="flex h-20 items-center gap-[2px] overflow-hidden"
+            >
+              {(audioMetadata?.waveform?.length
+                ? audioMetadata.waveform
+                : createOscillatorPreview(waveType, 64)
+              ).map((amplitude, index) => (
+                <span
+                  key={index}
+                  aria-hidden="true"
+                  className="min-w-[2px] flex-1 rounded-full bg-pw-primary/85"
+                  style={{ height: `${Math.max(3, amplitude * 100)}%` }}
+                />
+              ))}
+            </div>
+          </Card>
 
           {audioMetadata && (
             <div className="p-4 rounded-xl bg-pw-surface/40 border border-white/5 flex flex-col gap-3">
