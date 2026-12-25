@@ -23,6 +23,7 @@
     "src/imageCodec.ts",
     "src/imageOptimization.ts",
     "../core/src/imageProcessing.ts",
-    "src/audioEditing.ts"
+    "src/audioEditing.ts",
+    "src/imageCanvasEngine.ts"
   ]
 }
