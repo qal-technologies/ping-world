@@ -26,6 +26,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
 
+  useEffect(() => () => engineRef.current.stop(), []);
+
   const handlePlay = () => {
     try {
       engineRef.current.generateTone(freq, 2.0, waveType, volume);
