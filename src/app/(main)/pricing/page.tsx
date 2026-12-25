@@ -51,7 +51,7 @@ const FEATURES = BILLING.comparisonFeatures.map((feature) => ({
   label: feature.label,
   tiers: feature.values as Record<PremiumTier, string | boolean>,
 }));
-const TIER_ORDER = BILLING.tierOrder as PremiumTier[];
+const TIER_ORDER = [...BILLING.tierOrder] as PremiumTier[];
 
 export function remainingPlanLabel(
   expiresAt: unknown,
