@@ -32,11 +32,6 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
   const mountedRef = useRef(true);
 
   const acceptFile = useCallback((nextFile: File) => {
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-      cancelledRef.current = true;
-      videoRef.current?.pause();
-      recorderRef.current.stop();
-    }
     if (classifyMediaFile(nextFile) !== 'video') {
       toast.error('Choose a supported video file.');
       return;
@@ -44,6 +39,11 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
     if (nextFile.size > 250 * 1024 * 1024) {
       toast.error('Choose a video under 250 MB for local editing.');
       return;
+    }
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      cancelledRef.current = true;
+      videoRef.current?.pause();
+      recorderRef.current.stop();
     }
     setDuration(0);
     setTrimStart(0);
