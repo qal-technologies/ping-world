@@ -170,3 +170,14 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 
 ### Verification state
 - Do not infer test success from commits. The latest GitHub workflow run must finish with successful jobs before marking these changes verified. Vercel build-rate limits have previously prevented a web deployment check; this is separate from local TypeScript/test validation.
+
+
+### CI follow-up — 2026-12-26
+
+The latest completed platform workflow (run `51867277308`, before the newest fixes) reported:
+- Mobile typecheck and Expo compatibility: passed.
+- Desktop config verification, typecheck, Next.js build and core tests: passed.
+- Desktop platform tests: failed because importing the DOM capture module eagerly required `html2canvas-pro` in the Node test process. The renderer is now lazy-loaded and the test-only module declaration is isolated from the web app type graph.
+- Root web build: failed in Turbopack while resolving Next.js internal Google-font modules. The root production build now explicitly uses the supported `next build --webpack` path; development remains on Turbopack.
+
+These fixes are on the current branch head but have not yet been covered by a fresh workflow run. The current Vercel check remains blocked by the build-rate limit. Do not mark the latest web build or platform tests as passing until a new run confirms them.
