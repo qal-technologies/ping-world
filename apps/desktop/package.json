@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420",
+    "dev:tauri": "npm run generate:icons && npm run dev",
+    "generate:icons": "tauri icon src-tauri/icons/ping-world.svg",
+    "build:tauri": "npm run build && npm run generate:icons",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
@@ -17,8 +20,6 @@
     "@ping-world/platform-web": "file:../../packages/platform-web",
     "@ping-world/tokens": "file:../../packages/tokens",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-dialog": "^2.0.0",
-    "@tauri-apps/plugin-fs": "^2.0.0",
     "@tauri-apps/plugin-dialog": "^2.0.0",
     "@tauri-apps/plugin-fs": "^2.0.0",
     "lucide-react": "^0.575.0",
