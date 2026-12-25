@@ -23,7 +23,8 @@
 - [x] Opt-in Web Audio feedback with trusted-gesture unlock; browser/desktop haptics are feature-detected and mobile uses React Native vibration.
 - [x] Browser/WebView local storage and versioned preferences adapters for lightweight, non-secret state.
 - [x] Mobile AsyncStorage and preference adapters.
-- [x] Tauri 2 desktop shell with least-privilege base capabilities (current Vite renderer is transitional; Next.js reuse is under validation).
+- [x] Tauri 2 desktop shell with least-privilege base capabilities.
+- [x] Replaced the Vite renderer with a dedicated Next.js App Router static-export renderer; fresh typecheck/build validation is pending.
 - [x] Expo / React Native mobile shell with safe-area-aware navigation and adaptive grid density.
 - [x] Desktop keyboard search shortcut and Escape-to-close behavior.
 - [x] Offline desktop font fallback and navigation/search accessibility semantics.
@@ -31,10 +32,10 @@
 
 ## Latest GitHub Actions validation
 
-Last fully validated code commit: `a1eccc1ff080edeeeb9e283997846325201f4fca`. New mobile audio and capability-detection changes are being validated in run `51828842766`.
+The latest platform foundation changes are being validated by GitHub Actions. Do not treat the Next.js desktop renderer migration or latest API hardening as passed until the current run completes.
 
 - [x] Root Next.js production build.
-- [x] Desktop TypeScript check and Vite production build.
+- [ ] Desktop Next.js typecheck and static export (validation pending after renderer migration).
 - [x] Shared-core regression tests.
 - [x] Expo SDK dependency compatibility check.
 - [x] Mobile TypeScript check.
@@ -54,11 +55,12 @@ Vercel currently reports a build-rate-limit status for new branch commits. This 
 - [x] Desktop and mobile runtime capability reporting for available browser/native file, audio, haptics and storage features.
 - [ ] Validate native audio feedback and capability reporting on physical Android/iOS devices.
 - [ ] Full Tauri packaging and physical Android/iOS build/device validation.
+- [ ] Validate the desktop static export in a real Tauri WebView on each supported desktop OS.
 - [ ] Cross-platform smoke tests for navigation, settings, dialogs, feedback, file workflows and failure recovery.
 
 ## Website audit and tool quality phase
 
-After the remaining foundation items above are validated, pause new feature expansion and audit the existing website:
+The website audit and tool-quality phase can now proceed in parallel with remaining platform validation. Keep new platform shells frozen while the audit prioritizes real tool upgrades:
 
 1. Inventory every route, page, API route, tool and feature against actual production behavior.
 2. Identify incomplete, duplicated, placeholder, unsafe or broken implementations.
