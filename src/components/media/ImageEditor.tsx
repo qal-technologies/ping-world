@@ -47,6 +47,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
+import { downloadBlob } from '@/lib/image/download-blob';
 import { ThemedSlider } from '../ui/themed-slider';
 import type { CanvasElement } from '@/app/(main)/media/page';
 
@@ -514,13 +515,10 @@ export default function ImageEditor ({
         return;
       }
       const attributedBlob = await tagImageBlob(blob);
-      const downloadUrl = URL.createObjectURL(attributedBlob);
-      const link = document.createElement('a');
-      link.download = `pingworld-${fileName.split('.')[0] || 'img'}${Date.now()}.${formatLabel}`;
-      link.href = downloadUrl;
-      link.click();
-
-      setTimeout(() => URL.revokeObjectURL(downloadUrl), 100);
+      downloadBlob(
+        attributedBlob,
+        `pingworld-${fileName.split('.')[0] || 'img'}${Date.now()}.${formatLabel}`,
+      );
       toast.success(
         `Image exported as ${formatLabel.toUpperCase()} successfully!`,
       );
