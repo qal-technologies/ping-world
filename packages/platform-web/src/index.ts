@@ -40,7 +40,7 @@ export function detectBrowserRuntime(platform: Extract<PlatformId, "web" | "desk
   if ("serviceWorker" in nav) available.add("background");
   if (typeof fetch === "function") available.add("network");
   if (safeStorageAvailable()) available.add("persistent-storage");
-  if (nav.mediaDevices?.getUserMedia) {
+  if (nav.mediaDevices) {
     available.add("camera");
     available.add("microphone");
   }
