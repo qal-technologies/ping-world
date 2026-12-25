@@ -61,6 +61,18 @@ test("QR payload builder formats common payloads and validates inputs", () => {
   assert.equal(qr.createQrPayload({ type: "url", value: "https://example.com" }), "https://example.com/");
   assert.match(qr.createQrPayload({ type: "wifi", ssid: "Office;Guest", password: "a;b" }), /S:Office\\;Guest;/);
   assert.match(qr.createQrPayload({ type: "contact", name: "Ada Lovelace", email: "ada@example.com" }), /BEGIN:VCARD/);
+  const contact = qr.createQrPayload({
+    type: "contact",
+    name: "Ada, Lovelace;Engineer\nResearcher",
+    organization: "Analytical, Engines;Ltd",
+    website: "https://example.com",
+  });
+  assert.match(contact, /FN:Ada\\, Lovelace\\;Engineer\\nResearcher/);
+  assert.match(contact, /ORG:Analytical\\, Engines\\;Ltd/);
+  assert.throws(() => qr.createQrPayload({ type: "contact", name: "Ada", email: "not-an-email" }), TypeError);
+  assert.throws(() => qr.createQrPayload({ type: "contact", name: "Ada", website: "javascript:alert(1)" }), TypeError);
+  assert.throws(() => qr.createQrPayload({ type: "phone", number: "123:payload" }), TypeError);
+  assert.doesNotMatch(qr.createQrPayload({ type: "wifi", ssid: "Guest", password: "ignored", security: "nopass" }), /P:/);
   assert.throws(() => qr.createQrPayload({ type: "url", value: "javascript:alert(1)" }), TypeError);
 });
 
