@@ -1,13 +1,11 @@
+import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as DEFAULT_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES } from "../../../../packages/core/src/fileUtils";
 import { File, FileMode, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } from "../../../../packages/contracts/src/files";
 
 const assets = new Map<string, File>();
 let nextAssetId = 1;
-const DEFAULT_CHUNK_BYTES = DEFAULT_FILE_CHUNK_BYTES;
-const MAX_CHUNK_BYTES = MAX_FILE_CHUNK_BYTES;
 
-import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES } from "../../../../packages/core/src/fileUtils";
 
 function toAsset(file: File, id: string): FileAsset {
   return {
