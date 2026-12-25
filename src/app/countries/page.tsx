@@ -1,6 +1,7 @@
 import { createProductPageMetadata } from "@/lib/seo/metadata";
 
 import CountriesClient from "./CountriesClient";
+import RelatedTools from "@/components/tools/RelatedTools";
 
 export const metadata = createProductPageMetadata({
   title: "Global Country Directory",
@@ -11,5 +12,10 @@ export const metadata = createProductPageMetadata({
 });
 
 export default function CountriesPage() {
-  return <CountriesClient />;
+  return (
+    <>
+      <CountriesClient />
+      <RelatedTools />
+    </>
+  );
 }
