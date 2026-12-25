@@ -1,9 +1,13 @@
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import AutocorrectStudio from '@/components/dev-engines/AutocorrectStudio';
 
-export const metadata = {
-  title: 'AutoCorrect Studio',
-  description: 'Clean and verify your text with our phonetic typo corrector and live spell checker.',
-};
+export const metadata = createProductPageMetadata({
+  title: "AutoCorrect Studio",
+  description: "Review and improve spelling and text consistency with an interactive correction workspace.",
+  path: "/tools/autocorrect",
+  keywords: ["spell checker","autocorrect","text correction","proofreading"],
+  
+});
 
 export default function AutocorrectUserPage() {
   return (
