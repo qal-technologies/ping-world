@@ -152,7 +152,7 @@ function AppContent() {
       ) : tab === "library" ? (
         <View style={styles.emptyState}><FolderOpen size={28} color="#b18aff" /><Text style={styles.emptyTitle}>Your library</Text><Text style={styles.emptyText}>Saved projects, recent files and exports will appear here when local storage and file workflows are connected.</Text></View>
       ) : (
-        <View style={styles.emptyState}><Settings2 size={28} color="#b18aff" /><Text style={styles.emptyTitle}>Settings</Text><Text style={styles.emptyText}>Appearance, privacy, storage, device capabilities and accessibility controls are being prepared.</Text><Text style={styles.settingValue}>Theme · {preferences.appearance.theme}\n        <Text style={styles.settingValue}>Sound · {preferences.feedback.soundEnabled ? "On" : "Off"}</Text>\n        <Text style={styles.settingValue}>Haptics · {preferences.feedback.hapticsEnabled ? "On" : "Off"}</Text></Text><Text style={styles.settingValue}>Processing · Local-first when supported</Text></View>
+        <View style={styles.emptyState}><Settings2 size={28} color="#b18aff" /><Text style={styles.emptyTitle}>Settings</Text><Text style={styles.emptyText}>Appearance, privacy, storage, device capabilities and accessibility controls are being prepared.</Text><Text style={styles.settingValue}>Theme · {preferences.appearance.theme}</Text><Text style={styles.settingValue}>Sound · {preferences.feedback.soundEnabled ? "On" : "Off"}</Text><Text style={styles.settingValue}>Haptics · {preferences.feedback.hapticsEnabled ? "On" : "Off"}</Text><Text style={styles.settingValue}>Processing · Local-first when supported</Text></View>
       )}
 
       {!selected && (
