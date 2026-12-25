@@ -15,13 +15,14 @@
 | Request body parsing | JSON parsing buffered the full request before enforcing a size limit. | Added incremental byte-counted request readers. Stripe webhook raw bodies now use the bounded reader too. |
 | Rate limiter | The in-memory map was unbounded and relied on a background cleanup interval; proxy IP extraction used the first forwarded value. | Added bounded storage, opportunistic cleanup, no background interval and validated proxy address extraction. **This remains per-process and is not a distributed production rate limiter.** |
 | Checkout | A caller could submit a different Stripe currency, and redirect origin could be derived from the request host. | Currency is server-controlled (USD until a trusted conversion path exists); redirect origin comes from canonical product configuration or a validated deployment origin. |
+| Social publishing | All users could trigger posts through application-wide environment tokens; missing credentials returned simulated success. | Publishing now fails closed with an explicit unavailable response until per-user OAuth, scoped token storage, ownership checks and revocation exist. No shared provider tokens are used. |
 | Product identity | Website metadata and native app identifiers contained parent-company attribution. | Added canonical `packages/config/product.json`; removed Basic Alley identifiers/attribution from the reviewed pages and native app IDs. Desktop/mobile IDs are checked against the shared config in CI. |
 | SEO metadata | Tool pages duplicated metadata and included outdated company claims and inconsistent descriptions. | Added a shared metadata factory backed by the canonical product configuration and migrated the audited public tool routes. |
 
 ## Important remaining risks / work
 
 1. **Distributed abuse protection:** replace the per-process limiter with an atomic shared store (for example, a Supabase RPC-backed counter or a dedicated rate-limit service). Per-instance memory limits are only a temporary guard.
-2. **Social publishing:** the current route relies on application environment tokens and contains simulated-result paths. It must not be presented as a user's connected social account until per-user OAuth, scopes, token storage, consent, revocation and provider-specific idempotency are implemented.
+2. **Social publishing:** direct publishing is intentionally disabled. Implement per-user OAuth, scopes, token storage, consent, revocation, provider-specific idempotency and ownership checks before enabling it again.
 3. **Quiz privacy and integrity:** audit private quiz access, public response endpoints, attempt-token issuance, device keys, answer-key handling, response ownership, rate limits and data retention end-to-end.
 4. **Payments:** verify webhook event idempotency, subscription ownership, duplicate delivery handling, customer mapping and cancellation/update races.
 5. **URL shortener:** audit redirect validation, custom alias collisions, expiry enforcement, access control, analytics PII and abuse reporting.
