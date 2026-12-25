@@ -8,3 +8,7 @@ export const PLATFORM_IDENTITY = sharedConfig.platformIdentity;
 
 export type ProductConfig = typeof PRODUCT;
 export type PlatformIdentity = typeof PLATFORM_IDENTITY;
+
+/** Shared pricing, entitlement limits and Pro appearance options. */
+export const BILLING = sharedConfig.billing;
+export type BillingConfig = typeof BILLING;
