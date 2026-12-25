@@ -4,10 +4,10 @@
   "version": "1.0.0",
   "identifier": "com.pingworld.desktop",
   "build": {
-    "beforeDevCommand": "npm run dev:tauri",
-    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
     "beforeBuildCommand": "npm run build:tauri",
-    "frontendDist": "../dist"
+    "frontendDist": "../out"
   },
   "app": {
     "windows": [
