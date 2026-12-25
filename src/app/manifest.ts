@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: PRODUCT.shortName,
     description: website.applicationDescription,
     start_url: website.startUrl,
-    display: website.display,
+    display: website.display as MetadataRoute.Manifest["display"],
     background_color: website.backgroundColor,
     theme_color: website.themeColor,
     orientation: website.orientation,
