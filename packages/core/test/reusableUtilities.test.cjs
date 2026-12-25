@@ -298,3 +298,67 @@ test("preferences normalize Pro appearance to the safe default when invalid", ()
   });
   assert.equal(invalid.appearance.proStyle, "classic");
 });
+
+test("shared quiz scoring ignores keyless essays and untrusted client correctness flags", () => {
+  const questions = [
+    { id: "essay", type: "input", options: [] },
+    { id: "choice", type: "multiple_choice", options: [{ id: "right" }, { id: "wrong" }] },
+    {
+      id: "weighted",
+      type: "checkbox",
+      options: [
+        { id: "a", scoreWeight: 2 },
+        { id: "b", scoreWeight: 1 },
+        { id: "c", scoreWeight: 1 },
+      ],
+    },
+  ];
+  const answers = [
+    { questionId: "essay", answer: "An essay response", correct: true },
+    { questionId: "choice", answer: "wrong", correct: true },
+    { questionId: "weighted", answer: ["a", "b", "c"], correct: true },
+  ];
+  const score = quizEvaluation.calculateQuizScore(
+    questions,
+    answers,
+    { essay: null, choice: "right", weighted: ["a", "b"] },
+    ["essay", "choice", "weighted", "weighted"],
+  );
+  assert.deepEqual(score, { earned: 2, possible: 4 });
+});
+
+test("shared quiz scoring resolves piped answers and credits uploaded files by completion", () => {
+  const questions = [
+    { id: "city", type: "input", options: [], caseSensitive: false },
+    { id: "upload", type: "upload", options: [] },
+  ];
+  const score = quizEvaluation.calculateQuizScore(
+    questions,
+    [
+      { questionId: "city", answer: "PORT HARCOURT" },
+      { questionId: "upload", fileUrl: "https://files.example.test/answer.pdf" },
+    ],
+    { city: "@city" },
+    ["city", "upload"],
+    { resolveExpectedText: (value) => value.replace("@city", "Port Harcourt") },
+  );
+  assert.deepEqual(score, { earned: 2, possible: 2 });
+});
+
+test("shared quiz scoring suppresses scores for surveys and deduplicates revisited answers", () => {
+  const questions = [
+    { id: "q1", type: "multiple_choice", options: [{ id: "yes" }, { id: "no" }] },
+  ];
+  const answers = [
+    { questionId: "q1", answer: "yes" },
+    { questionId: "q1", answer: "no" },
+  ];
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(questions, answers, { q1: "yes" }, ["q1"]),
+    { earned: 0, possible: 1 },
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(questions, answers, { q1: "yes" }, ["q1"], { isSurvey: true }),
+    { earned: 0, possible: 0 },
+  );
+});
