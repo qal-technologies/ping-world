@@ -7,10 +7,12 @@
     "dev": "next dev --hostname 127.0.0.1 --port 1420",
     "typecheck": "tsc --noEmit",
     "build": "next build",
-    "build:tauri": "npm run build && npm run generate:icons",
+    "build:tauri": "npm run verify:config && npm run build && npm run generate:icons",
     "generate:icons": "tauri icon src-tauri/icons/ping-world.svg",
-    "tauri": "tauri",
-    "test:core": "tsc -p ../../packages/core/tsconfig.test.json && node --test ../../packages/core/test/*.test.cjs"
+    "tauri": "npm run verify:config && tauri",
+    "test:core": "tsc -p ../../packages/core/tsconfig.test.json && node --test ../../packages/core/test/*.test.cjs",
+    "verify:config": "node scripts/verify-config.mjs",
+    "dev:tauri": "npm run verify:config && tauri dev"
   },
   "dependencies": {
     "@ping-world/catalogue": "file:../../packages/catalogue",
