@@ -14,10 +14,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { supabase } from '@/lib/supabase';
-import { HybridStorage } from '@/lib/storage-utils';
 import { COMPANY } from '@/lib/config/company';
-import { resolveTier, computeExpiry } from '@/lib/config/premium';
 
 interface Profile {
   id: string;
@@ -114,41 +111,34 @@ export default function PublicInboxForm({ profile, username }: Props) {
 
     setIsSending(true);
     try {
-      const senderCountry = getCountryFromLocale();
-      const tier = resolveTier(resolvedProfile.subscription_tier);
-      const expiresAt = computeExpiry(tier, 7);
-      const msgId =
-        'msg-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6);
+      const response = await fetch('/api/anonymous-messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({
+          recipientId: resolvedProfile.id,
+          content: message.trim(),
+          preReply: selectedPreReply || null,
+          senderCountry: getCountryFromLocale(),
+        }),
+      });
+      const result = (await response.json().catch(() => null)) as
+        | { success?: boolean; error?: string }
+        | null;
 
-      const payload = {
-        id: msgId,
-        recipient_id: resolvedProfile.id,
-        recipientId: resolvedProfile.id,
-        content: message.trim(),
-        pre_reply: selectedPreReply || null,
-        sender_country: senderCountry,
-        is_seen: false,
-        isSeen: false,
-        expires_at: expiresAt.toISOString(),
-        created_at: new Date().toISOString(),
-      };
-
-      // jules edit: Always persist messages first to local storage via HybridStorage
-      await HybridStorage.save(msgId, payload, 'message');
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.error || 'Your message could not be delivered.');
+      }
 
       setSent(true);
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        toast.info(
-          'Saved locally to browser storage - will sync when back online!',
-        );
-      } else {
-        toast.success(
-          'Your anonymous message was delivered and cached locally!',
-        );
-      }
+      toast.success('Your anonymous message was delivered.');
     } catch (err) {
-      console.error('[PublicInboxForm] send error:', err);
-      toast.error('Failed to send your message. Please try again.');
+      console.error('[PublicInboxForm] delivery failed:', err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Failed to send your message. Please try again.',
+      );
     } finally {
       setIsSending(false);
     }
