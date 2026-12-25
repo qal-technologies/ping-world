@@ -48,7 +48,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { classifyMediaFile } from '@ping-world/core';
-import { canvasToBlob, cropImageToCanvas, detectBrowserRuntime, removeColorBackground } from '@ping-world/platform-web';
+import { canvasToBlob, cropImageToCanvas, detectBrowserRuntime, removeColorBackground, trimTransparentCanvas } from '@ping-world/platform-web';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { ThemedSlider } from '../ui/themed-slider';
@@ -387,6 +387,21 @@ export default function ImageEditor ({
     }
   };
 
+  const performTrimTransparent = () => {
+    if (!image || !imgRef.current) return;
+    try {
+      const processed = trimTransparentCanvas(
+        imgRef.current,
+        1,
+        getMaxImagePixels(),
+      );
+      setImage(processed.toDataURL('image/png'));
+      toast.success('Transparent edges trimmed successfully!');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Transparent edges could not be trimmed.');
+    }
+  };
+
   // Apply crop selection through the shared browser image engine.
   const performCrop = () => {
     if (!image || !imgRef.current) return;
@@ -456,6 +471,10 @@ export default function ImageEditor ({
 
     const formatLabel = exportFormat.split('/')[1] || 'png';
     try {
+      if (exportFormat === 'image/jpeg') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
       ctx.save();
       try {
         // Setup transformation matrix inside canvas.
@@ -1651,11 +1670,19 @@ export default function ImageEditor ({
                         onChange={(val) => setBgTolerance(val)}
                       />
 
-                      <Button
-                        onClick={performBgRemoval}
-                        className='w-full btn-primary h-11 gap-2 mt-4'>
-                        <Eraser className='h-4 w-4' /> Erase Background
-                      </Button>
+                      <div className='grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4'>
+                        <Button
+                          onClick={performBgRemoval}
+                          className='w-full btn-primary h-11 gap-2'>
+                          <Eraser className='h-4 w-4' /> Erase Background
+                        </Button>
+                        <Button
+                          onClick={performTrimTransparent}
+                          variant='outline'
+                          className='w-full h-11 gap-2'>
+                          Trim Transparent Edges
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 )}
