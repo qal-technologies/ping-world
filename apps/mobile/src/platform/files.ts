@@ -68,7 +68,7 @@ export const mobileFiles: FileAccessPort = {
     throwIfFileOperationAborted(signal);
     const name = sanitizeExportFileName(options.suggestedName);
     const sequence = nextAssetId++;
-    const file = new File(Paths.document, `1798222496515-${sequence}-${name}`);
+    const file = new File(Paths.document, `${Date.now()}-${sequence}-${name}`);
     file.create();
     const handle = file.open(FileMode.WriteOnly);
     let sizeBytes = 0;
