@@ -55,6 +55,13 @@ Quizzable, Creator Hub, Anonymous Link, Text Editor, Media Editor, Country Direc
 
 Availability may differ by platform depending on native capability, security, performance and product readiness. Do not claim every tool is fully implemented on every platform before it is.
 
+## Platform client baseline
+
+- Desktop scaffold: `apps/desktop`, Tauri 2 + React 19 + Vite 8.4.
+- Mobile scaffold: `apps/mobile`, Expo SDK 58 stable + React Native 0.88 + React 19.3.
+- The platform clients currently expose a native workspace shell and tool catalogue. Tool engines are explicitly marked as planned until ported; do not describe them as working native tools yet.
+- Native file operations are represented by shared ports. The Tauri shell currently has only core permissions and no filesystem plugin grants.
+
 ## Implementation status
 
 Initial shared foundation has been added on `platforms-integration`:
