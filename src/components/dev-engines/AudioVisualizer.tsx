@@ -22,6 +22,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   const [audioMetadata, setAudioMetadata] = useState<AudioMetadata | null>(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
   const audioPreviewRef = useRef<HTMLAudioElement>(null);
+  const trimPreviewCleanupRef = useRef<(() => void) | null>(null);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(5);
   const [fadeInSeconds, setFadeInSeconds] = useState(0);
@@ -33,6 +34,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
 
   useEffect(() => () => {
     if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
+    trimPreviewCleanupRef.current?.();
+    audioPreviewRef.current?.pause();
     engineRef.current.dispose();
   }, []);
 
@@ -51,6 +54,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   };
 
   const handleStop = () => {
+    audioPreviewRef.current?.pause();
     if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
     playbackTimerRef.current = null;
     engineRef.current.stop();
@@ -111,7 +115,11 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
     }
     const url = URL.createObjectURL(uploadedFile);
     setAudioPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      trimPreviewCleanupRef.current?.();
+      audioPreviewRef.current?.pause();
+      URL.revokeObjectURL(url);
+    };
   }, [uploadedFile]);
 
 
@@ -120,6 +128,38 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
     const file = e.target.files?.[0];
     e.target.value = '';
     if (file) await loadAudioFile(file);
+  };
+
+  const handlePreviewTrim = async () => {
+    const audio = audioPreviewRef.current;
+    if (!audio || !audioMetadata) return;
+    if (!audio.paused) {
+      audio.pause();
+      return;
+    }
+
+    trimPreviewCleanupRef.current?.();
+    const stopAtEnd = () => {
+      if (audio.currentTime >= trimEnd) audio.pause();
+    };
+    const cleanup = () => {
+      audio.removeEventListener('timeupdate', stopAtEnd);
+      audio.removeEventListener('pause', cleanup);
+      if (trimPreviewCleanupRef.current === cleanup) {
+        trimPreviewCleanupRef.current = null;
+      }
+    };
+
+    trimPreviewCleanupRef.current = cleanup;
+    try {
+      audio.currentTime = trimStart;
+      audio.addEventListener('timeupdate', stopAtEnd);
+      audio.addEventListener('pause', cleanup, { once: true });
+      await audio.play();
+    } catch {
+      cleanup();
+      toast.error('The selected audio range could not be previewed.');
+    }
   };
 
   // This engine currently emits PCM WAV. Do not relabel WAV bytes as MP3.
@@ -139,6 +179,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
     toast.info('Trimming audio and exporting WAV...');
     try {
       const maxFadeSeconds = Math.max(0, (trimEnd - trimStart) / 2);
+      audioPreviewRef.current?.pause();
       const trimmedBlob = await engineRef.current.trimAudio(
         uploadedFile,
         trimStart,
@@ -380,7 +421,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                     <ThemedSlider
                       min="0"
                       max={maxFadeSeconds}
-                      step="0.1"
+                      step="0.05"
                       value={Math.min(fadeInSeconds, maxFadeSeconds)}
                       onChange={(event) => setFadeInSeconds(Math.min(Number(event.target.value), maxFadeSeconds))}
                       className="w-full h-1 accent-pw-primary"
@@ -393,7 +434,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                     <ThemedSlider
                       min="0"
                       max={maxFadeSeconds}
-                      step="0.1"
+                      step="0.05"
                       value={Math.min(fadeOutSeconds, maxFadeSeconds)}
                       onChange={(event) => setFadeOutSeconds(Math.min(Number(event.target.value), maxFadeSeconds))}
                       className="w-full h-1 accent-pw-primary"
@@ -401,14 +442,22 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span className="text-[10px] font-mono text-pw-muted">PCM WAV</span>
+                  <Button
+                    variant="outline"
+                    onClick={handlePreviewTrim}
+                    className="h-10 font-bold text-xs flex-1 gap-1.5"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Preview Selection
+                  </Button>
                   <Button
                     onClick={handleExportTrimmed}
                     className="h-10 btn-primary font-bold text-xs flex-1 gap-1.5"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Export Trimmed WAV
+                    Export WAV
                   </Button>
                 </div>
               </div>
