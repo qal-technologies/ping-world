@@ -390,12 +390,7 @@ export function ComposerLayout() {
                   title='Direct publishing is unavailable until secure per-user social account connections are implemented'
                   onClick={handlePostToSocials}
                   disabled={true}
-                  className={cn(
-                    'px-4 text-xs h-10 rounded-full flex items-center gap-3 border',
-                    !isPosting || state.baseContent ?
-                      'border-none gradient-brand'
-                    : 'border-white/10 bg-white/5 text-pw-muted hover:text-white hover:bg-white/10',
-                  )}
+                  className='px-4 text-xs h-10 rounded-full flex items-center gap-3 border border-white/10 bg-white/5 text-pw-muted opacity-60 cursor-not-allowed'
                   style={{ borderRadius: '200px' }}>
                   <CheckCircle className='w-4 h-4' />
                   {isPosting ? 'Posting...' : 'Publishing unavailable'}
