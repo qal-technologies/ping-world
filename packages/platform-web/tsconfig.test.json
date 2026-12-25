@@ -22,6 +22,7 @@
     "../core/src/secureRandom.ts",
     "src/imageCodec.ts",
     "src/imageOptimization.ts",
-    "../core/src/imageProcessing.ts"
+    "../core/src/imageProcessing.ts",
+    "src/audioEditing.ts"
   ]
 }
