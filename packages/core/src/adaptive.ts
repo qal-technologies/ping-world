@@ -47,7 +47,7 @@ export function resolveAdaptiveLayout(
       : medium
         ? "navigation-rail"
         : "sidebar",
-    columns: compact ? 1 : medium ? 2 : 3,
+    columns: width < 390 ? 1 : width < 900 ? 2 : 3,
     showSecondaryPanels: !compact && width >= 900,
     useCompactControls: compact || (viewport.textScale ?? 1) > 1.2,
     orientation: width >= height ? "landscape" : "portrait",
