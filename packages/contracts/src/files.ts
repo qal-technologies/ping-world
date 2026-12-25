@@ -31,6 +31,10 @@ export interface FileAccessPort {
     chunks: AsyncIterable<Uint8Array>,
     signal?: AbortSignal,
   ): Promise<FileAsset>;
+  /** Opens a native share/export sheet when the platform supports it. */
+  share?(assetId: string): Promise<void>;
+  /** Releases an opaque in-memory handle without deleting the user's file. */
+  release?(assetId: string): void | Promise<void>;
 }
 
 export interface StoragePort {
