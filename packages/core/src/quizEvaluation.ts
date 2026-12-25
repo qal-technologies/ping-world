@@ -154,3 +154,22 @@ export function calculateWeightedCheckboxScore(
     possible,
   };
 }
+
+export interface QuizAnswerRecord {
+  questionId?: unknown;
+}
+
+/** Keep the latest answer for each question and optionally discard unknown IDs. */
+export function dedupeQuizAnswers<T extends QuizAnswerRecord>(
+  answers: readonly T[],
+  allowedQuestionIds?: ReadonlySet<string>,
+): T[] {
+  const latestByQuestion = new Map<string, T>();
+  for (const answer of answers) {
+    const questionId = String(answer?.questionId ?? "");
+    if (!questionId) continue;
+    if (allowedQuestionIds && !allowedQuestionIds.has(questionId)) continue;
+    latestByQuestion.set(questionId, answer);
+  }
+  return Array.from(latestByQuestion.values());
+}
