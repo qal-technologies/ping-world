@@ -9,3 +9,6 @@ export * from "./fileUtils";
 export * from "./secureRandom";
 export * from "./password";
 export * from "./textAnalysis";
+export * from "./dateUtils";
+export * from "./mathUtils";
+export * from "./textUtils";
