@@ -174,3 +174,110 @@ export function dedupeQuizAnswers<T extends QuizAnswerRecord>(
   }
   return Array.from(latestByQuestion.values());
 }
+
+export interface QuizScoreAnswer extends QuizAnswerRecord {
+  answer?: unknown;
+  fileUrl?: string;
+  passed?: boolean;
+}
+
+export interface QuizScoreContext {
+  isSurvey?: boolean;
+  resolveExpectedText?: ExpectedAnswerResolver;
+}
+
+export interface QuizScoreResult {
+  earned: number;
+  possible: number;
+}
+
+/**
+ * Shared quiz scoring for preview, respondent UI and server reporting.
+ * Only questions with an answer key contribute automatic marks; open-response
+ * questions without a key remain available for manual review.
+ */
+export function calculateQuizScore(
+  questions: readonly (QuizEvaluationQuestion & { id: string })[],
+  answers: readonly QuizScoreAnswer[],
+  correctAnswers: Readonly<Record<string, unknown>>,
+  pathQuestionIds: readonly string[],
+  context: QuizScoreContext = {},
+): QuizScoreResult {
+  if (context.isSurvey) return { earned: 0, possible: 0 };
+
+  const questionById = new Map(questions.map((question) => [String(question.id), question]));
+  const latestAnswers = new Map(
+    dedupeQuizAnswers(answers, new Set(questionById.keys())).map((answer) => [
+      String(answer.questionId),
+      answer,
+    ]),
+  );
+  let earned = 0;
+  let possible = 0;
+
+  for (const questionId of new Set(pathQuestionIds.map(String))) {
+    const question = questionById.get(questionId);
+    if (!question || question.type === "logic") continue;
+
+    const answer = latestAnswers.get(questionId);
+    if (question.type === "upload") {
+      possible += 1;
+      if (answer && (hasQuizAnswerValue(answer.answer) || hasQuizAnswerValue(answer.fileUrl)) && !answer.passed) {
+        earned += 1;
+      }
+      continue;
+    }
+
+    const correctAnswer = correctAnswers[questionId];
+    const hasCorrectAnswer =
+      correctAnswer !== null &&
+      correctAnswer !== undefined &&
+      correctAnswer !== "" &&
+      !(Array.isArray(correctAnswer) && correctAnswer.length === 0);
+    if (!hasCorrectAnswer) continue;
+
+    if (question.type === "checkbox") {
+      const weighted = calculateWeightedCheckboxScore(
+        question,
+        answer?.answer,
+        correctAnswer,
+      );
+      possible += weighted.possible;
+      earned += weighted.earned;
+      continue;
+    }
+
+    const options = question.options ?? [];
+    const hasCustomWeights = options.some((option) =>
+      option.scoreWeight !== undefined &&
+      option.scoreWeight !== null &&
+      option.scoreWeight !== "" &&
+      Number.isFinite(Number(option.scoreWeight)) &&
+      Number(option.scoreWeight) >= 0,
+    );
+    let points = 1;
+    if (hasCustomWeights) {
+      const correctId = normalizeQuizOptionValue(question, correctAnswer);
+      const option = options.find((candidate, index) =>
+        String(candidate.id ?? index) === correctId ||
+        String(index) === correctId,
+      );
+      const weight = Number(option?.scoreWeight);
+      points = Number.isFinite(weight) && weight >= 0 ? weight : 1;
+    }
+
+    possible += points;
+    if (
+      evaluateQuizAnswer(
+        question,
+        answer?.answer,
+        correctAnswer,
+        question.type === "input" ? context.resolveExpectedText : undefined,
+      ) === true
+    ) {
+      earned += points;
+    }
+  }
+
+  return { earned, possible };
+}
