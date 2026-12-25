@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   FlatList, Pressable, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from "react-native";
@@ -10,14 +10,15 @@ import {
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { tools } from "@ping-world/catalogue";
-import { DEFAULT_PREFERENCES, resolveAdaptiveLayout } from "@ping-world/core";
+import { DEFAULT_PREFERENCES, normalizePreferences, resolveAdaptiveLayout } from "@ping-world/core";
+import type { UserPreferences } from "../../../packages/core/src/preferences";
 import type { RuntimeCapabilities } from "@ping-world/core";
 import { brand } from "@ping-world/tokens";
 import { PRODUCT } from "@ping-world/config";
 import type { ToolDefinition } from "@ping-world/catalogue";
 import { createMobileFeedbackPort } from "./src/platform/feedback";
-
-const mobileFeedback = createMobileFeedbackPort(() => DEFAULT_PREFERENCES);
+import { mobilePreferences } from "./src/platform/preferences";
+import type { FeedbackPort } from "../../packages/contracts/src";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": Activity, bell: Bell, brain: Brain, calculator: Calculator,
@@ -44,11 +45,11 @@ const tabs: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
-function ToolCard({ tool, onPress, width }: { tool: ToolDefinition; onPress: () => void; width: number }) {
+function ToolCard({ tool, onPress, width, feedback }: { tool: ToolDefinition; onPress: () => void; width: number; feedback: FeedbackPort }) {
   const Icon = iconMap[tool.icon] ?? FileText;
   const ready = tool.platforms.mobile === "available";
   return (
-    <Pressable onPress={() => { mobileFeedback.vibrate?.(10); onPress(); }} accessibilityRole="button" accessibilityLabel={`${tool.title}. ${ready ? "Ready" : "Planned"}.`} accessibilityHint="Opens this tool integration overview." style={({ pressed }) => [styles.toolCard, { width }, pressed && styles.pressed]}>
+    <Pressable onPress={() => { feedback.vibrate?.(10); onPress(); }} accessibilityRole="button" accessibilityLabel={`${tool.title}. ${ready ? "Ready" : "Planned"}.`} accessibilityHint="Opens this tool integration overview." style={({ pressed }) => [styles.toolCard, { width }, pressed && styles.pressed]}>
       <View style={styles.toolCardTop}>
         <View style={[styles.toolIcon, { backgroundColor: `${tool.accent}20` }]}>
           <Icon size={19} color={tool.accent} strokeWidth={1.8} />
@@ -70,6 +71,16 @@ function AppContent() {
   const [tab, setTab] = useState<Tab>("home");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ToolDefinition | null>(null);
+  const [preferences, setPreferences] = useState<UserPreferences>(() => normalizePreferences(DEFAULT_PREFERENCES));
+  const mobileFeedback = useMemo(() => createMobileFeedbackPort(() => preferences), [preferences]);
+
+  useEffect(() => {
+    let active = true;
+    void mobilePreferences.load().then((value) => {
+      if (active) setPreferences(value);
+    });
+    return () => { active = false; };
+  }, []);
   const columns = layout.columns;
   const horizontalPadding = width >= 700 ? 28 : 18;
   const gap = 11;
@@ -81,7 +92,7 @@ function AppContent() {
   }), [query]);
 
   const renderTool = ({ item }: { item: ToolDefinition }) => (
-    <ToolCard tool={item} width={cardWidth} onPress={() => setSelected(item)} />
+    <ToolCard tool={item} width={cardWidth} feedback={mobileFeedback} onPress={() => setSelected(item)} />
   );
 
   return (
@@ -141,7 +152,7 @@ function AppContent() {
       ) : tab === "library" ? (
         <View style={styles.emptyState}><FolderOpen size={28} color="#b18aff" /><Text style={styles.emptyTitle}>Your library</Text><Text style={styles.emptyText}>Saved projects, recent files and exports will appear here when local storage and file workflows are connected.</Text></View>
       ) : (
-        <View style={styles.emptyState}><Settings2 size={28} color="#b18aff" /><Text style={styles.emptyTitle}>Settings</Text><Text style={styles.emptyText}>Appearance, privacy, storage, device capabilities and accessibility controls are being prepared.</Text><Text style={styles.settingValue}>Theme · Ping World dark</Text><Text style={styles.settingValue}>Processing · Local-first when supported</Text></View>
+        <View style={styles.emptyState}><Settings2 size={28} color="#b18aff" /><Text style={styles.emptyTitle}>Settings</Text><Text style={styles.emptyText}>Appearance, privacy, storage, device capabilities and accessibility controls are being prepared.</Text><Text style={styles.settingValue}>Theme · {preferences.appearance.theme}\n        <Text style={styles.settingValue}>Sound · {preferences.feedback.soundEnabled ? "On" : "Off"}</Text>\n        <Text style={styles.settingValue}>Haptics · {preferences.feedback.hapticsEnabled ? "On" : "Off"}</Text></Text><Text style={styles.settingValue}>Processing · Local-first when supported</Text></View>
       )}
 
       {!selected && (
