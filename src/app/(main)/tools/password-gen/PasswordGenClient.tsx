@@ -2,6 +2,8 @@
 import { ThemedSlider } from '@/components/ui/themed-slider';
 
 import { useState } from 'react';
+import { generateSecureRandomString } from '@ping-world/core';
+import { getBrowserRandomBytes } from '@ping-world/platform-web';
 import SimilarTools from '@/components/shared/SimilarTools';
 import {
   Lock,
@@ -37,20 +39,23 @@ export default function PasswordGeneratorPage() {
       return;
     }
 
-    let generated = '';
-    for (let i = 0; i < length; i++) {
-      const randomIndex = Math.floor(Math.random() * charset.length);
-      generated += charset[randomIndex];
+    try {
+      setPassword(generateSecureRandomString(length, charset, getBrowserRandomBytes));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Secure password generation failed.');
     }
-    setPassword(generated);
   };
 
-  const copyToClipboard = () => {
+  const copyToClipboard = async () => {
     if (!password) return;
-    navigator.clipboard.writeText(password);
-    setIsCopied(true);
-    toast.success('Password copied to clipboard!');
-    setTimeout(() => setIsCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(password);
+      setIsCopied(true);
+      toast.success('Password copied to clipboard!');
+      setTimeout(() => setIsCopied(false), 2000);
+    } catch {
+      toast.error('Clipboard access was unavailable. Select and copy the password manually.');
+    }
   };
 
   const getStrength = () => {
