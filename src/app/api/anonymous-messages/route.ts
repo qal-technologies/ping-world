@@ -71,11 +71,11 @@ export async function POST(request: NextRequest) {
     const admin = getSupabaseAdmin();
     const { data: recipient, error: recipientError } = await admin
       .from("profiles")
-      .select("id, tier, message_expiry_days, is_public_inbox")
+      .select("id, tier, message_expiry_days")
       .eq("id", recipientId)
       .maybeSingle();
 
-    if (recipientError || !recipient || recipient.is_public_inbox !== true) {
+    if (recipientError || !recipient) {
       return NextResponse.json(
         { success: false, error: "This inbox is no longer available." },
         { status: 404 },
