@@ -20,10 +20,10 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.basic-alley.pingworld"
+      "bundleIdentifier": "com.pingworld.mobile"
     },
     "android": {
-      "package": "com.basicalley.pingworld",
+      "package": "com.pingworld.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#020311"
       }
