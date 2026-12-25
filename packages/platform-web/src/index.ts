@@ -152,8 +152,8 @@ export { decryptText, encryptText, generateSecurePassphrase } from "./secureEncr
 export { optimizeImageForStorage } from "./imageOptimization";
 export type { ImageStorageOptimizationOptions } from "./imageOptimization";
 
-export { AudioEditingEngine } from "./audioEditing";
-export type { WaveType, ToneResult, AudioMetadata, AudioNote, NoteResult, ScaleResult, ChordResult } from "./audioEditing";
+export { AudioEditingEngine, applyAudioFades } from "./audioEditing";
+export type { WaveType, ToneResult, AudioMetadata, AudioNote, NoteResult, ScaleResult, ChordResult, AudioSegmentRange, AudioTrimOptions } from "./audioEditing";
 
 export { parseHexColor, applyColorKeyToPixels, removeColorBackground, cropImageToCanvas, canvasToBlob } from "./imageCanvasEngine";
 export type { ImageCropRect, RgbColor } from "./imageCanvasEngine";
