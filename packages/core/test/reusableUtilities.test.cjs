@@ -67,12 +67,12 @@ test("QR payload builder formats common payloads and validates inputs", () => {
 test("text segmentation helpers are independently reusable", () => {
   assert.deepEqual(segments.segmentWords("Hello, world! don't stop."), ["Hello", "world", "don't", "stop"]);
   assert.deepEqual(segments.segmentSentences("First sentence. Second sentence!"), ["First sentence.", "Second sentence!"]);
-  assert.deepEqual(segments.segmentLines("one\\r\\ntwo\\n"), ["one", "two", ""]);
-  assert.deepEqual(segments.segmentLines("one\\n\\ntwo", { includeEmpty: false }), ["one", "two"]);
-  assert.deepEqual(segments.segmentParagraphs("one\\n\\ntwo\\n\\nthree"), ["one", "two", "three"]);
+  assert.deepEqual(segments.segmentLines("one\r\ntwo\n"), ["one", "two", ""]);
+  assert.deepEqual(segments.segmentLines("one\n\ntwo", { includeEmpty: false }), ["one", "two"]);
+  assert.deepEqual(segments.segmentParagraphs("one\n\ntwo\n\nthree"), ["one", "two", "three"]);
   assert.equal(segments.countWords("one two three"), 3);
   assert.equal(segments.countSentences("One. Two."), 2);
-  assert.equal(segments.countParagraphs("One\\n\\nTwo"), 2);
-  assert.equal(segments.countLines("One\\nTwo"), 2);
-  assert.deepEqual(segments.segmentCharacters("A😀e\\u0301"), ["A", "😀", "e\\u0301"]);
+  assert.equal(segments.countParagraphs("One\n\nTwo"), 2);
+  assert.equal(segments.countLines("One\nTwo"), 2);
+  assert.deepEqual(segments.segmentCharacters("A😀e\u0301"), ["A", "😀", "e\u0301"]);
 });
