@@ -1,6 +1,7 @@
 import type { StoragePort } from "../../contracts/src/files";
+import { PLATFORM_IDENTITY } from "../../config/src";
 
-const DEFAULT_PREFIX = "ping-world:";
+const DEFAULT_PREFIX = PLATFORM_IDENTITY.desktop.storageNamespace;
 
 /** Browser/WebView storage adapter for non-secret preferences and lightweight state. */
 export function createBrowserStoragePort(prefix = DEFAULT_PREFIX): StoragePort {
