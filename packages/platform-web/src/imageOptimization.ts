@@ -44,7 +44,7 @@ export async function optimizeImageForStorage(
 ): Promise<Blob> {
   const type = input.type.toLowerCase().split(";")[0];
   if (!type.startsWith("image/") || type === "image/svg+xml" ||
-      type === "image/gif" || type === "image/apng" ||
+      type === "image/gif" || type === "image/apng" || type === "image/avif" ||
       type === "image/webp") return input;
 
   const maxDimension = options.maxDimension ?? 2400;
