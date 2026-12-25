@@ -1,20 +1,14 @@
-import html2canvas from 'html2canvas';
+import html2canvas from 'html2canvas-pro';
 
 /**
  * Sanitizes style tags, CSS color spaces, and converts remote images to avoid canvas tainting.
  */
 function sanitizeClonedDoc(clonedDoc: Document) {
-  // 1. Sanitize CSS style tags containing unsupported color spaces (lab, oklch)
-  const styleTags = clonedDoc.querySelectorAll('style');
-  styleTags.forEach((styleEl) => {
-    if (styleEl.textContent && (styleEl.textContent.includes('lab(') || styleEl.textContent.includes('oklch('))) {
-      styleEl.textContent = styleEl.textContent
-        .replace(/lab\([^)]+\)/gi, 'rgba(150, 150, 150, 0.5)')
-        .replace(/oklch\([^)]+\)/gi, 'rgba(150, 150, 150, 0.5)');
-    }
-  });
+  // The renderer supports modern CSS Color 4 values; preserve the original
+  // colours instead of replacing them with a grey fallback.
 
-  // 2. Sanitize element inline styles
+  // Keep capture-specific effects conservative and prevent remote images from
+  // tainting the output canvas.
   const allNodes = clonedDoc.querySelectorAll('*');
   allNodes.forEach((node) => {
     const el = node as HTMLElement;
@@ -22,12 +16,6 @@ function sanitizeClonedDoc(clonedDoc: Document) {
       if (el.style.backdropFilter) el.style.backdropFilter = 'none';
       if ((el.style as any).webkitBackdropFilter) (el.style as any).webkitBackdropFilter = 'none';
 
-      const cssText = el.style.cssText;
-      if (cssText && (cssText.includes('lab(') || cssText.includes('oklch('))) {
-        el.style.cssText = cssText
-          .replace(/lab\([^)]+\)/gi, 'rgba(150, 150, 150, 0.5)')
-          .replace(/oklch\([^)]+\)/gi, 'rgba(150, 150, 150, 0.5)');
-      }
     }
   });
 
