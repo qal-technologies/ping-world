@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const dates = require("../../../.pw-core-tests/dateUtils.js");
 const math = require("../../../.pw-core-tests/mathUtils.js");
 const text = require("../../../.pw-core-tests/textUtils.js");
+const segments = require("../../../.pw-core-tests/textSegmentation.js");
 
 test("date helpers reject invalid values and use calendar-day arithmetic", () => {
   assert.equal(dates.toValidDate("not-a-date"), null);
@@ -61,4 +62,17 @@ test("QR payload builder formats common payloads and validates inputs", () => {
   assert.match(qr.createQrPayload({ type: "wifi", ssid: "Office;Guest", password: "a;b" }), /S:Office\\;Guest;/);
   assert.match(qr.createQrPayload({ type: "contact", name: "Ada Lovelace", email: "ada@example.com" }), /BEGIN:VCARD/);
   assert.throws(() => qr.createQrPayload({ type: "url", value: "javascript:alert(1)" }), TypeError);
+});
+
+test("text segmentation helpers are independently reusable", () => {
+  assert.deepEqual(segments.segmentWords("Hello, world! 你好"), ["Hello", "world", "你", "好"]);
+  assert.deepEqual(segments.segmentSentences("First sentence. Second sentence!"), ["First sentence.", "Second sentence!"]);
+  assert.deepEqual(segments.segmentLines("one\\r\\ntwo\\n"), ["one", "two", ""]);
+  assert.deepEqual(segments.segmentLines("one\\n\\ntwo", { includeEmpty: false }), ["one", "two"]);
+  assert.deepEqual(segments.segmentParagraphs("one\\n\\ntwo\\n\\nthree"), ["one", "two", "three"]);
+  assert.equal(segments.countWords("one two three"), 3);
+  assert.equal(segments.countSentences("One. Two."), 2);
+  assert.equal(segments.countParagraphs("One\\n\\nTwo"), 2);
+  assert.equal(segments.countLines("One\\nTwo"), 2);
+  assert.deepEqual(segments.segmentCharacters("A😀e\\u0301"), ["A", "😀", "e\\u0301"]);
 });
