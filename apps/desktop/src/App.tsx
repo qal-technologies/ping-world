@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, AudioLines, Bell, Brain, Calculator, CheckCircle2, Clock3, Compass,
