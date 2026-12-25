@@ -33,8 +33,10 @@
 - [ ] CI workflows for typecheck, tests and platform builds.
 
 ## Validation
-- [ ] GitHub Actions desktop renderer build.
-- [ ] GitHub Actions Expo compatibility check and mobile typecheck.
+- [x] Desktop TypeScript check passed in GitHub Actions.
+- [x] Mobile Expo dependency compatibility check passed in GitHub Actions.
+- [ ] Desktop Vite production build: first CI attempt found a CSS syntax error; fixed on the branch, awaiting a clean rerun.
+- [ ] Mobile TypeScript check: first CI attempt found TypeScript 6 deprecating the inherited `baseUrl` option; removed from the app config, awaiting a clean rerun.
 - [ ] Full Tauri native packaging and Android/iOS device builds.
 
-The source files have been committed to the branch, but no local build has been run from this environment. Do not interpret scaffolding completion as build validation.
+CI run #7: dependency installation succeeded for both clients. The desktop TypeScript phase passed before its CSS build error. Expo compatibility passed before the TypeScript config error. The two reported source/config issues have been corrected in the branch, but the fixes are not yet confirmed by a successful rerun.
