@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Clock3, Copy, FileText, Hash, Type, Trash2 } from "lucide-react";
 import { analyzeText } from "@ping-world/core";
 
@@ -90,7 +90,7 @@ export default function WordCounterTool({ onBack }: { onBack: () => void }) {
   );
 }
 
-function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
   return <div className="word-counter-metric"><span>{icon}{label}</span><strong>{value.toLocaleString()}</strong></div>;
 }
 
