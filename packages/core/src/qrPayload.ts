@@ -12,6 +12,22 @@ function requireValue(value: string, label: string): string {
   return normalized;
 }
 
+function escapeVCardValue(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,");
+}
+
+function normalizePhoneNumber(value: string): string {
+  const normalized = requireValue(value, "Phone number").replace(/[\s()-]/g, "");
+  if (!/^\+?[0-9*#.,;=]+$/.test(normalized) || !/\d/.test(normalized)) {
+    throw new TypeError("Enter a valid phone number.");
+  }
+  return normalized;
+}
+
 function escapeWifiValue(value: string): string {
   return value.replace(/[\\;,:"]/g, (character) => `\\${character}`);
 }
@@ -39,27 +55,44 @@ export function createQrPayload(input: QrPayloadInput): string {
       return `mailto:${address}${query ? `?${query}` : ""}`;
     }
     case "phone":
-      return `tel:${requireValue(input.number, "Phone number").replace(/[\s()-]/g, "")}`;
+      return \`tel:\${normalizePhoneNumber(input.number)}\`;
     case "sms": {
-      const number = requireValue(input.number, "Phone number").replace(/[\s()-]/g, "");
-      return input.message ? `SMSTO:${number}:${input.message}` : `SMSTO:${number}`;
+      const number = normalizePhoneNumber(input.number);
+      return input.message ? \`SMSTO:\${number}:\${input.message}\` : \`SMSTO:\${number}\`;
     }
     case "wifi": {
       const ssid = requireValue(input.ssid, "Wi-Fi network name");
       const security = input.security ?? "WPA";
+      if (security !== "WPA" && security !== "WEP" && security !== "nopass") {
+        throw new TypeError("Unsupported Wi-Fi security type.");
+      }
       if (security !== "nopass" && !input.password) throw new TypeError("A password is required for secured Wi-Fi networks.");
-      const password = input.password ? `P:${escapeWifiValue(input.password)};` : "";
-      return `WIFI:T:${security};S:${escapeWifiValue(ssid)};${password}H:${input.hidden ? "true" : "false"};;`;
+      const password = security !== "nopass" && input.password
+        ? \`P:\${escapeWifiValue(input.password)};\`
+        : "";
+      return \`WIFI:T:\${security};S:\${escapeWifiValue(ssid)};\${password}H:\${input.hidden ? "true" : "false"};;\`;
     }
     case "contact": {
-      const name = requireValue(input.name, "Contact name");
-      const lines = ["BEGIN:VCARD", "VERSION:3.0", `FN:${name.replace(/[\r\n]/g, " ")}`];
-      if (input.phone) lines.push(`TEL:${input.phone.replace(/[\r\n]/g, "")}`);
-      if (input.email) lines.push(`EMAIL:${input.email.replace(/[\r\n]/g, "")}`);
-      if (input.organization) lines.push(`ORG:${input.organization.replace(/[\r\n]/g, " ")}`);
-      if (input.website) lines.push(`URL:${input.website.replace(/[\r\n]/g, "")}`);
+      const name = escapeVCardValue(requireValue(input.name, "Contact name"));
+      const lines = ["BEGIN:VCARD", "VERSION:3.0", \`FN:\${name}\`];
+      if (input.phone) lines.push(\`TEL:\${normalizePhoneNumber(input.phone)}\`);
+      if (input.email) {
+        const email = requireValue(input.email, "Contact email");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          throw new TypeError("Enter a valid contact email.");
+        }
+        lines.push(\`EMAIL:\${escapeVCardValue(email)}\`);
+      }
+      if (input.organization) lines.push(\`ORG:\${escapeVCardValue(input.organization)}\`);
+      if (input.website) {
+        const website = new URL(requireValue(input.website, "Contact website"));
+        if (website.protocol !== "http:" && website.protocol !== "https:") {
+          throw new TypeError("Contact websites must use HTTP or HTTPS.");
+        }
+        lines.push(\`URL:\${website.toString()}\`);
+      }
       lines.push("END:VCARD");
-      return lines.join("\r\n");
+      return lines.join("\\r\\n");
     }
   }
 }
