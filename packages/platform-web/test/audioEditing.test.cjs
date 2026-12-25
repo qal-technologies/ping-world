@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { AudioEditingEngine, applyAudioFades } = require("../../../.pw-platform-tests/platform-web/src/audioEditing.js");
+const { AudioEditingEngine, applyAudioFades, createOscillatorPreview } = require("../../../.pw-platform-tests/platform-web/src/audioEditing.js");
 
 test("audio engine exports valid interleaved stereo PCM WAV", async () => {
   const engine = new AudioEditingEngine();
@@ -110,4 +110,17 @@ test("audio engine decodes once and exports multiple selected segments", async (
       value: originalWindow,
     });
   }
+});
+
+test("oscillator previews represent the selected waveform and enforce bounds", () => {
+  const sine = createOscillatorPreview("sine", 64, 2);
+  const square = createOscillatorPreview("square", 64, 2);
+  const saw = createOscillatorPreview("sawtooth", 64, 2);
+  const triangle = createOscillatorPreview("triangle", 64, 2);
+  assert.equal(sine.length, 64);
+  assert.ok(sine.some((sample) => sample > 0 && sample < 1));
+  assert.ok(square.every((sample) => sample === 1));
+  assert.ok(saw.some((sample) => sample === 0));
+  assert.ok(triangle.some((sample) => sample < 1));
+  assert.throws(() => createOscillatorPreview("sine", 4), /between 8 and 2,048/i);
 });
