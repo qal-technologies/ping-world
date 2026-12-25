@@ -9,6 +9,7 @@ const {
   throwIfFileOperationAborted,
   sanitizeExportFileName,
   generateSecureRandomString,
+  generateSecurePassword,
 } = require("../../../.pw-core-tests");
 
 const mobileRuntime = {
@@ -126,4 +127,24 @@ test("secure random string generation validates its bounds and provider", () => 
   assert.throws(() => generateSecureRandomString(0, "abc", () => new Uint8Array([1])));
   assert.throws(() => generateSecureRandomString(8, "a", () => new Uint8Array([1])));
   assert.throws(() => generateSecureRandomString(8, "abc", () => new Uint8Array()));
+});
+
+test("shared password generation includes every selected character class", () => {
+  let cursor = 0;
+  const provider = (length) => {
+    const bytes = new Uint8Array(length);
+    for (let index = 0; index < length; index++) bytes[index] = (cursor++ * 17) % 256;
+    return bytes;
+  };
+  const generated = generateSecurePassword(
+    20,
+    ["abcdefghijk", "ABCDEFGH", "0123456789", "!@#$%"],
+    provider,
+  );
+  assert.equal(generated.length, 20);
+  assert.match(generated, /[a-z]/);
+  assert.match(generated, /[A-Z]/);
+  assert.match(generated, /[0-9]/);
+  assert.match(generated, /[!@#$%]/);
+  assert.throws(() => generateSecurePassword(8, [], provider));
 });
