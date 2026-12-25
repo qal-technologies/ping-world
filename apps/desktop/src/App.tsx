@@ -14,6 +14,7 @@ import { DEFAULT_PREFERENCES, normalizePreferences } from "@ping-world/core";
 import type { UserPreferences } from "@ping-world/core";
 import { createBrowserPreferencesPort, createWebFeedbackPort, installWebFeedbackUnlock } from "@ping-world/platform-web";
 import { InteractionProvider } from "./platform/InteractionProvider";
+import WordCounterTool from "./tools/WordCounterTool";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": AudioLines, bell: Bell, brain: Brain, calculator: Calculator,
@@ -123,7 +124,9 @@ export default function App() {
         </header>
 
         <div className="content-scroll">
-          {selected ? (
+          {selected ? selected.id === "word-counter" ? (
+            <WordCounterTool onBack={() => setSelected(null)} />
+          ) : (
             <section className="detail-view">
               <button className="back-button" onClick={() => setSelected(null)}><ArrowLeft size={16} /> Back to tools</button>
               <div className="detail-card">
