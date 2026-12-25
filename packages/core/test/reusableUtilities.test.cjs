@@ -28,6 +28,8 @@ test("text helpers preserve unicode and enforce chunk bounds", () => {
   assert.equal(text.slugifyText("  Crème brûlée / 東京  "), "crème-brûlée-東京");
   assert.deepEqual(text.splitTextIntoChunks("one two three four", 8), ["one two", "three", "four"]);
   assert.equal(text.countOccurrences("Aa aa", "aa", false), 2);
+  assert.equal(text.truncateText("A😀BC", 2), "A…");
+  assert.deepEqual(text.splitTextIntoChunks("A😀BC", 2), ["A😀", "BC"]);
 });
 
 const images = require("../../../.pw-core-tests/imageProcessing.js");
