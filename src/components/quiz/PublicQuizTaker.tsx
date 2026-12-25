@@ -19,6 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
+import { quizHasBranching } from '@ping-world/core';
 import {
   quizHaptic,
   type Question,
@@ -3215,16 +3216,7 @@ function Taker() {
             <div className='relative flex flex-col gap-3 mb-2 pt-1 px-2'>
               {/* Only show progress bar if NO branching is detected */}
               {(() => {
-                const hasBranching = activeQuestions.some(
-                  (quest) =>
-                    quest.skipTo ||
-                    quest.skipToCat ||
-                    (quest.inputBranchRules &&
-                      quest.inputBranchRules.length > 0) ||
-                    (quest.options as any[])?.some(
-                      (opt: any) => opt?.skipTo || opt?.skipToCat,
-                    ),
-                );
+                const hasBranching = quizHasBranching(activeQuestions);
                 if (hasBranching) return null;
 
                 return (
