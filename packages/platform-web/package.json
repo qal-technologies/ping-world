@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./audio-editing": "./src/audioEditing.ts"
+    "./audio-editing": "./src/audioEditing.ts",
+    "./image-canvas": "./src/imageCanvasEngine.ts"
   }
 }
