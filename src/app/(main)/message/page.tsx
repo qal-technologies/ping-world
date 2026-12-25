@@ -1,36 +1,14 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
 import MessageClient from "./MessageClient";
 
-export const metadata: Metadata = {
+export const metadata = createProductPageMetadata({
   title: "Anonymous Messages",
-  description:
-    "Generate anonymous feedback, secret confessions, questions, and responses with end-to-end sender privacy. Powered by Qal Technologies and developed with Poshcodes.",
-  keywords: [
-    "Anonymous Messaging",
-    "AnonLink",
-    "Secret Messages",
-    "Ping World",
-    "Qal Technologies",
-    "Feedback",
-    "Social Messaging"
-  ],
-  openGraph: {
-    title: "Anonymous Messages | Ping World",
-    description: "Hear the honest truth. Stay anonymous. Safe, secure, and end-to-end private messaging.",
-    url: `${COMPANY.domain}/message`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Anonymous Messages | Ping World",
-    description: "Hear the honest truth. Stay anonymous. Safe, secure, and end-to-end private messaging.",
-  },
-  alternates: {
-    canonical:'/message',
-  }
-};
+  description: "Create an anonymous feedback link and manage incoming messages with clear privacy and moderation controls.",
+  path: "/message",
+  keywords: ["anonymous messaging","anonymous feedback","private messages"],
+  
+});
 
 export default function MessageLandingPage() {
   return <MessageClient />;
