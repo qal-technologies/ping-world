@@ -50,8 +50,9 @@ Vercel currently reports a build-rate-limit status for new branch commits. This 
 - [x] Expo native file picker, chunked reads/writes in app document storage, native sharing and opaque handle release.
 - [x] Shared file utility functions for chunk limits, cancellation errors and safe export filenames.
 - [x] Generated Ping World desktop icon assets from the committed SVG source during Tauri development/build.
-- [ ] Native mobile audio feedback; mobile haptics are implemented, but audio is not.
-- [ ] Complete runtime capability reporting on mobile beyond currently detected touch, haptics and reduced motion.
+- [x] Native mobile audio feedback using one reusable Expo Audio player and a tiny locally cached sound asset; microphone and background-audio permissions are disabled.
+- [x] Desktop and mobile runtime capability reporting for available browser/native file, audio, haptics and storage features.
+- [ ] Validate native audio feedback and capability reporting on physical Android/iOS devices.
 - [ ] Full Tauri packaging and physical Android/iOS build/device validation.
 - [ ] Cross-platform smoke tests for navigation, settings, dialogs, feedback, file workflows and failure recovery.
 
