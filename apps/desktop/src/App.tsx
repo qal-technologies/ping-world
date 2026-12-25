@@ -8,6 +8,8 @@ import type { LucideIcon } from "lucide-react";
 import { tools } from "@ping-world/catalogue";
 import type { ToolDefinition } from "@ping-world/catalogue";
 import { PRODUCT } from "@ping-world/config";
+import { DEFAULT_PREFERENCES } from "@ping-world/core";
+import { createWebFeedbackPort, installWebFeedbackUnlock } from "@ping-world/platform-web";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": AudioLines, bell: Bell, brain: Brain, calculator: Calculator,
@@ -32,10 +34,13 @@ function ToolMark({ tool }: { tool: ToolDefinition }) {
 }
 
 export default function App() {
+  const feedback = useMemo(() => createWebFeedbackPort(() => DEFAULT_PREFERENCES), []);
   const [section, setSection] = useState<Section>("overview");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ToolDefinition | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => installWebFeedbackUnlock(feedback), [feedback]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -66,7 +71,7 @@ export default function App() {
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
           {navigation.map(({ id, label, icon: Icon }) => (
-            <button key={id} aria-current={section === id ? "page" : undefined} className={section === id ? "nav-item active" : "nav-item"} onClick={() => { setSection(id); setSelected(null); }}>
+            <button key={id} aria-current={section === id ? "page" : undefined} className={section === id ? "nav-item active" : "nav-item"} onClick={() => { feedback.vibrate?.(7); setSection(id); setSelected(null); }}>
               <Icon size={18} strokeWidth={1.8} /><span>{label}</span>
               {id === "tools" && <span className="nav-count">{tools.length}</span>}
             </button>
@@ -118,7 +123,7 @@ export default function App() {
               <section className="section-heading"><div><h2>{section === "overview" ? "Your tools" : "All tools"}</h2><p>Choose a tool to view its integration status.</p></div><span className="result-count">{filteredTools.length} tools</span></section>
               <div className="tool-grid">
                 {filteredTools.map((tool) => (
-                  <button className="tool-card" key={tool.id} onClick={() => setSelected(tool)} aria-label={`${tool.title}. ${tool.platforms.desktop === "available" ? "Ready" : "Desktop integration planned"}.`}>
+                  <button className="tool-card" key={tool.id} onClick={() => { feedback.vibrate?.(10); setSelected(tool); }} aria-label={`${tool.title}. ${tool.platforms.desktop === "available" ? "Ready" : "Desktop integration planned"}.`}>
                     <div className="tool-card-top"><ToolMark tool={tool} /><span className={tool.platforms.desktop === "available" ? "status-pill live" : "status-pill planned"}>{tool.platforms.desktop === "available" ? "Ready" : "Planned"}</span></div>
                     <h3>{tool.title}</h3><p>{tool.description}</p>
                     <div className="tool-card-foot"><span>{tool.category}</span><span className="open-mark">↗</span></div>
