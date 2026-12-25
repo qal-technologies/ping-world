@@ -61,7 +61,7 @@ export async function mapConcurrent<T, R>(
       Array.from({ length: Math.min(concurrency, items.length) }, () => runOne()),
     );
     if (externalSignal?.aborted) {
-      throw externalSignal.reason ?? new DOMException("Task cancelled", "AbortError");
+      throw externalSignal.reason ?? Object.assign(new Error("Task cancelled"), { name: "AbortError" });
     }
     return results;
   } finally {
