@@ -9,6 +9,7 @@ import { calculateDobAgeYears, resolvePipedText } from '@/lib/quiz/quiz-piping';
 import { getCountryByCode } from '@/lib/countries/countries-data';
 import {
   calculateWeightedCheckboxScore,
+  dedupeQuizAnswers,
   evaluateQuizAnswer as evaluateSharedQuizAnswer,
   hasQuizAnswerValue,
 } from '@ping-world/core';
@@ -153,9 +154,11 @@ export async function POST(request: NextRequest) {
         question,
       ]),
     );
-    let rawAnswers =
-      Array.isArray(submitted.answers) ?
-        submitted.answers.slice(0, questions.length)
+    if (Array.isArray(submitted.answers) && submitted.answers.length > 1000) {
+      return NextResponse.json({ error: 'Too many answer entries.' }, { status: 413 });
+    }
+    let rawAnswers = Array.isArray(submitted.answers)
+      ? submitted.answers.slice(0, 1000)
       : [];
     let attempt: Record<string, any> | null = null;
     if (
@@ -333,16 +336,7 @@ export async function POST(request: NextRequest) {
     }
     // Treat questionId as the response key. Repeated client entries must not
     // increase earned or possible points; the latest value wins on revisits.
-    const latestAnswerByQuestion = new Map<string, unknown>();
-    for (const raw of rawAnswers) {
-      if (!raw || typeof raw !== 'object') continue;
-      const candidate = raw as Record<string, unknown>;
-      const questionId = String(candidate.questionId || '');
-      if (questionMap.has(questionId)) {
-        latestAnswerByQuestion.set(questionId, raw);
-      }
-    }
-    rawAnswers = Array.from(latestAnswerByQuestion.values());
+    rawAnswers = dedupeQuizAnswers(rawAnswers, new Set(questionMap.keys()));
 
     let answers = rawAnswers.flatMap((raw: unknown) => {
       if (!raw || typeof raw !== 'object') return [];
