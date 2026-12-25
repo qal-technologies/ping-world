@@ -226,7 +226,7 @@ export function calculateQuizScore(
     const answer = latestAnswers.get(questionId);
     if (question.type === "upload") {
       possible += 1;
-      if (answer && (hasQuizAnswerValue(answer.answer) || hasQuizAnswerValue(answer.fileUrl)) && !answer.passed) {
+      if (answer && hasQuizAnswerValue(answer.fileUrl) && !answer.passed) {
         earned += 1;
       }
       continue;
