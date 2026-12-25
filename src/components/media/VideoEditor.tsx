@@ -114,7 +114,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       });
 
       if (controller.signal.aborted) return;
-      const baseName = file.name.replace(/\\.[^/.]+$/, '') || 'video';
+      const baseName = file.name.replace(/\.[^/.]+$/, '') || 'video';
       const extension = output.type.includes('webm') ? 'webm' : 'video';
       downloadBlob(output, `pingworld-${baseName}-trimmed.${extension}`);
       toast.success('Trimmed video exported.');
