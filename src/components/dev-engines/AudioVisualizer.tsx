@@ -1,15 +1,17 @@
 'use client';
 import { ThemedSlider } from '@/components/ui/themed-slider';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { Play, Square, Volume2, Music, Download, Upload, Sliders, AudioLines, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { AudioEditingEngine, AudioMetadata } from '@/lib/dev-engines/audio-editing';
 import { toast } from 'sonner';
 import { tagWavBlob } from '@/lib/pingworld-attribution';
+import { downloadBlob } from '@/lib/image/download-blob';
+import { classifyMediaFile } from '@ping-world/core';
 
-export default function AudioVisualizer() {
+export default function AudioVisualizer({ initialFile = null }: { initialFile?: File | null }) {
   const [freq, setFreq] = useState(440);
   const [waveType, setWaveType] = useState<'sine' | 'square' | 'sawtooth' | 'triangle'>('sine');
   const [volume, setVolume] = useState(0.5);
@@ -20,7 +22,6 @@ export default function AudioVisualizer() {
   const [audioMetadata, setAudioMetadata] = useState<AudioMetadata | null>(null);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(5);
-  const [exportFormat, setExportFormat] = useState<'wav' | 'mp3'>('wav');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
@@ -41,54 +42,83 @@ export default function AudioVisualizer() {
   };
 
   const handleDownload = async () => {
-    const blob = await tagWavBlob(engineRef.current.exportWAV(freq, 2.0, waveType));
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pingworld_${waveType}_${freq}Hz.wav`;
-    a.click();
-    toast.success('Generated synthesis WAV exported!');
+    try {
+      const blob = await tagWavBlob(
+        engineRef.current.exportWAV(freq, 2.0, waveType),
+      );
+      downloadBlob(blob, `pingworld_${waveType}_${freq}Hz.wav`);
+      toast.success('Generated synthesis WAV exported!');
+    } catch {
+      toast.error('Could not export the generated WAV file.');
+    }
   };
 
-  // Upload Analysis handler
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const loadAudioFile = useCallback(async (file: File) => {
+    if (classifyMediaFile(file) !== 'audio') {
+      toast.error('Choose a supported audio file.');
+      return;
+    }
+    if (file.size > 100 * 1024 * 1024) {
+      toast.error('Choose an audio file under 100 MB for local editing.');
+      return;
+    }
 
     setUploadedFile(file);
-    toast.info('Decoding uploaded audio...');
+    setAudioMetadata(null);
+    toast.info('Decoding uploaded audio locally...');
     try {
       const meta = await engineRef.current.analyzeUploadedAudio(file);
+      if (!Number.isFinite(meta.duration) || meta.duration <= 0) {
+        throw new Error('Audio duration could not be read.');
+      }
       setAudioMetadata(meta);
       setTrimStart(0);
       setTrimEnd(Math.min(meta.duration, 5));
       toast.success('Audio analysis complete!');
-    } catch (err) {
-      toast.error('Failed to decode audio file.');
+    } catch {
+      setUploadedFile(null);
+      setAudioMetadata(null);
+      toast.error('This audio file could not be decoded by your browser.');
     }
+  }, []);
+
+  useEffect(() => {
+    if (initialFile) void loadAudioFile(initialFile);
+  }, [initialFile, loadAudioFile]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) await loadAudioFile(file);
   };
 
-  // Export Trimmed & Converted Audio
+  // This engine currently emits PCM WAV. Do not relabel WAV bytes as MP3.
   const handleExportTrimmed = async () => {
     if (!uploadedFile || !audioMetadata) return;
-    toast.info(`Trimming and converting to ${exportFormat.toUpperCase()}...`);
+    if (
+      !Number.isFinite(trimStart) ||
+      !Number.isFinite(trimEnd) ||
+      trimStart < 0 ||
+      trimEnd <= trimStart ||
+      trimEnd > audioMetadata.duration
+    ) {
+      toast.error('Choose a valid audio trim range.');
+      return;
+    }
 
+    toast.info('Trimming audio and exporting WAV...');
     try {
-      const trimmedBlob = await engineRef.current.trimAudio(uploadedFile, trimStart, trimEnd);
-      // Simulate/mock conversion to MP3 container headers if needed, otherwise output WAV PCM
-      let finalBlob = exportFormat === 'mp3'
-        ? new Blob([trimmedBlob], { type: 'audio/mp3' })
-        : trimmedBlob;
-      if (exportFormat === 'wav') finalBlob = await tagWavBlob(finalBlob);
-
-      const url = URL.createObjectURL(finalBlob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `trimmed_${uploadedFile.name.replace(/\.[^/.]+$/, "")}.${exportFormat}`;
-      a.click();
-      toast.success(`Successfully converted & exported trimmed audio!`);
-    } catch (err) {
-      toast.error('Export error.');
+      const trimmedBlob = await engineRef.current.trimAudio(
+        uploadedFile,
+        trimStart,
+        trimEnd,
+      );
+      const finalBlob = await tagWavBlob(trimmedBlob);
+      const baseName = uploadedFile.name.replace(/\.[^/.]+$/, '') || 'audio';
+      downloadBlob(finalBlob, `trimmed_${baseName}.wav`);
+      toast.success('Trimmed WAV exported successfully.');
+    } catch {
+      toast.error('Audio export failed. Your original file is unchanged.');
     }
   };
 
@@ -276,20 +306,13 @@ export default function AudioVisualizer() {
                 </div>
 
                 <div className="flex items-center gap-3 pt-1">
-                  <select
-                    value={exportFormat}
-                    onChange={e => setExportFormat(e.target.value as any)}
-                    className="h-10 rounded-xl bg-pw-surface/50 border border-white/10 px-3 text-xs text-pw-text focus:outline-none"
-                  >
-                    <option value="wav">WAV format</option>
-                    <option value="mp3">MP3 format</option>
-                  </select>
+                  <span className="text-[10px] font-mono text-pw-muted">PCM WAV</span>
                   <Button
                     onClick={handleExportTrimmed}
                     className="h-10 btn-primary font-bold text-xs flex-1 gap-1.5"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Export Trimmed Audio
+                    Export Trimmed WAV
                   </Button>
                 </div>
               </div>
