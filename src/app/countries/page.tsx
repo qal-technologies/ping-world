@@ -1,32 +1,14 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
 import CountriesClient from "./CountriesClient";
 
-export const metadata: Metadata = {
-  title: "Global Country Registry",
-  description:
-    "Explore worldwide statistics, capitals, currencies, major ethnicities, languages, and populations in-depth. Powered by Qal Technologies and engineered by Poshcodes.",
-  keywords: [
-    "Country Search",
-    "Country Information",
-    "Demographics",
-    "Population Data",
-    "Ping World Countries",
-    "Qal Technologies"
-  ],
-  openGraph: {
-    title: "Global Country Registry | Ping World",
-    description: "Explore worldwide statistics, capitals, currencies, major ethnicities, languages, and populations in-depth. Powered by Qal Technologies.",
-    url: `${COMPANY.domain}/countries`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Global Country Registry | Ping World",
-    description: "Explore worldwide statistics, capitals, currencies, major ethnicities, languages, and populations in-depth. Powered by Qal Technologies.",
-  }
-};
+export const metadata = createProductPageMetadata({
+  title: "Global Country Directory",
+  description: "Explore country names, capitals, flags, currencies, calling codes, languages and geographic reference information.",
+  path: "/countries",
+  keywords: ["country directory","country flags","country codes","world currencies","country data"],
+  
+});
 
 export default function CountriesPage() {
   return <CountriesClient />;
