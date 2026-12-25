@@ -156,10 +156,11 @@ test("text analysis handles empty input, Unicode words and paragraph structure",
   assert.equal(empty.sentences, 0);
   assert.equal(empty.paragraphs, 0);
 
-  const result = analyzeText("Café 東京 123 👋\n\nمرحبا world!");
+  const result = analyzeText("Café 東京 123 👋 مرحبا world!");
   assert.equal(result.words, 5);
   assert.equal(result.sentences, 1);
-  assert.equal(result.paragraphs, 2);
+  assert.equal(result.paragraphs, 1);
+  assert.equal(analyzeText("First line.\n\nSecond line.").paragraphs, 2);
   assert.ok(result.charactersWithoutWhitespace < result.characters);
 });
 
