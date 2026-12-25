@@ -31,3 +31,7 @@ test("malformed or unsupported payloads are rejected before decryption", async (
   await assert.rejects(() => decryptText("not-a-payload", "password"));
   await assert.rejects(() => decryptText("PWENC1.eyJmb3JtYXQiOiJvdGhlciJ9", "password"));
 });
+
+test("new encryption rejects short passphrases", async () => {
+  await assert.rejects(() => encryptText("sensitive", "short"));
+});
