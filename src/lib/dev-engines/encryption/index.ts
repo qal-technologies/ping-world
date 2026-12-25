@@ -16,6 +16,7 @@ export class EncryptionEngine {
   ): Promise<EncryptionResult> {
     if (algorithm !== "aes-gcm") throw new Error("Only authenticated AES-256-GCM is supported.");
     const textData = typeof data === "string" ? data : JSON.stringify(data);
+    if (textData === undefined) throw new Error("The supplied value cannot be serialized.");
     return {
       encrypted: await encryptText(textData, key),
       algorithm: "aes-gcm",
