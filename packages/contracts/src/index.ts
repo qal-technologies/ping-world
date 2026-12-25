@@ -31,3 +31,4 @@ export interface PlatformServices {
   interactions: InteractionPort;
   feedback: FeedbackPort;
 }
+export * from "./files";
