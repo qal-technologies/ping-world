@@ -1,3 +1,5 @@
+import { segmentCharacters, segmentParagraphs, segmentSentences, segmentWords } from "./textSegmentation";
+
 export type TextComplexity = "simple" | "moderate" | "complex";
 
 export interface TextKeyword {
@@ -33,36 +35,6 @@ const STOP_WORDS = new Set([
   "were", "what", "when", "where", "which", "who", "will", "with", "would", "you",
   "your",
 ]);
-
-function segmentWords(text: string): string[] {
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
-    return Array.from(segmenter.segment(text))
-      .filter((part) => part.isWordLike)
-      .map((part) => part.segment);
-  }
-  return text.match(/[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
-}
-
-function segmentCharacters(text: string): string[] {
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    return Array.from(segmenter.segment(text), (part) => part.segment);
-  }
-  return Array.from(text);
-}
-
-function segmentSentences(text: string): string[] {
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
-    return Array.from(segmenter.segment(text))
-      .map((part) => part.segment.trim())
-      .filter((part) => /[\p{L}\p{N}]/u.test(part));
-  }
-  return (text.match(/[^.!?…]+[.!?…]+[)"'’”\]]*|[^.!?…]+$/gu) ?? [])
-    .map((part) => part.trim())
-    .filter((part) => /[\p{L}\p{N}]/u.test(part));
-}
 
 function countWordsInSentence(sentence: string): number {
   return segmentWords(sentence).length;
