@@ -106,7 +106,7 @@ export default function App() {
             <span className="status-dot" />
             <div><strong>Desktop workspace</strong><small>Native tools planned</small></div>
           </div>
-          <div className="user-chip"><div className="user-avatar">PW</div><div><strong>{PRODUCT.people.developer}</strong><small>Personal workspace</small></div></div>
+          <div className="user-chip"><div className="user-avatar">PW</div><div><strong>{PRODUCT.developer.name}</strong><small>Personal workspace</small></div></div>
         </div>
       </aside>
 
