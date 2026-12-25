@@ -18,10 +18,10 @@ export class RequestQueue<TOptions, TResult> {
   private nextId = 1;
   private closed = false;
 
-  constructor(private readonly fallbackResult: () => TResult) {}
+  constructor(private readonly fallbackResult: (options: TOptions) => TResult) {}
 
   enqueue(options: TOptions): Promise<TResult> {
-    if (this.closed) return Promise.resolve(this.fallbackResult());
+    if (this.closed) return Promise.resolve(this.fallbackResult(options));
 
     return new Promise<TResult>((resolve) => {
       const entry: PendingEntry<TOptions, TResult> = {
@@ -57,19 +57,22 @@ export class RequestQueue<TOptions, TResult> {
     return true;
   }
 
-  dispose(): void {
+  cancelAll(): void {
     if (this.closed) return;
-    this.closed = true;
-
     const remaining = [
       ...(this.active ? [this.active] : []),
       ...this.pending,
     ];
     this.active = null;
     this.pending.length = 0;
-
-    for (const entry of remaining) entry.resolve(this.fallbackResult());
+    for (const entry of remaining) entry.resolve(this.fallbackResult(entry.options));
     this.emit();
+  }
+
+  dispose(): void {
+    if (this.closed) return;
+    this.cancelAll();
+    this.closed = true;
     this.listeners.clear();
   }
 
