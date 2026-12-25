@@ -28,12 +28,63 @@ export function segmentSentences(text: string, locale?: string): string[] {
   return parts.map((part) => part.trim()).filter((part) => /[\p{L}\p{N}]/u.test(part));
 }
 
+function fallbackSegmentCharacters(text: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let regionalIndicatorCount = 0;
+
+  for (const character of text) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    const isRegionalIndicator = codePoint >= 0x1f1e6 && codePoint <= 0x1f1ff;
+    const isCombining =
+      /\\p{M}/u.test(character) ||
+      (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff) ||
+      codePoint === 0x20e3 ||
+      (codePoint >= 0xe0020 && codePoint <= 0xe007f) ||
+      codePoint === 0xfe0e ||
+      codePoint === 0xfe0f;
+    const isJoiner = character === "\\u200d";
+
+    if (!current) {
+      current = character;
+      regionalIndicatorCount = isRegionalIndicator ? 1 : 0;
+      continue;
+    }
+
+    if (
+      isCombining ||
+      isJoiner ||
+      current.endsWith("\\u200d") ||
+      (current === "\\r" && character === "\\n")
+    ) {
+      current += character;
+      if (isRegionalIndicator) regionalIndicatorCount = 0;
+      continue;
+    }
+
+    if (isRegionalIndicator && regionalIndicatorCount === 1) {
+      current += character;
+      regionalIndicatorCount = 0;
+      result.push(current);
+      current = "";
+      continue;
+    }
+
+    result.push(current);
+    current = character;
+    regionalIndicatorCount = isRegionalIndicator ? 1 : 0;
+  }
+
+  if (current) result.push(current);
+  return result;
+}
+
 /** Return user-perceived characters (grapheme clusters), not UTF-16 code units. */
 export function segmentCharacters(text: string, locale?: string): string[] {
   const segmenter = getSegmenter("grapheme", locale);
   return segmenter
     ? Array.from(segmenter.segment(text), (part) => part.segment)
-    : Array.from(text);
+    : fallbackSegmentCharacters(text);
 }
 
 /** Split text into logical lines. Empty lines are retained by default. */
