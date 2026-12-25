@@ -1,9 +1,8 @@
-export type ToolCategory =
-  | "Engagement"
-  | "Content"
-  | "Media"
-  | "Utility"
-  | "Security";
+import { recommendRelatedTools } from "../../core/src/recommendations";
+import type { RecommendationOptions, ToolRecommendation } from "../../core/src/recommendations";
+import { toolDiscoveryMetadata } from "./discovery";
+
+export type ToolCategory = "Engagement" | "Content" | "Media" | "Utility" | "Security";
 
 export interface ToolDefinition {
   id: string;
@@ -16,6 +15,8 @@ export interface ToolDefinition {
   icon: string;
   version: { value: string; status: "Stable" | "Beta" | "Experimental" };
   platforms: Readonly<Record<"web" | "desktop" | "mobile", "available" | "planned" | "beta" | "unavailable">>;
+  keywords?: readonly string[];
+  relatedToolIds?: readonly string[];
 }
 
 /** Serializable catalogue. UI frameworks map icon names to their own icon components. */
@@ -31,19 +32,25 @@ export const tools: readonly ToolDefinition[] = [
   { id: "color-palette", title: "Color Palette", description: "Generate, inspect and extract color palettes.", href: "/tools/colors", category: "Utility", tag: "Color Tool", accent: "#ea6b89", icon: "palette", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "password-gen", title: "Password Generator", description: "Generate random passwords locally.", href: "/tools/password-gen", category: "Security", tag: "Security", accent: "#00ba7c", icon: "lock", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "word-counter", title: "Word Counter", description: "Analyze words, characters, density and readability.", href: "/tools/word-counter", category: "Content", tag: "Text Tool", accent: "#ff8c42", icon: "file-text", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
-  { id: "games", title: "Tournament Table", description: "Manage tournament and league standings.", href: "/tools/games", category: "Utility", tag: "Standings", accent: "#bc1888", icon: "trophy", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, },
+  { id: "games", title: "Tournament Table", description: "Manage tournament and league standings.", href: "/tools/games", category: "Utility", tag: "Standings", accent: "#bc1888", icon: "trophy", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "ip-locator", title: "IP Locator", description: "Look up public IP and network information.", href: "/tools/ip-locator", category: "Security", tag: "Network", accent: "#ff5c7a", icon: "compass", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "calculator", title: "Multi Calculator", description: "A collection of everyday, unit and financial calculators.", href: "/tools/calculator", category: "Utility", tag: "Calculator", accent: "#1d9bf0", icon: "calculator", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "encryption", title: "Secure Encryption", description: "Encrypt and decrypt data using supported client-side cryptography.", href: "/tools/encryption", category: "Security", tag: "Encryption", accent: "#985cff", icon: "lock", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "pdf-tools", title: "PDF & Word Tool", description: "Create, inspect and transform supported document formats locally.", href: "/tools/pdf", category: "Utility", tag: "PDF", accent: "#ff3b30", icon: "file-text", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "autocorrect-user", title: "AutoCorrect Studio", description: "Spell-checking and text correction workspace.", href: "/tools/autocorrect", category: "Content", tag: "Autocorrect", accent: "#ffe000", icon: "type", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
-  { id: "audio-user", title: "Audio Synthesizer & Editor", description: "Inspect, edit and export supported audio formats.", href: "/tools/audio-editing", category: "Media", tag: "Audio Edit", accent: "#a770ff", icon: "audio-lines", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, },
+  { id: "audio-user", title: "Audio Synthesizer & Editor", description: "Inspect, edit and export supported audio formats.", href: "/tools/audio-editing", category: "Media", tag: "Audio Edit", accent: "#a770ff", icon: "audio-lines", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "alerts-user", title: "Alert & Toast Center", description: "Themed dialogs, notifications and platform feedback.", href: "/tools/alerting-toast", category: "Utility", tag: "Alerts", accent: "#ff0055", icon: "bell", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "email-user", title: "Modular Email Builder", description: "Compose responsive HTML email layouts.", href: "/tools/email-engine", category: "Content", tag: "Email Tool", accent: "#00f0ff", icon: "mail", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
   { id: "styling-user", title: "Glassmorphism Style Decorator", description: "Generate glass and liquid-inspired interface styling tokens.", href: "/tools/styling-engine", category: "Utility", tag: "CSS Style", accent: "#ffad61", icon: "zap", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
-  { id: "chat-editor", title: "Chat & Post Mimicry", description: "Create clearly labelled mockups of chat and social-post layouts.", href: "/tools/chat-editor", category: "Engagement", tag: "Social Mockup", accent: "#34d399", icon: "message-circle", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } }
+  { id: "chat-editor", title: "Chat & Post Mimicry", description: "Create clearly labelled mockups of chat and social-post layouts.", href: "/tools/chat-editor", category: "Engagement", tag: "Social Mockup", accent: "#34d399", icon: "message-circle", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" } },
 ] as const;
 
 export function getToolById(id: string): ToolDefinition | undefined {
   return tools.find((tool) => tool.id === id);
+}
+
+/** Single shared recommendation entry point for every platform renderer. */
+export function getRelatedTools(options: RecommendationOptions): ToolRecommendation[] {
+  const enriched = tools.map((tool) => ({ ...tool, ...toolDiscoveryMetadata[tool.id] }));
+  return recommendRelatedTools(enriched, options);
 }
