@@ -24,6 +24,19 @@ permissions:
   contents: read
 
 jobs:
+  web-app:
+    name: Web app typecheck and production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.1"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
   desktop-renderer:
     name: Desktop renderer typecheck and build
     runs-on: ubuntu-latest
