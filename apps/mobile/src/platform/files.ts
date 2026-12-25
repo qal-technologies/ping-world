@@ -67,7 +67,8 @@ export const mobileFiles: FileAccessPort = {
   async writeChunks(options: FileWriteOptions, chunks: AsyncIterable<Uint8Array>, signal) {
     throwIfFileOperationAborted(signal);
     const name = sanitizeExportFileName(options.suggestedName);
-    const file = new File(Paths.document, `${Date.now()}-${nextAssetId}-${name}`);
+    const sequence = nextAssetId++;
+    const file = new File(Paths.document, `1798222496515-${sequence}-${name}`);
     file.create();
     const handle = file.open(FileMode.WriteOnly);
     let sizeBytes = 0;
