@@ -39,7 +39,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { cn } from '@/lib/utils';
-import html2canvas from 'html2canvas-pro';
+import { renderElementToCanvas, canvasToBlob } from '@ping-world/platform-web';
 
 // --- Types ---
 interface ChatMessage {
@@ -125,15 +125,14 @@ export default function ChatEditorPage() {
   const exportChatAsImage = async () => {
     if (!chatRef.current) return;
     toast.loading('Compiling high-fidelity chat image...');
+    let canvas: HTMLCanvasElement | null = null;
     try {
-      const canvas = await html2canvas(chatRef.current, {
+      canvas = await renderElementToCanvas(chatRef.current, {
         backgroundColor: '#0F172A',
-        useCORS: true,
-        allowTaint: true,
         scale: 2,
+        maxPixels: 12_000_000,
       });
 
-      // inject watermark
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.fillStyle = 'rgba(0, 240, 255, 0.7)';
@@ -141,24 +140,24 @@ export default function ChatEditorPage() {
         ctx.fillText('#ping-world chat-mimic', 20, canvas.height - 20);
       }
 
-      canvas.toBlob(async (blob) => {
-        if (!blob) {
-          toast.dismiss();
-          return toast.error('Export failed.');
-        }
-        const downloadUrl = URL.createObjectURL(await tagImageBlob(blob));
-        const link = document.createElement('a');
-        link.download = `pingworld-chat-${editingName.toLowerCase()}.png`;
-        link.href = downloadUrl;
-        link.click();
-
-        setTimeout(() => URL.revokeObjectURL(downloadUrl), 100);
-        toast.dismiss();
-        toast.success('Chat compiled & downloaded!');
-      }, 'image/png');
-    } catch (err) {
+      const blob = await canvasToBlob(canvas, 'image/png');
+      const attributedBlob = await tagImageBlob(blob);
+      const downloadUrl = URL.createObjectURL(attributedBlob);
+      const link = document.createElement('a');
+      link.download = `pingworld-chat-${editingName.toLowerCase().replace(/[^a-z0-9-_]/gi, '-')}.png`;
+      link.href = downloadUrl;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      toast.dismiss();
+      toast.success('Chat compiled & downloaded!');
+    } catch {
       toast.dismiss();
       toast.error('Export failed.');
+    } finally {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     }
   };
 
@@ -188,15 +187,14 @@ export default function ChatEditorPage() {
   const exportPostAsImage = async () => {
     if (!postRef.current) return;
     toast.loading('Compiling post mockup card...');
+    let canvas: HTMLCanvasElement | null = null;
     try {
-      const canvas = await html2canvas(postRef.current, {
+      canvas = await renderElementToCanvas(postRef.current, {
         backgroundColor: '#0A0C1B',
-        useCORS: true,
-        allowTaint: true,
         scale: 2,
+        maxPixels: 12_000_000,
       });
 
-      // Inject watermark
       const ctx = canvas.getContext('2d');
       if (ctx) {
         ctx.fillStyle = 'rgba(0, 240, 255, 0.8)';
@@ -204,24 +202,24 @@ export default function ChatEditorPage() {
         ctx.fillText('DESIGNED ON PING-WORLD.SITE', 20, canvas.height - 20);
       }
 
-      canvas.toBlob(async (blob) => {
-        if (!blob) {
-          toast.dismiss();
-          return toast.error('Export failed.');
-        }
-        const downloadUrl = URL.createObjectURL(await tagImageBlob(blob));
-        const link = document.createElement('a');
-        link.download = `pingworld-post-${postHandle}.png`;
-        link.href = downloadUrl;
-        link.click();
-
-        setTimeout(() => URL.revokeObjectURL(downloadUrl), 100);
-        toast.dismiss();
-        toast.success('Post mockup card saved!');
-      }, 'image/png');
-    } catch (err) {
+      const blob = await canvasToBlob(canvas, 'image/png');
+      const attributedBlob = await tagImageBlob(blob);
+      const downloadUrl = URL.createObjectURL(attributedBlob);
+      const link = document.createElement('a');
+      link.download = `pingworld-post-${postHandle.toLowerCase().replace(/[^a-z0-9-_]/gi, '-')}.png`;
+      link.href = downloadUrl;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      toast.dismiss();
+      toast.success('Post mockup card saved!');
+    } catch {
       toast.dismiss();
       toast.error('Compilation failed.');
+    } finally {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
     }
   };
 
