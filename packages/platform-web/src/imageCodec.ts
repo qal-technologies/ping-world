@@ -91,6 +91,7 @@ export const browserImageCodec: ImageProcessingCodec<Blob, CanvasImageSource, Bl
         throwIfAborted(signal);
         const blob = await canvas.convertToBlob({ type: format, quality });
         throwIfAborted(signal);
+        if (blob.type !== format) throw new Error(`Requested ${format}, but this browser encoded ${blob.type || "an unknown format"}.`);
         return blob;
       } finally {
         canvas.width = 0;
@@ -113,6 +114,7 @@ export const browserImageCodec: ImageProcessingCodec<Blob, CanvasImageSource, Bl
       throwIfAborted(signal);
       const blob = await canvasToBlob(canvas, format, quality);
       throwIfAborted(signal);
+      if (blob.type !== format) throw new Error(`Requested ${format}, but this browser encoded ${blob.type || "an unknown format"}.`);
       return blob;
     } finally {
       canvas.width = 0;
