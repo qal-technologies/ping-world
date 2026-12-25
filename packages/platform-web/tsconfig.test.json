@@ -27,6 +27,7 @@
     "src/imageCanvasEngine.ts",
     "src/videoEditing.ts",
     "../core/src/mediaFileRouting.ts",
-    "src/domCapture.ts"
+    "src/domCapture.ts",
+    "src/types/html2canvas-pro.d.ts"
   ]
 }
