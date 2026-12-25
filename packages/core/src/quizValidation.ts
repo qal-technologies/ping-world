@@ -278,18 +278,25 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
     addCategoryEdge(sourceId, targetCategory);
   };
 
-  // A normal next-question transition is also a possible route. Including it
-  // catches cycles where one explicit jump goes backwards into the normal flow.
-  for (let index = 0; index < questions.length - 1; index += 1) {
-    addDirectEdge(
-      String(questions[index].id ?? "").trim(),
-      String(questions[index + 1].id ?? "").trim(),
-    );
-  }
-
-  for (const question of questions) {
+  for (let index = 0; index < questions.length; index += 1) {
+    const question = questions[index];
     const sourceId = String(question.id ?? "").trim();
     if (!sourceId) continue;
+
+    // The ordinary next question remains possible when no question-level
+    // route overrides the transition.
+    const hasQuestionLevelRoute = Boolean(
+      question.skipTo ||
+      question.skipToCat ||
+      question.elseSkipTo ||
+      question.elseSkipToCat ||
+      question.logicTrueRoute ||
+      question.logicFalseRoute,
+    );
+    if (!hasQuestionLevelRoute && index + 1 < questions.length) {
+      addDirectEdge(sourceId, String(questions[index + 1].id ?? "").trim());
+    }
+
     addRouteEdge(sourceId, question.skipTo, question.skipToCat);
     addRouteEdge(sourceId, question.elseSkipTo, question.elseSkipToCat);
     addRouteEdge(sourceId, question.logicTrueRoute);
