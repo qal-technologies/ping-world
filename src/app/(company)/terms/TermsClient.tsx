@@ -5,8 +5,6 @@ import { COMPANY } from '@/lib/config/company';
 
 export default function TermsPage() {
   const launchDate = COMPANY.launchDate;
-  const parentBrandLink = COMPANY.parent.url;
-  const parentName = COMPANY.parent.name;
   const devBrandName = COMPANY.developer.name;
   const webEmail = COMPANY.supportEmail;
   return (
@@ -45,15 +43,8 @@ export default function TermsPage() {
             to Terms
           </h2>
           <p>
-            By accessing or using Ping World, a platform proudly operated by{' '}
-            <Link
-              href={parentBrandLink}
-              target='_blank'
-              className='font-bold text-pw-primary hover:underline'>
-              {parentName}
-            </Link>
-            , you agree to be bound by these Terms of Service. If you do not
-            agree, please do not use our services.
+            By accessing or using Ping World, you agree to be bound by these
+            Terms of Service. If you do not agree, please do not use our services.
           </p>
         </section>
 
@@ -63,11 +54,11 @@ export default function TermsPage() {
             Intellectual Property
           </h2>
           <p>
-            All custom graphics, source interfaces, and documentation layout
-            logic reside as intellectual property owned by {parentName} and
-            engineered by {devBrandName}. Users are granted a limited license to
-            execute and share standard utilities for creative or personal
-            output.
+            Ping World software, brand assets, interfaces and documentation
+            may be protected by intellectual-property laws. Rights remain with
+            their respective owners. These terms grant users a limited,
+            non-exclusive right to use the available tools for lawful personal
+            and professional work.
           </p>
         </section>
 
