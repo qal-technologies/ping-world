@@ -5,7 +5,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Play, Square, Volume2, Music, Download, Upload, Sliders, AudioLines, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { AudioEditingEngine, type AudioMetadata } from '@ping-world/platform-web';
+import { AudioEditingEngine, type AudioMetadata, type AudioSegmentRange } from '@ping-world/platform-web';
 import { toast } from 'sonner';
 import { tagWavBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
@@ -27,6 +27,9 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   const [trimEnd, setTrimEnd] = useState(5);
   const [fadeInSeconds, setFadeInSeconds] = useState(0);
   const [fadeOutSeconds, setFadeOutSeconds] = useState(0);
+  const [segments, setSegments] = useState<AudioSegmentRange[]>([]);
+  const [segmentExports, setSegmentExports] = useState<Array<{ name: string; url: string }>>([]);
+  const [isBatchExporting, setIsBatchExporting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
@@ -96,6 +99,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       setTrimEnd(Math.min(meta.duration, 5));
       setFadeInSeconds(0);
       setFadeOutSeconds(0);
+      setSegments([]);
+      setSegmentExports([]);
       toast.success('Audio analysis complete!');
     } catch {
       setUploadedFile(null);
@@ -161,6 +166,56 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       toast.error('The selected audio range could not be previewed.');
     }
   };
+
+  const handleAddSegment = () => {
+    if (!uploadedFile || trimEnd <= trimStart) {
+      toast.error('Choose a valid audio range first.');
+      return;
+    }
+    setSegments((current) => {
+      if (current.length >= 50) {
+        toast.error('A batch can contain at most 50 segments.');
+        return current;
+      }
+      return [...current, { startTime: trimStart, endTime: trimEnd }];
+    });
+  };
+
+  const handleExportSegments = async () => {
+    if (!uploadedFile || !engineRef.current) return;
+    const ranges = segments.length
+      ? segments
+      : [{ startTime: trimStart, endTime: trimEnd }];
+    setIsBatchExporting(true);
+    try {
+      audioPreviewRef.current?.pause();
+      const blobs = await engineRef.current.trimAudioSegments(uploadedFile, ranges, {
+        fadeInSeconds,
+        fadeOutSeconds,
+      });
+      const baseName = uploadedFile.name.replace(/\\.[^/.]+$/, '') || 'audio';
+      const outputs = blobs.map((blob, index) => ({
+        name: `${baseName}-segment-${index + 1}.wav`,
+        url: URL.createObjectURL(blob),
+      }));
+      setSegmentExports(outputs);
+      toast.success(`${outputs.length} audio segment(s) are ready to download.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Batch audio export failed.');
+    } finally {
+      setIsBatchExporting(false);
+    }
+  };
+
+  const removeSegment = (index: number) => {
+    setSegments((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  useEffect(() => {
+    return () => {
+      segmentExports.forEach((item) => URL.revokeObjectURL(item.url));
+    };
+  }, [segmentExports]);
 
   // This engine currently emits PCM WAV. Do not relabel WAV bytes as MP3.
   const handleExportTrimmed = async () => {
@@ -440,6 +495,62 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                       className="w-full h-1 accent-pw-primary"
                     />
                   </div>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-black/10 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white">Batch segments</p>
+                      <p className="text-[10px] text-pw-muted">{segments.length}/50 saved ranges</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddSegment}
+                      disabled={!uploadedFile || segments.length >= 50}
+                      className="h-8 px-3 text-[10px]"
+                    >
+                      Add current range
+                    </Button>
+                  </div>
+                  {segments.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {segments.map((segment, index) => (
+                        <button
+                          key={`${segment.startTime}-${segment.endTime}-${index}`}
+                          type="button"
+                          onClick={() => removeSegment(index)}
+                          className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-pw-muted hover:text-white"
+                          title="Remove this segment"
+                        >
+                          {index + 1}. {segment.startTime.toFixed(1)}–{segment.endTime.toFixed(1)}s ×
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleExportSegments}
+                    disabled={!uploadedFile || isBatchExporting}
+                    className="h-9 w-full text-xs"
+                  >
+                    {isBatchExporting ? 'Preparing segments…' : `Prepare ${segments.length || 1} WAV segment(s)`}
+                  </Button>
+                  {segmentExports.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {segmentExports.map((item, index) => (
+                        <a
+                          key={item.url}
+                          href={item.url}
+                          download={item.name}
+                          className="rounded-md border border-pw-primary/20 bg-pw-primary/10 px-2 py-1 text-[10px] text-pw-primary hover:bg-pw-primary/20"
+                        >
+                          Download segment {index + 1}
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
