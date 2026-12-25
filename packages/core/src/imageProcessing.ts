@@ -49,18 +49,26 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
+export interface ProcessedImage<TResult> {
+  output: TResult;
+  sourceWidth: number;
+  sourceHeight: number;
+  width: number;
+  height: number;
+}
+
 /**
  * Codec-independent image processing orchestration.
  * Platform adapters supply decoding/encoding; this layer owns validation,
  * dimension planning, cancellation, progress and decoded-resource cleanup.
  */
-export async function processImage<TSource, TImage, TResult>(
+export async function processImageWithMetadata<TSource, TImage, TResult>(
   source: TSource,
   codec: ImageProcessingCodec<TSource, TImage, TResult>,
   options: ImageProcessingOptions = {},
   signal?: AbortSignal,
   onProgress?: (progress: number) => void,
-): Promise<TResult> {
+): Promise<ProcessedImage<TResult>> {
   const maxWidth = options.maxWidth ?? 4096;
   const maxHeight = options.maxHeight ?? 4096;
   const quality = options.quality ?? 0.86;
@@ -69,7 +77,6 @@ export async function processImage<TSource, TImage, TResult>(
   if (!Number.isFinite(quality) || quality < 0 || quality > 1) {
     throw new RangeError("Image quality must be between 0 and 1.");
   }
-  // Validate output limits before decoding potentially large input.
   if (![maxWidth, maxHeight].every((value) => Number.isInteger(value) && value > 0)) {
     throw new RangeError("Maximum image dimensions must be positive integers.");
   }
@@ -86,7 +93,7 @@ export async function processImage<TSource, TImage, TResult>(
     const dimensions = fitImageDimensions(decoded.width, decoded.height, maxWidth, maxHeight);
     onProgress?.(0.5);
     throwIfAborted(signal);
-    const result = await codec.encode(decoded.image, {
+    const output = await codec.encode(decoded.image, {
       ...dimensions,
       maxWidth,
       maxHeight,
@@ -95,8 +102,25 @@ export async function processImage<TSource, TImage, TResult>(
     }, signal);
     throwIfAborted(signal);
     onProgress?.(1);
-    return result;
+    return {
+      output,
+      sourceWidth: decoded.width,
+      sourceHeight: decoded.height,
+      width: dimensions.width,
+      height: dimensions.height,
+    };
   } finally {
     decoded.dispose?.();
   }
+}
+
+export async function processImage<TSource, TImage, TResult>(
+  source: TSource,
+  codec: ImageProcessingCodec<TSource, TImage, TResult>,
+  options: ImageProcessingOptions = {},
+  signal?: AbortSignal,
+  onProgress?: (progress: number) => void,
+): Promise<TResult> {
+  const result = await processImageWithMetadata(source, codec, options, signal, onProgress);
+  return result.output;
 }
