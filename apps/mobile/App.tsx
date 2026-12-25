@@ -119,7 +119,7 @@ function AppContent() {
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <View style={styles.brandMark}><Globe size={19} color="#c4a6ff" /></View>
-          <View><Text style={styles.brandName}>{PRODUCT.name}</Text><Text style={styles.brandTag}>YOUR WORLD OF TOOLS</Text></View>
+          <View><Text style={styles.brandName}>{PRODUCT.name}</Text><Text style={styles.brandTag}>{PRODUCT.tagline.toUpperCase()}</Text></View>
         </View>
         <View style={styles.bellButton} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Bell size={18} color="#aeb5d3" /></View>
       </View>
