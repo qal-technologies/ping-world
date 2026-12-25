@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Image as ImageIcon,
   Upload,
   UserCircle,
   CreditCard,
@@ -37,8 +36,7 @@ export type CanvasElement = {
 };
 
 export default function ImageToolkitPage() {
-  const { isFeatureUnlocked, isPremium } = useAppContext();
-  const hasProImage = isFeatureUnlocked('images');
+  useAppContext();
   const searchParams = useSearchParams();
   const router = useRouter();
 
