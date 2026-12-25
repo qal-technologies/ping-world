@@ -37,7 +37,9 @@ export class SecureStateManager {
       return false;
     }
     try {
-      const encryptedPayload = await encryptText(JSON.stringify(data), secretKey);
+      const serialized = JSON.stringify(data);
+      if (serialized === undefined) return false;
+      const encryptedPayload = await encryptText(serialized, secretKey);
       this.store.set(key, {
         encryptedPayload,
         category: options.category || "default",
