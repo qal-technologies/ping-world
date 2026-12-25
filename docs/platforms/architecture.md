@@ -39,9 +39,9 @@ A tool describes its capabilities and supported execution modes. A runtime adapt
 Alerts, confirmations, prompts, toasts, sound and haptics are requested through platform-neutral contracts. Each client provides its own renderer and native feedback adapter. Dialog requests must be queued; each request settles exactly once; unmounting or cancellation cannot leave unresolved promises.
 
 - Web dialogs use the existing themed modal provider, which queues concurrent requests.
-- Web and desktop use Web Audio only after a trusted user gesture unlocks the audio context. Sound is opt-in and disabled by default. Web settings and desktop settings control the shared sound preference; mobile currently exposes sound as unavailable.
-- Web haptics are feature-detected through the browser vibration API; mobile uses the React Native vibration adapter. Unsupported feedback is a no-op and never blocks the primary task.
-- Desktop and mobile now provide platform-native alert, confirm, prompt and toast renderers on the shared request queue. The renderers still require device-level accessibility and lifecycle smoke testing. Full sound parity is not complete: mobile currently has haptics but no native audio adapter.
+- Web and desktop use Web Audio only after a trusted user gesture unlocks the audio context. Sound is opt-in and disabled by default. Web and desktop settings control the shared sound preference. Mobile uses one reusable Expo Audio player with a tiny locally cached cue; microphone and background-audio permissions are disabled.
+- Web haptics are feature-detected through the browser vibration API; mobile uses Expo Haptics. Unsupported feedback is a no-op and never blocks the primary task.
+- Desktop and mobile now provide platform-native alert, confirm, prompt and toast renderers on the shared request queue. The renderers still require device-level accessibility and lifecycle smoke testing. Native audio and haptic adapters now exist on all three clients; physical-device behavior and lifecycle smoke tests remain outstanding.
 
 ## Tool catalogue and discovery
 
