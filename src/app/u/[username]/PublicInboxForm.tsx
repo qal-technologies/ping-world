@@ -119,7 +119,6 @@ export default function PublicInboxForm({ profile, username }: Props) {
           recipientId: resolvedProfile.id,
           content: message.trim(),
           preReply: selectedPreReply || null,
-          senderCountry: getCountryFromLocale(),
         }),
       });
       const result = (await response.json().catch(() => null)) as
@@ -156,8 +155,7 @@ export default function PublicInboxForm({ profile, username }: Props) {
           </div>
           <h2 className='text-2xl font-bold mb-3'>Message Sent!</h2>
           <p className='text-sm text-pw-muted mb-8'>
-            Your anonymous message was delivered to{' '}
-            <strong>@{resolvedProfile.username}</strong>. They have no idea who sent it.
+            Your message was delivered without attaching your account. The recipient may still see details you choose to include in the message.
           </p>
           <div className='flex gap-3 justify-center flex-wrap'>
             <Button
