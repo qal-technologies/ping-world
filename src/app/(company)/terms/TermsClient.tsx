@@ -5,7 +5,6 @@ import { COMPANY } from '@/lib/config/company';
 
 export default function TermsPage() {
   const launchDate = COMPANY.launchDate;
-  const devBrandName = COMPANY.developer.name;
   const webEmail = COMPANY.supportEmail;
   return (
     <div className='container mx-auto px-6 max-w-4xl pb-32 pt-25'>
