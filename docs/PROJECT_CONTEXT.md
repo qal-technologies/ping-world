@@ -80,6 +80,9 @@ This is scaffolding, not yet wired into the web app and not yet validated by a f
 5. Scaffold desktop and mobile clients, then validate their toolchains.
 6. Migrate individual tool engines incrementally and add CI/build checks.
 
+## Build validation
+A GitHub Actions workflow checks the desktop renderer build and the mobile Expo dependency compatibility/typecheck. Full native Tauri packaging and physical Android/iOS validation remain separate tasks.
+
 ## Working rules
 
 - Work on `platforms-integration`; do not commit to `main`.
