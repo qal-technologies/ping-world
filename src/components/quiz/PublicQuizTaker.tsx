@@ -1768,8 +1768,9 @@ function Taker() {
         userAnswers,
         correctAnswersRef.current,
         scorePathIds,
+        { userData, isSurvey: quiz?.type === 'survey' },
       ),
-    [activeQuestions, userAnswers, scorePathIds.join('|')],
+    [activeQuestions, userAnswers, scorePathIds.join('|'), userData, quiz?.type],
   );
   const totalQuestions =
     quiz?.calculateAllBranches ?
@@ -1810,7 +1811,13 @@ function Taker() {
 
   const computedCategoryScores = useMemo(() => {
     if (!quiz || scorePathIds.length === 0) return {};
-    return calculateCategoryScores(quiz.questions, userAnswers, scorePathIds);
+    return calculateCategoryScores(
+      quiz.questions,
+      userAnswers,
+      scorePathIds,
+      correctAnswersRef.current,
+      { userData, isSurvey: quiz.type === 'survey' },
+    );
   }, [quiz, userAnswers, scorePathIds.join('|')]);
   const categoryScores =
     serverCategoryScores && Object.keys(serverCategoryScores).length > 0
@@ -2064,6 +2071,7 @@ function Taker() {
           .filter((question) => question.type !== 'logic')
           .map((question) => question.id)
       : frozenQuestionIds,
+      { userData: frozenUserData, isSurvey: quiz?.type === 'survey' },
     );
     const frozenScore =
       existingSnapshot?.score ??
@@ -2402,6 +2410,7 @@ function Taker() {
       answersToSave,
       correctAnswersRef.current,
       routePathIds,
+      { userData, isSurvey: quiz?.type === 'survey' },
     );
     if (q)
       setVisitedQuestionIds((previous) =>
