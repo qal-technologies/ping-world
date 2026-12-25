@@ -25,7 +25,7 @@ import ImageEditor, {
   DEFAULT_FILTER_VALUES,
 } from '@/components/media/ImageEditor';
 
-type StudioMode = 'editor' | 'profile' | 'bizcard' | 'audio' | 'video';
+type StudioMode = 'editor' | 'profile' | 'bizcard';
 
 export type CanvasElement = {
   id: string;
@@ -44,7 +44,6 @@ export default function ImageToolkitPage() {
 
   // ── URL-driven Tab Routing ──────────────────────────────────────
   const urlTab = searchParams.get('tab');
-  const validModes: StudioMode[] = ['editor', 'profile', 'bizcard', 'audio', 'video'];
   const [studioMode, setStudioMode] = useState<StudioMode>(
     urlTab === 'profile' || urlTab === 'bizcard' ? urlTab : 'editor',
   );
@@ -52,7 +51,6 @@ export default function ImageToolkitPage() {
 
   const handleTabChange = (val: StudioMode) => {
     setStudioMode(val);
-    if (val === 'profile' || val === 'bizcard') setSelectedMediaFile(null);
     if (val === 'profile' || val === 'bizcard') setSelectedMediaFile(null);
     setIsEditorFullscreen(false);
     const url = new URL(window.location.href);
