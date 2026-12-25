@@ -5,3 +5,4 @@ export * from "./recommendations";
 export * from "./preferences";
 export * from "./runtime";
 export * from "./requestQueue";
+export * from "./fileUtils";
