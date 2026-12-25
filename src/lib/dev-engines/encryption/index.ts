@@ -1,5 +1,11 @@
 import { decryptText, encryptText } from "../../../../packages/platform-web/src/secureEncryption";
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 export interface EncryptionResult {
   encrypted: string;
   algorithm: "aes-gcm";
@@ -52,7 +58,7 @@ export class EncryptionEngine {
     if (!cryptoProvider?.subtle) throw new Error("Web Crypto HMAC is unavailable.");
     const cryptoKey = await cryptoProvider.subtle.importKey(
       "raw",
-      new TextEncoder().encode(key),
+      toArrayBuffer(new TextEncoder().encode(key)),
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["sign"],
@@ -60,7 +66,7 @@ export class EncryptionEngine {
     const signature = await cryptoProvider.subtle.sign(
       "HMAC",
       cryptoKey,
-      new TextEncoder().encode(data),
+      toArrayBuffer(new TextEncoder().encode(data)),
     );
     return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, "0")).join("");
   }
@@ -78,6 +84,6 @@ export class EncryptionEngine {
       ["verify"],
     );
     const bytes = Uint8Array.from(signature.match(/.{2}/g) || [], (part) => Number.parseInt(part, 16));
-    return cryptoProvider.subtle.verify("HMAC", cryptoKey, bytes, new TextEncoder().encode(data));
+    return cryptoProvider.subtle.verify("HMAC", cryptoKey, toArrayBuffer(bytes), toArrayBuffer(new TextEncoder().encode(data)));
   }
 }
