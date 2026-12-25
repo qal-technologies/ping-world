@@ -446,7 +446,7 @@ export default function ImageEditor ({
     );
     if(sourceWidth * sourceHeight > getMaxImagePixels()) {
       toast.error(
-        'Requested export exceeds the 40-megapixel limit. Reduce the dimensions first.',
+        'Requested export exceeds the safe pixel limit for this device. Reduce the dimensions first.',
       );
       return;
     }
@@ -454,56 +454,53 @@ export default function ImageEditor ({
     canvas.width = quarterTurn ? sourceHeight : sourceWidth;
     canvas.height = quarterTurn ? sourceWidth : sourceHeight;
 
-    ctx.save();
-
-    // Setup transformation matrix inside canvas
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((rotation * Math.PI) / 180);
-    if(flipH) ctx.scale(-1, 1);
-    if(flipV) ctx.scale(1, -1);
-
-    // Apply CSS-like filters directly onto HTML Canvas export context
-    ctx.filter = filterString;
-
-    ctx.drawImage(
-      img,
-      -sourceWidth / 2,
-      -sourceHeight / 2,
-      sourceWidth,
-      sourceHeight,
-    );
-    canvasElements.forEach((element) => {
-      const x = (element.x / 100) * sourceWidth - sourceWidth / 2;
-      const y = (element.y / 100) * sourceHeight - sourceHeight / 2;
-      ctx.fillStyle = element.color;
-      if(element.type === 'rectangle')
-        ctx.fillRect(
-          x - sourceWidth * 0.08,
-          y - sourceHeight * 0.06,
-          sourceWidth * 0.16,
-          sourceHeight * 0.12,
-        );
-      else if(element.type === 'circle') {
-        ctx.beginPath();
-        ctx.arc(
-          x,
-          y,
-          Math.min(sourceWidth, sourceHeight) * 0.07,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      } else {
-        ctx.font = `bold ${Math.max(16, sourceWidth * 0.045)}px sans-serif`;
-        ctx.fillText(element.text || 'Text', x, y, sourceWidth * 0.8);
-      }
-    });
-    ctx.restore();
-
     const formatLabel = exportFormat.split('/')[1] || 'png';
-
-    // Shared encoder verifies the browser returned the requested MIME type.
     try {
+      ctx.save();
+      try {
+        // Setup transformation matrix inside canvas.
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate((rotation * Math.PI) / 180);
+        if (flipH) ctx.scale(-1, 1);
+        if (flipV) ctx.scale(1, -1);
+        ctx.filter = filterString;
+        ctx.drawImage(
+          img,
+          -sourceWidth / 2,
+          -sourceHeight / 2,
+          sourceWidth,
+          sourceHeight,
+        );
+        canvasElements.forEach((element) => {
+          const x = (element.x / 100) * sourceWidth - sourceWidth / 2;
+          const y = (element.y / 100) * sourceHeight - sourceHeight / 2;
+          ctx.fillStyle = element.color;
+          if (element.type === 'rectangle') {
+            ctx.fillRect(
+              x - sourceWidth * 0.08,
+              y - sourceHeight * 0.06,
+              sourceWidth * 0.16,
+              sourceHeight * 0.12,
+            );
+          } else if (element.type === 'circle') {
+            ctx.beginPath();
+            ctx.arc(
+              x,
+              y,
+              Math.min(sourceWidth, sourceHeight) * 0.07,
+              0,
+              Math.PI * 2,
+            );
+            ctx.fill();
+          } else {
+            ctx.font = `bold ${Math.max(16, sourceWidth * 0.045)}px sans-serif`;
+            ctx.fillText(element.text || 'Text', x, y, sourceWidth * 0.8);
+          }
+        });
+      } finally {
+        ctx.restore();
+      }
+
       const blob = await canvasToBlob(canvas, exportFormat, 0.92);
       const attributedBlob = await tagImageBlob(blob);
       if (attributedBlob.type !== exportFormat) {
