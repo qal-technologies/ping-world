@@ -535,8 +535,10 @@ CREATE TABLE IF NOT EXISTS public.messages (
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
 -- Messages Policies
-CREATE POLICY "Anyone can send anonymous messages"
-  ON public.messages FOR INSERT WITH CHECK (true);
+-- Anonymous submissions must pass through the server endpoint, which validates
+-- the recipient, bounds input, and rate-limits requests. The service role used
+-- by that endpoint bypasses RLS; public clients must not insert directly.
+DROP POLICY IF EXISTS "Anyone can send anonymous messages" ON public.messages;
 
 CREATE POLICY "Recipients can view their own messages"
   ON public.messages FOR SELECT USING (auth.uid() = recipient_id);
