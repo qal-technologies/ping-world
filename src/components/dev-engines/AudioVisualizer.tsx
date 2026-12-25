@@ -24,6 +24,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   const audioPreviewRef = useRef<HTMLAudioElement>(null);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(5);
+  const [fadeInSeconds, setFadeInSeconds] = useState(0);
+  const [fadeOutSeconds, setFadeOutSeconds] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
@@ -88,6 +90,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       setAudioMetadata(meta);
       setTrimStart(0);
       setTrimEnd(Math.min(meta.duration, 5));
+      setFadeInSeconds(0);
+      setFadeOutSeconds(0);
       toast.success('Audio analysis complete!');
     } catch {
       setUploadedFile(null);
@@ -134,10 +138,15 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
 
     toast.info('Trimming audio and exporting WAV...');
     try {
+      const maxFadeSeconds = Math.max(0, (trimEnd - trimStart) / 2);
       const trimmedBlob = await engineRef.current.trimAudio(
         uploadedFile,
         trimStart,
         trimEnd,
+        {
+          fadeInSeconds: Math.min(fadeInSeconds, maxFadeSeconds),
+          fadeOutSeconds: Math.min(fadeOutSeconds, maxFadeSeconds),
+        },
       );
       const finalBlob = await tagWavBlob(trimmedBlob);
       const baseName = uploadedFile.name.replace(/\.[^/.]+$/, '') || 'audio';
@@ -147,6 +156,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       toast.error('Audio export failed. Your original file is unchanged.');
     }
   };
+
+  const maxFadeSeconds = Math.max(0, (trimEnd - trimStart) / 2);
 
   return (
     <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass sm:glass sm:bkblur p-3 sm:p-6 flex flex-col gap-6'>
@@ -331,7 +342,13 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                       max={audioMetadata.duration}
                       step="0.1"
                       value={trimStart}
-                      onChange={e => setTrimStart(Math.min(Number(e.target.value), trimEnd - 0.1))}
+                      onChange={e => {
+                        const nextStart = Math.min(Number(e.target.value), trimEnd - 0.1);
+                        setTrimStart(nextStart);
+                        const nextMaxFade = Math.max(0, (trimEnd - nextStart) / 2);
+                        setFadeInSeconds((current) => Math.min(current, nextMaxFade));
+                        setFadeOutSeconds((current) => Math.min(current, nextMaxFade));
+                      }}
                       className="w-full h-1 accent-pw-primary"
                     />
                   </div>
@@ -343,7 +360,42 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                       max={audioMetadata.duration}
                       step="0.1"
                       value={trimEnd}
-                      onChange={e => setTrimEnd(Math.max(Number(e.target.value), trimStart + 0.1))}
+                      onChange={e => {
+                        const nextEnd = Math.max(Number(e.target.value), trimStart + 0.1);
+                        setTrimEnd(nextEnd);
+                        const nextMaxFade = Math.max(0, (nextEnd - trimStart) / 2);
+                        setFadeInSeconds((current) => Math.min(current, nextMaxFade));
+                        setFadeOutSeconds((current) => Math.min(current, nextMaxFade));
+                      }}
+                      className="w-full h-1 accent-pw-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 border-t border-white/5 pt-3">
+                  <div className="min-w-0">
+                    <label className="text-[10px] text-pw-muted font-bold block mb-1">
+                      Fade In: {fadeInSeconds.toFixed(1)}s
+                    </label>
+                    <ThemedSlider
+                      min="0"
+                      max={maxFadeSeconds}
+                      step="0.1"
+                      value={Math.min(fadeInSeconds, maxFadeSeconds)}
+                      onChange={(event) => setFadeInSeconds(Math.min(Number(event.target.value), maxFadeSeconds))}
+                      className="w-full h-1 accent-pw-primary"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="text-[10px] text-pw-muted font-bold block mb-1">
+                      Fade Out: {fadeOutSeconds.toFixed(1)}s
+                    </label>
+                    <ThemedSlider
+                      min="0"
+                      max={maxFadeSeconds}
+                      step="0.1"
+                      value={Math.min(fadeOutSeconds, maxFadeSeconds)}
+                      onChange={(event) => setFadeOutSeconds(Math.min(Number(event.target.value), maxFadeSeconds))}
                       className="w-full h-1 accent-pw-primary"
                     />
                   </div>
