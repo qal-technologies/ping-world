@@ -129,7 +129,7 @@ export class PasswordUtilityEngine {
       if (salt.length !== 16 || expected.length !== 32) return false;
       const material = await crypto.subtle.importKey(
         "raw",
-        new TextEncoder().encode(password),
+        toArrayBuffer(new TextEncoder().encode(password)),
         "PBKDF2",
         false,
         ["deriveBits"],
