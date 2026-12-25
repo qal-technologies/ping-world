@@ -13,6 +13,7 @@
     "src/quizEvaluation.ts",
     "src/quizValidation.ts",
     "src/anonymousMessages.ts",
-    "src/quizResponseMedia.ts"
+    "src/quizResponseMedia.ts",
+    "src/quizPiping.ts"
   ]
 }
