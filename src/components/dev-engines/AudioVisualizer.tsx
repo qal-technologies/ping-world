@@ -26,7 +26,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
 
-  useEffect(() => () => engineRef.current.stop(), []);
+  useEffect(() => () => engineRef.current.dispose(), []);
 
   const handlePlay = () => {
     try {
@@ -137,20 +137,21 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
         </span>
       </div>
 
-      {/* Waveform Visualizer Canvas Mock */}
+      {/* Waveform derived from decoded audio samples */}
       <div className='h-28 rounded-xl bg-black/60 border border-white/10 flex items-center justify-center relative overflow-hidden'>
-        <div className='flex items-center h-full px-4 py-1 w-full justify-around'>
-          {Array.from({ length: 40 }).map((_, i) => {
-            const h =
-              isPlaying ? Math.floor(Math.sin(i + Date.now() * 0.01) * 45 + 50)
-              : uploadedFile ? Math.floor(Math.sin(i * 0.3) * 20 + 35)
-              : i % 2 === 0 ? 12
-              : 6;
+        <div className='flex items-center h-full gap-[2px] px-4 py-2 w-full justify-around'>
+          {Array.from({ length: audioMetadata?.waveform.length || 40 }).map((_, index) => {
+            const amplitude = audioMetadata?.waveform[index] ?? 0;
+            const height = uploadedFile && audioMetadata
+              ? Math.max(3, amplitude * 100)
+              : isPlaying
+                ? Math.max(8, Math.abs(Math.sin(index * 0.3)) * 85)
+                : index % 2 === 0 ? 12 : 6;
             return (
               <div
-                key={i}
-                className='w-1 bg-pw-primary rounded-full transition-all duration-75'
-                style={{ height: `${h}%`, opacity: isPlaying || uploadedFile ? 0.9 : 0.3 }}
+                key={index}
+                className='min-w-[2px] flex-1 bg-pw-primary rounded-full transition-[height] duration-100'
+                style={{ height: `${height}%`, opacity: uploadedFile && audioMetadata ? 0.9 : 0.3 }}
               />
             );
           })}
