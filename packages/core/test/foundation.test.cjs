@@ -1,0 +1,42 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  recommendRelatedTools,
+  normalizePreferences,
+  DEFAULT_PREFERENCES,
+} = require("../../../.pw-core-tests");
+
+const tools = [
+  { id: "text", title: "Text Editor", description: "Write and edit documents", category: "Content", tag: "Text", keywords: ["writing"], platforms: { web: "available", desktop: "planned", mobile: "planned" }, relatedToolIds: ["word"] },
+  { id: "word", title: "Word Counter", description: "Analyze words and reading time", category: "Content", tag: "Text", keywords: ["writing", "analysis"], platforms: { web: "available", desktop: "available", mobile: "planned" } },
+  { id: "email", title: "Email Builder", description: "Compose HTML email content", category: "Content", tag: "Email", platforms: { web: "available", desktop: "available", mobile: "available" } },
+  { id: "qr", title: "QR Generator", description: "Create QR codes", category: "Utility", tag: "QR", platforms: { web: "available", desktop: "unavailable", mobile: "available" } },
+];
+
+test("recommendations exclude current and unavailable tools and rank curated links first", () => {
+  const result = recommendRelatedTools(tools, { currentToolId: "text", platform: "web", limit: 3 });
+  assert.equal(result[0].tool.id, "word");
+  assert.equal(result.some((item) => item.tool.id === "text"), false);
+  assert.equal(result.some((item) => item.tool.id === "qr"), false);
+});
+
+test("recommendations respect platform readiness and beta opt-in", () => {
+  assert.equal(recommendRelatedTools(tools, { currentToolId: "text", platform: "desktop" }).some((item) => item.tool.id === "word"), true);
+  assert.equal(recommendRelatedTools(tools, { currentToolId: "text", platform: "mobile" }).some((item) => item.tool.id === "word"), false);
+});
+
+test("preference normalization rejects invalid values and preserves safe defaults", () => {
+  const normalized = normalizePreferences({
+    appearance: { theme: "neon", motion: "reduced" },
+    feedback: { soundEnabled: true, hapticsEnabled: "yes" },
+    privacy: { usageAnalytics: true, injected: true },
+    unexpected: "ignored",
+  });
+  assert.equal(normalized.appearance.theme, "system");
+  assert.equal(normalized.appearance.motion, "reduced");
+  assert.equal(normalized.feedback.soundEnabled, true);
+  assert.equal(normalized.feedback.hapticsEnabled, DEFAULT_PREFERENCES.feedback.hapticsEnabled);
+  assert.equal(normalized.privacy.preferLocalProcessing, true);
+  assert.equal(normalized.privacy.usageAnalytics, true);
+  assert.equal("injected" in normalized.privacy, false);
+});
