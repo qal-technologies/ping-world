@@ -33,4 +33,8 @@
 - [ ] CI workflows for typecheck, tests and platform builds.
 
 ## Validation
-No full build, lint, typecheck or tests have been run in this environment yet. Do not interpret scaffolding completion as build validation.
+- [ ] GitHub Actions desktop renderer build.
+- [ ] GitHub Actions Expo compatibility check and mobile typecheck.
+- [ ] Full Tauri native packaging and Android/iOS device builds.
+
+The source files have been committed to the branch, but no local build has been run from this environment. Do not interpret scaffolding completion as build validation.
