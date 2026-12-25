@@ -2862,6 +2862,40 @@ export const HybridStorage = {
     return localFlat;
   },
 
+  /** Update a cached record after its remote mutation has already succeeded. */
+  async updateLocal(
+    id: string,
+    type: StorageItem['type'],
+    updates: Record<string, unknown>,
+  ): Promise<boolean> {
+    const owner = activeStorageUserId;
+    const rows = await readLocal(type, owner);
+    const item = rows.find((entry) => entry.id === id);
+    if (!item || activeStorageUserId !== owner) return false;
+    item.content = {
+      ...(item.content && typeof item.content === 'object' ? item.content : {}),
+      ...updates,
+    };
+    item.updated_at = new Date().toISOString();
+    item.is_synced = true;
+    return writeLocal(type, rows, owner);
+  },
+
+  /** Remove a cached record after its remote deletion has already succeeded. */
+  async removeLocal(
+    id: string,
+    type: StorageItem['type'],
+  ): Promise<boolean> {
+    const owner = activeStorageUserId;
+    const rows = await readLocal(type, owner);
+    if (activeStorageUserId !== owner) return false;
+    return writeLocal(
+      type,
+      rows.filter((entry) => entry.id !== id),
+      owner,
+    );
+  },
+
   /* A way to get an exact quiz by it's id without reading an entire collection from it */
   async getQuiz(
     id?: string,
