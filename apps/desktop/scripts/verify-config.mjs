@@ -35,8 +35,8 @@ mobile.expo.android = {
 };
 
 await Promise.all([
-  writeFile(desktopPath, `${JSON.stringify(desktop, null, 2)}\\n`),
-  writeFile(mobilePath, `${JSON.stringify(mobile, null, 2)}\\n`),
+  writeFile(desktopPath, `${JSON.stringify(desktop, null, 2)}\n`),
+  writeFile(mobilePath, `${JSON.stringify(mobile, null, 2)}\n`),
 ]);
 
-process.stdout.write("Desktop and mobile app identity synchronized from packages/config/product.json.\\n");
+process.stdout.write("Desktop and mobile app identity synchronized from packages/config/product.json.\n");
