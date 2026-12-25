@@ -110,6 +110,7 @@ function AppContent() {
             <Text style={styles.countText}>{visibleTools.length} TOOLS</Text>
           </View>
           <FlatList
+            style={{ flex: 1 }}
             key={columns}
             data={visibleTools}
             keyExtractor={(item) => item.id}
