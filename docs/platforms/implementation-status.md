@@ -107,7 +107,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [x] Include unanswered questions on the actual participant path in category totals; deduplicate answers before scoring on both client and server.
 - [x] Harden quiz CSV export with standards-compliant cell quoting, formula-injection protection and download URL cleanup.
 - [x] Extract browser audio analysis/editing into `packages/platform-web`; add real file playback, sample-derived waveform, estimated BPM/key/frequency bands, decoded-memory bounds, stereo-preserving WAV trimming, up-to-50-segment batch extraction and fade processing.
-- [x] Add selected-range audio preview and fade-in/fade-out controls to the audio editor.
+- [x] Add selected-range audio preview, fade-in/fade-out controls, multi-range segment selection and individual WAV downloads.
 - [x] Extract image crop, color-key background removal and MIME-verified Canvas export into `packages/platform-web`; enforce device-memory-aware pixel limits.
 - [x] Use the shared PNG encoder and html2canvas modern-color normalization for profile-picture and business-card downloads.
 - [x] Extract business-card QR selection into core; website links are HTTP(S), email links are mailto, and contact fallback is a vCard.
@@ -124,7 +124,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [ ] Replace the current per-process anonymous rate limiter with a shared atomic store/RPC before public launch.
 - [ ] Decide whether public-board messages require per-message moderation; the legacy `is_approved` column currently has no approval UI and the current board behavior displays active messages when the owner enables the board.
 - [ ] Mature image editing: non-destructive layer stack, masks, undo/redo, selection tools, adjustment layers and batch conversion/export.
-- [ ] Mature audio editing: multi-segment selection/export UI, speed/pitch and beat controls, and additional codecs such as MP3/AAC where browser/native encoders are available.
+- [ ] Mature audio editing: speed/pitch and beat controls, and additional codecs such as MP3/AAC where browser/native encoders are available.
 - [ ] Mature video editing: timeline, split/merge, titles/overlays, audio tracks and an MP4/WebCodecs path where supported; current browser trim output depends on MediaRecorder support and WebM availability.
 - [ ] Mature quiz/form parity: matrix/grid question types, reusable question bank/templates, richer per-answer feedback, autosave/draft recovery, partial submissions, robust multi-page navigation and response analytics.
 - [ ] Test exports and media performance on physical Android/iOS devices and desktop browsers; test large-file failure/cancellation paths.
