@@ -858,11 +858,19 @@ async function persistQuizMedia(value: any, path: string) {
   const blob = await optimizeImageForStorage(await response.blob());
   if (blob.size > 50 * 1024 * 1024)
     throw new Error('Quiz images must be smaller than 50 MB to upload.');
-  const extension =
-    (blob.type.split('/')[1] || 'bin')
-      .split(';')[0]
-      .replace(/[^a-zA-Z0-9]/g, '')
-      .slice(0, 12) || 'bin';
+  const imageExtensions: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/apng': 'apng',
+    'image/avif': 'avif',
+    'image/svg+xml': 'svg',
+    'image/bmp': 'bmp',
+  };
+  const normalizedType = blob.type.toLowerCase().split(';')[0];
+  const extension = imageExtensions[normalizedType] ||
+    (normalizedType.split('/')[1] || 'bin').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) || 'bin';
   const storagePath = `${path}-${await blobFingerprint(blob)}.${extension}`;
   const contentType = blob.type || unpacked.type || 'application/octet-stream';
   const {
@@ -1721,7 +1729,9 @@ async function externalizeResponseMedia(quizId: string, response: any) {
         'image/png': 'png',
         'image/webp': 'webp',
         'image/gif': 'gif',
+        'image/apng': 'apng',
         'image/avif': 'avif',
+        'image/svg+xml': 'svg',
         'image/bmp': 'bmp',
       };
       const extension =
