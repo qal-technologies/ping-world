@@ -10,6 +10,7 @@ import type { ToolDefinition } from "@ping-world/catalogue";
 import { PRODUCT } from "@ping-world/config";
 import { DEFAULT_PREFERENCES, normalizePreferences } from "@ping-world/core";
 import { createBrowserPreferencesPort, createWebFeedbackPort, installWebFeedbackUnlock } from "@ping-world/platform-web";
+import { InteractionProvider } from "./platform/InteractionProvider";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": AudioLines, bell: Bell, brain: Brain, calculator: Calculator,
@@ -70,6 +71,7 @@ export default function App() {
   const title = section === "overview" ? "Your workspace" : navigation.find((item) => item.id === section)?.label ?? "Workspace";
 
   return (
+    <InteractionProvider>
     <div className="desktop-shell">
       <aside className="sidebar">
         <div className="brand-lockup">
@@ -149,5 +151,6 @@ export default function App() {
       </main>
       {selected && <button className="detail-dismiss" aria-label="Close details" onClick={() => setSelected(null)}><X size={17} /></button>}
     </div>
+    </InteractionProvider>
   );
 }
