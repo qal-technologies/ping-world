@@ -275,21 +275,19 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       {/* Waveform derived from decoded audio samples */}
       <div className='h-28 rounded-xl bg-black/60 border border-white/10 flex items-center justify-center relative overflow-hidden'>
         <div className='flex items-center h-full gap-[2px] px-4 py-2 w-full justify-around'>
-          {Array.from({ length: audioMetadata?.waveform.length || 40 }).map((_, index) => {
-            const amplitude = audioMetadata?.waveform[index] ?? 0;
-            const height = uploadedFile && audioMetadata
-              ? Math.max(3, amplitude * 100)
-              : isPlaying
-                ? Math.max(8, Math.abs(Math.sin(index * 0.3)) * 85)
-                : index % 2 === 0 ? 12 : 6;
-            return (
-              <div
-                key={index}
-                className='min-w-[2px] flex-1 bg-pw-primary rounded-full transition-[height] duration-100'
-                style={{ height: `${height}%`, opacity: uploadedFile && audioMetadata ? 0.9 : 0.3 }}
-              />
-            );
-          })}
+          {(uploadedFile && audioMetadata
+            ? audioMetadata.waveform
+            : createOscillatorPreview(waveType, 64)
+          ).map((amplitude, index) => (
+            <div
+              key={index}
+              className='min-w-[2px] flex-1 bg-pw-primary rounded-full transition-[height] duration-100'
+              style={{
+                height: `${Math.max(3, amplitude * 100)}%`,
+                opacity: uploadedFile && audioMetadata ? 0.9 : 0.35,
+              }}
+            />
+          ))}
         </div>
       </div>
 
