@@ -1,11 +1,12 @@
 import type { Question, Quiz } from '@/app/(main)/quiz';
-import { decodeStoredCorrectAnswer as Decode } from '@/lib/quiz/quiz-evaluation';
+import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { resolvePipedText } from '@/lib/quiz/quiz-piping';
 import {
-  calculateWeightedCheckboxScore,
+  calculateQuizScore,
   dedupeQuizAnswers,
   evaluateQuizAnswer as evaluateSharedQuizAnswer,
   normalizeQuizOptionValue,
+  hasQuizAnswerValue,
 } from '@ping-world/core';
 
 export function getAssessmentDeviceKey(): string {
@@ -48,227 +49,39 @@ export function calculateQuizPoints(
   answers: any[],
   correctKeys: Record<string, any>,
   pathIds: string[],
+  context: { userData?: Record<string, string>; isSurvey?: boolean } = {},
 ) {
-  const byId = new Map(questions.map((question) => [question.id, question]));
-  const uniqueAnswers = dedupeQuizAnswers(
-    answers,
-    new Set(questions.map((question) => String(question.id))),
+  const answerKeys = Object.fromEntries(
+    questions.map((question) => [
+      question.id,
+      decodeStoredCorrectAnswer(correctKeys?.[question.id] ?? question.correctIndex),
+    ]),
   );
-  const answerIds = new Set(uniqueAnswers.map((answer) => String(answer.questionId)));
-  let earned = 0;
-  let possible = 0;
-  const addPossibleForQuestion = (question: Question, answer?: any) => {
-    if (question.type === 'logic') return;
-    const answered = isAnswerAttempted(answer);
-    // Upload questions are completion checks for now: a supplied file is a
-    // correct response worth one question point, independent of an answer key.
-    if (question.type === 'upload') {
-      possible += 1;
-      if (answered && (answer?.fileUrl || answer?.answer)) {
-        if (answer?.correct !== false) earned += 1;
-      }
-      return;
-    }
-    const decoded = decodeStoredCorrectAnswer(correctKeys[question.id]);
-    const hasCorrectKey = !(
-      decoded === null ||
-      decoded === undefined ||
-      decoded === '' ||
-      (Array.isArray(decoded) && decoded.length === 0)
-    );
-    if (!hasCorrectKey) {
-      // A skipped question is still a possible point in the reached path.
-      // It earns only when a real answer was supplied; keyless answers receive
-      // credit because there is no configured answer to compare against.
-      possible += 1;
-      if (answered) earned += 1;
-      return;
-    }
-    const options = question.options || [];
-    const normalizeId = (value: unknown) => {
-      const byId = options.find(
-        (option: any, index: number) =>
-          String(option?.id ?? index) === String(value),
-      );
-      if (byId) return (byId as any)?.id ?? value;
-      const index = Number(value);
-      return Number.isInteger(index) && options[index] ?
-          ((options[index] as any)?.id ?? value)
-        : value;
-    };
-    const normalized =
-      Array.isArray(decoded) ? decoded.map(normalizeId) : normalizeId(decoded);
-    const ids = (Array.isArray(normalized) ? normalized : [normalized]).map(
-      String,
-    );
-    const custom = options.some(
-      (option: any) =>
-        option?.scoreWeight !== undefined &&
-        option?.scoreWeight !== null &&
-        option?.scoreWeight !== '' &&
-        Number.isFinite(Number(option.scoreWeight)) &&
-        Number(option.scoreWeight) >= 0,
-    );
-    const weightFor = (id: unknown) => {
-      const option = options.find(
-        (item: any, index: number) =>
-          String(item?.id ?? index) === String(id) ||
-          String(index) === String(id),
-      );
-      const weight = Number(option?.scoreWeight);
-      return Number.isFinite(weight) && weight >= 0 ? weight : 1;
-    };
-    if (question.type === 'input') {
-      possible += 1;
-      if (answered && answer?.correct === true) earned += 1;
-      return;
-    }
-    if (question.type === 'checkbox' && !custom) {
-      possible += 1;
-      if (answered && answer?.correct === true) earned += 1;
-      return;
-    }
-    if (question.type === 'checkbox') {
-      const weightedScore = calculateWeightedCheckboxScore(
-        question,
-        answer?.answer,
-        normalized,
-      );
-      possible += weightedScore.possible;
-      if (answered) earned += weightedScore.earned;
-      return;
-    }
-    const points = custom ? weightFor(normalized) : 1;
-    possible += points;
-    if (answered && answer?.correct === true) earned += points;
-  };
-  for (const answer of uniqueAnswers) {
-    const question = byId.get(String(answer.questionId));
-    if (question && question.type !== 'logic')
-      addPossibleForQuestion(question, answer);
-  }
-  for (const id of new Set(pathIds.map(String))) {
-    if (answerIds.has(String(id))) continue;
-    const question = byId.get(String(id));
-    if (question && question.type !== 'logic') addPossibleForQuestion(question);
-  }
-  return { earned, possible };
-}
-
-export function keepAnswerRevision(previous: any, next: any) {
-  if (!previous) return next;
-  const history =
-    Array.isArray(previous.answerHistory) ? [...previous.answerHistory] : [];
-  const priorValue = {
-    answer: previous.answer,
-    fileName: previous.fileName,
-    fileUrl: previous.fileUrl,
-    fileType: previous.fileType,
-    correct: previous.correct,
-    recordedAt:
-      previous.updatedAt || previous.recordedAt || new Date().toISOString(),
-  };
-  const stableValue = (value: any): any => {
-    if (Array.isArray(value))
-      return value
-        .map(stableValue)
-        .sort((left, right) =>
-          JSON.stringify(left).localeCompare(JSON.stringify(right)),
-        );
-    if (value && typeof value === 'object')
-      return Object.fromEntries(
-        Object.keys(value)
-          .sort()
-          .map((key) => [key, stableValue(value[key])]),
-      );
-    return typeof value === 'string' ? value.trim() : value ?? null;
-  };
-  const normalize = (value: any) => JSON.stringify(stableValue(value));
-  const sameAnswer =
-    normalize(previous.answer) === normalize(next.answer) &&
-    String(previous.fileUrl || '') === String(next.fileUrl || '') &&
-    String(previous.fileName || '') === String(next.fileName || '');
-  if (
-    !sameAnswer &&
-    (isAnswerAttempted(previous) || previous?.passed === true)
-  ) {
-    // Keep a bounded history. A question can be revisited often, and an upload
-    // data URL in every revision would otherwise exceed attempt snapshot limits.
-    if (
-      typeof priorValue.fileUrl === 'string' &&
-      priorValue.fileUrl.startsWith('data:')
-    ) {
-      priorValue.fileUrl = '';
-      priorValue.fileName = priorValue.fileName || 'Previous uploaded file';
-    }
-    history.push(priorValue);
-    if (history.length > 5) history.splice(0, history.length - 5);
-  }
-  return {
-    ...next,
-    ...(history.length ? { answerHistory: history } : {}),
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-export function isAnswerAttempted(answer: any): boolean {
-  if (!answer || answer.passed) return false;
-  if (answer.fileUrl) return true;
-  const value = answer.answer;
-  if (Array.isArray(value)) return value.length > 0;
-  if (typeof value === 'string') return value.trim().length > 0;
-  return typeof value === 'number' || typeof value === 'boolean';
-}
-
-export function formatAnswerRevision(value: any, question: Question): string {
-  if (value?.fileName) return String(value.fileName);
-  const values = Array.isArray(value?.answer) ? value.answer : [value?.answer];
-  const options = question.options || [];
-  return values
-    .map((item: any) => {
-      const option = options.find(
-        (candidate: any, index: number) =>
-          String(candidate?.id ?? index) === String(item) ||
-          String(index) === String(item),
-      );
-      return String(option?.text ?? item ?? 'No answer');
-    })
-    .filter(Boolean)
-    .join(', ');
-}
-
-export function describeAcceptedFiles(accept = '') {
-  const value = accept.toLowerCase();
-  const labels = [
-    value.includes('image') || /\.(png|jpe?g|gif|webp|svg|avif)/.test(value) ?
-      'images'
-    : '',
-    value.includes('video') || /\.(mp4|mov|webm|mkv)/.test(value) ?
-      'videos'
-    : '',
-    value.includes('audio') || /\.(mp3|wav|m4a|ogg|aac)/.test(value) ?
-      'audio'
-    : '',
-    /\.(pdf|docx?|txt|rtf|odt)/.test(value) || value.includes('pdf') ?
-      'documents'
-    : '',
-    /\.(zip|7z|rar)/.test(value) ? 'archives' : '',
-  ].filter(Boolean);
-  return labels.length ? labels.join(', ') : accept || 'supported files';
-}
-
-export function decodeStoredCorrectAnswer(value: unknown): unknown {
-  return Decode(value);
+  return calculateQuizScore(questions, answers, answerKeys, pathIds, {
+    isSurvey: context.isSurvey,
+    resolveExpectedText: (rawExpected) =>
+      resolvePipedText(
+        rawExpected,
+        {
+          userData: context.userData || {},
+          userAnswers: answers,
+          questions,
+        },
+        false,
+        rawExpected,
+      ).trim(),
+  });
 }
 
 export function calculateCategoryScores(
   questions: Question[],
   answers: any[],
   pathIds?: string[],
+  correctKeys: Record<string, any> = {},
+  context: { userData?: Record<string, string>; isSurvey?: boolean } = {},
 ): Record<string, { correct: number; total: number }> {
-  if (!questions?.length) return {};
+  if (!questions?.length || context.isSurvey) return {};
   const catStats: Record<string, { correct: number; total: number }> = {};
-  const qMap = new Map(questions.map((question) => [String(question.id), question]));
   const uniqueAnswers = dedupeQuizAnswers(
     answers || [],
     new Set(questions.map((question) => String(question.id))),
@@ -276,17 +89,54 @@ export function calculateCategoryScores(
   const answerById = new Map(
     uniqueAnswers.map((answer) => [String(answer.questionId), answer]),
   );
+  const questionById = new Map(questions.map((question) => [String(question.id), question]));
   const ids = pathIds?.length
     ? Array.from(new Set(pathIds.map(String)))
     : uniqueAnswers.map((answer) => String(answer.questionId));
 
   for (const id of ids) {
-    const question = qMap.get(id);
+    const question = questionById.get(id);
     if (!question || question.type === 'logic' || !question.category?.trim()) continue;
+    const answer = answerById.get(id);
     const category = question.category.trim();
+    const correctKey = decodeStoredCorrectAnswer(
+      correctKeys[id] ?? question.correctIndex,
+    );
+    const hasCorrectKey = !(
+      correctKey === null ||
+      correctKey === undefined ||
+      correctKey === '' ||
+      (Array.isArray(correctKey) && correctKey.length === 0)
+    );
+
+    let isCorrect: boolean | undefined;
+    if (question.type === 'upload') {
+      isCorrect = Boolean(answer && (
+        hasQuizAnswerValue(answer.fileUrl) || hasQuizAnswerValue(answer.answer)
+      ));
+    } else if (hasCorrectKey) {
+      isCorrect = evaluateSharedQuizAnswer(
+        question,
+        answer?.answer,
+        correctKey,
+        question.type === 'input'
+          ? (rawExpected) => resolvePipedText(
+              rawExpected,
+              { userData: context.userData || {}, userAnswers: uniqueAnswers, questions },
+              false,
+              rawExpected,
+            ).trim()
+          : undefined,
+      );
+    } else {
+      // Questions without an answer key are manually reviewed and excluded
+      // from automatic category accuracy rather than treated as correct.
+      continue;
+    }
+
     if (!catStats[category]) catStats[category] = { correct: 0, total: 0 };
     catStats[category].total += 1;
-    if (answerById.get(id)?.correct === true) catStats[category].correct += 1;
+    if (isCorrect === true) catStats[category].correct += 1;
   }
 
   return catStats;
@@ -311,7 +161,7 @@ export function evaluateQuizAnswer({
     totalQuestions?: number;
   };
 }): boolean | undefined {
-  if (isSurvey || !question) return false;
+  if (isSurvey || !question) return undefined;
 
   const decodedCorrect = decodeStoredCorrectAnswer(correctKey);
   return evaluateSharedQuizAnswer(
