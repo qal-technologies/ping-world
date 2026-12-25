@@ -19,3 +19,4 @@ export * from "./mediaFileRouting";
 export * from "./quizEvaluation";
 export * from "./quizValidation";
 export * from "./anonymousMessages";
+export * from "./quizResponseMedia";
