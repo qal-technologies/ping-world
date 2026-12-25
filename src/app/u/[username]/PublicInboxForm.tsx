@@ -21,7 +21,7 @@ interface Profile {
   username: string;
   display_name: string;
   avatar_url?: string;
-  subscription_tier?: string;
+  tier?: string;
   custom_question?: string;
 }
 
