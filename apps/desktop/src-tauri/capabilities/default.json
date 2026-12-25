@@ -11,6 +11,7 @@
     "fs:allow-read",
     "fs:allow-write",
     "fs:allow-stat",
+    "fs:allow-fstat",
     "fs:allow-copy-file",
     "fs:allow-remove",
     {
