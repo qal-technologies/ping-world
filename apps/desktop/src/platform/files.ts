@@ -1,7 +1,7 @@
-import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as DEFAULT_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES } from "../../../../packages/core/src/fileUtils";
+import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as DEFAULT_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES } from "@ping-world/core";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, copyFile, open as openFile, remove, stat } from "@tauri-apps/plugin-fs";
-import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } from "../../../../packages/contracts/src/files";
+import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } from "@ping-world/contracts/files";
 
 interface StoredAsset {
   path: string;
