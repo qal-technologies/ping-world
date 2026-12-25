@@ -1,23 +1,21 @@
 import { HeroSection, ToolsGrid, CTASection } from "@/components/shared/landing-sections";
-import FeedbackWidget from "@/components/shared/FeedbackWidget";
-import type {Metadata} from "next";
+import type { Metadata } from "next";
+import { PRODUCT } from "@ping-world/config";
 
-export const metadata:Metadata = {
-  title: "Ping World - Your world of tools.",
-  description:
-  'Ping World is an all-in-one utility and creator platform, featuring PDF tools, image editing toolkit, quiz builder, anonymous messaging, URL shortening, content creation, and more.',
+export const metadata: Metadata = {
+  title: `${PRODUCT.name} - ${PRODUCT.tagline}`,
+  description: PRODUCT.description,
   keywords: [
-    "Ping World",
+    PRODUCT.name,
     "Quiz Generator",
-    "AI Composer",
+    "Creator tools",
     "Anonymous Messaging",
     "Content Editing",
     "Link Shortener",
-    "Basic Alley LLC"
+    "PDF tools",
+    "Media tools",
   ],
-  alternates: {
-    canonical:'/'
-  }
+  alternates: { canonical: "/" },
 };
 
 export default function HomePage() {
@@ -25,8 +23,6 @@ export default function HomePage() {
     <>
       <HeroSection />
       <ToolsGrid />
-      {/* <div className="divider h-1" /> */}
-      {/* <FeedbackWidget /> */}
       <div className="divider h-1" />
       <CTASection />
     </>
