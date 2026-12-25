@@ -60,7 +60,12 @@ Vercel currently reports a build-rate-limit status for new branch commits. This 
 
 ## Website audit and tool quality phase
 
-The website audit and tool-quality phase can now proceed in parallel with remaining platform validation. Keep new platform shells frozen while the audit prioritizes real tool upgrades:
+The website audit and tool-quality phase is now proceeding in parallel with remaining platform validation. Keep new platform shells frozen while the audit prioritizes real tool upgrades:
+
+- [x] Centralize website SEO, locale, theme colour, logo, manifest and application-description metadata in `packages/config/product.json`; the web root layout consumes this configuration directly.
+- [x] Synchronize Tauri and Expo application names, versions, schemes and identifiers from the canonical product configuration before native commands.
+- [x] Add desktop and mobile Word Counter workspaces using the shared Unicode-aware `packages/core/src/textAnalysis.ts` engine.
+- [x] Add focused shared-core regression tests for text analysis. Desktop/mobile catalogue readiness remains `planned` until the client checks and platform smoke tests pass.
 
 1. Inventory every route, page, API route, tool and feature against actual production behavior.
 2. Identify incomplete, duplicated, placeholder, unsafe or broken implementations.
