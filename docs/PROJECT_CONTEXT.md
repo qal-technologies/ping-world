@@ -104,3 +104,5 @@ GitHub Actions now checks the root Next.js production build, desktop Next.js typ
 - Added regression tests for audio WAV encoding, image color-key pixels, business-card QR payloads, quiz branch cycles and shared answer deduplication. Latest CI has not yet confirmed these new tests and app builds.
 
 - Browser video trim uses MediaRecorder with explicit WebM output, cancellation, track cleanup and a 250 MB output bound; it is not yet a full timeline editor.
+
+- Quiz builder draft writes are serialized and revision-checked so a slower earlier save cannot overwrite a newer edit; participant-side offline draft recovery remains in place.
