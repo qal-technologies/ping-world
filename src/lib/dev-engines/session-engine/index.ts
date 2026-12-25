@@ -32,6 +32,12 @@ function fromBase64Url(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 function cryptoProvider(): Crypto {
   if (!globalThis.crypto?.subtle || !globalThis.crypto?.getRandomValues) {
     throw new Error("Web Crypto is required for session token operations.");
@@ -71,12 +77,12 @@ export class SessionEngine {
     const signingInput = `${header}.${encodedPayload}`;
     const signingKey = await provider.subtle.importKey(
       "raw",
-      new TextEncoder().encode(secret),
+      toArrayBuffer(new TextEncoder().encode(secret)),
       { name: "HMAC", hash: "SHA-256" },
       false,
       ["sign"],
     );
-    const signature = await provider.subtle.sign("HMAC", signingKey, new TextEncoder().encode(signingInput));
+    const signature = await provider.subtle.sign("HMAC", signingKey, toArrayBuffer(new TextEncoder().encode(signingInput)));
     return `${signingInput}.${toBase64Url(new Uint8Array(signature))}`;
   }
 
@@ -135,8 +141,8 @@ export class SessionEngine {
       const verified = await provider.subtle.verify(
         "HMAC",
         signingKey,
-        signature,
-        new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`),
+        toArrayBuffer(signature),
+        toArrayBuffer(new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`)),
       );
       if (!verified) return invalid("Signature mismatch.");
 
