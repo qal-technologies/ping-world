@@ -1,10 +1,4 @@
-function segmentGraphemes(value: string): string[] {
-  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-    return Array.from(segmenter.segment(value), (part) => part.segment);
-  }
-  return Array.from(value);
-}
+import { segmentCharacters } from "./textSegmentation";
 
 /** Normalize line endings and collapse horizontal whitespace without merging paragraphs. */
 export function normalizeTextWhitespace(value: string): string {
@@ -16,10 +10,10 @@ export function truncateText(value: string, maximumLength: number, suffix = "…
   if (!Number.isInteger(maximumLength) || maximumLength < 0) {
     throw new RangeError("maximumLength must be a non-negative integer.");
   }
-  const graphemes = segmentGraphemes(value);
+  const graphemes = segmentCharacters(value);
   if (graphemes.length <= maximumLength) return value;
   if (maximumLength === 0) return "";
-  const ending = segmentGraphemes(suffix).slice(0, maximumLength);
+  const ending = segmentCharacters(suffix).slice(0, maximumLength);
   return graphemes.slice(0, maximumLength - ending.length).join("").trimEnd() + ending.join("");
 }
 
@@ -39,7 +33,7 @@ export function splitTextIntoChunks(value: string, maximumChunkLength: number): 
     throw new RangeError("maximumChunkLength must be a positive integer.");
   }
   const chunks: string[] = [];
-  let remaining = segmentGraphemes(value);
+  let remaining = segmentCharacters(value);
   while (remaining.length > maximumChunkLength) {
     let splitAt = maximumChunkLength;
     for (let index = maximumChunkLength; index > 0; index -= 1) {
