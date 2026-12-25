@@ -16,24 +16,11 @@ type BrowserSavePicker = (options: {
 
 const assets = new Map<string, File>();
 let nextAssetId = 1;
-const CHUNK_BYTES = 256 * 1024;
-const MAX_CHUNK_BYTES = 1024 * 1024;
-const MAX_FALLBACK_EXPORT_BYTES = 64 * 1024 * 1024;
+const CHUNK_BYTES = DEFAULT_FILE_CHUNK_BYTES;
+const MAX_CHUNK_BYTES = MAX_FILE_CHUNK_BYTES;
+const MAX_FALLBACK_EXPORT_BYTES = 64 * MAX_FILE_CHUNK_BYTES;
 
-function abortError(): Error {
-  const error = new Error("The file operation was cancelled.");
-  error.name = "AbortError";
-  return error;
-}
-
-function assertNotAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) throw abortError();
-}
-
-function safeName(value: string): string {
-  const cleaned = value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 140);
-  return cleaned || "ping-world-export.bin";
-}
+import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES, MAX_BROWSER_BLOB_EXPORT_BYTES } from "../../core/src/fileUtils";
 
 function toAsset(file: File, id: string): FileAsset {
   return {
@@ -117,15 +104,15 @@ export function createBrowserFileAccessPort(): FileAccessPort {
       const chunkBytes = Math.max(16 * 1024, Math.min(MAX_CHUNK_BYTES, Math.floor(requested)));
 
       for (let offset = 0; offset < file.size; offset += chunkBytes) {
-        assertNotAborted(options.signal);
+        throwIfFileOperationAborted(options.signal);
         const buffer = await file.slice(offset, Math.min(offset + chunkBytes, file.size)).arrayBuffer();
         yield new Uint8Array(buffer);
       }
     },
 
     async writeChunks(options: FileWriteOptions, chunks: AsyncIterable<Uint8Array>, signal) {
-      assertNotAborted(signal);
-      const name = safeName(options.suggestedName);
+      throwIfFileOperationAborted(signal);
+      const name = sanitizeExportFileName(options.suggestedName);
       const picker = typeof window !== "undefined"
         ? (window as Window & { showSaveFilePicker?: BrowserSavePicker }).showSaveFilePicker
         : undefined;
@@ -137,9 +124,9 @@ export function createBrowserFileAccessPort(): FileAccessPort {
         let complete = false;
         try {
           for await (const sourceChunk of chunks) {
-            assertNotAborted(signal);
+            throwIfFileOperationAborted(signal);
             for (let offset = 0; offset < sourceChunk.byteLength; offset += MAX_CHUNK_BYTES) {
-              assertNotAborted(signal);
+              throwIfFileOperationAborted(signal);
               const chunk = sourceChunk.subarray(offset, Math.min(offset + MAX_CHUNK_BYTES, sourceChunk.byteLength));
               await writable.write(chunk);
               sizeBytes += chunk.byteLength;
@@ -158,7 +145,7 @@ export function createBrowserFileAccessPort(): FileAccessPort {
       const parts: BlobPart[] = [];
       let sizeBytes = 0;
       for await (const sourceChunk of chunks) {
-        assertNotAborted(signal);
+        throwIfFileOperationAborted(signal);
         sizeBytes += sourceChunk.byteLength;
         if (sizeBytes > MAX_FALLBACK_EXPORT_BYTES) {
           throw new Error("This browser cannot stream a large file to disk. Use a browser with direct file-save support.");
