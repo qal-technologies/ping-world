@@ -12,7 +12,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
 import { HybridStorage } from '@/lib/storage-utils';
-import { createBrowserPreferencesPort } from '@ping-world/platform-web';
+import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import type { User } from '@supabase/supabase-js';
 
 // ─── Types ──────────────────────────────────────────────────────
