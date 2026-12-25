@@ -5,6 +5,55 @@ export interface ImageCropRect {
   height: number;
 }
 
+export interface PixelBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Find the smallest rectangle containing non-transparent pixels. */
+export function getAlphaBounds(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+  alphaThreshold = 1,
+): PixelBounds | null {
+  if (
+    !Number.isSafeInteger(width) ||
+    !Number.isSafeInteger(height) ||
+    width < 1 ||
+    height < 1 ||
+    pixels.length !== width * height * 4
+  ) {
+    throw new RangeError("Pixel dimensions do not match the RGBA buffer.");
+  }
+  if (!Number.isInteger(alphaThreshold) || alphaThreshold < 0 || alphaThreshold > 255) {
+    throw new RangeError("Alpha threshold must be an integer between 0 and 255.");
+  }
+
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (pixels[(y * width + x) * 4 + 3] < alphaThreshold) continue;
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  if (maxX < minX || maxY < minY) return null;
+  return {
+    x: minX,
+    y: minY,
+    width: maxX - minX + 1,
+    height: maxY - minY + 1,
+  };
+}
+
 export interface RgbColor {
   r: number;
   g: number;
@@ -93,6 +142,39 @@ export function removeColorBackground(
   applyColorKeyToPixels(pixels.data, parseHexColor(color), tolerance);
   context.putImageData(pixels, 0, 0);
   return canvas;
+}
+
+export function trimTransparentCanvas(
+  image: HTMLImageElement,
+  alphaThreshold = 1,
+  maxPixels = 40_000_000,
+): HTMLCanvasElement {
+  const { width, height } = getImageDimensions(image);
+  const source = createCanvas(width, height, maxPixels);
+  source.context.drawImage(image, 0, 0, width, height);
+
+  let imageData: ImageData;
+  try {
+    imageData = source.context.getImageData(0, 0, width, height);
+  } catch {
+    throw new Error("This image cannot be inspected for transparent pixels.");
+  }
+  const bounds = getAlphaBounds(imageData.data, width, height, alphaThreshold);
+  if (!bounds) throw new Error("There are no visible pixels to trim.");
+
+  const output = createCanvas(bounds.width, bounds.height, maxPixels);
+  output.context.drawImage(
+    source.canvas,
+    bounds.x,
+    bounds.y,
+    bounds.width,
+    bounds.height,
+    0,
+    0,
+    bounds.width,
+    bounds.height,
+  );
+  return output.canvas;
 }
 
 export function cropImageToCanvas(
