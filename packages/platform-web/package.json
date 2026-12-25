@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./audio-editing": "./src/audioEditing.ts",
-    "./image-canvas": "./src/imageCanvasEngine.ts"
+    "./image-canvas": "./src/imageCanvasEngine.ts",
+    "./video-editing": "./src/videoEditing.ts"
   }
 }
