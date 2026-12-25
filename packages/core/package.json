@@ -15,6 +15,7 @@
     "./text": "./src/textUtils.ts",
     "./files": "./src/fileUtils.ts",
     "./image": "./src/imageProcessing.ts",
-    "./qr": "./src/qrPayload.ts"
+    "./qr": "./src/qrPayload.ts",
+    "./text-segmentation": "./src/textSegmentation.ts"
   }
 }
