@@ -16,6 +16,7 @@ import {
   Mail,
   Check,
   Phone,
+  Contact,
   MessageSquare,
   Eye,
   EyeOff,
@@ -42,7 +43,7 @@ export default function QrCodeGeneratorPage() {
   const [isCopied, setIsCopied] = useState(false);
 
   useEffect(() => {
-    if (tabParam && ['url', 'text', 'wifi', 'mail', 'sms', 'phone'].includes(tabParam)) {
+    if (tabParam && ['url', 'text', 'wifi', 'mail', 'sms', 'phone', 'contact'].includes(tabParam)) {
       setQrType(tabParam);
       if (tabParam === 'url' || tabParam === 'text') setData('');
     }
@@ -70,6 +71,11 @@ export default function QrCodeGeneratorPage() {
   const [smsMessage, setSmsMessage] = useState('');
 
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactOrganization, setContactOrganization] = useState('');
+  const [contactWebsite, setContactWebsite] = useState('');
 
   useEffect(() => {
     try {
@@ -92,6 +98,15 @@ export default function QrCodeGeneratorPage() {
         setData(createQrPayload({ type: 'sms', number: smsPhone, message: smsMessage }));
       } else if (qrType === 'phone') {
         setData(createQrPayload({ type: 'phone', number: phoneNumber }));
+      } else if (qrType === 'contact') {
+        setData(createQrPayload({
+          type: 'contact',
+          name: contactName,
+          phone: contactPhone || undefined,
+          email: contactEmail || undefined,
+          organization: contactOrganization || undefined,
+          website: contactWebsite || undefined,
+        }));
       }
     } catch {
       if (qrType !== 'url' && qrType !== 'text') setData('');
@@ -108,6 +123,11 @@ export default function QrCodeGeneratorPage() {
     smsPhone,
     smsMessage,
     phoneNumber,
+    contactName,
+    contactPhone,
+    contactEmail,
+    contactOrganization,
+    contactWebsite,
   ]);
 
   const handleReset = () => {
@@ -122,6 +142,11 @@ export default function QrCodeGeneratorPage() {
     setSmsPhone('');
     setSmsMessage('');
     setPhoneNumber('');
+    setContactName('');
+    setContactPhone('');
+    setContactEmail('');
+    setContactOrganization('');
+    setContactWebsite('');
     toast.success('Generator fields reset!');
   };
 
@@ -279,6 +304,11 @@ export default function QrCodeGeneratorPage() {
                   value='phone'
                   className='gap-1.5 h-8 text-xs rounded-full px-4'>
                   <Phone className='h-3.5 w-3.5' /> Phone
+                </TabsTrigger>
+                <TabsTrigger
+                  value='contact'
+                  className='gap-1.5 h-8 text-xs rounded-full px-4'>
+                  <Contact className='h-3.5 w-3.5' /> Contact
                 </TabsTrigger>
               </TabsList>
 
@@ -473,6 +503,30 @@ export default function QrCodeGeneratorPage() {
                       placeholder='+1 (555) 019-2834'
                       className='bg-white/5 border-white/10 h-10'
                     />
+                  </div>
+                </TabsContent>
+                <TabsContent value='contact' className='space-y-3 m-0'>
+                  <div>
+                    <label className='text-xs font-bold text-pw-muted uppercase block mb-1'>Full Name</label>
+                    <Input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder='Ada Lovelace' className='bg-white/5 border-white/10 h-10' />
+                  </div>
+                  <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
+                    <div>
+                      <label className='text-xs font-bold text-pw-muted uppercase block mb-1'>Phone (optional)</label>
+                      <Input type='tel' value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder='+234 800 000 0000' className='bg-white/5 border-white/10 h-10' />
+                    </div>
+                    <div>
+                      <label className='text-xs font-bold text-pw-muted uppercase block mb-1'>Email (optional)</label>
+                      <Input type='email' value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder='ada@example.com' className='bg-white/5 border-white/10 h-10' />
+                    </div>
+                  </div>
+                  <div>
+                    <label className='text-xs font-bold text-pw-muted uppercase block mb-1'>Organization (optional)</label>
+                    <Input value={contactOrganization} onChange={(e) => setContactOrganization(e.target.value)} placeholder='Organization or company' className='bg-white/5 border-white/10 h-10' />
+                  </div>
+                  <div>
+                    <label className='text-xs font-bold text-pw-muted uppercase block mb-1'>Website (optional)</label>
+                    <Input type='url' value={contactWebsite} onChange={(e) => setContactWebsite(e.target.value)} placeholder='https://example.com' className='bg-white/5 border-white/10 h-10' />
                   </div>
                 </TabsContent>
               </div>
