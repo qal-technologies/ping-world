@@ -851,13 +851,16 @@ export async function POST(request: NextRequest) {
           0,
         )
       : 0;
-    const pathQuestions = currentPathQuestionIds
-      .map((id: string) => questionMap.get(String(id)))
+    const pathQuestions = Array.from(new Set(currentPathQuestionIds.map(String)))
+      .map((id: string) => questionMap.get(id))
       .filter(Boolean) as any[];
     if (quiz.type === 'quiz' && allQuestionsInPath) {
       const answeredIds = new Set(
         answers
-          .filter((answer: any) => !answer.passed)
+          .filter((answer: any) =>
+            !answer.passed &&
+            (hasQuizAnswerValue(answer.answer) || hasQuizAnswerValue(answer.fileUrl)),
+          )
           .map((answer: any) => String(answer.questionId)),
       );
       for (const question of pathQuestions) {
@@ -873,7 +876,8 @@ export async function POST(request: NextRequest) {
           key === '' ||
           (Array.isArray(key) && key.length === 0)
         ) {
-          scorePossible += 1;
+          // Open-response questions without an answer key are manually reviewed
+          // and do not inflate the automatic score denominator.
           continue;
         }
         if (question.type === 'input') {
@@ -913,7 +917,10 @@ export async function POST(request: NextRequest) {
     } else if (quiz.type === 'quiz') {
       const reachedIds = new Set(
         answers
-          .filter((answer: any) => !answer.passed)
+          .filter((answer: any) =>
+            !answer.passed &&
+            (hasQuizAnswerValue(answer.answer) || hasQuizAnswerValue(answer.fileUrl)),
+          )
           .map((answer: any) => String(answer.questionId)),
       );
       const reachedQuestionIds = new Set(currentPathQuestionIds.map(String));
@@ -934,7 +941,8 @@ export async function POST(request: NextRequest) {
           key === '' ||
           (Array.isArray(key) && key.length === 0)
         ) {
-          scorePossible += 1;
+          // Open-response questions without an answer key are manually reviewed
+          // and do not inflate the automatic score denominator.
           continue;
         }
         if (question.type === 'input') {
