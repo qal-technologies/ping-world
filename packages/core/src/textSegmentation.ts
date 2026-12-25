@@ -3,6 +3,56 @@ export interface SegmentTextOptions {
   includeEmpty?: boolean;
 }
 
+const unicodeWordPattern = (() => {
+  try {
+    return new RegExp("[\\p{L}\\p{M}\\p{N}]+(?:['’\\-][\\p{L}\\p{M}\\p{N}]+)*", "gu");
+  } catch {
+    return null;
+  }
+})();
+
+const unicodeLetterOrNumberPattern = (() => {
+  try {
+    return new RegExp("[\\p{L}\\p{N}]", "u");
+  } catch {
+    return null;
+  }
+})();
+
+const unicodeMarkPattern = (() => {
+  try {
+    return new RegExp("\\p{M}", "u");
+  } catch {
+    return null;
+  }
+})();
+
+function hasLetterOrNumber(value: string): boolean {
+  if (unicodeLetterOrNumberPattern) return unicodeLetterOrNumberPattern.test(value);
+  return /[A-Za-z0-9]/.test(value) || /[^\s.,!?…;:()[\]{}"“”‘’]/.test(value);
+}
+
+function isCombiningMark(character: string, codePoint: number): boolean {
+  if (unicodeMarkPattern?.test(character)) return true;
+  return (
+    (codePoint >= 0x0300 && codePoint <= 0x036f) ||
+    (codePoint >= 0x0483 && codePoint <= 0x0489) ||
+    (codePoint >= 0x0591 && codePoint <= 0x05bd) ||
+    codePoint === 0x05bf ||
+    (codePoint >= 0x05c1 && codePoint <= 0x05c2) ||
+    (codePoint >= 0x0610 && codePoint <= 0x061a) ||
+    (codePoint >= 0x064b && codePoint <= 0x065f) ||
+    codePoint === 0x0670 ||
+    (codePoint >= 0x06d6 && codePoint <= 0x06ed) ||
+    (codePoint >= 0x0900 && codePoint <= 0x0903) ||
+    (codePoint >= 0x093a && codePoint <= 0x094f) ||
+    (codePoint >= 0x1ab0 && codePoint <= 0x1aff) ||
+    (codePoint >= 0x1dc0 && codePoint <= 0x1dff) ||
+    (codePoint >= 0x20d0 && codePoint <= 0x20ff) ||
+    (codePoint >= 0xfe20 && codePoint <= 0xfe2f)
+  );
+}
+
 function getSegmenter(granularity: "word" | "sentence" | "grapheme", locale?: string): Intl.Segmenter | null {
   if (typeof Intl === "undefined" || typeof Intl.Segmenter === "undefined") return null;
   try {
@@ -21,7 +71,8 @@ export function segmentWords(text: string, locale?: string): string[] {
       .filter((part) => part.isWordLike)
       .map((part) => part.segment);
   }
-  return text.match(/[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu) ?? [];
+  if (unicodeWordPattern) return text.match(unicodeWordPattern) ?? [];
+  return text.match(/[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*/g) ?? text.split(/\s+/).filter(Boolean);
 }
 
 /** Return sentences without surrounding whitespace, using locale-aware boundaries when available. */
@@ -30,7 +81,7 @@ export function segmentSentences(text: string, locale?: string): string[] {
   const parts = segmenter
     ? Array.from(segmenter.segment(text), (part) => part.segment)
     : (text.match(/[^.!?…]+[.!?…]+[)"'’”\]]*|[^.!?…]+$/gu) ?? []);
-  return parts.map((part) => part.trim()).filter((part) => /[\p{L}\p{N}]/u.test(part));
+  return parts.map((part) => part.trim()).filter(hasLetterOrNumber);
 }
 
 function fallbackSegmentCharacters(text: string): string[] {
@@ -42,7 +93,7 @@ function fallbackSegmentCharacters(text: string): string[] {
     const codePoint = character.codePointAt(0) ?? 0;
     const isRegionalIndicator = codePoint >= 0x1f1e6 && codePoint <= 0x1f1ff;
     const isCombining =
-      /\p{M}/u.test(character) ||
+      isCombiningMark(character, codePoint) ||
       (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff) ||
       codePoint === 0x20e3 ||
       (codePoint >= 0xe0020 && codePoint <= 0xe007f) ||
