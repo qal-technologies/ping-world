@@ -13,7 +13,10 @@ const webIcons = new Map(webTools.map((tool) => [tool.id, tool.icon]));
 export default function RelatedTools() {
   const pathname = usePathname();
   const currentPath = pathname.replace(/\/$/, '') || '/';
-  const currentTool = tools.find((tool) => tool.href === currentPath);
+  const currentTool = tools.find((tool) => tool.href === currentPath) ??
+    [...tools]
+      .filter((tool) => currentPath.startsWith(`${tool.href}/`))
+      .sort((a, b) => b.href.length - a.href.length)[0];
 
   const recommendations = useMemo(() => {
     if (!currentTool) return [];
