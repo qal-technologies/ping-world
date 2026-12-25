@@ -13,6 +13,8 @@
   "dependencies": {
     "@ping-world/catalogue": "file:../../packages/catalogue",
     "@ping-world/config": "file:../../packages/config",
+    "@ping-world/core": "file:../../packages/core",
+    "@ping-world/platform-web": "file:../../packages/platform-web",
     "@ping-world/tokens": "file:../../packages/tokens",
     "@tauri-apps/api": "^2.13.0",
     "lucide-react": "^0.575.0",
