@@ -5,6 +5,9 @@ const {
   resolveImplementation,
   resolveAdaptiveLayout,
   mapConcurrent,
+  createFileAbortError,
+  throwIfFileOperationAborted,
+  sanitizeExportFileName,
 } = require("../../../.pw-core-tests");
 
 const mobileRuntime = {
@@ -97,4 +100,13 @@ test("mapConcurrent aborts active workers and stops scheduling after a failure",
     /worker failed/,
   );
   assert.deepEqual(started.sort(), [0, 1]);
+});
+
+test("shared file utilities sanitize names and normalize aborts", () => {
+  assert.equal(sanitizeExportFileName("../../unsafe:name?.pdf"), ".._.._unsafe_name_.pdf");
+  assert.equal(sanitizeExportFileName("  "), "ping-world-export.bin");
+  const controller = new AbortController();
+  controller.abort();
+  assert.throws(() => throwIfFileOperationAborted(controller.signal), { name: "AbortError" });
+  assert.equal(createFileAbortError().name, "AbortError");
 });
