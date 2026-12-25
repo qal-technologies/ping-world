@@ -15,6 +15,66 @@ export interface ToneResult {
   status: 'playing' | 'stopped' | 'unsupported';
 }
 
+export interface AudioSegmentRange {
+  startTime: number;
+  endTime: number;
+}
+
+export interface AudioTrimOptions {
+  fadeInSeconds?: number;
+  fadeOutSeconds?: number;
+}
+
+/** Return copied channel buffers with linear fades applied at both ends. */
+export function applyAudioFades(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  options: AudioTrimOptions = {},
+): Float32Array[] {
+  const frameCount = channels[0]?.length ?? 0;
+  if (!channels.length || !frameCount || channels.some((channel) => channel.length !== frameCount)) {
+    throw new Error("Audio channel data is empty or inconsistent.");
+  }
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+    throw new Error("Invalid audio sample rate.");
+  }
+
+  const fadeInSeconds = options.fadeInSeconds ?? 0;
+  const fadeOutSeconds = options.fadeOutSeconds ?? 0;
+  if (
+    !Number.isFinite(fadeInSeconds) ||
+    !Number.isFinite(fadeOutSeconds) ||
+    fadeInSeconds < 0 ||
+    fadeOutSeconds < 0
+  ) {
+    throw new RangeError("Fade durations must be zero or greater.");
+  }
+
+  const fadeInFrames = Math.round(fadeInSeconds * sampleRate);
+  const fadeOutFrames = Math.round(fadeOutSeconds * sampleRate);
+  if (fadeInFrames + fadeOutFrames > frameCount) {
+    throw new RangeError("Fade durations exceed the selected audio segment.");
+  }
+
+  return channels.map((channel) => {
+    const output = channel.slice();
+    if (fadeInFrames === 1) output[0] = 0;
+    else {
+      for (let index = 0; index < fadeInFrames; index += 1) {
+        output[index] *= index / (fadeInFrames - 1);
+      }
+    }
+    if (fadeOutFrames === 1) output[frameCount - 1] = 0;
+    else {
+      const start = frameCount - fadeOutFrames;
+      for (let index = 0; index < fadeOutFrames; index += 1) {
+        output[start + index] *= (fadeOutFrames - 1 - index) / (fadeOutFrames - 1);
+      }
+    }
+    return output;
+  });
+}
+
 export interface AudioMetadata {
   name?: string;
   size?: number;
@@ -651,15 +711,39 @@ export class AudioEditingEngine {
   }
 
   /** Trim and preserve every decoded channel in a valid PCM WAV output. */
-  public async trimAudio(file: File, startTime: number, endTime: number): Promise<Blob> {
-    if (file.size > 100 * 1024 * 1024) throw new Error("Audio files must be under 100 MB for local trimming.");
-    if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || startTime < 0 || endTime <= startTime) {
-      throw new Error("Choose a valid audio trim range.");
+  public async trimAudio(
+    file: File,
+    startTime: number,
+    endTime: number,
+    options: AudioTrimOptions = {},
+  ): Promise<Blob> {
+    const [blob] = await this.trimAudioSegments(
+      file,
+      [{ startTime, endTime }],
+      options,
+    );
+    return blob;
+  }
+
+  /** Decode once and export multiple selected segments as independent WAV files. */
+  public async trimAudioSegments(
+    file: File,
+    segments: readonly AudioSegmentRange[],
+    options: AudioTrimOptions = {},
+  ): Promise<Blob[]> {
+    if (file.size > 100 * 1024 * 1024) {
+      throw new Error("Audio files must be under 100 MB for local trimming.");
     }
-    if (typeof window === "undefined") throw new Error("Audio decoding requires a browser environment.");
+    if (!segments.length || segments.length > 50) {
+      throw new RangeError("Choose between 1 and 50 audio segments.");
+    }
+    if (typeof window === "undefined") {
+      throw new Error("Audio decoding requires a browser environment.");
+    }
 
     const AudioContextConstructor =
-      window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      window.AudioContext ||
+      (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextConstructor) throw new Error("Web Audio decoding is not supported.");
 
     const context = new AudioContextConstructor();
@@ -668,17 +752,35 @@ export class AudioEditingEngine {
       if (decoded.length * decoded.numberOfChannels > MAX_DECODED_AUDIO_SAMPLES) {
         throw new Error("This audio is too long or large for safe in-browser trimming.");
       }
-      if (endTime > decoded.duration + 0.05) {
-        throw new Error("The selected trim range exceeds the audio duration.");
-      }
-      const startSample = Math.min(decoded.length, Math.floor(startTime * decoded.sampleRate));
-      const endSample = Math.min(decoded.length, Math.floor(endTime * decoded.sampleRate));
-      if (endSample <= startSample) throw new Error("The selected trim range is too short.");
 
-      const channels = Array.from({ length: decoded.numberOfChannels }, (_, channel) =>
-        decoded.getChannelData(channel).slice(startSample, endSample),
+      const sourceChannels = Array.from(
+        { length: decoded.numberOfChannels },
+        (_, channel) => decoded.getChannelData(channel),
       );
-      return this.encodeWAVChannels(channels, decoded.sampleRate);
+
+      return segments.map(({ startTime, endTime }) => {
+        if (
+          !Number.isFinite(startTime) ||
+          !Number.isFinite(endTime) ||
+          startTime < 0 ||
+          endTime <= startTime ||
+          endTime > decoded.duration + 0.05
+        ) {
+          throw new Error("One of the selected audio segments has an invalid time range.");
+        }
+        const startSample = Math.min(decoded.length, Math.floor(startTime * decoded.sampleRate));
+        const endSample = Math.min(decoded.length, Math.floor(endTime * decoded.sampleRate));
+        if (endSample <= startSample) {
+          throw new Error("One of the selected audio segments is too short.");
+        }
+        const channels = sourceChannels.map((channel) =>
+          channel.slice(startSample, endSample),
+        );
+        return this.encodeWAVChannels(
+          applyAudioFades(channels, decoded.sampleRate, options),
+          decoded.sampleRate,
+        );
+      });
     } finally {
       if (context.state !== "closed") await context.close().catch(() => undefined);
     }
