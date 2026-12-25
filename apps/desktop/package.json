@@ -17,6 +17,8 @@
     "@ping-world/platform-web": "file:../../packages/platform-web",
     "@ping-world/tokens": "file:../../packages/tokens",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0",
+    "@tauri-apps/plugin-fs": "^2.0.0",
     "lucide-react": "^0.575.0",
     "react": "19.2.4",
     "react-dom": "19.2.4"
