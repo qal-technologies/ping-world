@@ -29,6 +29,7 @@ interface MessageRow {
   isSeen: boolean;
   timestamp: string;
   expires_at?: string;
+  recipient_id?: string;
   pre_reply?: string;
 }
 
@@ -86,7 +87,9 @@ export default function MessageLandingPage() {
           );
           const configuredExpiry = Number(metadata.message_expiry_days);
           if (Number.isFinite(configuredExpiry) && configuredExpiry > 0) {
-            const maxDays = PREMIUM_TIERS[resolveTier(premiumTier)].maxExpiryDays;
+            const configuredTier = resolveTier(premiumTier);
+            const expiryTier = configuredTier === 'free' && isPremium ? 'flexible' : configuredTier;
+            const maxDays = PREMIUM_TIERS[expiryTier].maxExpiryDays;
             setExpiryDays(Math.max(1, Math.min(maxDays, Math.round(configuredExpiry))));
           }
         }
@@ -147,7 +150,9 @@ export default function MessageLandingPage() {
       if (isPublicInbox && !isPremium) {
         throw new Error('A paid AnonLink entitlement is required to publish a message board.');
       }
-      const maxDays = PREMIUM_TIERS[resolveTier(premiumTier)].maxExpiryDays;
+      const configuredTier = resolveTier(premiumTier);
+      const expiryTier = configuredTier === 'free' && isPremium ? 'flexible' : configuredTier;
+      const maxDays = PREMIUM_TIERS[expiryTier].maxExpiryDays;
       const safeExpiryDays = Math.max(1, Math.min(maxDays, Math.round(Number(expiryDays) || 1)));
       const safeQuestion = messageTitle.trim().slice(0, 160);
       const safeLinkId = linkId.trim().slice(0, 40);
@@ -176,30 +181,47 @@ export default function MessageLandingPage() {
   };
 
   const markAsRead = async (id: string) => {
+    if (!user?.id) {
+      toast.error('Sign in to update this message.');
+      return;
+    }
     try {
-      const target = messages.find((m) => m.id === id);
-      if (target) {
-        await HybridStorage.save(
-          id,
-          { ...target, isSeen: true, is_seen: true },
-          'message',
-        );
-      }
-      setMessages(
-        messages.map((m) => (m.id === id ? { ...m, isSeen: true } : m)),
+      const { data, error } = await supabase
+        .from('messages')
+        .update({ is_seen: true })
+        .eq('id', id)
+        .eq('recipient_id', user.id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('This message is no longer available.');
+      setMessages((current) =>
+        current.map((message) => message.id === id ? { ...message, isSeen: true } : message),
       );
-    } catch (err) {
-      toast.error('Failed to update status');
+    } catch {
+      toast.error('Could not update this message. Check your connection and try again.');
     }
   };
 
   const deleteMessage = async (id: string) => {
+    if (!user?.id) {
+      toast.error('Sign in to delete this message.');
+      return;
+    }
     try {
-      await HybridStorage.delete(id, 'message');
-      setMessages(messages.filter((m) => m.id !== id));
-      toast.success('Secret message deleted');
+      const { data, error } = await supabase
+        .from('messages')
+        .delete()
+        .eq('id', id)
+        .eq('recipient_id', user.id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('This message is no longer available.');
+      setMessages((current) => current.filter((message) => message.id !== id));
+      toast.success('Anonymous message deleted.');
     } catch {
-      toast.error('Failed to delete message');
+      toast.error('Could not delete this message. Check your connection and try again.');
     }
   };
 
