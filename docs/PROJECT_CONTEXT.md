@@ -70,8 +70,8 @@ The `platforms-integration` branch contains the first cross-platform foundation 
 - `packages/config` and `packages/tokens`: shared product metadata and compact brand/design tokens.
 - `packages/contracts`: platform-neutral interaction, feedback, preferences, file, storage and media contracts.
 - `packages/platform-web`: browser capability detection, opt-in Web Audio unlock, haptics, local storage and preference adapters.
-- `apps/mobile/src/platform`: native haptics, AsyncStorage, preference and themed interaction adapters.
-- Desktop and mobile each render the shared interaction contract with native dialogs, prompts and toast notifications; request queueing and settlement are shared in `packages/core`.
+- `apps/mobile/src/platform`: native runtime/accessibility detection, haptics, AsyncStorage, preference and themed interaction adapters.
+- Desktop and mobile each render the shared interaction contract with native dialogs, prompts and toast notifications; request queueing and settlement are shared in `packages/core`. Editable sound/haptics/local-processing preferences are wired to each platform's local preference store; mobile sound remains unavailable until a native audio adapter is added.
 - The web main layout automatically appends shared related-tool recommendations to catalogue-matched tool routes.
 - Desktop and mobile shells consume the shared catalogue/config/core foundations; native tool engines remain planned until implemented and validated.
 
