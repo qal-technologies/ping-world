@@ -18,6 +18,7 @@ import { PRODUCT } from "@ping-world/config";
 import type { ToolDefinition } from "@ping-world/catalogue";
 import { createMobileFeedbackPort } from "./src/platform/feedback";
 import { mobilePreferences } from "./src/platform/preferences";
+import { detectMobileRuntime } from "./src/platform/runtime";
 import type { FeedbackPort } from "../../packages/contracts/src";
 import { InteractionProvider } from "./src/platform/InteractionProvider";
 
@@ -68,12 +69,20 @@ function ToolCard({ tool, onPress, width, feedback }: { tool: ToolDefinition; on
 
 function AppContent() {
   const { width, height } = useWindowDimensions();
-  const layout = resolveAdaptiveLayout({ width, height }, MOBILE_RUNTIME);
+  const [runtime, setRuntime] = useState<RuntimeCapabilities>(MOBILE_RUNTIME);
+  const layout = resolveAdaptiveLayout({ width, height }, runtime);
   const [tab, setTab] = useState<Tab>("home");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ToolDefinition | null>(null);
   const [preferences, setPreferences] = useState<UserPreferences>(() => normalizePreferences(DEFAULT_PREFERENCES));
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const mobileFeedback = useMemo(() => createMobileFeedbackPort(() => preferences), [preferences]);
+
+  useEffect(() => {
+    let active = true;
+    void detectMobileRuntime().then((value) => { if (active) setRuntime(value); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -82,6 +91,13 @@ function AppContent() {
     });
     return () => { active = false; };
   }, []);
+
+  const persistPreferences = (next: UserPreferences) => {
+    setPreferences(next);
+    setSettingsError(null);
+    void mobilePreferences.save(next).catch(() => setSettingsError("Your settings could not be saved on this device."));
+  };
+
   const columns = layout.columns;
   const horizontalPadding = width >= 700 ? 28 : 18;
   const gap = 11;
@@ -153,7 +169,21 @@ function AppContent() {
       ) : tab === "library" ? (
         <View style={styles.emptyState}><FolderOpen size={28} color="#b18aff" /><Text style={styles.emptyTitle}>Your library</Text><Text style={styles.emptyText}>Saved projects, recent files and exports will appear here when local storage and file workflows are connected.</Text></View>
       ) : (
-        <View style={styles.emptyState}><Settings2 size={28} color="#b18aff" /><Text style={styles.emptyTitle}>Settings</Text><Text style={styles.emptyText}>Appearance, privacy, storage, device capabilities and accessibility controls are being prepared.</Text><Text style={styles.settingValue}>Theme · {preferences.appearance.theme}</Text><Text style={styles.settingValue}>Sound · {preferences.feedback.soundEnabled ? "On" : "Off"}</Text><Text style={styles.settingValue}>Haptics · {preferences.feedback.hapticsEnabled ? "On" : "Off"}</Text><Text style={styles.settingValue}>Processing · Local-first when supported</Text></View>
+        <View style={styles.settingsView}>
+          <View style={styles.settingsHeading}><Settings2 size={23} color="#b18aff" /><View><Text style={styles.emptyTitle}>Settings</Text><Text style={styles.emptyText}>Device preferences and local processing.</Text></View></View>
+          <Pressable style={styles.settingRow} accessibilityRole="switch" accessibilityState={{ checked: preferences.feedback.hapticsEnabled }} onPress={() => { mobileFeedback.vibrate?.(8); persistPreferences({ ...preferences, feedback: { ...preferences.feedback, hapticsEnabled: !preferences.feedback.hapticsEnabled } }); }}>
+            <View style={styles.settingCopy}><Text style={styles.settingLabel}>Haptic feedback</Text><Text style={styles.settingHint}>Use vibration for supported interactions.</Text></View>
+            <Text style={[styles.settingToggle, preferences.feedback.hapticsEnabled && styles.settingToggleOn]}>{preferences.feedback.hapticsEnabled ? "ON" : "OFF"}</Text>
+          </Pressable>
+          <Pressable style={styles.settingRow} accessibilityRole="switch" accessibilityState={{ checked: preferences.privacy.preferLocalProcessing }} onPress={() => persistPreferences({ ...preferences, privacy: { ...preferences.privacy, preferLocalProcessing: !preferences.privacy.preferLocalProcessing } })}>
+            <View style={styles.settingCopy}><Text style={styles.settingLabel}>Prefer local processing</Text><Text style={styles.settingHint}>Keep file and media work on this device where supported.</Text></View>
+            <Text style={[styles.settingToggle, preferences.privacy.preferLocalProcessing && styles.settingToggleOn]}>{preferences.privacy.preferLocalProcessing ? "ON" : "OFF"}</Text>
+          </Pressable>
+          <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingLabel}>Sound feedback</Text><Text style={styles.settingHint}>Native audio feedback is not available yet.</Text></View><Text style={styles.settingUnavailable}>NOT AVAILABLE</Text></View>
+          <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingLabel}>Appearance</Text><Text style={styles.settingHint}>Ping World dark theme</Text></View><Text style={styles.settingValueInline}>DARK</Text></View>
+          <View style={styles.settingRow}><View style={styles.settingCopy}><Text style={styles.settingLabel}>Motion accessibility</Text><Text style={styles.settingHint}>Device preference: {runtime.reducedMotion ? "Reduced motion" : "Standard motion"}</Text></View><Text style={styles.settingValueInline}>{runtime.reducedMotion ? "REDUCED" : "SYSTEM"}</Text></View>
+          {settingsError && <Text accessibilityRole="alert" style={styles.settingsError}>{settingsError}</Text>}
+        </View>
       )}
 
       {!selected && (
@@ -224,5 +254,16 @@ const styles = StyleSheet.create({
   emptyState: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 35, gap: 12 },
   emptyTitle: { color: "#f8f9ff", fontSize: 21, fontWeight: "800" },
   emptyText: { color: "#929abc", fontSize: 11, lineHeight: 18, textAlign: "center" },
+  settingsView: { flex: 1, paddingHorizontal: 18, paddingTop: 24, gap: 10 },
+  settingsHeading: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 8 },
+  settingRow: { minHeight: 64, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: "rgba(143,151,255,.14)", backgroundColor: "#090c23", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  settingCopy: { flex: 1, gap: 4 },
+  settingLabel: { color: "#f0f2ff", fontSize: 11, fontWeight: "700" },
+  settingHint: { color: "#858eae", fontSize: 9, lineHeight: 14 },
+  settingToggle: { minWidth: 44, textAlign: "center", color: "#8b93b2", fontSize: 8, fontWeight: "800", letterSpacing: 1, paddingVertical: 7, paddingHorizontal: 8, borderRadius: 8, backgroundColor: "rgba(255,255,255,.05)" },
+  settingToggleOn: { color: "#cdb8ff", backgroundColor: "rgba(152,92,255,.16)" },
+  settingUnavailable: { color: "#737d9e", fontSize: 7, fontWeight: "700", letterSpacing: .5 },
+  settingValueInline: { color: "#c3a8ff", fontSize: 8, fontWeight: "800", letterSpacing: 1 },
+  settingsError: { color: "#ff8b9f", fontSize: 10, padding: 8 },
   settingValue: { width: "100%", color: "#b8bfdb", fontSize: 10, padding: 13, borderTopWidth: 1, borderTopColor: "rgba(143,151,255,.12)" },
 });
