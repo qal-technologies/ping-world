@@ -8,3 +8,4 @@ export * from "./requestQueue";
 export * from "./fileUtils";
 export * from "./secureRandom";
 export * from "./password";
+export * from "./textAnalysis";
