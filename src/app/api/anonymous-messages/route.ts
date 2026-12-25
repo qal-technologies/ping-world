@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getClientIp, isRateLimited } from "@/lib/rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { computeExpiry, resolveTier } from "@/lib/config/premium";
+import {
+  activeFlexibleEntitlements,
+  computeExpiry,
+  resolveTier,
+} from "@/lib/config/premium";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 8 * 1024;
@@ -99,9 +103,13 @@ export async function POST(request: NextRequest) {
         { status: 404 },
       );
     }
+    const hasFlexibleAnonLink = activeFlexibleEntitlements(
+      recipientAuth.user.app_metadata,
+    ).some((entry) => entry.toolId === "anonlink");
+    const expiryTier = tier === "free" && hasFlexibleAnonLink ? "flexible" : tier;
     const requestedDays = Number(recipientAuth.user.user_metadata?.message_expiry_days);
     const expiresAt = computeExpiry(
-      tier,
+      expiryTier,
       Number.isFinite(requestedDays) && requestedDays > 0 ? requestedDays : 1,
     );
 
