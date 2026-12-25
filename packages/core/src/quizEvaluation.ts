@@ -107,9 +107,7 @@ export interface WeightedCheckboxScore {
 
 /** Shared weighted partial-credit calculation; wrong selections subtract weight. */
 export function calculateWeightedCheckboxScore(
-  question: QuizEvaluationQuestion & {
-    options?: readonly (QuizEvaluationOption & { scoreWeight?: number | string })[];
-  },
+  question: QuizEvaluationQuestion,
   selectedValues: unknown,
   correctValues: unknown,
 ): WeightedCheckboxScore {
@@ -145,7 +143,11 @@ export function calculateWeightedCheckboxScore(
       String(candidate.id ?? index) === id ||
       String(index) === id,
     );
-    const weight = Number(option?.scoreWeight);
+    const rawWeight = option?.scoreWeight;
+    const weight =
+      rawWeight === null || rawWeight === undefined || rawWeight === ""
+        ? Number.NaN
+        : Number(rawWeight);
     return Number.isFinite(weight) && weight >= 0 ? weight : 1;
   };
   const possible = correctIds.reduce((sum, id) => sum + weightFor(id), 0);
