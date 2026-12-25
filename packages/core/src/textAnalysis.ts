@@ -83,9 +83,10 @@ export function analyzeText(text: string): TextAnalysis {
   const sentences = segmentSentences(text);
   const paragraphs = text.trim().split(/\n\s*\n+/u).map((part) => part.trim()).filter(Boolean);
   const codePoints = Array.from(text);
+  const characters = segmentCharacters(text);
   const letters = codePoints.filter((character) => /\p{L}/u.test(character)).length;
   const numbers = codePoints.filter((character) => /\p{N}/u.test(character)).length;
-  const charactersWithoutWhitespace = codePoints.filter((character) => !/\s/u.test(character)).length;
+  const charactersWithoutWhitespace = characters.filter((character) => !/\s/u.test(character)).length;
   const wordLengths = words.map((word) => segmentCharacters(word).length);
   const averageWordLength = words.length
     ? wordLengths.reduce((sum, length) => sum + length, 0) / words.length
