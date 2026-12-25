@@ -20,6 +20,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   // File Upload states
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [audioMetadata, setAudioMetadata] = useState<AudioMetadata | null>(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
+  const audioPreviewRef = useRef<HTMLAudioElement>(null);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(5);
 
@@ -87,6 +89,18 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   useEffect(() => {
     if (initialFile) void loadAudioFile(initialFile);
   }, [initialFile, loadAudioFile]);
+
+  useEffect(() => {
+    if (!uploadedFile) {
+      setAudioPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(uploadedFile);
+    setAudioPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [uploadedFile]);
+
+
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -241,6 +255,23 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
               Upload Audio File (.wav, .mp3, .ogg, .m4a)
             </Button>
           </div>
+
+          {audioPreviewUrl && (
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-pw-text truncate">{uploadedFile?.name}</span>
+                <span className="text-[10px] text-pw-muted">Local playback</span>
+              </div>
+              <audio
+                ref={audioPreviewRef}
+                src={audioPreviewUrl}
+                controls
+                preload="metadata"
+                className="w-full"
+                onError={() => toast.error('This browser cannot play the selected audio format.')}
+              />
+            </div>
+          )}
 
           {audioMetadata && (
             <div className="p-4 rounded-xl bg-pw-surface/40 border border-white/5 flex flex-col gap-3">
