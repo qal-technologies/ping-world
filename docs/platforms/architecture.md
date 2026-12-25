@@ -103,3 +103,20 @@ The existing Next.js application remains at the repository root. Do not move it 
 - Keep business-card QR selection in core: validated HTTP(S) website first, mailto second, vCard fallback.
 - Public anonymous inbox access must not be granted through broad table SELECT policies. Public board reads go through a server endpoint that checks the recipient's trusted paid entitlement and explicit public-board preference before selecting active messages. Private inbox reads/updates/deletes remain recipient-scoped by RLS.
 - Store user-editable inbox preferences in Auth user metadata only as preferences; never use user metadata as the trusted source of tier or paid entitlement. The profile tier and active flexible entitlement are checked server-side.
+
+
+## Shared tool engines and configuration
+
+The serializable tool catalogue is maintained in `packages/catalogue/src/index.ts`. Each tool entry carries a stable ID, route, category, tag, icon key, accent, version/readiness, short and detailed descriptions, keywords, related tool IDs, access requirements and execution capabilities. Web-only icon components are mapped in `src/lib/platform/toolCatalogue.ts`; platform clients should consume the shared catalogue and map icon keys to native components rather than maintaining their own tool lists.
+
+Billing and Pro experience configuration lives in `packages/config/product.json` and is exposed through `@ping-world/config`. `src/lib/config/premium.ts` is the web compatibility layer for tier resolution, flexible entitlements and limits. Platform implementations should read this shared configuration rather than duplicating plan prices or entitlement rules.
+
+The shared core now owns quiz answer evaluation, weighted checkbox scoring, quiz draft validation, quiz piping/conditional evaluation, anonymous-message payload normalization and quiz response media path validation. Existing app imports are retained as compatibility adapters where needed. These modules are framework-independent and are intended for web, desktop and mobile consumers.
+
+The web platform package owns browser-specific engines: media file classification, image codecs, DOM capture, audio processing and video processing. The media route presents one Editor entry point; the selected file is classified by the core router and only the matching image, audio or video editor is mounted. Profile-picture and business-card tools remain separate modes, not extra editor tabs.
+
+DOM exports use the maintained `html2canvas-pro` fork through `packages/platform-web/src/domCapture.ts`, with bounded output dimensions, explicit MIME verification, cross-origin handling and AbortSignal propagation. This is the common capture path for profile-picture and business-card exports. Image-editor canvas exports remain on the image codec path so user-selected formats and alpha handling are preserved.
+
+Audio and video editing are engine-backed rather than implemented as UI-only algorithms. Browser processing is deliberately bounded: audio analysis samples a capped number of frames and audio trimming exports PCM WAV; video export is a browser MediaRecorder workflow with file-size limits and cancellation. These are not yet substitutes for a native multitrack or frame-accurate desktop editing pipeline. A future desktop implementation can provide native processing behind the same domain contracts without changing the web UI.
+
+Pro interface preferences are stored through the shared preferences contract. The current web implementation applies configured accent palettes and an initial compact style; richer layout-specific Pro arrangements remain incremental work and must not be represented as complete until implemented and tested on each platform.
