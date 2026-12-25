@@ -11,7 +11,6 @@ import {
 import type { LucideIcon } from "lucide-react-native";
 import { tools } from "@ping-world/catalogue";
 import type { ToolDefinition } from "@ping-world/catalogue";
-import { PRODUCT } from "@ping-world/config";
 
 const iconMap: Record<string, LucideIcon> = {
   "audio-lines": Activity, bell: Bell, brain: Brain, calculator: Calculator,
