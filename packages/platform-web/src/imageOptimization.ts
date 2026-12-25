@@ -66,6 +66,7 @@ export async function optimizeImageForStorage(
 
   // Compare a JPEG candidate only for JPEG sources, whose pixels are opaque.
   // Other formats may contain alpha; WebP retains it without flattening.
+  if (type === "image/jpeg") {
     const jpeg = await encodeCandidate(input, "image/jpeg", maxDimension, quality, options.signal);
     if (jpeg && jpeg.size < smallest.size) smallest = jpeg;
   }
