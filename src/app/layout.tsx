@@ -33,16 +33,16 @@ export const metadata: Metadata = {
     { name: 'Paschal Ngaoka', url: 'https://pasqal-dev.site' },
   ],
   description:
-    'Ping World is an all-in-one utility and creator platform, featuring PDF tools, image editing toolkit, quiz builder, anonymous messaging, URL shortening, content creation, and more.',
+    COMPANY.description,
   metadataBase: new URL(COMPANY.domain),
   openGraph: {
     type: 'website',
     emails: COMPANY.contactEmail,
     countryName: 'Nigeria',
     siteName: COMPANY.name,
-    title: 'Ping World - Your world of tools.',
+    title: `${COMPANY.name} - ${COMPANY.tagline}`,
     description:
-      'Explore productivity tools, PDF utilities, Image editing tools, quizzes, anonymous messaging, URL shortener, a full creator hub and creative tools in one place.',
+      COMPANY.description,
     url: COMPANY.domain,
     images: [{ url: '/images/logo.png', alt: COMPANY.name }],
   },
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Ping World - Your world of tools.',
     description:
-      'Explore productivity, content creation and utility tools with Ping World.',
+      COMPANY.description,
     site: COMPANY.socials.x,
     images: ['/images/logo.png'],
   },
