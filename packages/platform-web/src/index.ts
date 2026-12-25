@@ -160,3 +160,6 @@ export type { ImageCropRect, RgbColor, PixelBounds } from "./imageCanvasEngine";
 
 export { VideoEditingEngine, isSupportedVideoFile, selectSupportedVideoMimeType, validateVideoTrimRange } from "./videoEditing";
 export type { VideoTrimRange, VideoTrimOptions } from "./videoEditing";
+
+export { renderElementToCanvas, captureElementToBlob, resolveDomCaptureDimensions } from "./domCapture";
+export type { DomCaptureOptions, DomCaptureImageType, DomCaptureDimensions } from "./domCapture";
