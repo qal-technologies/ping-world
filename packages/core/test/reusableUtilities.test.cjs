@@ -400,3 +400,37 @@ test("quiz response media paths must match quiz, attempt and question scope", ()
   assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "quiz-1", "attempt-2", "question-2"), false);
   assert.equal(quizResponseMedia.isQuizResponseMediaPath("../attempt-2/question_1-a.webp", "quiz-1", "attempt-2", "question_1"), false);
 });
+
+test("quiz draft validation detects loops through normal progression and category routes", () => {
+  const progressionLoop = quizValidation.validateQuizDraft({
+    title: "Looping assessment",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "input", text: "First", options: [] },
+      { id: "q2", type: "input", text: "Second", options: [], skipTo: "q1" },
+    ],
+  });
+  assert.ok(progressionLoop.issues.some((issue) => issue.code === "branch-cycle"));
+
+  const categoryLoop = quizValidation.validateQuizDraft({
+    title: "Category loop",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "input", text: "First", category: "Start", options: [], skipToCat: "Start" },
+      { id: "q2", type: "input", text: "Second", category: "Details", options: [] },
+    ],
+  });
+  assert.ok(categoryLoop.issues.some((issue) => issue.code === "branch-cycle"));
+});
+
+test("quiz draft validation accepts a forward category route without a loop", () => {
+  const valid = quizValidation.validateQuizDraft({
+    title: "Category route",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "input", text: "First", category: "Start", options: [], skipToCat: "Details" },
+      { id: "q2", type: "input", text: "Second", category: "Details", options: [] },
+    ],
+  });
+  assert.equal(valid.valid, true);
+});
