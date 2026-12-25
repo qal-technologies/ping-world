@@ -7,41 +7,11 @@ import { getRequestUser, getRequestUserFromToken } from '@/lib/api-auth';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { calculateDobAgeYears, resolvePipedText } from '@/lib/quiz/quiz-piping';
 import { getCountryByCode } from '@/lib/countries/countries-data';
+import { evaluateQuizAnswer as evaluateSharedQuizAnswer } from '@ping-world/core';
 import {
   isNotificationRecipientActive,
   sendPushToUser,
 } from '@/lib/notifications/push-server';
-
-function sameValue(left: unknown, right: unknown, options: any[] = []) {
-  const normalizeOption = (value: unknown) => {
-    const byId = options.find(
-      (option: any, index: number) =>
-        String(option?.id ?? index) === String(value),
-    );
-    if (byId) return String(byId.id ?? value);
-    const index = Number(value);
-    return Number.isInteger(index) && options[index] ?
-        String(options[index]?.id ?? value)
-      : String(value);
-  };
-  if (Array.isArray(left) || Array.isArray(right)) {
-    const leftValues = (Array.isArray(left) ? left : [left])
-      .map(normalizeOption)
-      .sort();
-    const rightValues = (Array.isArray(right) ? right : [right])
-      .map(normalizeOption)
-      .sort();
-    return (
-      leftValues.length === rightValues.length &&
-      leftValues.every((item, index) => item === rightValues[index])
-    );
-  }
-  // Numeric option indexes and stable option IDs both occur in legacy saved
-  // answers. Resolve both through the same option list before comparison.
-  return options.length ?
-      normalizeOption(left) === normalizeOption(right)
-    : String(left ?? '').trim() === String(right ?? '').trim();
-}
 
 function hasSubmittedAnswer(answer: any): boolean {
   if (!answer || answer.passed) return false;
@@ -357,6 +327,19 @@ export async function POST(request: NextRequest) {
         { status: 403 },
       );
     }
+    // Treat questionId as the response key. Repeated client entries must not
+    // increase earned or possible points; the latest value wins on revisits.
+    const latestAnswerByQuestion = new Map<string, unknown>();
+    for (const raw of rawAnswers) {
+      if (!raw || typeof raw !== 'object') continue;
+      const candidate = raw as Record<string, unknown>;
+      const questionId = String(candidate.questionId || '');
+      if (questionMap.has(questionId)) {
+        latestAnswerByQuestion.set(questionId, raw);
+      }
+    }
+    rawAnswers = Array.from(latestAnswerByQuestion.values());
+
     let answers = rawAnswers.flatMap((raw: unknown) => {
       if (!raw || typeof raw !== 'object') return [];
       const candidate = raw as Record<string, unknown>;
@@ -416,39 +399,31 @@ export async function POST(request: NextRequest) {
         pointsPossible = 1;
         pointsEarned = 1;
       } else if (quiz.type === 'quiz' && hasCorrectAnswer) {
+        const pipingContext = {
+          userData: attempt?.user_data || submitted.userData || {},
+          userAnswers: rawAnswers as any[],
+          questions,
+        };
+        correct =
+          evaluateSharedQuizAnswer(
+            question,
+            answer,
+            correctValue,
+            question.type === 'input'
+              ? (rawExpected) =>
+                  resolvePipedText(
+                    rawExpected,
+                    pipingContext,
+                    false,
+                    rawExpected,
+                  ).trim()
+              : undefined,
+          ) === true;
+
         if (question.type === 'input') {
-          const actual = String(answer ?? '').trim();
-          const rawExpected = String(correctValue ?? '').trim();
-          const expected = resolvePipedText(
-            rawExpected,
-            {
-              userData: attempt?.user_data || submitted.userData || {},
-              userAnswers: rawAnswers as any[],
-              questions,
-            },
-            false,
-            rawExpected,
-          ).trim();
-          correct =
-            question.caseSensitive ?
-              actual === expected
-            : actual.toLowerCase() === expected.toLowerCase();
           pointsPossible = 1;
           pointsEarned = correct ? 1 : 0;
         } else {
-          correct =
-            question.type === 'true_false' ?
-              String(answer ?? '')
-                .trim()
-                .toLowerCase() ===
-              String(correctValue ?? '')
-                .trim()
-                .toLowerCase()
-            : sameValue(
-                answer,
-                correctValue,
-                Array.isArray(question.options) ? question.options : [],
-              );
           const options =
             Array.isArray(question.options) ? question.options : [];
           const correctIds = (
