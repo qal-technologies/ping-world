@@ -1,4 +1,4 @@
-/** Canonical, platform-neutral Ping World product metadata. Keep UI and runtime APIs out. */
+/** Canonical product metadata shared by web, desktop and mobile. Keep secrets and runtime APIs out. */
 export const PRODUCT = {
   name: "Ping World",
   shortName: "Ping World",
@@ -10,12 +10,13 @@ export const PRODUCT = {
   urls: {
     web: "https://ping-world.vercel.app",
     support: "mailto:ping.world@gmail.com",
-    parent: "https://basic-alley.vercel.app",
     developer: "https://pascodes-tech.netlify.app",
   },
-  people: {
-    parent: "Basic Alley LLC",
-    developer: "Poshcodes",
+  supportEmail: "ping.world@gmail.com",
+  developer: {
+    name: "Poshcodes",
+    contact: "https://wa.me/2349016561308",
+    website: "https://pascodes-tech.netlify.app",
   },
   social: {
     youtube: "https://www.youtube.com/@ping-world",
@@ -23,6 +24,25 @@ export const PRODUCT = {
     instagram: "https://www.instagram.com/ping.world",
     linkedin: "https://www.linkedin.com/company/ping-world",
   },
+  legal: {
+    privacyPath: "/privacy",
+    termsPath: "/terms",
+  },
+} as const;
+
+/** Stable app identifiers and local namespaces; independent of any parent/holding company. */
+export const PLATFORM_IDENTITY = {
+  desktop: {
+    identifier: "com.pingworld.desktop",
+    storageNamespace: "pingworld:",
+  },
+  mobile: {
+    iosBundleIdentifier: "com.pingworld.mobile",
+    androidPackage: "com.pingworld.mobile",
+    storageNamespace: "pingworld:",
+    scheme: "pingworld",
+  },
 } as const;
 
 export type ProductConfig = typeof PRODUCT;
+export type PlatformIdentity = typeof PLATFORM_IDENTITY;
