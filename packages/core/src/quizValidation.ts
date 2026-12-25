@@ -5,6 +5,7 @@ export interface QuizDraftOption {
   skipToCat?: string;
   elseSkipTo?: string;
   elseSkipToCat?: string;
+  branchCondition?: string;
   scoreWeight?: number | string;
 }
 
@@ -25,6 +26,8 @@ export interface QuizDraftQuestion {
   elseSkipTo?: string;
   elseSkipToCat?: string;
   inputBranchRules?: readonly {
+    keyword?: string;
+    caseSensitive?: boolean;
     skipTo?: string;
     skipToCat?: string;
   }[];
@@ -108,6 +111,36 @@ function addBranchTargetIssue(
       questionId,
     });
   }
+}
+
+/** Detect every route/condition form that can change a participant's path. */
+export function quizHasBranching(
+  questions: readonly QuizDraftQuestion[] = [],
+): boolean {
+  const hasTarget = (value: unknown) =>
+    typeof value === "string" && value.trim().length > 0;
+
+  return questions.some((question) =>
+    question.type === "logic" ||
+    hasTarget(question.skipTo) ||
+    hasTarget(question.skipToCat) ||
+    hasTarget(question.elseSkipTo) ||
+    hasTarget(question.elseSkipToCat) ||
+    hasTarget(question.logicTrueRoute) ||
+    hasTarget(question.logicFalseRoute) ||
+    (question.inputBranchRules ?? []).some((rule) =>
+      hasTarget(rule.keyword) ||
+      hasTarget(rule.skipTo) ||
+      hasTarget(rule.skipToCat),
+    ) ||
+    (question.options ?? []).some((option) =>
+      hasTarget(option.skipTo) ||
+      hasTarget(option.skipToCat) ||
+      hasTarget(option.elseSkipTo) ||
+      hasTarget(option.elseSkipToCat) ||
+      hasTarget(option.branchCondition),
+    ),
+  );
 }
 
 /**
