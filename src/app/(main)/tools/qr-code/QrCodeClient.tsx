@@ -44,11 +44,13 @@ export default function QrCodeGeneratorPage() {
   useEffect(() => {
     if (tabParam && ['url', 'text', 'wifi', 'mail', 'sms', 'phone'].includes(tabParam)) {
       setQrType(tabParam);
+      if (tabParam === 'url' || tabParam === 'text') setData('');
     }
   }, [tabParam]);
 
   const handleTabChange = (val: string) => {
     setQrType(val);
+    if (val === 'url' || val === 'text') setData('');
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', val);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
