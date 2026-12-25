@@ -16,7 +16,7 @@ export function createProductPageMetadata({
   description,
   path,
   keywords = [],
-  image = "/images/logo.png",
+  image = PRODUCT.website.logoPath,
   noIndex = false,
 }: ProductPageMetadataOptions): Metadata {
   const canonical = new URL(path, PRODUCT.urls.web).toString();
