@@ -10,7 +10,7 @@ import type {
 import { type AppFileDescriptor } from '../shared/AppFileViewer';
 import { useAppContext } from '@/context/AppContext';
 import { usePageLayout } from '../layout';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppModal } from '../ui/AppModalProvider';
 import ThemedSwitch from '@/components/ui/ThemedSwitch';
 import { countQuestions, decodeStoredCorrectAnswer } from './func';
@@ -178,26 +178,44 @@ export default function QuizBuilder({
     };
   }, [editedQuiz.questions]);
 
-  useEffect(() => {
-    // Autosave to draft storage as the user types
-    const timer = setTimeout(async () => {
-      if (editedQuiz.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id) {
-        try {
-          localStorage.setItem(
-            seedTemplateStorageKey(),
-            JSON.stringify(editedQuiz),
-          );
-        } catch {
-          toast.error(
-            'Could not save the local template draft on this device.',
-          );
-        }
-      } else {
-        await HybridStorage.saveQuizDraft(editedQuiz.id, editedQuiz);
-      }
-    }, 1000); // Debounce saves by 1 second
+  const draftSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const draftSaveRevisionRef = useRef(0);
 
-    return () => clearTimeout(timer);
+  useEffect(() => {
+    // Serialize draft writes so a slower older save cannot overwrite a newer edit.
+    const revision = ++draftSaveRevisionRef.current;
+    const draftSnapshot = editedQuiz;
+    const timer = window.setTimeout(() => {
+      draftSaveQueueRef.current = draftSaveQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          if (revision !== draftSaveRevisionRef.current) return;
+          try {
+            if (draftSnapshot.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id) {
+              localStorage.setItem(
+                seedTemplateStorageKey(),
+                JSON.stringify(draftSnapshot),
+              );
+            } else {
+              await HybridStorage.saveQuizDraft(
+                draftSnapshot.id,
+                draftSnapshot,
+              );
+            }
+          } catch {
+            if (revision === draftSaveRevisionRef.current) {
+              toast.error('Your quiz draft could not be saved on this device.');
+            }
+          }
+        });
+    }, 1000);
+
+    return () => {
+      window.clearTimeout(timer);
+      if (draftSaveRevisionRef.current === revision) {
+        draftSaveRevisionRef.current += 1;
+      }
+    };
   }, [editedQuiz, user?.id]);
 
   const addQuestion = (category?: string) => {
