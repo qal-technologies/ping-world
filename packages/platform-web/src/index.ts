@@ -61,7 +61,7 @@ export function detectBrowserRuntime(platform: Extract<PlatformId, "web" | "desk
 
   const memory = nav.deviceMemory;
   const cores = nav.hardwareConcurrency;
-  const memoryClass = (memory !== undefined && memory <= 2) || (cores !== undefined && cores <= 2)
+  const memoryClass = (memory !== undefined && memory <= 4) || (cores !== undefined && cores <= 4)
     ? "constrained"
     : (memory !== undefined && memory >= 8 && cores !== undefined && cores >= 8) ? "high" : "standard";
 
