@@ -149,3 +149,5 @@ export function installWebFeedbackUnlock(feedback: FeedbackPort, target?: EventT
 }
 export { getBrowserRandomBytes } from "./random";
 export { decryptText, encryptText, generateSecurePassphrase } from "./secureEncryption";
+export { optimizeImageForStorage } from "./imageOptimization";
+export type { ImageStorageOptimizationOptions } from "./imageOptimization";
