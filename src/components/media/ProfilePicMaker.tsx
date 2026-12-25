@@ -33,7 +33,7 @@ import {
   ObjectMockItem,
 } from '@/components/profile/ProfileAvatarDesigner';
 import { motion } from 'framer-motion';
-import { captureElementToBlob } from '@ping-world/platform-web';
+import { captureElementToBlob } from '@ping-world/platform-web/dom-capture';
 
 const BORDER_PALETTES = [
   { name: 'Angel White', stops: ['#615B5B', '#ffff'] },
