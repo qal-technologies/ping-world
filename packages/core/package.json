@@ -13,6 +13,8 @@
     "./date": "./src/dateUtils.ts",
     "./math": "./src/mathUtils.ts",
     "./text": "./src/textUtils.ts",
-    "./files": "./src/fileUtils.ts"
+    "./files": "./src/fileUtils.ts",
+    "./image": "./src/imageProcessing.ts",
+    "./qr": "./src/qrPayload.ts"
   }
 }
