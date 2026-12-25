@@ -104,6 +104,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 
 - [x] Shared quiz scoring/evaluation, weighted checkbox scoring, latest-answer deduplication and draft validation.
 - [x] Reject invalid choice IDs, broken branch destinations, self-branches and cyclic direct branch routes; validate true/false options and logic true destinations.
+- [x] Serialize quiz builder autosaves and discard stale queued revisions; share branching detection across quiz renderers so logic, input and option fallback routes all suppress misleading linear progress.
 - [x] Include unanswered questions on the actual participant path in category totals; deduplicate answers before scoring on both client and server.
 - [x] Harden quiz CSV export with standards-compliant cell quoting, formula-injection protection and download URL cleanup.
 - [x] Extract browser audio analysis/editing into `packages/platform-web`; add real file playback, sample-derived waveform, estimated BPM/key/frequency bands, decoded-memory bounds, stereo-preserving WAV trimming, up-to-50-segment batch extraction and fade processing.
