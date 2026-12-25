@@ -1,5 +1,5 @@
 import {
-  AudioLines, Bell, Brain, Calculator, Compass, FileText, Globe, Image as ImageIcon,
+  AudioLines, Bell, Brain, Calculator, Compass, FileText, Globe, ImageIcon,
   Link2, Lock, Mail, MessageCircle, Palette, PenTool, QrCode, Trophy, Type, Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
