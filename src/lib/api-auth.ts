@@ -2,8 +2,6 @@ import { createClient } from '@supabase/supabase-js';
 
 const getSupabaseAuthConfig = () => ({
   url: process.env.NEXT_PUBLIC_SUPABASE_URL,
-  // Token validation needs only the public key. Never use a service-role key
-  // for ordinary request authentication.
   key:
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -44,13 +42,13 @@ export async function getRequestUser(request: Request) {
   return getRequestUserFromToken(token);
 }
 
-/** Read JSON without buffering an unbounded request body into memory. */
-export async function readJsonWithinLimit(request: Request, maxBytes: number) {
+/** Read request text incrementally and enforce a real byte limit before buffering. */
+export async function readTextWithinLimit(request: Request, maxBytes: number): Promise<string> {
   const declaredLength = Number(request.headers.get('content-length') || 0);
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
     throw new Error('PAYLOAD_TOO_LARGE');
   }
-  if (!request.body) return {};
+  if (!request.body) return '';
 
   const reader = request.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -69,15 +67,20 @@ export async function readJsonWithinLimit(request: Request, maxBytes: number) {
       raw += decoder.decode(value, { stream: true });
     }
     raw += decoder.decode();
+    return raw;
   } catch (error) {
     if (error instanceof Error && error.message === 'PAYLOAD_TOO_LARGE') throw error;
-    throw new Error('INVALID_JSON');
+    throw new Error('INVALID_BODY');
   } finally {
     try { reader.releaseLock(); } catch {
       // The stream may already have released its reader after cancellation.
     }
   }
+}
 
+/** Read JSON without buffering an unbounded request body into memory. */
+export async function readJsonWithinLimit(request: Request, maxBytes: number) {
+  const raw = await readTextWithinLimit(request, maxBytes);
   if (!raw.trim()) return {};
   try {
     return JSON.parse(raw) as unknown;
