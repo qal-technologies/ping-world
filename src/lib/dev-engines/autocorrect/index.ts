@@ -1,5 +1,7 @@
+import { countWords } from "@ping-world/core";
+
 // ============================================================
-// AutoCorrect Engine — Industry-standard typo correction
+// AutoCorrect Engine — Dictionary-assisted typo correction
 // Soundex phonetic matching + Levenshtein edit distance
 // Comprehensive English dictionary (verbs, nouns, adjectives)
 // ============================================================
@@ -1184,7 +1186,7 @@ export class AutoCorrectEngine {
   }
 
   public getHistory(): string[] {
-    return this.history;
+    return [...this.history];
   }
 
   public undo(): string | null {
@@ -1214,12 +1216,12 @@ export class AutoCorrectEngine {
         };
       }
 
-      const words = text.split(/(\s+|[^\w\s'])/);
+      const chunks = text.split(/(\s+|[^\w\s'])/);
       const corrections: AutoCorrectResult['corrections'] = [];
       const suggestionsSet = new Set<string>();
 
       let charOffset = 0;
-      const correctedWords = words.map((chunk) => {
+      const correctedWords = chunks.map((chunk) => {
         const lower = chunk.toLowerCase();
 
         if (/^[\w']+$/.test(chunk)) {
@@ -1274,9 +1276,11 @@ export class AutoCorrectEngine {
           config.maxSuggestions || 8,
         ),
         stats: {
-          totalWords: words.length,
+          totalWords: countWords(text, config.language),
           correctedCount: corrections.length,
-          accuracy: corrections.length / words.length,
+          accuracy: countWords(text, config.language) > 0
+            ? Math.max(0, (countWords(text, config.language) - corrections.length) / countWords(text, config.language))
+            : 0,
         },
       };
     } catch (e) {
@@ -1307,7 +1311,8 @@ export class AutoCorrectEngine {
 
   /** Word-level lookup: is this word valid? */
   public isValid(word: string): boolean {
-    return this.dictionary.has(word.toLowerCase());
+    const normalized = word.toLocaleLowerCase();
+    return !this.replacements.has(normalized) && this.isCorrectWithSuffix(normalized);
   }
 
   /** Extend the dictionary with custom terms */
@@ -1316,20 +1321,22 @@ export class AutoCorrectEngine {
   }
 
   /** Attach auto-correction to DOM inputs on blur */
-  public attachToLayout(selector = 'input[type="text"], textarea'): void {
-    if (typeof window === 'undefined') return;
+  public attachToLayout(selector = 'input[type="text"], textarea'): () => void {
+    if (typeof document === 'undefined') return () => undefined;
+    const cleanups: Array<() => void> = [];
     try {
-      const els = document.querySelectorAll<
-        HTMLInputElement | HTMLTextAreaElement
-      >(selector);
+      const els = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(selector);
       els.forEach((el) => {
-        el.addEventListener('blur', () => {
+        const handleBlur = () => {
           if (el.value) el.value = this.correct(el.value);
-        });
+        };
+        el.addEventListener('blur', handleBlur);
+        cleanups.push(() => el.removeEventListener('blur', handleBlur));
       });
     } catch {
-      /* no-op in SSR */
+      return () => undefined;
     }
+    return () => cleanups.forEach((cleanup) => cleanup());
   }
 
   // ---- Private helpers ----
