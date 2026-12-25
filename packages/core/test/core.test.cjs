@@ -1,0 +1,100 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  matchCapabilities,
+  resolveImplementation,
+  resolveAdaptiveLayout,
+  mapConcurrent,
+} = require("../../../.pw-core-tests");
+
+const mobileRuntime = {
+  platform: "mobile",
+  available: new Set(["file.read", "media.image"]),
+  reducedMotion: false,
+  reducedTransparency: false,
+  memoryClass: "standard",
+  input: new Set(["touch"]),
+};
+
+test("capability matching checks allOf, anyOf and noneOf", () => {
+  assert.equal(matchCapabilities(mobileRuntime, { allOf: ["file.read"] }).supported, true);
+  assert.equal(matchCapabilities(mobileRuntime, { anyOf: ["camera", "media.image"] }).supported, true);
+  assert.equal(matchCapabilities(mobileRuntime, { noneOf: ["file.read"] }).supported, false);
+  const missing = matchCapabilities(mobileRuntime, { anyOf: ["camera", "microphone"] });
+  assert.equal(missing.supported, false);
+  assert.deepEqual(missing.missing, ["camera", "microphone"]);
+});
+
+test("implementation resolver selects the highest-priority compatible implementation", () => {
+  const selected = resolveImplementation(mobileRuntime, [
+    { id: "fallback", priority: 1, implementation: "fallback" },
+    { id: "native-image", priority: 10, requirement: { allOf: ["media.image"] }, implementation: "native" },
+    { id: "camera", priority: 99, requirement: { allOf: ["camera"] }, implementation: "camera" },
+  ]);
+  assert.equal(selected?.id, "native-image");
+});
+
+test("adaptive layout follows viewport width and touch capability", () => {
+  const phone = resolveAdaptiveLayout({ width: 375, height: 812 }, mobileRuntime);
+  assert.equal(phone.navigation, "bottom-tabs");
+  assert.equal(phone.columns, 1);
+  assert.equal(phone.orientation, "portrait");
+
+  const desktop = resolveAdaptiveLayout({
+    width: 1440,
+    height: 900,
+  }, {
+    ...mobileRuntime,
+    platform: "desktop",
+    input: new Set(["pointer", "keyboard"]),
+  });
+  assert.equal(desktop.navigation, "sidebar");
+  assert.equal(desktop.columns, 3);
+  assert.equal(desktop.orientation, "landscape");
+});
+
+test("mapConcurrent preserves result order and never exceeds its concurrency limit", async () => {
+  let active = 0;
+  let peak = 0;
+  const results = await mapConcurrent([30, 5, 15, 1], async (delay) => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    active -= 1;
+    return delay * 2;
+  }, { concurrency: 2, taskId: "test" });
+
+  assert.deepEqual(results, [60, 10, 30, 2]);
+  assert.equal(peak, 2);
+});
+
+test("mapConcurrent does not start work when the caller has already cancelled", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let started = 0;
+
+  await assert.rejects(
+    mapConcurrent([1, 2, 3], async () => {
+      started += 1;
+      return true;
+    }, { signal: controller.signal }),
+    { name: "AbortError" },
+  );
+  assert.equal(started, 0);
+});
+
+test("mapConcurrent aborts active workers and stops scheduling after a failure", async () => {
+  const started = [];
+  await assert.rejects(
+    mapConcurrent([0, 1, 2, 3], async (value, _index, context) => {
+      started.push(value);
+      if (value === 0) throw new Error("worker failed");
+      await new Promise((resolve, reject) => {
+        context.signal.addEventListener("abort", () => reject(context.signal.reason), { once: true });
+      });
+      return value;
+    }, { concurrency: 2 }),
+    /worker failed/,
+  );
+  assert.deepEqual(started.sort(), [0, 1]);
+});
