@@ -6,8 +6,6 @@ import { COMPANY } from '@/lib/config/company';
 
 export default function PrivacyPage() {
   const launchDate = COMPANY.launchDate;
-  const parentBrandLink = COMPANY.parent.url;
-  const parentName = COMPANY.parent.name;
   const webEmail = COMPANY.supportEmail;
   return (
     <div className='container mx-auto px-6 py-12 max-w-4xl pb-32 pt-24'>
@@ -34,14 +32,8 @@ export default function PrivacyPage() {
             Privacy Design
           </h2>
           <p>
-            At Ping World (operated by{' '}
-            <Link
-              href={parentBrandLink}
-              target='_blank'
-              className='font-bold text-pw-primary hover:underline'>
-              {parentName}
-            </Link>
-            ), we hold data security and user privacy as our highest priority.
+            At Ping World, we hold data security and user privacy as a core
+            product priority.
             Unlike standard platforms that capture, track, and aggregate files
             and documents, our utility layout is designed around an offline,
             client-first structure.
