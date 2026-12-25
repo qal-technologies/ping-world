@@ -93,7 +93,7 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand-lockup">
           <div className="brand-symbol"><span /></div>
-          <div><strong>Ping World</strong><small>YOUR WORLD OF TOOLS</small></div>
+          <div><strong>{PRODUCT.name}</strong><small>{PRODUCT.tagline.toUpperCase()}</small></div>
         </div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="side-nav" aria-label="Main navigation">
