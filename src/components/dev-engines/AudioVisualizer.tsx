@@ -27,20 +27,30 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
+  const playbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => engineRef.current.dispose(), []);
+  useEffect(() => () => {
+    if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
+    engineRef.current.dispose();
+  }, []);
 
   const handlePlay = () => {
     try {
+      if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
       engineRef.current.generateTone(freq, 2.0, waveType, volume);
       setIsPlaying(true);
-      setTimeout(() => setIsPlaying(false), 2000);
+      playbackTimerRef.current = setTimeout(() => {
+        setIsPlaying(false);
+        playbackTimerRef.current = null;
+      }, 2000);
     } catch (e) {
       console.error(e);
     }
   };
 
   const handleStop = () => {
+    if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
+    playbackTimerRef.current = null;
     engineRef.current.stop();
     setIsPlaying(false);
   };
