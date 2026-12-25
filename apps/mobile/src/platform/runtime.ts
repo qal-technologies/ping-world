@@ -13,7 +13,7 @@ export async function detectMobileRuntime(): Promise<RuntimeCapabilities> {
 
   return createRuntimeCapabilities({
     platform: "mobile",
-    available: ["haptics"],
+    available: ["haptics", "audio.playback", "file.read", "file.write", "file.stream", "persistent-storage"],
     input: ["touch"],
     reducedMotion,
     memoryClass: "standard",
