@@ -52,7 +52,7 @@ import { canvasToBlob, cropImageToCanvas, detectBrowserRuntime, removeColorBackg
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { ThemedSlider } from '../ui/themed-slider';
-import type { CanvasElement } from '@/app/(main)/media/page';
+import type { CanvasElement } from '@/components/media/types';
 
 interface Filter {
   name: string;
