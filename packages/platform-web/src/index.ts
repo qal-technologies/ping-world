@@ -155,5 +155,5 @@ export type { ImageStorageOptimizationOptions } from "./imageOptimization";
 export { AudioEditingEngine, applyAudioFades } from "./audioEditing";
 export type { WaveType, ToneResult, AudioMetadata, AudioNote, NoteResult, ScaleResult, ChordResult, AudioSegmentRange, AudioTrimOptions } from "./audioEditing";
 
-export { parseHexColor, applyColorKeyToPixels, removeColorBackground, cropImageToCanvas, canvasToBlob } from "./imageCanvasEngine";
-export type { ImageCropRect, RgbColor } from "./imageCanvasEngine";
+export { parseHexColor, applyColorKeyToPixels, removeColorBackground, cropImageToCanvas, canvasToBlob, getAlphaBounds, trimTransparentCanvas } from "./imageCanvasEngine";
+export type { ImageCropRect, RgbColor, PixelBounds } from "./imageCanvasEngine";
