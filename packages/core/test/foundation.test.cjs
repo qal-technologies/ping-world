@@ -4,6 +4,7 @@ const {
   recommendRelatedTools,
   normalizePreferences,
   DEFAULT_PREFERENCES,
+  createRuntimeCapabilities,
 } = require("../../../.pw-core-tests");
 
 const tools = [
@@ -39,4 +40,18 @@ test("preference normalization rejects invalid values and preserves safe default
   assert.equal(normalized.privacy.preferLocalProcessing, true);
   assert.equal(normalized.privacy.usageAnalytics, true);
   assert.equal("injected" in normalized.privacy, false);
+});
+
+test("runtime snapshots create isolated capability and input sets with safe defaults", () => {
+  const snapshot = createRuntimeCapabilities({
+    platform: "web",
+    available: ["worker", "secure-crypto"],
+    input: ["pointer", "keyboard"],
+    reducedMotion: true,
+  });
+  assert.equal(snapshot.available.has("worker"), true);
+  assert.equal(snapshot.input.has("keyboard"), true);
+  assert.equal(snapshot.reducedMotion, true);
+  assert.equal(snapshot.reducedTransparency, false);
+  assert.equal(snapshot.memoryClass, "standard");
 });
