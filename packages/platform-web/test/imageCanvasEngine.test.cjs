@@ -51,3 +51,15 @@ test("alpha bounds find the smallest visible pixel rectangle", () => {
 test("alpha bounds return null for fully transparent images", () => {
   assert.equal(getAlphaBounds(new Uint8ClampedArray(4 * 2 * 4), 4, 2), null);
 });
+
+test("color key feathering softens pixels near the tolerance edge", () => {
+  const pixels = new Uint8ClampedArray([
+    100, 0, 0, 255,
+    110, 0, 0, 255,
+    150, 0, 0, 255,
+  ]);
+  applyColorKeyToPixels(pixels, { r: 0, g: 0, b: 0 }, 100, 50);
+  assert.equal(pixels[3], 0);
+  assert.equal(pixels[7], 51);
+  assert.equal(pixels[11], 255);
+});
