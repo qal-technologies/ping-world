@@ -94,3 +94,12 @@ The existing Next.js application remains at the repository root. Do not move it 
 - Keep native dependencies aligned with the selected Expo SDK using Expo's compatibility tooling.
 - Keep native permissions least-privilege and feature-specific.
 - Every meaningful milestone must include build/typecheck/test evidence; never report an unrun check as passing.
+
+
+## Reusable tool engines
+
+- Keep quiz definitions, evaluation, weighted scoring, answer deduplication and draft/branch validation in `packages/core`. React builders and response screens are adapters; they must not own the canonical scoring or validation rules.
+- Keep browser-specific audio and image processing in `packages/platform-web`. The Web Audio engine owns decode/analysis/stereo WAV trim; the image canvas engine owns crop, color-key pixels and verified MIME export. Native clients should implement platform-specific media adapters against shared domain contracts rather than importing browser globals.
+- Keep business-card QR selection in core: validated HTTP(S) website first, mailto second, vCard fallback.
+- Public anonymous inbox access must not be granted through broad table SELECT policies. Public board reads go through a server endpoint that checks the recipient's trusted paid entitlement and explicit public-board preference before selecting active messages. Private inbox reads/updates/deletes remain recipient-scoped by RLS.
+- Store user-editable inbox preferences in Auth user metadata only as preferences; never use user metadata as the trusted source of tier or paid entitlement. The profile tier and active flexible entitlement are checked server-side.
