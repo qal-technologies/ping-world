@@ -75,6 +75,41 @@ export function applyAudioFades(
   });
 }
 
+/** Generate a truthful local preview for the selected oscillator shape. */
+export function createOscillatorPreview(
+  waveType: OscillatorType,
+  sampleCount = 64,
+  cycles = 2,
+): number[] {
+  if (!Number.isInteger(sampleCount) || sampleCount < 8 || sampleCount > 2048) {
+    throw new RangeError("Waveform preview sample count must be between 8 and 2,048.");
+  }
+  if (!Number.isFinite(cycles) || cycles <= 0 || cycles > 32) {
+    throw new RangeError("Waveform preview cycles must be greater than zero and at most 32.");
+  }
+
+  return Array.from({ length: sampleCount }, (_, index) => {
+    const phase = ((index / sampleCount) * cycles) % 1;
+    let sample: number;
+    switch (waveType) {
+      case "square":
+        sample = phase < 0.5 ? 1 : -1;
+        break;
+      case "sawtooth":
+        sample = 2 * phase - 1;
+        break;
+      case "triangle":
+        sample = 1 - 4 * Math.abs(phase - 0.5);
+        break;
+      case "sine":
+      default:
+        sample = Math.sin(phase * Math.PI * 2);
+        break;
+    }
+    return Number(Math.max(0, Math.min(1, Math.abs(sample))).toFixed(3));
+  });
+}
+
 export interface AudioMetadata {
   name?: string;
   size?: number;
