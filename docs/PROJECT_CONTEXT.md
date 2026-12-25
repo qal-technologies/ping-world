@@ -65,16 +65,16 @@ Availability may differ by platform depending on native capability, security, pe
 ## Current implementation status
 
 The `platforms-integration` branch contains the first cross-platform foundation layer:
-- `packages/core`: capability matching, runtime snapshot construction, adaptive layout, bounded task orchestration, safe preference normalization, related-tool ranking, reusable date/math/text helpers, Unicode-aware text analysis, codec-independent image processing and QR payload builders.
+- `packages/core`: capability matching, runtime snapshot construction, adaptive layout, bounded task orchestration, safe preference normalization, related-tool ranking, reusable date/math/text helpers, standalone Unicode-aware text segmentation, text analysis, codec-independent image processing and QR payload builders.
 - `packages/catalogue`: serializable tool metadata plus curated cross-tool discovery relationships.
 - `packages/config` and `packages/tokens`: shared product metadata and compact brand/design tokens.
 - `packages/contracts`: platform-neutral interaction, feedback, preferences, file, storage and media contracts.
-- `packages/platform-web`: browser capability detection, opt-in Web Audio unlock, haptics, local storage, preference and chunked file adapters, plus a reusable ImageBitmap/Canvas image codec.
+- `packages/platform-web`: browser capability detection, opt-in Web Audio unlock, haptics, local storage, preference and chunked file adapters, plus a reusable ImageBitmap/Canvas image codec and WebP-first/JPEG-fallback storage optimizer that preserves animated/vector assets and PNG transparency.
 - `apps/mobile/src/platform`: native runtime/accessibility detection, Expo Audio feedback, Expo Haptics, AsyncStorage, preferences, chunked file/share and themed interaction adapters.
 - `apps/desktop/src/platform`: Tauri native file picker, chunked read/write and scoped export adapters.
 - Desktop and mobile each render the shared interaction contract with native dialogs, prompts and toast notifications; request queueing and settlement are shared in `packages/core`. Editable sound/haptics/local-processing preferences are wired to each platform's local preference store; mobile sound uses one reusable, locally cached Expo Audio player; microphone and background-audio permissions are disabled.
 - The web main layout automatically appends shared related-tool recommendations to catalogue-matched tool routes.
-- The web QR generator consumes the shared QR payload builder. Media upload optimization and PDF image compression consume the shared image-processing engine through the browser codec.
+- The web QR generator consumes the shared QR payload builder. `packages/core/src/textSegmentation.ts` exports independent word, sentence, grapheme, line and paragraph segmenters plus counters for reuse across tools and algorithms. Cloud-bound quiz images and response attachments are optimized locally before signed uploads; output MIME types/extensions follow the actual encoded format. PDF exports use bounded JPEG assets because the current jsPDF pipeline consumes JPEG reliably. Image-editor exports continue to honor the user's selected format.
 - Website SEO metadata, structured application data and the generated web manifest consume `packages/config/product.json`; the duplicated static manifest has been removed.
 - Desktop and mobile shells consume the shared catalogue/config/core foundations; native tool engines remain planned until implemented and validated.
 
