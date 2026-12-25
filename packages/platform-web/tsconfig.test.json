@@ -26,6 +26,7 @@
     "src/audioEditing.ts",
     "src/imageCanvasEngine.ts",
     "src/videoEditing.ts",
-    "../core/src/mediaFileRouting.ts"
+    "../core/src/mediaFileRouting.ts",
+    "src/domCapture.ts"
   ]
 }
