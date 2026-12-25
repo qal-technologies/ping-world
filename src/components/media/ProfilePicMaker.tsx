@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
+import { downloadBlob } from '@/lib/image/download-blob';
 import { makeHtml2CanvasCloneColorSafe } from '@/lib/image/html2canvas-color-safety';
 import { cn } from '@/lib/utils';
 import {
@@ -105,17 +106,41 @@ export default function ProfilePicMaker() {
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Choose an image file to create your profile picture.');
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error('Choose an image under 25 MB.');
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (ev) => {
-      setAvatar(ev.target?.result as string);
-      // Reset positioning for new photo
-      setZoom(100);
-      setPanX(0);
-      setPanY(0);
-      setRotation(0);
-      toast.success('Image uploaded!');
+      const result = ev.target?.result;
+      if (typeof result !== 'string') {
+        toast.error('Could not read this image.');
+        return;
+      }
+      const probe = new window.Image();
+      probe.onload = () => {
+        if (!probe.naturalWidth || !probe.naturalHeight || probe.naturalWidth * probe.naturalHeight > 40_000_000) {
+          toast.error('This image exceeds the 40-megapixel editing limit.');
+          return;
+        }
+        setAvatar(result);
+        setZoom(100);
+        setPanX(0);
+        setPanY(0);
+        setRotation(0);
+        toast.success('Image uploaded!');
+      };
+      probe.onerror = () => toast.error('This image could not be decoded.');
+      probe.src = result;
     };
+    reader.onerror = () => toast.error('Could not read this image.');
     reader.readAsDataURL(file);
   };
 
@@ -168,11 +193,10 @@ export default function ProfilePicMaker() {
           'image/png',
         ),
       );
-      const url = URL.createObjectURL(await tagImageBlob(blob));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `pingworld-avatar-${Date.now()}.png`;
-      a.click();
+      downloadBlob(
+        await tagImageBlob(blob),
+        `pingworld-avatar-${Date.now()}.png`,
+      );
       toast.success('Profile avatar exported!');
     } catch (e) {
       toast.error(`Export failed. Please try again. ${e}`);
