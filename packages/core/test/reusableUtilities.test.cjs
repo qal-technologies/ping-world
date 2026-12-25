@@ -40,6 +40,7 @@ const mediaRouting = require("../../../.pw-core-tests/mediaFileRouting.js");
 const quizEvaluation = require("../../../.pw-core-tests/quizEvaluation.js");
 const quizValidation = require("../../../.pw-core-tests/quizValidation.js");
 const anonymousMessages = require("../../../.pw-core-tests/anonymousMessages.js");
+const quizResponseMedia = require("../../../.pw-core-tests/quizResponseMedia.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -389,4 +390,13 @@ test("anonymous message payload validation rejects malformed recipients and mess
     }),
     /3 to 1,000 characters/i,
   );
+});
+
+test("quiz response media paths must match quiz, attempt and question scope", () => {
+  const valid = "quiz-1/attempt-2/question_1-abc123.webp";
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "quiz-1", "attempt-2", "question_1"), true);
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "other-quiz", "attempt-2", "question_1"), false);
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "quiz-1", "other-attempt", "question_1"), false);
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "quiz-1", "attempt-2", "question-2"), false);
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath("../attempt-2/question_1-a.webp", "quiz-1", "attempt-2", "question_1"), false);
 });
