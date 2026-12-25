@@ -211,6 +211,58 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
     }
   }
 
+  const branchEdges = new Map<string, Set<string>>();
+  const addDirectEdge = (sourceId: string, target?: string) => {
+    const destination = String(target ?? "").trim();
+    if (!sourceId || !destination || destination === "end" || destination.startsWith("group:") || !ids.has(destination)) return;
+    const edges = branchEdges.get(sourceId) ?? new Set<string>();
+    edges.add(destination);
+    branchEdges.set(sourceId, edges);
+  };
+
+  for (const question of questions) {
+    const sourceId = String(question.id ?? "").trim();
+    if (!sourceId) continue;
+    addDirectEdge(sourceId, question.skipTo);
+    addDirectEdge(sourceId, question.elseSkipTo);
+    addDirectEdge(sourceId, question.logicTrueRoute);
+    addDirectEdge(sourceId, question.logicFalseRoute);
+    for (const rule of question.inputBranchRules ?? []) {
+      addDirectEdge(sourceId, rule.skipTo);
+    }
+    for (const option of question.options ?? []) {
+      addDirectEdge(sourceId, option.skipTo);
+      addDirectEdge(sourceId, option.elseSkipTo);
+    }
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  let cycleFound = false;
+  const visit = (id: string): boolean => {
+    if (visiting.has(id)) return true;
+    if (visited.has(id)) return false;
+    visiting.add(id);
+    for (const destination of branchEdges.get(id) ?? []) {
+      if (visit(destination)) return true;
+    }
+    visiting.delete(id);
+    visited.add(id);
+    return false;
+  };
+  for (const id of branchEdges.keys()) {
+    if (visit(id)) {
+      cycleFound = true;
+      break;
+    }
+  }
+  if (cycleFound) {
+    issues.push({
+      code: "branch-cycle",
+      message: "The branching rules create a loop. Change the destinations so participants can always progress.",
+    });
+  }
+
   for (const question of questions) {
     const options = Array.isArray(question.options) ? question.options : [];
     addBranchTargetIssue(issues, question, ids, categories, question.skipTo, question.skipToCat);
