@@ -83,7 +83,7 @@ function AppContent() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#020311" />
+      <StatusBar barStyle="light-content" />
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <View style={styles.brandMark}><Globe size={19} color="#c4a6ff" /></View>
