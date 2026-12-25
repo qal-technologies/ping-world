@@ -290,8 +290,7 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
       question.skipToCat ||
       question.elseSkipTo ||
       question.elseSkipToCat ||
-      question.logicTrueRoute ||
-      question.logicFalseRoute,
+      (question.logicTrueRoute && question.logicFalseRoute),
     );
     if (!hasQuestionLevelRoute && index + 1 < questions.length) {
       addDirectEdge(sourceId, String(questions[index + 1].id ?? "").trim());
