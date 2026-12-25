@@ -41,7 +41,7 @@ Alerts, confirmations, prompts, toasts, sound and haptics are requested through 
 - Web dialogs use the existing themed modal provider, which queues concurrent requests.
 - Web and desktop use Web Audio only after a trusted user gesture unlocks the audio context. Sound is opt-in and disabled by default.
 - Web haptics are feature-detected through the browser vibration API; mobile uses the React Native vibration adapter. Unsupported feedback is a no-op and never blocks the primary task.
-- Native desktop/mobile dialog and toast renderers are still a required foundation task; do not claim full interaction parity yet.
+- Desktop and mobile now provide platform-native alert, confirm, prompt and toast renderers on the shared request queue. The renderers still require device-level accessibility and lifecycle smoke testing. Full sound parity is not complete: mobile currently has haptics but no native audio adapter.
 
 ## Tool catalogue and discovery
 
@@ -78,9 +78,9 @@ The existing Next.js application remains at the repository root. Do not move it 
 
 ## Current implementation sequence
 
-1. Complete shared runtime, preferences, design, feedback and interaction foundations.
-2. Finish desktop/mobile interaction adapters and feature-based runtime detection.
-3. Add scoped native file access and validate local-first read/write workflows.
+1. Complete user-editable settings and mobile runtime/accessibility detection.
+2. Add scoped native file access and validate local-first read/write workflows.
+3. Smoke-test shared dialogs, toasts, haptics, settings and navigation on actual desktop/mobile devices.
 4. Reconcile all tool routes and catalogue metadata; audit the existing website for incomplete functionality, security, accessibility, performance and UX consistency.
 5. Upgrade existing tools in priority order using shared domain engines and platform-specific interfaces.
 6. Add further tools only when existing workflows and quality gates are stable.
