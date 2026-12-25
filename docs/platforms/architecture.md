@@ -49,13 +49,13 @@ The catalogue is serializable and contains platform readiness states. UI rendere
 
 ## Media and file processing
 
-- Keep file handles and large binary payloads out of global state.
+- Keep file handles and large binary payloads out of global state. Platform file adapters expose opaque IDs rather than native paths or raw file contents.
 - Prefer streams, transferable buffers and chunked pipelines over repeated full-file copies.
 - Provide cancellation and progress events.
 - Validate MIME types and file signatures where relevant; do not trust filename extensions.
 - Use web workers, native workers or platform-specific processors behind the same task contract.
 - Treat file permissions as scoped capabilities and request access only when needed.
-- Shared file/media contracts exist; native file picker/read/write adapters are not complete yet.
+- Shared file/media contracts are implemented with browser, Tauri and Expo adapters for user-selected files, bounded chunk reads/writes, cancellation checks, cleanup, and optional share/release operations. Browser fallback exports are capped to avoid unbounded memory use. Native file operations are not yet connected to individual tool engines.
 
 ## Repository layout
 
@@ -78,9 +78,9 @@ The existing Next.js application remains at the repository root. Do not move it 
 
 ## Current implementation sequence
 
-1. Add scoped native file access and validate local-first read/write workflows.
+1. Smoke-test native file picker/read/write/share workflows on supported operating systems.
 2. Add native mobile audio feedback and complete runtime capability reporting.
-3. Smoke-test shared dialogs, toasts, haptics, settings and navigation on actual desktop/mobile devices.
+3. Smoke-test shared dialogs, toasts, haptics, settings, navigation and file workflows on actual desktop/mobile devices.
 4. Reconcile all tool routes and catalogue metadata; audit the existing website for incomplete functionality, security, accessibility, performance and UX consistency.
 5. Upgrade existing tools in priority order using shared domain engines and platform-specific interfaces.
 6. Add further tools only when existing workflows and quality gates are stable.
