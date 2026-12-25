@@ -1,6 +1,7 @@
 export type ThemePreference = "system" | "dark" | "light";
 export type DensityPreference = "system" | "compact" | "comfortable";
 export type MotionPreference = "system" | "reduced" | "full";
+export type ProInterfaceStyle = "classic" | "violet" | "cyan" | "amber" | "compact";
 
 export interface UserPreferences {
   version: 1;
@@ -9,6 +10,7 @@ export interface UserPreferences {
     density: DensityPreference;
     motion: MotionPreference;
     transparency: "system" | "reduced" | "full";
+    proStyle: ProInterfaceStyle;
   };
   feedback: {
     soundEnabled: boolean;
@@ -22,7 +24,7 @@ export interface UserPreferences {
 
 export const DEFAULT_PREFERENCES: Readonly<UserPreferences> = {
   version: 1,
-  appearance: { theme: "system", density: "system", motion: "system", transparency: "system" },
+  appearance: { theme: "system", density: "system", motion: "system", transparency: "system", proStyle: "classic" },
   feedback: { soundEnabled: false, hapticsEnabled: true },
   privacy: { preferLocalProcessing: true, usageAnalytics: false },
 };
@@ -60,6 +62,7 @@ export function normalizePreferences(input: unknown): UserPreferences {
       density: oneOf(appearance.density, ["system", "compact", "comfortable"], DEFAULT_PREFERENCES.appearance.density),
       motion: oneOf(appearance.motion, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.motion),
       transparency: oneOf(appearance.transparency, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.transparency),
+      proStyle: oneOf(appearance.proStyle, ["classic", "violet", "cyan", "amber", "compact"], DEFAULT_PREFERENCES.appearance.proStyle),
     },
     feedback: {
       soundEnabled: booleanOr(feedback.soundEnabled, DEFAULT_PREFERENCES.feedback.soundEnabled),
