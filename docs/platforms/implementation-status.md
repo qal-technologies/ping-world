@@ -76,7 +76,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 
 ## Scope and readiness notes
 
-- Desktop and mobile currently provide functional workspace shells; they are not complete native versions of the existing web tools.
+- Desktop and mobile provide functional workspace shells. The first Word Counter workflow is wired to the shared text-analysis engine on both clients; its catalogue readiness remains planned pending client checks and device smoke tests. Other native tool integrations remain planned.
 - Catalogue readiness remains truthful: native tool integrations stay planned until each engine, UI and test set is complete.
 - Desktop filesystem permissions are scoped to user-selected paths and the app-cache temporary export area; no unrestricted filesystem grant is present.
 - Browser local storage and mobile AsyncStorage are for lightweight non-secret preferences/state, not credentials or large media files.
