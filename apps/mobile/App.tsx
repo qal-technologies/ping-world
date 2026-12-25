@@ -32,7 +32,7 @@ function ToolCard({ tool, onPress, width }: { tool: ToolDefinition; onPress: () 
   const Icon = iconMap[tool.icon] ?? FileText;
   const ready = tool.platforms.mobile === "available";
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.toolCard, { width }, pressed && styles.pressed]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${tool.title}. ${ready ? "Ready" : "Planned"}.`} accessibilityHint="Opens this tool integration overview." style={({ pressed }) => [styles.toolCard, { width }, pressed && styles.pressed]}>
       <View style={styles.toolCardTop}>
         <View style={[styles.toolIcon, { backgroundColor: `${tool.accent}20` }]}>
           <Icon size={19} color={tool.accent} strokeWidth={1.8} />
