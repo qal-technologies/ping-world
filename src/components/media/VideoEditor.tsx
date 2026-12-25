@@ -142,6 +142,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
         });
       }
 
+      if (cancelledRef.current) return;
       stream = capture.call(video);
       streamRef.current = stream;
       recorder = new MediaRecorder(stream, { mimeType });
