@@ -119,7 +119,8 @@ export const desktopFiles: FileAccessPort = {
     });
     if (!destination) throw createFileAbortError();
 
-    const tempName = `ping-world-export-${Date.now()}-${nextAssetId}.tmp`;
+    const sequence = nextAssetId++;
+    const tempName = `ping-world-export-${Date.now()}-${sequence}.tmp`;
     const handle = await openFile(tempName, {
       write: true,
       createNew: true,
