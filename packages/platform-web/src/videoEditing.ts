@@ -106,6 +106,7 @@ export class VideoEditingEngine {
 
     return new Promise<Blob>((resolve, reject) => {
       const cleanup = () => {
+        video.pause();
         video.removeEventListener("timeupdate", onTimeUpdate);
         video.removeEventListener("ended", onEnded);
         video.removeEventListener("error", onVideoError);
@@ -134,6 +135,10 @@ export class VideoEditingEngine {
       };
 
       const onEnded = () => {
+        if (video.currentTime + 0.05 < options.endTime) {
+          rejectOnce(new Error("Video playback ended before the selected trim range finished."));
+          return;
+        }
         if (recorder && recorder.state !== "inactive") recorder.stop();
       };
 
