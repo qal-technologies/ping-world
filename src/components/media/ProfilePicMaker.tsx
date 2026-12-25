@@ -33,7 +33,7 @@ import {
   ObjectMockItem,
 } from '@/components/profile/ProfileAvatarDesigner';
 import { motion } from 'framer-motion';
-import { canvasToBlob } from '@ping-world/platform-web';
+import { captureElementToBlob } from '@ping-world/platform-web';
 
 const BORDER_PALETTES = [
   { name: 'Angel White', stops: ['#615B5B', '#ffff'] },
@@ -172,17 +172,12 @@ export default function ProfilePicMaker() {
     if (!source) return;
     setExporting(true);
     try {
-      const { default: html2canvas } = await import('html2canvas-pro');
-
-      const canvas = await html2canvas(source, {
+      const blob = await captureElementToBlob(source, {
         backgroundColor: null,
         scale: 4,
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        foreignObjectRendering: true,
+        maxPixels: 8_000_000,
+        type: 'image/png',
       });
-      const blob = await canvasToBlob(canvas, 'image/png');
       const attributedBlob = await tagImageBlob(blob);
       if (attributedBlob.type !== 'image/png') {
         throw new Error('The export metadata step changed the PNG format.');
