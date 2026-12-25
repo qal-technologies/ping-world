@@ -76,8 +76,9 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [x] Export independent word, sentence, grapheme, line and paragraph segmentation helpers and counters; reuse them inside text analysis and grapheme-safe text utilities.
 - [x] Connect the web rich-text editor's live word, character and reading-time metrics to the shared Unicode-aware text-analysis engine.
 - [x] Refactor AutoCorrect to use shared locale-aware word counts, calculate accuracy as the uncorrected-word ratio, honor language/sensitivity settings, avoid ASCII-only token handling, and expose immutable history snapshots plus listener cleanup.
+- [x] Add Unicode grapheme fallback coverage for combining marks, skin-tone modifiers, ZWJ emoji, regional-indicator flags and CRLF clusters when `Intl.Segmenter` is unavailable.
 - [x] Repair the AutoCorrect live preview so it displays the analyzed correction result and refreshes suggestions even when no correction is committed.
-- [x] Add reusable QR payload builders and connect the web QR generator to them.
+- [x] Add reusable QR payload builders and connect the web QR generator to them. Harden contact cards with vCard escaping and email/phone/website validation; ignore passwords for open Wi-Fi payloads and handle clipboard permission failures.
 - [x] Generate the web app manifest from `packages/config/product.json` and remove the duplicated static manifest.
 - [ ] Run and confirm the latest root production build, desktop typecheck/static export and shared-core regression suite after these utility integrations.
 
