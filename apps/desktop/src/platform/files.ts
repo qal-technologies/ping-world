@@ -12,8 +12,8 @@ interface StoredAsset {
 
 const assets = new Map<string, StoredAsset>();
 let nextAssetId = 1;
-const DEFAULT_CHUNK_BYTES = 256 * 1024;
-const MAX_CHUNK_BYTES = 1024 * 1024;
+const DEFAULT_CHUNK_BYTES = DEFAULT_FILE_CHUNK_BYTES;
+const MAX_CHUNK_BYTES = MAX_FILE_CHUNK_BYTES;
 
 const MIME_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
   "application/pdf": ["pdf"],
@@ -33,24 +33,7 @@ const EXTENSION_MIME: Readonly<Record<string, string>> = {
   mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska",
 };
 
-function abortError(): Error {
-  const error = new Error("The file operation was cancelled.");
-  error.name = "AbortError";
-  return error;
-}
-
-function assertNotAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) throw abortError();
-}
-
-function fileName(path: string): string {
-  return path.split(/[\\/]/).pop() || "untitled";
-}
-
-function safeName(value: string): string {
-  const cleaned = value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim().slice(0, 140);
-  return cleaned || "ping-world-export.bin";
-}
+import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES } from "../../../../packages/core/src/fileUtils";
 
 function mimeForName(name: string): string {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
@@ -118,7 +101,7 @@ export const desktopFiles: FileAccessPort = {
       const info = await handle.stat();
       let offset = 0;
       while (offset < info.size) {
-        assertNotAborted(options.signal);
+        throwIfFileOperationAborted(options.signal);
         const buffer = new Uint8Array(Math.min(chunkBytes, info.size - offset));
         const bytesRead = await handle.read(buffer);
         if (bytesRead === null || bytesRead <= 0) break;
@@ -131,12 +114,12 @@ export const desktopFiles: FileAccessPort = {
   },
 
   async writeChunks(options: FileWriteOptions, chunks: AsyncIterable<Uint8Array>, signal) {
-    assertNotAborted(signal);
+    throwIfFileOperationAborted(signal);
     const destination = await saveDialog({
-      defaultPath: safeName(options.suggestedName),
+      defaultPath: sanitizeExportFileName(options.suggestedName),
       filters: dialogFilters([options.mimeType]),
     });
-    if (!destination) throw abortError();
+    if (!destination) throw createFileAbortError();
 
     const tempName = `ping-world-export-${Date.now()}-${nextAssetId}.tmp`;
     const handle = await openFile(tempName, {
@@ -149,9 +132,9 @@ export const desktopFiles: FileAccessPort = {
 
     try {
       for await (const sourceChunk of chunks) {
-        assertNotAborted(signal);
+        throwIfFileOperationAborted(signal);
         for (let offset = 0; offset < sourceChunk.byteLength; offset += MAX_CHUNK_BYTES) {
-          assertNotAborted(signal);
+          throwIfFileOperationAborted(signal);
           const chunk = sourceChunk.subarray(offset, Math.min(offset + MAX_CHUNK_BYTES, sourceChunk.byteLength));
           const bytesWritten = await handle.write(chunk);
           if (bytesWritten !== chunk.byteLength) throw new Error("The file could not be written completely.");
@@ -169,7 +152,7 @@ export const desktopFiles: FileAccessPort = {
     }
 
     try {
-      assertNotAborted(signal);
+      throwIfFileOperationAborted(signal);
       await copyFile(tempName, destination, { fromPathBaseDir: BaseDirectory.AppCache });
     } finally {
       try { await remove(tempName, { baseDir: BaseDirectory.AppCache }); } catch {
