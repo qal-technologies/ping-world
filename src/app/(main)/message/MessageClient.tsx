@@ -76,7 +76,9 @@ export default function MessageLandingPage() {
           const metadata = user.user_metadata || {};
           const cachedLinkId =
             metadata.custom_link_id ||
-            localStorage.getItem('pw_anon_custom_link_id') ||
+            (typeof metadata.custom_link_id === 'string'
+              ? metadata.custom_link_id
+              : localStorage.getItem('pw_anon_custom_link_id')) ||
             '';
           setLinkId(typeof cachedLinkId === 'string' ? cachedLinkId : '');
           setIsPublicInbox(metadata.is_public_inbox === true);
@@ -123,7 +125,7 @@ export default function MessageLandingPage() {
 
     void fetchUserAndMessages();
     return () => { cancelled = true; };
-  }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier]);
+  }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier, isPremium]);
 
   const handleCopy = (type: 'inbox' | 'public') => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -171,6 +173,8 @@ export default function MessageLandingPage() {
       setExpiryDays(safeExpiryDays);
       setMessageTitle(safeQuestion);
       setLinkId(safeLinkId);
+      if (safeLinkId) localStorage.setItem('pw_anon_custom_link_id', safeLinkId);
+      else localStorage.removeItem('pw_anon_custom_link_id');
       toast.success('Inbox configurations saved successfully.');
     } catch (err: any) {
       console.error('Failed to save settings:', err);
