@@ -7,7 +7,7 @@ interface BrowserWritable {
 }
 interface BrowserSaveHandle {
   createWritable(): Promise<BrowserWritable>;
-  getFile?(): Promise<File>;
+  getFile(): Promise<File>;
 }
 type BrowserSavePicker = (options: {
   suggestedName: string;
@@ -63,7 +63,7 @@ export function createBrowserFileAccessPort(): FileAccessPort {
     async pick(options: FilePickOptions = {}) {
       if (typeof document === "undefined") throw new Error("File selection is unavailable in this environment.");
 
-      return new Promise<readonly FileAsset[]>((resolve) => {
+      return new Promise<readonly FileAsset[]>((resolve, reject) => {
         const input = document.createElement("input");
         input.type = "file";
         input.multiple = options.multiple ?? false;
@@ -90,7 +90,7 @@ export function createBrowserFileAccessPort(): FileAccessPort {
             ? selected.find((file) => file.size > options.maxBytesPerFile!)
             : undefined;
           if (oversized) {
-            resolve([]);
+            reject(new Error(`${oversized.name} exceeds the allowed file size.`));
             return;
           }
           resolve(selected.map(register));
@@ -148,13 +148,13 @@ export function createBrowserFileAccessPort(): FileAccessPort {
           await writable.close();
           complete = true;
         } finally {
-          if (!complete) await writable.abort?.().catch(() => undefined);
+          if (!complete && writable.abort) await writable.abort().catch(() => undefined);
         }
-        const savedFile = await handle.getFile?.();
-        if (savedFile) return register(savedFile);
-        return { id: `web-export-${nextAssetId++}`, name, mimeType: options.mimeType, sizeBytes, modifiedAt: Date.now() };
+        const savedFile = await handle.getFile();
+        return register(savedFile);
       }
 
+      if (typeof document === "undefined") throw new Error("File export is unavailable in this environment.");
       const parts: BlobPart[] = [];
       let sizeBytes = 0;
       for await (const sourceChunk of chunks) {
@@ -179,7 +179,7 @@ export function createBrowserFileAccessPort(): FileAccessPort {
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      return { id: `web-export-${nextAssetId++}`, name, mimeType: blob.type, sizeBytes, modifiedAt: Date.now() };
+      return register(new File([blob], name, { type: blob.type, lastModified: Date.now() }));
     },
 
     release(assetId) {
