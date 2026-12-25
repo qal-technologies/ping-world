@@ -39,6 +39,7 @@ const qr = require("../../../.pw-core-tests/qrPayload.js");
 const mediaRouting = require("../../../.pw-core-tests/mediaFileRouting.js");
 const quizEvaluation = require("../../../.pw-core-tests/quizEvaluation.js");
 const quizValidation = require("../../../.pw-core-tests/quizValidation.js");
+const anonymousMessages = require("../../../.pw-core-tests/anonymousMessages.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -360,5 +361,32 @@ test("shared quiz scoring suppresses scores for surveys and deduplicates revisit
   assert.deepEqual(
     quizEvaluation.calculateQuizScore(questions, answers, { q1: "yes" }, ["q1"], { isSurvey: true }),
     { earned: 0, possible: 0 },
+  );
+});
+
+test("anonymous message payload validation normalizes content and sender tags", () => {
+  const payload = anonymousMessages.normalizeAnonymousMessagePayload({
+    recipientId: "550e8400-e29b-41d4-a716-446655440000",
+    content: "  Hello\\u0000 there  ",
+    senderTag: "  Reply\\u0000\\nTag  ",
+  });
+  assert.equal(payload.content, "Hello there");
+  assert.equal(payload.senderTag, "ReplyTag");
+});
+
+test("anonymous message payload validation rejects malformed recipients and message lengths", () => {
+  assert.throws(
+    () => anonymousMessages.normalizeAnonymousMessagePayload({
+      recipientId: "not-a-uuid",
+      content: "Hello",
+    }),
+    /inbox could not be found/i,
+  );
+  assert.throws(
+    () => anonymousMessages.normalizeAnonymousMessagePayload({
+      recipientId: "550e8400-e29b-41d4-a716-446655440000",
+      content: "no",
+    }),
+    /3 to 1,000 characters/i,
   );
 });
