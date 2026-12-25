@@ -1,3 +1,4 @@
+import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as DEFAULT_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES } from "../../../../packages/core/src/fileUtils";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { BaseDirectory, copyFile, open as openFile, remove, stat } from "@tauri-apps/plugin-fs";
 import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } from "../../../../packages/contracts/src/files";
@@ -12,8 +13,6 @@ interface StoredAsset {
 
 const assets = new Map<string, StoredAsset>();
 let nextAssetId = 1;
-const DEFAULT_CHUNK_BYTES = DEFAULT_FILE_CHUNK_BYTES;
-const MAX_CHUNK_BYTES = MAX_FILE_CHUNK_BYTES;
 
 const MIME_EXTENSIONS: Readonly<Record<string, readonly string[]>> = {
   "application/pdf": ["pdf"],
@@ -33,7 +32,6 @@ const EXTENSION_MIME: Readonly<Record<string, string>> = {
   mov: "video/quicktime", webm: "video/webm", mkv: "video/x-matroska",
 };
 
-import { createFileAbortError, throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES, MAX_FILE_CHUNK_BYTES } from "../../../../packages/core/src/fileUtils";
 
 function mimeForName(name: string): string {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
