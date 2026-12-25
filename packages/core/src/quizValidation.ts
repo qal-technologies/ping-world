@@ -29,6 +29,8 @@ export interface QuizDraftQuestion {
     skipToCat?: string;
   }[];
   logicExpression?: string;
+  logicTrueRoute?: string;
+  logicFalseRoute?: string;
 }
 
 export interface QuizDraft {
@@ -79,8 +81,13 @@ function addBranchTargetIssue(
   targetCategory?: string,
 ) {
   const questionId = String(question.id || "");
-  if (targetId) {
-    if (!ids.has(targetId)) {
+  if (targetId && targetId !== 'end') {
+    if (targetId.startsWith('group:')) {
+      const category = targetId.slice(6).trim();
+      if (category && !categories.has(category)) {
+        issues.push({ code: 'unknown-branch-category', message: `A branch points to an unknown category: ${category}.`, questionId });
+      }
+    } else if (!ids.has(targetId)) {
       issues.push({
         code: "unknown-branch-target",
         message: `A branch points to a question that no longer exists: ${targetId}.`,
@@ -205,6 +212,8 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
     const options = Array.isArray(question.options) ? question.options : [];
     addBranchTargetIssue(issues, question, ids, categories, question.skipTo, question.skipToCat);
     addBranchTargetIssue(issues, question, ids, categories, question.elseSkipTo, question.elseSkipToCat);
+    addBranchTargetIssue(issues, question, ids, categories, question.logicTrueRoute);
+    addBranchTargetIssue(issues, question, ids, categories, question.logicFalseRoute);
     for (const rule of question.inputBranchRules ?? []) {
       addBranchTargetIssue(issues, question, ids, categories, rule.skipTo, rule.skipToCat);
     }
