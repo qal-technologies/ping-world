@@ -26,6 +26,37 @@
     "legal": {
       "privacyPath": "/privacy",
       "termsPath": "/terms"
+    },
+    "website": {
+      "locale": "en",
+      "category": "Productivity & Utilities",
+      "classification": "Web Application",
+      "themeColor": "#0A0C1B",
+      "logoPath": "/images/logo.png",
+      "manifestPath": "/manifest.json",
+      "applicationDescription": "A collection of productivity, content creation, media and utility tools for everyday digital workflows.",
+      "keywords": [
+        "Ping World tools",
+        "online productivity tools",
+        "quiz builder",
+        "PDF tool",
+        "image editor",
+        "image editing tool",
+        "URL shortener",
+        "QR code generator",
+        "anonymous messaging",
+        "image toolkit",
+        "content creation tools",
+        "quiz",
+        "quiz taker",
+        "social media platform",
+        "creator hub",
+        "calculator",
+        "currency converter",
+        "free tools",
+        "media editor",
+        "document tools"
+      ]
     }
   },
   "platformIdentity": {
