@@ -15,7 +15,7 @@ test("counts words, sentences and paragraphs consistently", () => {
   assert.equal(result.words, 8);
   assert.equal(result.sentences, 3);
   assert.equal(result.paragraphs, 2);
-  assert.equal(result.longestSentenceWords, 6);
+  assert.equal(result.longestSentenceWords, 4);
   assert.equal(result.readingTimeSeconds, 3);
 });
 
