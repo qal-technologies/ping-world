@@ -22,17 +22,11 @@ import { classifyMediaFile } from '@ping-world/core';
 import ImageEditor, {
   DEFAULT_FILTER_VALUES,
 } from '@/components/media/ImageEditor';
+import MediaUploadPanel from '@/components/media/MediaUploadPanel';
+import type { CanvasElement } from '@/components/media/types';
+export type { CanvasElement } from '@/components/media/types';
 
 type StudioMode = 'editor' | 'profile' | 'bizcard';
-
-export type CanvasElement = {
-  id: string;
-  type: 'rectangle' | 'circle' | 'text';
-  x: number;
-  y: number;
-  color: string;
-  text?: string;
-};
 
 export default function ImageToolkitPage() {
   const searchParams = useSearchParams();
@@ -70,10 +64,7 @@ export default function ImageToolkitPage() {
     ? classifyMediaFile(selectedMediaFile)
     : null;
 
-  const handleMediaUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  const handleMediaFile = (file: File) => {
     const kind = classifyMediaFile(file);
     if (kind === 'unsupported') {
       toast.error('Choose an image, audio or video file. Other file types are not accepted here.');
@@ -84,13 +75,30 @@ export default function ImageToolkitPage() {
       toast.error(`Choose a ${kind} file under ${limits[kind]} MB for local editing.`);
       return;
     }
+
     setSelectedMediaFile(file);
+    setImage(null);
     setIsEditorFullscreen(false);
+    setShowToolbar(true);
+    setRotation(0);
+    setFlipH(false);
+    setFlipV(false);
+    setFilters(DEFAULT_FILTER_VALUES);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setCanvasElements([]);
+
     const nextMode: StudioMode = 'editor';
     setStudioMode(nextMode);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', nextMode);
     router.replace(url.pathname + url.search, { scroll: false });
+  };
+
+  const handleMediaUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) handleMediaFile(file);
   };
 
   return (
@@ -117,16 +125,18 @@ export default function ImageToolkitPage() {
               Media <span className='gradient-text'>Studio.</span>
             </h1>
             <p className='mt-2 text-pw-muted'>
-              Edit images, trim audio and video, create profile pictures and business cards. Processing stays on this device.
+              Edit images, audio and video in one workspace. The matching editor opens automatically; files stay on this device.
             </p>
           </div>
-          <div className='flex items-center gap-2'>
-            <label className='inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-bold hover:bg-white/5'>
-              <Upload className='h-4 w-4' />
-              Upload media
-              <input type='file' accept='image/*,audio/*,video/*' onChange={handleMediaUpload} className='sr-only' />
-            </label>
-          </div>
+          {selectedMediaFile && (
+            <div className='flex items-center gap-2'>
+              <label className='inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-bold hover:bg-white/5'>
+                <Upload className='h-4 w-4' />
+                Change media
+                <input type='file' accept='image/*,audio/*,video/*' onChange={handleMediaUpload} className='sr-only' />
+              </label>
+            </div>
+          )}
         </div>
 
         <div
@@ -216,8 +226,12 @@ export default function ImageToolkitPage() {
           <VideoEditor initialFile={selectedMediaFile} />
         )}
 
-        {studioMode === 'editor' && selectedMediaKind !== 'audio' && selectedMediaKind !== 'video' &&
-           <ImageEditor
+        {studioMode === 'editor' && (selectedMediaKind === null || selectedMediaKind === 'unsupported') && (
+          <MediaUploadPanel onFileSelected={handleMediaFile} />
+        )}
+
+        {studioMode === 'editor' && selectedMediaKind === 'image' && (
+          <ImageEditor
               canvasElements={canvasElements}
               filters={filters}
               flipH={flipH}
@@ -239,9 +253,9 @@ export default function ImageToolkitPage() {
               setZoom={setZoom}
               showToolbar={showToolbar}
               zoom={zoom}
-              key={'image-editor-in-play'}
+              key={selectedMediaFile?.lastModified ?? 'image-editor'}
           />
-        }
+        )}
       </div>
     </AnimatePresence>
   );
