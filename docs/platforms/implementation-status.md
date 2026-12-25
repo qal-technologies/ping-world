@@ -26,24 +26,29 @@
 - [x] Expo / React Native mobile shell with safe-area-aware navigation and adaptive grid density.
 - [x] Desktop keyboard search shortcut and Escape-to-close behavior.
 - [x] Offline desktop font fallback and navigation/search accessibility semantics.
-- [x] GitHub Actions validation for all three clients.
+- [x] GitHub Actions validation for all three clients, including Tauri native host compilation.
 
 ## Latest GitHub Actions validation
 
-Latest validated code commit: `843eab7e576f88c0a91204ed3c04be86e2103be1`.
+Latest validated code commit: `a1eccc1ff080edeeeb9e283997846325201f4fca`.
 
 - [x] Root Next.js production build.
 - [x] Desktop TypeScript check and Vite production build.
 - [x] Shared-core regression tests.
 - [x] Expo SDK dependency compatibility check.
 - [x] Mobile TypeScript check.
+- [x] Tauri icon generation.
+- [x] Tauri native host compile check.
 
 Vercel currently reports a build-rate-limit status for new branch commits. This is a deployment-provider limit; the GitHub Actions root production build is the independent web build check. Re-check Vercel after its build quota becomes available.
 
 ## Still required before calling platform foundations complete
 
-- [ ] Tauri file picker/read/write adapters with narrow permissions.
-- [ ] Mobile native file picker/read/write adapters.
+- [x] Browser file selection, chunked reads, streaming save-picker writes and capped Blob fallback exports.
+- [x] Tauri native file selection, chunked reads, app-cache temporary writes and user-selected destination exports.
+- [x] Expo native file picker, chunked reads/writes in app document storage, native sharing and opaque handle release.
+- [x] Shared file utility functions for chunk limits, cancellation errors and safe export filenames.
+- [x] Generated Ping World desktop icon assets from the committed SVG source during Tauri development/build.
 - [ ] Native mobile audio feedback; mobile haptics are implemented, but audio is not.
 - [ ] Complete runtime capability reporting on mobile beyond currently detected touch, haptics and reduced motion.
 - [ ] Full Tauri packaging and physical Android/iOS build/device validation.
@@ -64,6 +69,6 @@ After the remaining foundation items above are validated, pause new feature expa
 
 - Desktop and mobile currently provide functional workspace shells; they are not complete native versions of the existing web tools.
 - Catalogue readiness remains truthful: native tool integrations stay planned until each engine, UI and test set is complete.
-- The Tauri shell still has no broad filesystem permission grants.
+- Desktop filesystem permissions are scoped to user-selected paths and the app-cache temporary export area; no unrestricted filesystem grant is present.
 - Browser local storage and mobile AsyncStorage are for lightweight non-secret preferences/state, not credentials or large media files.
 - No implementation changes are intended for `main`; all active work is on `platforms-integration`.
