@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2017",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -13,16 +17,51 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
-    "plugins": [{ "name": "next" }],
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
     "paths": {
-      "@/*": ["./src/*"],
-      "@ping-world/core": ["./packages/core/src/index.ts"],
-      "@ping-world/core/*": ["./packages/core/src/*"],
-      "@ping-world/config": ["./packages/config/src/index.ts"],
-      "@ping-world/tokens": ["./packages/tokens/src/index.ts"],
-      "@ping-world/contracts": ["./packages/contracts/src/index.ts"],
-      "@ping-world/catalogue": ["./packages/catalogue/src/index.ts"],
-      "@ping-world/platform-web": ["./packages/platform-web/src/index.ts"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@ping-world/core": [
+        "./packages/core/src/index.ts"
+      ],
+      "@ping-world/core/*": [
+        "./packages/core/src/*"
+      ],
+      "@ping-world/config": [
+        "./packages/config/src/index.ts"
+      ],
+      "@ping-world/tokens": [
+        "./packages/tokens/src/index.ts"
+      ],
+      "@ping-world/contracts": [
+        "./packages/contracts/src/index.ts"
+      ],
+      "@ping-world/catalogue": [
+        "./packages/catalogue/src/index.ts"
+      ],
+      "@ping-world/platform-web": [
+        "./packages/platform-web/src/index.ts"
+      ],
+      "@ping-world/platform-web/audio-editing": [
+        "./packages/platform-web/src/audioEditing.ts"
+      ],
+      "@ping-world/platform-web/image-canvas": [
+        "./packages/platform-web/src/imageCanvasEngine.ts"
+      ],
+      "@ping-world/platform-web/video-editing": [
+        "./packages/platform-web/src/videoEditing.ts"
+      ],
+      "@ping-world/platform-web/preferences": [
+        "./packages/platform-web/src/preferences.ts"
+      ],
+      "@ping-world/platform-web/dom-capture": [
+        "./packages/platform-web/src/domCapture.ts"
+      ]
     }
   },
   "include": [
@@ -33,5 +72,9 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "apps/mobile", "apps/desktop"]
+  "exclude": [
+    "node_modules",
+    "apps/mobile",
+    "apps/desktop"
+  ]
 }
