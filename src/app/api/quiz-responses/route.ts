@@ -10,6 +10,7 @@ import { getCountryByCode } from '@/lib/countries/countries-data';
 import {
   calculateWeightedCheckboxScore,
   evaluateQuizAnswer as evaluateSharedQuizAnswer,
+  hasQuizAnswerValue,
 } from '@ping-world/core';
 import {
   isNotificationRecipientActive,
@@ -375,11 +376,7 @@ export async function POST(request: NextRequest) {
       let correct: boolean | undefined;
       let pointsEarned = 0;
       let pointsPossible = 0;
-      const hasSubmittedValue =
-        answer !== undefined &&
-        answer !== null &&
-        answer !== '' &&
-        !(Array.isArray(answer) && answer.length === 0);
+      const hasSubmittedValue = hasQuizAnswerValue(answer);
       if (candidate.passed === true) {
         // Skips are part of the reached question path, but are unanswered:
         // do not assign correctness or earned/possible points here. The path
@@ -429,10 +426,6 @@ export async function POST(request: NextRequest) {
         } else {
           const options =
             Array.isArray(question.options) ? question.options : [];
-          const correctIds = (
-            Array.isArray(correctValue) ? correctValue : [correctValue]).map(
-            String,
-          );
           const hasCustomWeights = options.some(
             (option: any) =>
               option?.scoreWeight !== undefined &&
