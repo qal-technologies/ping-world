@@ -94,3 +94,63 @@ export function evaluateQuizAnswer(
   return normalizeQuizOptionValue(question, answer) ===
     normalizeQuizOptionValue(question, correctAnswer);
 }
+
+export interface WeightedCheckboxScore {
+  earned: number;
+  possible: number;
+}
+
+/** Shared weighted partial-credit calculation; wrong selections subtract weight. */
+export function calculateWeightedCheckboxScore(
+  question: QuizEvaluationQuestion & {
+    options?: readonly (QuizEvaluationOption & { scoreWeight?: number | string })[];
+  },
+  selectedValues: unknown,
+  correctValues: unknown,
+): WeightedCheckboxScore {
+  const options = question.options ?? [];
+  const correctIds = Array.from(
+    new Set(
+      (Array.isArray(correctValues) ? correctValues : [correctValues])
+        .map((value) => normalizeQuizOptionValue(question, value)),
+    ),
+  );
+  const selectedIds = Array.from(
+    new Set(
+      (Array.isArray(selectedValues) ? selectedValues : [selectedValues])
+        .filter(hasQuizAnswerValue)
+        .map((value) => normalizeQuizOptionValue(question, value)),
+    ),
+  );
+  const hasCustomWeights = options.some((option) =>
+    option.scoreWeight !== undefined &&
+    option.scoreWeight !== null &&
+    option.scoreWeight !== "" &&
+    Number.isFinite(Number(option.scoreWeight)) &&
+    Number(option.scoreWeight) >= 0,
+  );
+  if (!hasCustomWeights) {
+    const isExact = correctIds.length === selectedIds.length &&
+      correctIds.every((id) => selectedIds.includes(id));
+    return { earned: isExact ? 1 : 0, possible: 1 };
+  }
+
+  const weightFor = (id: string) => {
+    const option = options.find((candidate, index) =>
+      String(candidate.id ?? index) === id ||
+      String(index) === id,
+    );
+    const weight = Number(option?.scoreWeight);
+    return Number.isFinite(weight) && weight >= 0 ? weight : 1;
+  };
+  const possible = correctIds.reduce((sum, id) => sum + weightFor(id), 0);
+  const correctSet = new Set(correctIds);
+  const rawEarned = selectedIds.reduce(
+    (sum, id) => sum + (correctSet.has(id) ? weightFor(id) : -weightFor(id)),
+    0,
+  );
+  return {
+    earned: Math.max(0, Math.min(possible, rawEarned)),
+    possible,
+  };
+}
