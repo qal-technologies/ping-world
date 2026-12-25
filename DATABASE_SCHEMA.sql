@@ -521,17 +521,15 @@ CREATE POLICY "Quiz owners can delete responses"
 CREATE TABLE IF NOT EXISTS public.messages (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   recipient_id UUID REFERENCES auth.users ON DELETE CASCADE NOT NULL,
-  content TEXT NOT NULL,
-  pre_reply TEXT,
-  sender_country TEXT,
-  is_seen BOOLEAN DEFAULT false,
+  sender_tag TEXT,
+  text TEXT NOT NULL,
+  is_approved BOOLEAN DEFAULT false,
   expires_at TIMESTAMP WITH TIME ZONE,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+  timestamp TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+  content TEXT NOT NULL,
+  is_seen BOOLEAN DEFAULT false NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL
 );
-
--- Keep existing installations compatible with the anonymous inbox fields.
-ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS pre_reply TEXT;
-ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS sender_country TEXT;
 
 -- Enable RLS on Messages
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
