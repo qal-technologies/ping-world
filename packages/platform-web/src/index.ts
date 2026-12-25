@@ -3,6 +3,7 @@ import { createRuntimeCapabilities } from "../../core/src/runtime";
 import type { FeedbackPort } from "../../contracts/src";
 import type { UserPreferences } from "../../core/src/preferences";
 export { createBrowserStoragePort } from "./storage";
+export { createBrowserPreferencesPort } from "./preferences";
 
 type BrowserWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
