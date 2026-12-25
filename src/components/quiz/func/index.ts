@@ -112,7 +112,7 @@ export function calculateCategoryScores(
     let isCorrect: boolean | undefined;
     if (question.type === 'upload') {
       isCorrect = Boolean(answer && (
-        hasQuizAnswerValue(answer.fileUrl) || hasQuizAnswerValue(answer.answer)
+        hasQuizAnswerValue(answer.fileUrl)
       ));
     } else if (hasCorrectKey) {
       isCorrect = evaluateSharedQuizAnswer(
