@@ -7,7 +7,7 @@ A hybrid, adaptive multi-utility platform for web, desktop and mobile.
 | Client | Location | Stack | Status |
 |---|---|---|---|
 | Web | repository root | Next.js 16, React 19, TypeScript | Existing application |
-| Desktop | `apps/desktop` | Tauri 2, React, Vite 8 | Native shell scaffold |
+| Desktop | `apps/desktop` | Tauri 2, Next.js static export | Native shell scaffold |
 | Mobile | `apps/mobile` | Expo SDK 58, React Native 0.88 | Native shell scaffold |
 
 ## Shared foundations
