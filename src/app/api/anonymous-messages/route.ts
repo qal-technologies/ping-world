@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let normalizedPayload;
+    let normalizedPayload: ReturnType<typeof normalizeAnonymousMessagePayload>;
     try {
       normalizedPayload = normalizeAnonymousMessagePayload({
         recipientId: body.recipientId,
