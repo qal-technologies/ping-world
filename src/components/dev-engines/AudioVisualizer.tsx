@@ -5,7 +5,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Play, Square, Volume2, Music, Download, Upload, Sliders, AudioLines, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { AudioEditingEngine, type AudioMetadata, type AudioSegmentRange } from '@ping-world/platform-web';
+import { AudioEditingEngine, type AudioMetadata, type AudioSegmentRange } from '@ping-world/platform-web/audio-editing';
 import { toast } from 'sonner';
 import { tagWavBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
