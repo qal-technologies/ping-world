@@ -93,7 +93,7 @@ function parsePayload(input: string): EncryptedPayload {
 
 /** Password-based AES-256-GCM encryption with authenticated metadata and a fresh salt/IV. */
 export async function encryptText(plainText: string, password: string): Promise<string> {
-  if (!password) throw new Error("A passphrase is required.");
+  if (password.length < 12) throw new Error("Use a passphrase with at least 12 characters.");
   const plaintext = new TextEncoder().encode(plainText);
   if (plaintext.byteLength > MAX_TEXT_BYTES) throw new Error("Text is too large to encrypt in this workspace.");
   const salt = randomBytes(16);
