@@ -1,0 +1,82 @@
+# Generic Index Mapping Engine
+
+The Ping World core index-mapping engine is a framework-independent utility for collections whose canonical storage order differs from their display, navigation or grouped order.
+
+Source: `packages/core/src/indexMapping.ts`
+
+Import from the core package:
+
+```ts
+import {
+  createIndexMapping,
+  resolveDisplayIndex,
+  resolveSourceIndex,
+  resolveItemKey,
+  moveIndexGroup,
+} from "@ping-world/core/index-mapping";
+```
+
+## Why it exists
+
+Applications often persist records in one order but display them grouped, filtered or sorted in another. Using a display position to update a source array can modify the wrong record when groups are interleaved or change size.
+
+The engine creates an explicit mapping between:
+
+- **Source index:** the canonical position in the original array.
+- **Display index:** the contiguous position in the projected view.
+- **Stable item key:** the item's durable identity, independent of either index.
+- **Group key:** the identity of a logical category/group, if any.
+
+Never persist a display index as an item's identity. Resolve it to a stable key or source index first.
+
+## Basic usage
+
+```ts
+const mapping = createIndexMapping(records, {
+  getItemKey: (record) => record.id,
+  getGroupKey: (record) => record.sectionId ?? null,
+});
+
+// Render in logical display order.
+const visibleRecords = mapping.entries.map((entry) => entry.item);
+
+// Convert a display position back to its canonical source position.
+const sourceIndex = mapping.sourceIndexByDisplayIndex[displayIndex];
+
+// Or resolve safely:
+const entry = resolveDisplayIndex(mapping, displayIndex);
+const sourceEntry = resolveSourceIndex(mapping, sourceIndex);
+const stableEntry = resolveItemKey(mapping, recordId);
+```
+
+## Ordering rules
+
+1. The first occurrence of a group establishes that group's default position.
+2. All members of a group are projected contiguously.
+3. Members retain their original source order.
+4. Items without a group key remain standalone units and retain their relative order.
+5. A group can be moved as a unit with `moveIndexGroup`; member order is preserved.
+6. Every time the source collection changes (insert, delete, regroup or reorder), rebuild the mapping. The engine is immutable and does not retain stale state.
+
+Optional `groupOrder` places listed groups in the requested order, followed by unlisted groups in first-seen order. `compareGroups` provides custom group ordering and takes precedence over `groupOrder`. Explicit group ordering places grouped units before standalone units; standalone relative order is preserved.
+
+## Returned mapping
+
+- `entries`: items in display order, with source/display indices and group boundaries.
+- `sourceIndexByItemKey` / `displayIndexByItemKey`: stable-key lookup Maps.
+- `sourceIndexByDisplayIndex` / `displayIndexBySourceIndex`: bidirectional numeric maps.
+- `groupIndexByKey`, `groupStartIndexByKey`, `groupEndIndexByKey`, `groupSizeByKey`: group metadata Maps.
+
+Maps are used instead of plain objects to safely support arbitrary string keys such as `__proto__`, and to keep numeric and string keys distinct. Duplicate item keys and invalid key types are rejected.
+
+## Group navigation and edits
+
+Use stable group keys to navigate between groups. Use the group's start/end display positions to render boundaries, but resolve each displayed item through its entry before reading or mutating canonical data.
+
+After adding/removing a member, regrouping or moving a group, rebuild the mapping from the updated canonical array. This automatically recalculates group sizes and all subsequent display indices. Existing item identity and item-specific state should be keyed by stable item key, not by index.
+
+## Scope and limitations
+
+This is an in-memory, synchronous mapping engine. It does not mutate input arrays, persist data, define database ordering, or manage concurrent updates. It does not decide application-specific rules such as whether a group may be empty or whether standalone items may move across group boundaries. Those policies belong to the consuming application.
+
+The engine is suitable for quiz/question banks, document sections, media playlists, task boards, categorized catalogues, form sections and other index-based interfaces. It has no React, Next.js, browser, Node-only or Supabase dependency.
