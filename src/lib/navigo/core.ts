@@ -746,7 +746,8 @@ export class NavigoCore {
       this.clearFormState();
       return false;
     }
-    return this.storage.setItem(this.formStateKey, serialized);
+    this.storage.setItem(this.formStateKey, serialized);
+    return true;
   }
 
   /**
