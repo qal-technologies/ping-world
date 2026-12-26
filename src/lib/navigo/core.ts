@@ -407,6 +407,43 @@ export class NavigoCore {
         : new URL(this.config.siteDomain || 'https://example.com').origin;
     return resolveNavigoSafeUrl(url, baseOrigin) || fallback;
   }
+
+  /**
+   * Validates a resume destination and removes authentication material from both
+   * query and fragment parameters before anything is persisted.
+   */
+  private sanitizeResumeTarget(target: NavigationTarget): string | null {
+    const baseOrigin = typeof window !== 'undefined'
+      ? window.location.origin
+      : new URL(this.config.siteDomain || 'https://example.com').origin;
+    const safe = resolveNavigoSafeUrl(target, baseOrigin);
+    if (!safe) return null;
+
+    try {
+      const url = new URL(safe, baseOrigin);
+      const sensitive = /(?:token|secret|password|passwd|authorization|access[_-]?token|refresh[_-]?token|id[_-]?token|otp|one[_-]?time[_-]?code|api[_-]?key|client[_-]?secret|session|state|signature|credential|^code$|^pin$)/i;
+      for (const key of [...url.searchParams.keys()]) {
+        if (sensitive.test(key)) url.searchParams.delete(key);
+      }
+      if (url.hash.includes('=')) {
+        const fragment = url.hash.slice(1);
+        const separator = fragment.indexOf('?');
+        const params = new URLSearchParams(separator >= 0 ? fragment.slice(separator + 1) : fragment);
+        let changed = false;
+        for (const key of [...params.keys()]) {
+          if (sensitive.test(key)) { params.delete(key); changed = true; }
+        }
+        if (changed) {
+          const remaining = params.toString();
+          url.hash = remaining ? (separator >= 0 ? fragment.slice(0, separator + 1) : '') + remaining : '';
+        }
+      }
+      return url.pathname + url.search + url.hash;
+    } catch {
+      return null;
+    }
+  }
+
   // ─────────────────────────────────────────────────────────────────────────────
   // 2. SMART ORIGIN TRACKING & AUTO-RESUME
   // ─────────────────────────────────────────────────────────────────────────────
@@ -455,80 +492,73 @@ export class NavigoCore {
    *
    * @param customOrigin - Optional specific path/URL to save.
    */
-  public saveOrigin (customOrigin?: string): void {
-    if(typeof window === 'undefined') return;
-
-    const target = customOrigin || `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const sanitized = this.sanitizeUrl(target);
-
-    // Never save auth screens as return targets
-    const isAuthRoute = this.config.authRoutes.some((route) => {
-      return sanitized === route || sanitized.startsWith(`${route}?`) || sanitized.startsWith(`${route}/`);
-    });
-
-    if(isAuthRoute) return;
-
-    // Store in origin stack
+  public saveOrigin(customOrigin?: string): void {
+    if (typeof window === 'undefined') return;
+    const target = customOrigin ?? `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const sanitized = this.sanitizeResumeTarget(target);
+    if (!sanitized) return;
+    const pathname = new URL(sanitized, window.location.origin).pathname;
+    const isAuthRoute = this.config.authRoutes.some(route =>
+      pathname === route || pathname.startsWith(`${route}/`)
+    );
+    if (isAuthRoute) return;
     this.pushOrigin(sanitized);
   }
 
   /**
-   * Retrieves the saved resume target using multi-stage discovery:
-   * SafeStorage -> URL Query (?returnTo, ?from) -> same-origin document.referrer -> fallback.
-   *
-   * @param fallback - URL to return if no origin was discovered
+   * Resolves the last safe same-origin return target from storage, URL hints or
+   * the document referrer. Credentials and authentication query values are stripped.
    */
   public getOrigin(fallback?: string): string {
-    const defaultFallback = this.sanitizeUrl(fallback || this.config.defaultHomeRoute);
+    const defaultFallback = this.sanitizeResumeTarget(fallback || this.config.defaultHomeRoute) ??
+      this.sanitizeUrl(this.config.defaultHomeRoute);
     const isAuthPath = (path: string) =>
-      this.config.authRoutes.some((route) => path === route || path.startsWith(`${route}/`));
+      this.config.authRoutes.some(route => path === route || path.startsWith(`${route}/`));
 
     const stored = this.storage.getItem(this.originKey);
     if (stored) {
       try {
         const stack: unknown = JSON.parse(stored);
-        if (Array.isArray(stack) && stack.length > 0) {
-          const candidate = stack[stack.length - 1];
-          if (typeof candidate === 'string') {
-            const sanitized = this.sanitizeUrl(candidate);
-            const pathname = sanitized.split(/[?#]/, 1)[0];
-            if (!isAuthPath(pathname) && sanitized !== '/') return sanitized;
+        if (Array.isArray(stack)) {
+          for (let index = stack.length - 1; index >= 0; index--) {
+            const candidate = stack[index];
+            if (typeof candidate !== 'string') continue;
+            const sanitized = this.sanitizeResumeTarget(candidate);
+            if (!sanitized) continue;
+            const pathname = new URL(sanitized, typeof window !== 'undefined' ? window.location.origin : this.config.siteDomain).pathname;
+            if (!isAuthPath(pathname)) return sanitized;
           }
+        } else {
+          this.storage.removeItem(this.originKey);
         }
       } catch {
         this.storage.removeItem(this.originKey);
       }
     }
 
-    // Query/referrer discovery is browser-only; never access window/document in SSR.
-    if (typeof window === 'undefined' || typeof document === 'undefined') {
-      return defaultFallback;
-    }
+    if (typeof window === 'undefined' || typeof document === 'undefined') return defaultFallback;
 
     const params = new URLSearchParams(window.location.search);
     const queryTarget = params.get('returnTo') || params.get('from') || params.get('redirect');
     if (queryTarget) {
-      const sanitized = this.sanitizeUrl(queryTarget);
-      if (!isAuthPath(sanitized.split(/[?#]/, 1)[0])) return sanitized;
+      const sanitized = this.sanitizeResumeTarget(queryTarget);
+      if (sanitized && !isAuthPath(new URL(sanitized, window.location.origin).pathname)) return sanitized;
     }
 
     if (document.referrer) {
       try {
         const ref = new URL(document.referrer);
         if (ref.origin === window.location.origin && !isAuthPath(ref.pathname)) {
-          return this.sanitizeUrl(`${ref.pathname}${ref.search}${ref.hash}`);
+          const sanitized = this.sanitizeResumeTarget(`${ref.pathname}${ref.search}${ref.hash}`);
+          if (sanitized) return sanitized;
         }
       } catch {
-        // Ignore malformed referrers.
+        // Ignore malformed or cross-origin referrers.
       }
     }
-
     return defaultFallback;
   }
 
-  /**
-   * Clears the stored resume origin from safe storage.
-   */
   public clearOrigin (): void {
     this.storage.removeItem(this.originKey);
   }
