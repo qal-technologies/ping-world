@@ -218,6 +218,7 @@ export function applyLiveQuizHostEdit<
       state: next,
       events: [{ type: "settings.updated", settingsRevision, changedKeys }],
       rescoreQuestionIds: [],
+      reopenQuestionIds: [],
     };
   }
 
@@ -239,5 +240,6 @@ export function applyLiveQuizHostEdit<
       settingsRevision,
     }],
     rescoreQuestionIds: [],
+    reopenQuestionIds: [],
   };
 }
