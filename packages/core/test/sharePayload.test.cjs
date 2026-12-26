@@ -17,6 +17,9 @@ test("recognizes downloadable file links as file references while keeping them Q
 test("does not offer a cross-device QR code for local blob or data URLs", () => {
   assert.equal(detectSharePayload("blob:https://example.test/123").qrValue, null);
   assert.equal(detectSharePayload("data:application/pdf;base64,abc").qrValue, null);
+  assert.equal(detectSharePayload("file:///Users/me/handout.pdf").qrValue, null);
+  assert.equal(detectSharePayload("C:\\\\Users\\\\me\\\\handout.pdf").qrValue, null);
+  assert.equal(detectSharePayload("handout.pdf").qrValue, null);
 });
 
 test("detects email, phone, and plain text", () => {
