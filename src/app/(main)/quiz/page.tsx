@@ -78,7 +78,7 @@ import { countQuestions, seedTemplateStorageKey, computeQuizExpiry, quizExpiryCo
 import { COMPANY } from '@/lib/config/company';
 import { calculateQuizAnalytics, quizHasBranching, resolveQuizAnswerToText, validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
-import { generateQuizId, isQuizExpired as isExpired, normalizeQuizExpiryDate } from '@/lib/quiz/quiz-utils';
+import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
 
 const normalizeQuizRecord = (quiz: any): Quiz => ({
   ...quiz,
