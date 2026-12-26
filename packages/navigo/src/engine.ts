@@ -408,10 +408,10 @@ export class NavigationEngine {
             resolve(result);
           };
           const onAbort = () => finish({ kind: "cancelled" });
-          const timer = setTimeout(
-            () => finish({ kind: "timeout" }),
-            this.navigationTimeoutMs
-          );
+          const timer = setTimeout(() => {
+            finish({ kind: "timeout" });
+            controller.abort("Navigation adapter timed out.");
+          }, this.navigationTimeoutMs);
           controller.signal.addEventListener("abort", onAbort, { once: true });
 
           try {
