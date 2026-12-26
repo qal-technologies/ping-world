@@ -492,6 +492,8 @@ export default function ImageEditor ({
           sourceWidth,
           sourceHeight,
         );
+        // Filters apply to the source photo only; overlays remain crisp and true-colour.
+        ctx.filter = 'none';
         canvasElements.forEach((element) => {
           const x = (element.x / 100) * sourceWidth - sourceWidth / 2;
           const y = (element.y / 100) * sourceHeight - sourceHeight / 2;
@@ -529,7 +531,7 @@ export default function ImageEditor ({
       }
       downloadBlob(
         attributedBlob,
-        `pingworld-${fileName.split('.')[0] || 'img'}${Date.now()}.${formatLabel}`,
+        `pingworld-${fileName.replace(/\\.[^/.]+$/, '') || 'img'}-${Date.now()}.${formatLabel}`,
       );
       toast.success(`Image exported as ${formatLabel.toUpperCase()} successfully!`);
     } catch (error) {
