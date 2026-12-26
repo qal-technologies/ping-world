@@ -83,6 +83,9 @@ export function planLiveRoomEdit(
     case "question.update": {
       questionId = operation.questionId;
       if (!questionIds.includes(questionId)) throw new Error("The question does not exist in this room.");
+      if (!["reopen", "regrade", "preserve_existing_answers"].includes(operation.impactPolicy)) {
+        throw new TypeError("A valid question impact policy is required.");
+      }
       const isCurrent = currentQuestionId === questionId && state.status === "running";
       const hasBeenRevealed = revealed.has(questionId);
       if (isCurrent && !hasBeenRevealed) {
