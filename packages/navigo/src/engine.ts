@@ -203,6 +203,10 @@ export class NavigationEngine {
       return { ok: false, reason: "invalid-target" };
     }
 
+    const navigationState = this.sanitizeNavigationState(options.state);
+    if (options.state !== undefined && navigationState === null) {
+      return { ok: false, reason: "invalid-target" };
+    }
     const from = this.adapter ? this.safeCurrentUrl() : this.defaultRoute;
     const controller = new AbortController();
     this.activeNavigation?.abort("Superseded by a newer navigation.");
@@ -290,7 +294,7 @@ export class NavigationEngine {
 
         if (controller.signal.aborted) return { ok: false, reason: "cancelled", url: destination, redirectChain };
         if (!this.adapter) return { ok: false, reason: "adapter-unavailable", url: destination, redirectChain };
-        const committed = await this.commitNavigation(destination, options, controller);
+        const committed = await this.commitNavigation(destination, { ...options, state: navigationState }, controller);
         if (committed.kind === "timeout") {
           controller.abort("Navigation adapter timed out.");
           return { ok: false, reason: "timeout", url: destination, redirectChain };
@@ -423,8 +427,81 @@ export class NavigationEngine {
     });
   }
 
+  /**
+   * Clones a bounded JSON-safe history state and rejects credential-bearing
+   * fields before passing it to browser or framework history implementations.
+   */
+  private sanitizeNavigationState(
+    state: Readonly<Record<string, unknown>> | undefined,
+  ): Readonly<Record<string, unknown>> | undefined | null {
+    if (state === undefined) return undefined;
+    const sensitiveKey = /password|passphrase|secret|token|authorization|cookie|credential|session|api[-_]?key|private[-_]?key|signing[-_]?key|^auth(?:entication)?$|^pin$|^otp$/i;
+    const sensitiveValue = /(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|passphrase|authorization|bearer)\s*[:=]|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i;
+    const visit = (value: unknown, depth: number): boolean => {
+      if (depth > 6) return false;
+      if (value === null || typeof value === "boolean") return true;
+      if (typeof value === "number") return Number.isFinite(value);
+      if (typeof value === "string") return value.length <= 4096 && !sensitiveValue.test(value);
+      if (Array.isArray(value)) return value.length <= 100 && value.every(item => visit(item, depth + 1));
+      if (typeof value !== "object") return false;
+      const prototype = Object.getPrototypeOf(value);
+      if (prototype !== Object.prototype && prototype !== null) return false;
+      const entries = Object.entries(value);
+      return entries.length <= 100 && entries.every(([key, item]) =>
+        key.length > 0 && key.length <= 128 &&
+        !["__proto__", "prototype", "constructor"].includes(key) &&
+        !sensitiveKey.test(key) && !/[\u0000-\u001f\u007f]/.test(key) &&
+        visit(item, depth + 1)
+      );
+    };
+    try {
+      if (!state || typeof state !== "object" || Array.isArray(state) || !visit(state, 0)) return null;
+      const serialized = JSON.stringify(state);
+      if (!serialized || serialized.length > 16 * 1024) return null;
+      const cloned: unknown = JSON.parse(serialized);
+      return cloned && typeof cloned === "object" && !Array.isArray(cloned)
+        ? cloned as Readonly<Record<string, unknown>>
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Removes one-time credentials from URLs before storing them in session
+   * history or exposing them in navigation snapshots.
+   */
+  private sanitizeStoredUrl(target: string): string | null {
+    const safe = this.resolve(target);
+    if (!safe) return null;
+    try {
+      const url = new URL(safe, this.origin);
+      const sensitive = /(?:token|secret|password|passwd|authorization|access[_-]?token|refresh[_-]?token|id[_-]?token|otp|one[_-]?time[_-]?code|api[_-]?key|client[_-]?secret|session|state|signature|credential|^code$|^pin$)/i;
+      for (const key of [...url.searchParams.keys()]) {
+        if (sensitive.test(key)) url.searchParams.delete(key);
+      }
+      if (url.hash.includes("=")) {
+        const fragment = url.hash.slice(1);
+        const separator = fragment.indexOf("?");
+        const params = new URLSearchParams(separator >= 0 ? fragment.slice(separator + 1) : fragment);
+        let changed = false;
+        for (const key of [...params.keys()]) {
+          if (sensitive.test(key)) { params.delete(key); changed = true; }
+        }
+        if (changed) {
+          const prefix = separator >= 0 ? fragment.slice(0, separator) : "";
+          const remaining = params.toString();
+          url.hash = prefix ? `${prefix}${remaining ? `?${remaining}` : ""}` : remaining;
+        }
+      }
+      return url.pathname + url.search + url.hash;
+    } catch {
+      return null;
+    }
+  }
+
   private safeCurrentUrl(): string {
-    try { return this.adapter ? this.resolve(this.adapter.getCurrentUrl()) ?? this.defaultRoute : this.defaultRoute; }
+    try { return this.adapter ? this.sanitizeStoredUrl(this.adapter.getCurrentUrl()) ?? this.defaultRoute : this.lastKnownUrl ?? this.defaultRoute; }
     catch { return this.defaultRoute; }
   }
 
