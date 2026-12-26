@@ -4,6 +4,7 @@ const {
   shouldRevealLiveQuizAnswer,
   shouldAdvanceLiveQuizQuestion,
   canSendLiveQuizReaction,
+  getLiveQuizAutomationAction,
 } = require("../../../.pw-core-tests/core/src/liveQuizPolicies.js");
 
 test("supports host, timer and all-answered reveal policies", () => {
@@ -27,4 +28,24 @@ test("rate limits reactions without relying on client-side trust", () => {
   assert.equal(canSendLiveQuizReaction(8_000, 9_499), false);
   assert.equal(canSendLiveQuizReaction(8_000, 9_500), true);
   assert.equal(canSendLiveQuizReaction(10_000, 9_000), false);
+});
+
+test("selects only the automatic transition valid for the current room phase", () => {
+  const base = {
+    revealPolicy: "all_answered",
+    advancePolicy: "all_seen",
+    now: 10_000,
+    questionEndsAt: null,
+    revealStartedAt: null,
+    revealDelayMs: 5_000,
+    answeredCount: 2,
+    seenCount: 0,
+    participantCount: 2,
+  };
+  assert.equal(getLiveQuizAutomationAction({ ...base, phase: "lobby" }), null);
+  assert.equal(getLiveQuizAutomationAction({ ...base, phase: "question" }), "reveal");
+  assert.equal(getLiveQuizAutomationAction({ ...base, phase: "reveal" }), null);
+  assert.equal(getLiveQuizAutomationAction({ ...base, phase: "reveal", seenCount: 2 }), "advance");
+  assert.equal(getLiveQuizAutomationAction({ ...base, phase: "paused", seenCount: 2 }), null);
+  assert.equal(getLiveQuizAutomationAction({ ...base, phase: "finished", seenCount: 2 }), null);
 });
