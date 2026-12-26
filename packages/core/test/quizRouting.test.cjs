@@ -157,6 +157,14 @@ test("attempt order validation rejects missing, duplicate and unknown question I
     validateQuizAttemptQuestionOrder(["a", "unknown"], source),
     { valid: false, reason: "invalid_question_set" },
   );
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder([1, "b"], [{ id: "1" }, { id: "b" }]),
+    { valid: false, reason: "invalid_question_set" },
+  );
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(["a", "b"], [{ id: "a " }, { id: "b" }]),
+    { valid: false, reason: "invalid_question_set" },
+  );
 });
 
 test("attempt order validation preserves canonical group and standalone ordering", () => {
