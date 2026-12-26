@@ -595,10 +595,12 @@ function Taker() {
         try {
           const startResponse = await fetch('/api/quiz-attempts', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
             body: JSON.stringify({
               action: 'start',
-              accessToken,
               quizId: quiz.id,
               attemptId: snapshot.attemptId,
               attemptToken: snapshot.attemptToken,
@@ -672,10 +674,12 @@ function Taker() {
       try {
         const response = await fetch('/api/quiz-attempts', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
           body: JSON.stringify({
             action,
-            accessToken,
             quizId: quiz.id,
             attemptId: preparedSnapshot.attemptId,
             attemptToken: preparedSnapshot.attemptToken,
