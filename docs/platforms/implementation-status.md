@@ -281,4 +281,10 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - The latest PR head still has no recorded GitHub Actions workflow run. The only reported status is Vercel's build-rate-limit failure.
 - The workflow has been expanded to execute root typecheck/tests and desktop config tests, but its new steps remain unverified until an actual run completes.
 - Full browser export verification, Supabase migration testing and platform builds remain required.
+### Quiz reliability follow-up
+- Extracted a framework-independent serialized latest-write queue into `packages/core/src/serializedWriteQueue.ts`. Quiz draft autosave now uses this shared primitive; stale queued writes are coalesced, writes remain ordered, and a failed write does not poison later saves.
+- Added regression tests for queue ordering, invalidation and recovery, plus quiz question/category grouping, movement, assignment and disbanding.
+- Quiz validation now rejects category names that differ only by casing. This prevents the builder presenting separate groups that runtime branch resolution would otherwise treat as the same category.
+- The quiz editor now remounts when its active quiz ID changes, preventing React state initialized from one assessment from leaking into another.
+- Public quiz attempt requests send authenticated session tokens through standard Bearer authorization headers rather than including them in JSON request bodies. API routes continue accepting legacy body tokens for compatibility while clients migrate.
 
