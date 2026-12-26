@@ -301,9 +301,11 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
         toast.error(error instanceof Error ? error.message : 'Audio export failed. Your original file is unchanged.');
       }
     } finally {
-      if (exportAbortRef.current === controller) exportAbortRef.current = null;
-      setIsBatchExporting(false);
-      setExportProgress(0);
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null;
+        setIsBatchExporting(false);
+        setExportProgress(0);
+      }
     }
   };
 
