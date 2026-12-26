@@ -28,7 +28,7 @@ import type {
   ServerLockOptions,
 } from './types';
 
-// Certified search engine bot signatures
+// User-Agent claims for search engine crawlers (not identity verification)
 const SEARCH_ENGINE_BOTS: Record<string, RegExp> = {
   Googlebot: /googlebot|google-inspectiontool|adsbot-google|mediapartners-google/i,
   Bingbot: /bingbot|msnbot|bingpreview/i,
@@ -73,25 +73,6 @@ const MALICIOUS_SCRAPERS: Record<string, RegExp> = {
   Nmap: /nmap/i,
   Masscan: /masscan/i,
   Zgrab: /zgrab/i,
-  AhrefsBot: /ahrefsbot/i,
-  SemrushBot: /semrushbot/i,
-  DotBot: /dotbot/i,
-  MJ12bot: /mj12bot/i,
-  DataForSeoBot: /dataforseobot/i,
-  PythonRequests: /python\-requests|urllib|aiohttp|httpx|scrapy/i,
-  GoHttpClient: /go\-http\-client/i,
-  Curl: /^curl\//i,
-  Wget: /^wget\//i,
-  Httpie: /^httpie\//i,
-  NodeFetch: /node\-fetch|undici|got\//i,
-  Axios: /axios\//i,
-  Postman: /postmanruntime/i,
-  Insomnia: /insomnia/i,
-  HeadlessChrome: /headlesschrome/i,
-  PhantomJS: /phantomjs/i,
-  Selenium: /selenium|webdriver/i,
-  Playwright: /playwright/i,
-  Puppeteer: /puppeteer/i,
   Gobuster: /gobuster/i,
   DirBuster: /dirbuster/i,
   WPScan: /wpscan/i,
@@ -111,6 +92,56 @@ function escapeHtml(value: string): string {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   };
   return value.replace(/[&<>"']/g, (character) => entities[character] ?? character);
+}
+
+function safeSiteOrigin(value?: string): string {
+  try {
+    const url = new URL(value || 'https://example.com');
+    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
+      return url.origin;
+    }
+  } catch { /* use a safe documentation fallback */ }
+  return 'https://example.com';
+}
+
+function cleanDiscoveryText(value: unknown, fallback: string, maxLength = 1200): string {
+  if (typeof value !== 'string') return fallback;
+  const cleaned = value.replace(/[\\u0000-\\u001f\\u007f]+/g, ' ').replace(/\\s+/g, ' ').trim();
+  return cleaned ? cleaned.slice(0, maxLength) : fallback;
+}
+
+function safeDiscoveryPath(value: unknown, origin: string): string | null {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') ||
+      /[?#\\u0000-\\u001f\\u007f]/.test(value) || value.includes('\\\\')) return null;
+  const safe = resolveSafeUrl(value, origin);
+  if (!safe || safe.includes('?') || safe.includes('#')) return null;
+  return new URL(safe, origin).pathname;
+}
+
+function safeDiscoveryUrl(value: unknown, origin: string): string | null {
+  if (typeof value !== 'string' || value.length > 2048 || /[\\u0000-\\u001f\\u007f]/.test(value)) return null;
+  try {
+    const url = new URL(value, origin);
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) return null;
+    return url.href;
+  } catch { return null; }
+}
+
+function safePublicTools(options: NavigoDiscoveryOptions, origin: string) {
+  if (!Array.isArray(options.publicTools)) return [];
+  return options.publicTools.slice(0, 100).flatMap((tool) => {
+    if (!tool || typeof tool !== 'object') return [];
+    const route = safeDiscoveryPath(tool.route, origin);
+    if (!route) return [];
+    return [{
+      id: cleanDiscoveryText(tool.id, 'tool', 128),
+      name: cleanDiscoveryText(tool.name, 'Tool', 128).replace(/[\\[\\]]/g, ''),
+      route,
+      description: cleanDiscoveryText(tool.description, '', 500),
+      ...(Array.isArray(tool.inputFormats) ? { inputFormats: tool.inputFormats.slice(0, 20).map(v => cleanDiscoveryText(v, '', 64)).filter(Boolean) } : {}),
+      ...(Array.isArray(tool.outputFormats) ? { outputFormats: tool.outputFormats.slice(0, 20).map(v => cleanDiscoveryText(v, '', 64)).filter(Boolean) } : {}),
+    }];
+  });
 }
 
 export class NavigoServer {
@@ -255,43 +286,23 @@ export class NavigoServer {
       }
     }
 
-    // 6. Header Discrepancy Heuristics (if headers are supplied)
     if (headers) {
       const getHeader = (name: string): string | null => {
-        if ('get' in headers && typeof headers.get === 'function') {
-          return headers.get(name);
-        }
-        const val = (headers as any)[name] || (headers as any)[name.toLowerCase()];
-        return Array.isArray(val) ? val[0] : val || null;
+        if ('get' in headers && typeof headers.get === 'function') return headers.get(name);
+        const values = headers as Record<string, string | string[] | undefined>;
+        const value = values[name] ?? values[name.toLowerCase()];
+        return Array.isArray(value) ? value[0] ?? null : value ?? null;
       };
-
       const acceptLanguage = getHeader('accept-language');
       const accept = getHeader('accept');
-
-      // Real desktop browsers (Chrome/Firefox/Safari) almost always send Accept-Language and rich Accept
-      const claimsBrowser = /mozilla\/5\.0/i.test(ua) && !/mobile/i.test(ua);
-      if (claimsBrowser) {
-        if (!acceptLanguage) {
-          anomalyScore += 40;
-          reasons.push('Claims desktop browser but lacks Accept-Language header');
-        }
-        if (accept === '*/*') {
-          anomalyScore += 30;
-          reasons.push('Claims desktop browser but sends generic curl-like Accept: */*');
-        }
+      const claimsDesktopBrowser = /mozilla\/5\.0/i.test(ua) && !/mobile/i.test(ua);
+      if (claimsDesktopBrowser && !acceptLanguage) {
+        anomalyScore += 20;
+        reasons.push('Browser-like User-Agent without Accept-Language; weak analytics signal only.');
       }
-
-      if (anomalyScore >= 60) {
-        return {
-          isBot: true,
-          classification: 'unauthorized_scraper',
-          botName: 'Header Discrepancy Scraper',
-          shouldIndex: false,
-          shouldFollow: false,
-          isAiAgent: false,
-          anomalyScore,
-          reasons,
-        };
+      if (claimsDesktopBrowser && accept === '*/*') {
+        anomalyScore += 20;
+        reasons.push('Browser-like User-Agent with generic Accept header; weak analytics signal only.');
       }
     }
 
@@ -419,15 +430,20 @@ export class NavigoServer {
    * Generates a compliant robots.txt string.
    */
   public static generateRobotsTxt(options: NavigoDiscoveryOptions = {}): string {
-    const domain = options.siteDomain || 'https://example.com';
-    const sitemap = options.sitemapUrl || `${domain.replace(/\/+$/, '')}/sitemap.xml`;
-    const disallowed = options.disallowedPaths || ['/api/', '/settings', '/admin', '/_next/'];
+    const origin = safeSiteOrigin(options.siteDomain);
+    const sitemapCandidate = safeDiscoveryUrl(options.sitemapUrl || `${origin}/sitemap.xml`, origin);
+    const sitemap = sitemapCandidate && new URL(sitemapCandidate).origin === origin
+      ? sitemapCandidate
+      : `${origin}/sitemap.xml`;
+    // robots.txt is public policy, not access control. Avoid exposing admin/settings route names by default.
+    const defaults = ['/api/', '/_next/'];
+    const disallowed = (Array.isArray(options.disallowedPaths) ? options.disallowedPaths : defaults)
+      .slice(0, 100)
+      .map(path => safeDiscoveryPath(path, origin))
+      .filter((path): path is string => path !== null);
+    const disallowLines = disallowed.map(path => `Disallow: ${path}`).join('\\n');
 
-    const disallowLines = disallowed.map((p) => `Disallow: ${p}`).join('\n');
-
-    return `# ==============================================================================
-# Universal Robots Directives (generated by Navigo Engine)
-# ==============================================================================
+    return `# Universal Robots Directives (generated by Navigo)
 
 User-agent: Googlebot
 User-agent: Bingbot
@@ -449,16 +465,6 @@ Allow: /llms.txt
 Allow: /.well-known/a-catalog.json
 ${disallowLines}
 
-# Known Scanners
-User-agent: sqlmap
-User-agent: nikto
-User-agent: masscan
-User-agent: nmap
-User-agent: gobuster
-User-agent: dirbuster
-User-agent: wpscan
-Disallow: /
-
 User-agent: *
 Allow: /
 ${disallowLines}
@@ -467,22 +473,18 @@ Sitemap: ${sitemap}
 `;
   }
 
-  /**
-   * Generates a compliant llms.txt markdown string for AI engines.
-   */
+  /** Generates a safe, bounded llms.txt description for AI crawlers. */
   public static generateLlmsTxt(options: NavigoDiscoveryOptions = {}): string {
-    const name = options.appName || 'Application';
-    const desc = options.appDescription || 'Universal application powered by Navigo Navigation Engine.';
-    const tools = options.publicTools || [];
-
-    let toolsSection = '';
-    if (tools.length > 0) {
-      toolsSection = `\n## Tools & Endpoints\n\n` +
-        tools
-          .map((t) => `- [${t.name}](${t.route}): ${t.description}`)
-          .join('\n');
-    }
-
+    const origin = safeSiteOrigin(options.siteDomain);
+    const name = cleanDiscoveryText(options.appName, 'Application', 160).replace(/[\\r\\n#]/g, ' ');
+    const desc = cleanDiscoveryText(options.appDescription, 'Application powered by Navigo.', 1000);
+    const tools = safePublicTools(options, origin);
+    const toolsSection = tools.length
+      ? `\\n## Tools & Endpoints\\n\\n${tools.map(tool =>
+          `- [${tool.name}](${tool.route}): ${tool.description}`
+        ).join('\\n')}`
+      : '';
+    const docs = safeDiscoveryUrl(options.documentationUrl, origin);
     return `# ${name}
 
 > ${desc}
@@ -492,37 +494,31 @@ ${toolsSection}
 
 - Tool Catalog: /.well-known/a-catalog.json
 - Robots Directives: /robots.txt
-${options.documentationUrl ? `- Documentation: ${options.documentationUrl}` : ''}
+${docs ? `- Documentation: ${docs}` : ''}
 `;
   }
 
-  /**
-   * Generates an Agent Tool Catalog JSON structure.
-   */
+  /** Generates a validated, JSON-serializable Agent Tool Catalog. */
   public static generateAgentCatalog(options: NavigoDiscoveryOptions = {}): Record<string, any> {
+    const origin = safeSiteOrigin(options.siteDomain);
+    const appName = cleanDiscoveryText(options.appName, 'Application', 160);
     return {
       $schema: 'https://json-schema.org/draft/2020-12/schema',
-      name: (options.appName || 'application').toLowerCase().replace(/\s+/g, '-'),
+      name: appName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80) || 'application',
       version: '1.0.0',
-      description: options.appDescription || 'Agent Discovery Catalog',
-      provider: {
-        name: options.appName || 'Application',
-        url: options.siteDomain || 'https://example.com',
-      },
+      description: cleanDiscoveryText(options.appDescription, 'Agent Discovery Catalog', 1000),
+      provider: { name: appName, url: origin },
       capabilities: {
         navigation: {
           engine: 'Navigo',
-          version: '2.0.0',
+          version: '0.1.0',
           speculativePrefetch: true,
           crossTabSync: true,
           smartOriginResume: true,
         },
-        tools: options.publicTools || [],
+        tools: safePublicTools(options, origin),
       },
-      documentation: {
-        llms: '/llms.txt',
-        robots: '/robots.txt',
-      },
+      documentation: { llms: '/llms.txt', robots: '/robots.txt' },
     };
   }
 
@@ -661,7 +657,7 @@ ${options.documentationUrl ? `- Documentation: ${options.documentationUrl}` : ''
       const userAgent = request.headers.get('user-agent') || '';
       const botInfo = NavigoServer.detectBot(userAgent, request.headers);
 
-      if (config.blockScrapers !== false && botInfo.classification === 'unauthorized_scraper') {
+      if (config.blockScrapers === true && botInfo.classification === 'unauthorized_scraper') {
         return new Response(
           JSON.stringify({ error: 'Access denied: Automated scraper detected.' }),
           {
