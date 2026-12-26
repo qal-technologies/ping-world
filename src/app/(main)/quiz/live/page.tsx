@@ -93,7 +93,7 @@ export default function QuizLiveWorkspacePage() {
 
   const totalGroups = setup.status === 'ready' ? setup.snapshot.groups.length : 0;
   const timerSeconds = questionTimer.trim() ? Number(questionTimer) : null;
-  const timerIsValid = timerSeconds === null || (Number.isInteger(timerSeconds) && timerSeconds >= 5 && timerSeconds <= 3600);
+  const timerIsValid = timerSeconds === null || (Number.isInteger(timerSeconds) && timerSeconds >= 5 && timerSeconds <= 600);
   const revealLabel = revealPolicy === 'host' ? 'Host decides' : revealPolicy === 'timer' ? 'When timer ends' : 'When everyone answers';
   const advanceLabel = advancePolicy === 'host' ? 'Host decides' : advancePolicy === 'all_seen' ? 'When everyone has seen the answer' : 'After a short delay';
   return (
@@ -195,7 +195,7 @@ export default function QuizLiveWorkspacePage() {
               <p className='mt-1 text-xs leading-5 text-pw-muted'>These settings are prepared here; they will be persisted when secure room creation is enabled.</p>
               <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-question-timer'>Default question timer (seconds)</label>
               <Input id='live-question-timer' inputMode='numeric' value={questionTimer} placeholder='Leave empty for no timer' onChange={(event) => setQuestionTimer(event.target.value.replace(/[^0-9]/g, '').slice(0, 4))} />
-              {!timerIsValid && <p className='mt-1 text-xs text-pw-danger'>Use a timer between 5 and 3,600 seconds, or leave it empty.</p>}
+              {!timerIsValid && <p className='mt-1 text-xs text-pw-danger'>Use a timer between 5 and 600 seconds, or leave it empty.</p>}
               <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-reveal-policy'>Answer reveal</label>
               <select id='live-reveal-policy' value={revealPolicy} onChange={(event) => setRevealPolicy(event.target.value as typeof revealPolicy)} className='mt-1 h-10 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-sm'>
                 <option value='host'>Host decides</option>
