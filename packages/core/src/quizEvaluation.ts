@@ -282,7 +282,7 @@ export function calculateQuizScore(
     if (
       evaluateQuizAnswer(
         question,
-        answer?.answer,
+        answerValue,
         correctAnswer,
         question.type === "input" ? context.resolveExpectedText : undefined,
       ) === true
