@@ -166,3 +166,4 @@ export * from "./imageEditorEngine";
 export * from "./mediaLimits";
 
 export { encodeImageAsWebP } from "./imageOptimization";
+export * from "./haptics";
