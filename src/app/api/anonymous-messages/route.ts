@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { normalizeAnonymousMessagePayload } from "@ping-world/core";
+import { getRequestUser } from "@/lib/api-auth";
 import {
   activeFlexibleEntitlements,
   computeExpiry,
@@ -11,6 +12,43 @@ import {
 
 const MAX_BODY_BYTES = 8 * 1024;
 
+
+export async function GET(request: NextRequest) {
+  const rateLimit = await checkSharedRateLimit(request, "api:anonymous-message-inbox", 60, 60_000);
+  if (rateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((rateLimit.reset - Date.now()) / 1000));
+    return NextResponse.json(
+      { error: "Too many inbox requests." },
+      { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } },
+    );
+  }
+
+  const user = await getRequestUser(request);
+  if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
+  try {
+    const admin = getSupabaseAdmin();
+    const now = new Date().toISOString();
+    const { data, error } = await admin
+      .from("messages")
+      .select("id,content,text,is_seen,is_approved,sender_tag,created_at,expires_at")
+      .eq("recipient_id", user.id)
+      .or(`expires_at.is.null,expires_at.gt.${now}`)
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (error) throw error;
+    return NextResponse.json(
+      { messages: data ?? [] },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch {
+    return NextResponse.json(
+      { error: "Your inbox is temporarily unavailable." },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+}
 
 export async function POST(request: NextRequest) {
   const [minuteLimit, dailyLimit] = await Promise.all([
