@@ -14,6 +14,7 @@ export interface LiveQuizRoomConfigurationInput {
   rankBySpeedOnTie?: boolean;
   features?: Partial<{ leaderboard: boolean; chat: boolean; reactions: boolean; audio: boolean; participantRequests: boolean }>;
   chatSettings?: { enabled?: boolean; audience?: 'participants' | 'everyone'; slowModeSeconds?: number; maxMessageLength?: number };
+  hostControls?: Partial<{ liveEditingEnabled: boolean; questionAdditionEnabled: boolean; questionRemovalEnabled: boolean; settingsEditingEnabled: boolean; participantFeatureRequestsEnabled: boolean }>;
 }
 
 export interface ResolvedLiveQuizRoomConfiguration {
@@ -27,6 +28,7 @@ export interface ResolvedLiveQuizRoomConfiguration {
   rankBySpeedOnTie: boolean;
   features: { leaderboard: boolean; chat: boolean; reactions: boolean; audio: boolean; participantRequests: boolean };
   chatSettings: { enabled: boolean; audience: 'participants' | 'everyone'; slowModeSeconds: number; maxMessageLength: number };
+  hostControls: { liveEditingEnabled: boolean; questionAdditionEnabled: boolean; questionRemovalEnabled: boolean; settingsEditingEnabled: boolean; participantFeatureRequestsEnabled: boolean };
 }
 
 /**
@@ -95,6 +97,13 @@ export function resolveLiveQuizRoomConfiguration(
       audience: input.chatSettings?.audience ?? "participants",
       slowModeSeconds: Math.max(0, Math.min(60, Math.floor(input.chatSettings?.slowModeSeconds ?? 3))),
       maxMessageLength: Math.max(1, Math.min(2_000, Math.floor(input.chatSettings?.maxMessageLength ?? 1_000))),
+    },
+    hostControls: {
+      liveEditingEnabled: input.hostControls?.liveEditingEnabled ?? true,
+      questionAdditionEnabled: input.hostControls?.questionAdditionEnabled ?? true,
+      questionRemovalEnabled: input.hostControls?.questionRemovalEnabled ?? true,
+      settingsEditingEnabled: input.hostControls?.settingsEditingEnabled ?? true,
+      participantFeatureRequestsEnabled: input.hostControls?.participantFeatureRequestsEnabled ?? purpose !== 'examination',
     },
   };
 }
