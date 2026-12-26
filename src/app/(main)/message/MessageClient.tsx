@@ -89,6 +89,38 @@ export default function MessageLandingPage() {
 
   const [loading, setLoading] = useState(false);
 
+  const messageApiRequest = async (
+    endpoint: string,
+    init: RequestInit = {},
+  ): Promise<Record<string, any>> => {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+    if (sessionError || !session?.access_token) {
+      throw new Error('Your session has expired. Sign in again.');
+    }
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${session.access_token}`);
+    if (init.body) headers.set('Content-Type', 'application/json');
+    const response = await fetch(endpoint, {
+      ...init,
+      headers,
+      cache: 'no-store',
+    });
+    const result = await response.json().catch(() => null) as
+      | Record<string, any>
+      | null;
+    if (!response.ok) {
+      throw new Error(
+        typeof result?.error === 'string'
+          ? result.error
+          : 'The message request could not be completed.',
+      );
+    }
+    return result ?? {};
+  };
+
   // Load username & messages
   useEffect(() => {
     let cancelled = false;
@@ -142,11 +174,16 @@ export default function MessageLandingPage() {
               pre_reply: m.sender_tag || m.pre_reply || undefined,
             }));
 
-        // Fetch messages via HybridStorage (instant local + background sync)
-        const initial = await HybridStorage.getAll('message', (fresh) => {
-          if (!cancelled) setMessages(formatMsgs(fresh));
-        });
-        if (!cancelled) setMessages(formatMsgs(initial));
+        try {
+          const result = await messageApiRequest('/api/anonymous-messages');
+          if (!cancelled) setMessages(formatMsgs(result.messages as MessageStorageRecord[]));
+        } catch {
+          // Keep the local-first inbox available when the API or network is down.
+          const initial = await HybridStorage.getAll('message', (fresh) => {
+            if (!cancelled) setMessages(formatMsgs(fresh));
+          });
+          if (!cancelled) setMessages(formatMsgs(initial));
+        }
       } catch (err) {
         console.error('Failed to load messages:', err);
       } finally {
@@ -252,15 +289,10 @@ export default function MessageLandingPage() {
       return;
     }
     try {
-      const { data, error } = await supabase
-        .from('messages')
-        .update({ is_seen: true })
-        .eq('id', id)
-        .eq('recipient_id', user.id)
-        .select('id')
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) throw new Error('This message is no longer available.');
+      await messageApiRequest(
+        `/api/anonymous-messages/${encodeURIComponent(id)}`,
+        { method: 'PATCH', body: JSON.stringify({ action: 'seen' }) },
+      );
       await HybridStorage.updateLocal(id, 'message', { isSeen: true, is_seen: true });
       setMessages((current) =>
         current.map((message) => message.id === id ? { ...message, isSeen: true } : message),
@@ -276,15 +308,10 @@ export default function MessageLandingPage() {
       return;
     }
     try {
-      const { data, error } = await supabase
-        .from('messages')
-        .delete()
-        .eq('id', id)
-        .eq('recipient_id', user.id)
-        .select('id')
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) throw new Error('This message is no longer available.');
+      await messageApiRequest(
+        `/api/anonymous-messages/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      );
       await HybridStorage.removeLocal(id, 'message');
       setMessages((current) => current.filter((message) => message.id !== id));
       toast.success('Anonymous message deleted.');
@@ -304,20 +331,18 @@ export default function MessageLandingPage() {
     }
 
     try {
-      const { data, error } = await supabase
-        .from('messages')
-        .update({ is_approved: approved })
-        .eq('id', id)
-        .eq('recipient_id', user.id)
-        .select('id, is_approved')
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) throw new Error('This message is no longer available.');
+      await messageApiRequest(
+        `/api/anonymous-messages/${encodeURIComponent(id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ action: 'approval', approved }),
+        },
+      );
 
       setMessages((current) =>
         current.map((message) =>
           message.id === id
-            ? { ...message, isApproved: data.is_approved === true }
+            ? { ...message, isApproved: approved }
             : message,
         ),
       );
