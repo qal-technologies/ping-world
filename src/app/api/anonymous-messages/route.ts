@@ -5,6 +5,7 @@ import { normalizeAnonymousMessagePayload } from "@ping-world/core";
 import {
   activeFlexibleEntitlements,
   computeExpiry,
+  PREMIUM_TIERS,
   resolveTier,
 } from "@/lib/config/premium";
 
@@ -114,24 +115,106 @@ export async function POST(request: NextRequest) {
       Number.isFinite(requestedDays) && requestedDays > 0 ? requestedDays : 1,
     );
 
-    const { data: inserted, error: insertError } = await admin
-      .from("messages")
-      .insert({
-        recipient_id: recipientId,
-        text: content,
-        content,
-        sender_tag: senderTag,
-        is_seen: false,
-        expires_at: expiresAt.toISOString(),
-      })
-      .select("id, created_at, expires_at")
-      .single();
+    const maxActiveMessages = PREMIUM_TIERS[expiryTier].maxMessages;
+    const deliveryArgs = {
+      p_recipient_id: recipientId,
+      p_content: content,
+      p_sender_tag: senderTag,
+      p_expires_at: expiresAt.toISOString(),
+      p_max_active_messages: Number.isFinite(maxActiveMessages)
+        ? maxActiveMessages
+        : null,
+    };
 
-    if (insertError || !inserted) {
-      console.error(
-        "[anonymous-messages] Message insert failed:",
-        insertError?.code || "unknown",
+    let inserted: { id: string; created_at: string; expires_at: string } | null = null;
+    const { data: delivered, error: deliveryError } = await admin.rpc(
+      "deliver_anonymous_message",
+      deliveryArgs,
+    );
+    const deliveredRow = Array.isArray(delivered) ? delivered[0] : delivered;
+
+    if (!deliveryError && deliveredRow?.id) {
+      inserted = deliveredRow;
+    } else if (
+      deliveryError?.message?.includes("INBOX_CAPACITY_REACHED")
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "This inbox has reached its active message capacity. Please try again later.",
+        },
+        { status: 409, headers: { "Cache-Control": "no-store" } },
       );
+    } else if (
+      deliveryError?.message?.includes("INBOX_NOT_FOUND")
+    ) {
+      return NextResponse.json(
+        { success: false, error: "This inbox is no longer available." },
+        { status: 404 },
+      );
+    } else if (
+      deliveryError?.code === "PGRST202" ||
+      deliveryError?.code === "42883" ||
+      deliveryError?.message?.includes("Could not find the function")
+    ) {
+      // Backwards-compatible path until the SQL migration is applied.
+      if (Number.isFinite(maxActiveMessages)) {
+        const now = new Date().toISOString();
+        const { count, error: countError } = await admin
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .eq("recipient_id", recipientId)
+          .or(`expires_at.is.null,expires_at.gt.${now}`);
+        if (countError) {
+          console.error("[anonymous-messages] Inbox capacity check failed:", countError.code);
+          return NextResponse.json(
+            { success: false, error: "Your message could not be delivered. Please try again." },
+            { status: 503 },
+          );
+        }
+        if ((count ?? 0) >= maxActiveMessages) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "This inbox has reached its active message capacity. Please try again later.",
+            },
+            { status: 409, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+      }
+
+      const { data: fallbackInserted, error: fallbackError } = await admin
+        .from("messages")
+        .insert({
+          recipient_id: recipientId,
+          text: content,
+          content,
+          sender_tag: senderTag,
+          is_seen: false,
+          expires_at: expiresAt.toISOString(),
+        })
+        .select("id, created_at, expires_at")
+        .single();
+      if (fallbackError || !fallbackInserted) {
+        console.error("[anonymous-messages] Fallback insert failed:", fallbackError?.code || "unknown");
+        return NextResponse.json(
+          { success: false, error: "Your message could not be delivered. Please try again." },
+          { status: 503 },
+        );
+      }
+      inserted = fallbackInserted;
+    } else {
+      console.error(
+        "[anonymous-messages] Message delivery failed:",
+        deliveryError?.code || "unknown",
+      );
+      return NextResponse.json(
+        { success: false, error: "Your message could not be delivered. Please try again." },
+        { status: 503 },
+      );
+    }
+
+    if (!inserted) {
       return NextResponse.json(
         { success: false, error: "Your message could not be delivered. Please try again." },
         { status: 503 },
