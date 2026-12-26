@@ -206,3 +206,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - CI must confirm the current branch after these changes. No build or test result is claimed by this documentation update.
 
 - Removed the root layout's build-time `next/font/google` dependency. Syne, Space Grotesk and JetBrains Mono are now bundled from pinned Fontsource variable packages while retaining Ping World's existing CSS font-variable contract.
+
+- Tool search records now derive from the shared catalogue; only true sub-workflows (such as PDF book creation and conversion) remain separate search features. The catalogue stores one short `description` plus one `detailedDescription`, avoiding duplicate short-description fields.
+- Tool execution metadata now has typed access/execution contracts and can reference engine-owned limits through `limitsSource` instead of copying file-size numbers into tool records.
+- Pro appearance presets now carry primary and secondary accents, density and layout. The web settings preview shows these choices, and the Pro-only preference applies the selected layout/density at the document root.
