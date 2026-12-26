@@ -310,3 +310,28 @@ test("applies a configured base path once and matches guards against app-relativ
   assert.equal(engine.resolve("/console/users/42"), "/console/users/42");
   engine.dispose();
 });
+
+
+test("times out cooperative guards with an aborted signal", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(), guardTimeoutMs: 5 });
+  let receivedSignal;
+  const result = await engine.navigate("/slow", {
+    guard: ({ signal }) => {
+      receivedSignal = signal;
+      return new Promise(() => {});
+    },
+  });
+  assert.equal(result.reason, "timeout");
+  assert.equal(receivedSignal.aborted, true);
+  engine.dispose();
+});
+
+test("post-navigation observers cannot hang a completed navigation", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(), guardTimeoutMs: 5 });
+  engine.afterEach(() => new Promise(() => {}));
+  const result = await engine.navigate("/committed");
+  assert.equal(result.ok, true);
+  assert.equal(result.url, "/committed");
+  assert.deepEqual(engine.getHistory(), ["/", "/committed"]);
+  engine.dispose();
+});
