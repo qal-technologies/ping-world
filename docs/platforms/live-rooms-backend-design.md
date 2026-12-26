@@ -9,7 +9,10 @@ Status: implementation blueprint; no production schema changes have been applied
 - The `supabase_realtime` publication currently contains only `public.notification_batches`; quiz attempts and responses are not in that publication.
 - `public.quiz_attempts` has RLS enabled but no policies. It is not a safe participant transport or a room store.
 - Existing quiz tables are protected by owner-oriented policies. `quiz_responses` permits public inserts, which is not an adequate authorization model for live-room membership, host edits or private answer reads.
+- No room tables exist, and no room-specific policy was found on `realtime.messages`.
+- The Supabase database advisor also reports existing RLS-enabled tables without policies (`quiz_attempts`, `quiz_reports`, `notification_presence`, `transactional_email_events`); these require a separate review and must not be repurposed as live-room storage.
 - No database DDL, RLS policy, publication or Realtime setting has been changed as part of this work.
+- The current working environment has no Supabase CLI and no local repository checkout. Per the Supabase migration workflow, schema work remains blocked until a CLI-generated migration can be created and reviewed; production SQL execution is not an acceptable substitute.
 
 ## Realtime design
 
