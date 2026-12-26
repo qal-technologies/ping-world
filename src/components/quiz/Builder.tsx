@@ -90,6 +90,7 @@ import {
   moveQuizCategory,
   disbandQuizCategory,
   setQuizQuestionCategory,
+  createSerializedWriteQueue,
 } from '@ping-world/core';
 import QuizFlowAudit from './QuizFlowAudit';
 import QuestionExplanationDialog, { type QuestionExplanationPlacement } from './QuestionExplanationDialog';
@@ -159,45 +160,40 @@ export default function QuizBuilder({
     [editedQuiz.questions],
   );
 
-  const draftSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const draftSaveRevisionRef = useRef(0);
+  const draftSaveQueueRef = useRef(createSerializedWriteQueue());
 
   useEffect(() => {
-    // Serialize draft writes so a slower older save cannot overwrite a newer edit.
-    const revision = ++draftSaveRevisionRef.current;
     const draftSnapshot = editedQuiz;
     const timer = window.setTimeout(() => {
-      draftSaveQueueRef.current = draftSaveQueueRef.current
-        .catch(() => undefined)
-        .then(async () => {
-          if (revision !== draftSaveRevisionRef.current) return;
-          try {
-            if (draftSnapshot.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id) {
-              localStorage.setItem(
-                seedTemplateStorageKey(),
-                JSON.stringify(draftSnapshot),
-              );
-            } else {
-              await HybridStorage.saveQuizDraft(
-                draftSnapshot.id,
-                draftSnapshot,
-              );
-            }
-          } catch {
-            if (revision === draftSaveRevisionRef.current) {
-              toast.error('Your quiz draft could not be saved on this device.');
-            }
+      void draftSaveQueueRef.current
+        .enqueue(async () => {
+          if (draftSnapshot.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id) {
+            localStorage.setItem(
+              seedTemplateStorageKey(),
+              JSON.stringify(draftSnapshot),
+            );
+          } else {
+            await HybridStorage.saveQuizDraft(
+              draftSnapshot.id,
+              draftSnapshot,
+            );
           }
+        })
+        .catch(() => {
+          toast.error('Your quiz draft could not be saved on this device.');
         });
     }, 1000);
 
     return () => {
       window.clearTimeout(timer);
-      if (draftSaveRevisionRef.current === revision) {
-        draftSaveRevisionRef.current += 1;
-      }
+      draftSaveQueueRef.current.invalidate();
     };
   }, [editedQuiz, user?.id]);
+
+  useEffect(
+    () => () => draftSaveQueueRef.current.invalidate(),
+    [],
+  );
 
   const addQuestion = (category?: string) => {
     if (editedQuiz.questions.length >= 10 && !quizUnlocked) {
