@@ -737,22 +737,22 @@ function SettingsContent() {
               )}
             </div>
             <p className='text-[11px] leading-relaxed text-pw-muted'>
-              {BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.description}
+              {selectedProStyle.description}
             </p>
             <div className='flex flex-wrap items-center gap-3 text-[10px] font-mono text-pw-muted'>
               <span className='inline-flex items-center gap-1.5'>
-                <span className='h-2.5 w-2.5 rounded-full' style={{ backgroundColor: BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.primary }} />
+                <span className='h-2.5 w-2.5 rounded-full' style={{ backgroundColor: selectedProStyle.primary }} />
                 Primary accent
               </span>
               <span className='inline-flex items-center gap-1.5'>
-                <span className='h-2.5 w-2.5 rounded-full' style={{ backgroundColor: BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.secondary }} />
+                <span className='h-2.5 w-2.5 rounded-full' style={{ backgroundColor: selectedProStyle.secondary }} />
                 Secondary accent
               </span>
               <span className='rounded-full border border-white/10 px-2 py-0.5'>
-                {BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.layout} layout
+                {selectedProStyle.layout} layout
               </span>
               <span className='rounded-full border border-white/10 px-2 py-0.5'>
-                {BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.density} density
+                {selectedProStyle.density} density
               </span>
             </div>
           </Card>
@@ -949,6 +949,10 @@ function SettingsContent() {
 }
 
 export default function SettingsPage() {
+  const selectedProStyle =
+    BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle) ??
+    BILLING.proExperience.styles[0];
+
   return (
     <Suspense
       fallback={
