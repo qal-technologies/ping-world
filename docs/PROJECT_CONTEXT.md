@@ -137,3 +137,5 @@ Ping World's tools are not considered complete merely because their pages exist.
 
 - AnonLink public boards must never return unapproved messages. The recipient explicitly approves each message, and the public-board setting is a separate visibility gate.
 - Browser audio/video engines include bounded normalization, speed and mute operations; always preserve combined output-size and adjusted-duration limits.
+
+- Root scripts expose `npm run typecheck`, `npm run test:core`, `npm run test:platform-web` and `npm test` for repeatable validation of shared packages.
