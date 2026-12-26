@@ -20,8 +20,28 @@ export interface QuizQuestionGroups<T extends QuizBuilderItem> {
   categories: QuizQuestionGroup<T>[];
 }
 
+export function resolveQuizGroupOrder<T extends QuizBuilderItem>(
+  questions: readonly T[],
+  preferredOrder: readonly string[] = [],
+): string[] {
+  const available = new Set(
+    questions.map((question) => String(question.category ?? "").trim()).filter(Boolean),
+  );
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+  for (const key of [...preferredOrder, ...Array.from(available)]) {
+    const clean = String(key ?? "").trim();
+    if (clean && available.has(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      ordered.push(clean);
+    }
+  }
+  return ordered;
+}
+
 export function groupQuizQuestions<T extends QuizBuilderItem>(
   questions: readonly T[],
+  groupOrder?: readonly string[],
 ): QuizQuestionGroups<T> {
   const uncategorized: QuizQuestionGroups<T>["uncategorized"] = [];
   const categories = new Map<string, QuizQuestionGroup<T>["questions"]>();
@@ -39,9 +59,9 @@ export function groupQuizQuestions<T extends QuizBuilderItem>(
 
   return {
     uncategorized,
-    categories: Array.from(categories, ([name, groupedQuestions]) => ({
+    categories: resolveQuizGroupOrder(questions, groupOrder).map((name) => ({
       name,
-      questions: groupedQuestions,
+      questions: categories.get(name) ?? [],
     })),
   };
 }
@@ -130,10 +150,12 @@ export interface QuizQuestionIndex<T extends QuizBuilderItem> {
 /** Quiz adapter over the reusable, framework-independent index mapping engine. */
 export function buildQuizQuestionIndex<T extends QuizBuilderItem>(
   questions: readonly T[],
+  groupOrder?: readonly string[],
 ): QuizQuestionIndex<T> {
   const mapping = createIndexMapping(questions, {
     getItemKey: (question, sourceIndex) => String(question.id ?? `index:${sourceIndex}`),
     getGroupKey: (question) => String(question.category ?? "").trim() || null,
+    ...(groupOrder ? { groupOrder: resolveQuizGroupOrder(questions, groupOrder) } : {}),
   });
   const sourceIndexByQuestionId: Record<string, number> = Object.create(null);
   const displayIndexByQuestionId: Record<string, number> = Object.create(null);
@@ -180,11 +202,13 @@ export function moveQuizCategory<T extends QuizBuilderItem>(
   questions: readonly T[],
   category: string,
   direction: "up" | "down",
+  groupOrder?: readonly string[],
 ): T[] | null {
   const groupId = String(category ?? "").trim();
   if (!groupId) return null;
   return moveIndexGroup(questions, groupId, direction, (question) =>
     String(question.category ?? "").trim() || null,
+    groupOrder ? resolveQuizGroupOrder(questions, groupOrder) : undefined,
   );
 }
 
