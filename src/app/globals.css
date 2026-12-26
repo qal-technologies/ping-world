@@ -1346,7 +1346,27 @@ button,
 }
 @media (max-width: 1023px) {
   :root[data-pw-pro-navigation="sidebar"] [data-pw-navbar] {
-    display: none;
+    right: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+  }
+  :root[data-pw-pro-navigation="sidebar"] [data-pw-navbar] > nav:first-child {
+    height: auto;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 1rem;
+  }
+  :root[data-pw-pro-navigation="sidebar"] [data-pw-navbar] > nav:first-child > a:first-child {
+    flex-direction: row;
+  }
+  :root[data-pw-pro-navigation="sidebar"] [data-pw-navbar] > nav:first-child > div:nth-child(2) {
+    display: none !important;
+  }
+  :root[data-pw-pro-navigation="sidebar"] [data-pw-navbar] > nav:first-child > div:nth-child(3) {
+    width: auto;
+    flex-direction: row;
   }
   :root[data-pw-pro-navigation="sidebar"] body main {
     margin-left: 0;
