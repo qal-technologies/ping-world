@@ -62,6 +62,7 @@ const reorderedSource = moveIndexGroup(
 - Source/display mappings are bidirectional.
 - Group members are displayed contiguously and retain their relative order.
 - Explicit group ordering reorders group units while standalone units retain their relative positions among those units.
+- Optional explicit group order preserves a user's logical group sequence even when membership changes; group movement can receive that order as its fifth argument.
 - Moving a group rearranges only source slots occupied by grouped items; standalone source slots remain unchanged.
 - Group metadata includes current index, start/end display positions and size.
 - Group navigation uses stable group keys and does not mutate the source.
@@ -72,7 +73,6 @@ Rebuild the mapping after insertions, removals, regrouping or reordering. Never 
 
 See the [full API guide](https://github.com/qal-technologies/ping-world/blob/platforms-integration/docs/developer/index-mapping-engine.md) for detailed semantics and examples.
 
-- Optional explicit group order preserves a user's logical group sequence even when membership changes; group movement can receive that order as its fifth argument.
 
 ## Distribution notes
 
