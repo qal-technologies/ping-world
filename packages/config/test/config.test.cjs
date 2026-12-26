@@ -30,6 +30,41 @@ test("billing and appearance retain canonical identifiers", () => {
   );
 });
 
+test("billing data has complete tier, price, limit and comparison coverage", () => {
+  const tierIds = Object.keys(config.BILLING.tiers).sort();
+  assert.deepEqual([...config.BILLING.tierOrder].sort(), tierIds);
+
+  for (const tierId of tierIds) {
+    const tier = config.BILLING.tiers[tierId];
+    assert.ok(tier.label);
+    assert.ok(tier.description);
+    for (const cycle of ["monthly", "yearly"]) {
+      const price = tier.price[cycle];
+      assert.ok(price === null || (Number.isFinite(price) && price >= 0));
+    }
+    assert.ok(tier.minExpiryDays >= 0);
+    assert.ok(tier.maxExpiryDays >= tier.minExpiryDays);
+    assert.ok(tier.aiRequestsPerMinute >= 0);
+  }
+
+  for (const feature of config.BILLING.flexibleFeatures) {
+    assert.ok(Number.isFinite(feature.monthly) && feature.monthly >= 0);
+    assert.ok(Number.isFinite(feature.yearly) && feature.yearly >= 0);
+  }
+
+  for (const feature of config.BILLING.comparisonFeatures) {
+    assert.ok(feature.label);
+    assert.deepEqual(Object.keys(feature.values).sort(), tierIds);
+  }
+});
+
+test("Pro appearance style identifiers remain covered by the shared contract", () => {
+  assert.deepEqual(
+    config.PRO_APPEARANCE.styles.map((style) => style.id),
+    ["classic", "violet", "cyan", "amber", "compact"],
+  );
+});
+
 test("shared pricing benefit copy covers every flexible feature exactly once", () => {
   const featureIds = config.BILLING.flexibleFeatures.map((feature) => feature.id);
   const benefitIds = config.BILLING.featureBenefits.map((benefit) => benefit.id);
