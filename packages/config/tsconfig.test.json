@@ -8,8 +8,7 @@
     "noEmit": false,
     "incremental": false,
     "declaration": false,
-    "composite": false,
-    "tsBuildInfoFile": null
+    "composite": false
   },
   "include": ["src/**/*.ts", "data/**/*.json"],
   "exclude": ["node_modules", "test"]
