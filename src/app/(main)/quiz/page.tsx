@@ -49,7 +49,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { HybridStorage } from '@/lib/storage-utils';
 import { useAppContext } from '@/context/AppContext';
-import { computeExpiry } from '@/lib/config/premium';
+import { computeExpiry, PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
 import ActivityIndicator from '@/components/ui/ActivityIndicator';
 import { DEFAULT_PINGWORLD_SHOWCASE_QUIZ } from '@/lib/quiz/default-quiz-template';
 import {
@@ -76,8 +76,6 @@ import { COMPANY } from '@/lib/config/company';
 import { validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { generateQuizId, isQuizExpired as isExpired, normalizeQuizExpiryDate } from '@/lib/quiz/quiz-utils';
-
-const seedTemplateStorageKey = () => `pw_quiz_template_v1`;
 
 // Helper: compute a capped expiry date max 3 days out
 export function computeQuizExpiry(daysUntilExpiry: number): string {
@@ -135,7 +133,12 @@ export default function QuizPage() {
   const { premiumTier, isFeatureUnlocked, user, username, isLoading } =
     useAppContext();
   const quizUnlocked = isFeatureUnlocked('quiz');
-  const assessmentTier = quizUnlocked ? premiumTier : 'free';
+  const configuredAssessmentTier = resolveTier(premiumTier);
+  const assessmentTier = !quizUnlocked
+    ? 'free'
+    : configuredAssessmentTier === 'free'
+      ? 'flexible'
+      : configuredAssessmentTier;
 
   const triggerExport = (
     defaultName: string,
@@ -1187,6 +1190,22 @@ export default function QuizPage() {
   };
 
   const handleSaveQuiz = async (quiz: Quiz, isImport?: boolean) => {
+    const isExistingAssessment = quizzes.some((item) => item.id === quiz.id);
+    const isNewAssessment =
+      !isExistingAssessment &&
+      !quiz.isTemplate &&
+      quiz.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id;
+    const savedAssessmentCount = quizzes.filter(
+      (item) => !item.isTemplate && item.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id,
+    ).length;
+    const maxQuizzes = PREMIUM_TIERS[assessmentTier].maxQuizzes;
+    if (isNewAssessment && savedAssessmentCount >= maxQuizzes) {
+      toast.error(
+        `Your ${PREMIUM_TIERS[assessmentTier].label} plan allows up to ${maxQuizzes} saved assessments. Delete one or upgrade to create another.`,
+      );
+      return;
+    }
+
     let removedTierFeatures = false;
     const originalQuizId = quiz.id;
     const hasDatabaseUuid =
