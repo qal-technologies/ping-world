@@ -1,17 +1,17 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { Type, RotateCcw, History, Sparkles, Check, AlertCircle } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Type, RotateCcw, History, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { AutoCorrectEngine } from '@/lib/dev-engines/autocorrect';
+import { AutoCorrectEngine, type AutoCorrectToken } from '@/lib/dev-engines/autocorrect';
 import { toast } from 'sonner';
 
 export default function AutocorrectStudio() {
   const [inputText, setInputText] = useState('');
   const [correctedText, setCorrectedText] = useState('');
   const [history, setHistory] = useState<string[]>([]);
-  const [typos, setTypos] = useState<any[]>([]);
+  const [typos, setTypos] = useState<AutoCorrectToken[]>([]);
   const engineRef = useRef<AutoCorrectEngine | null>(null);
 
   if (!engineRef.current) {
@@ -22,25 +22,16 @@ export default function AutocorrectStudio() {
     const val = e.target.value;
     setInputText(val);
 
-    // Live check: If the last character entered is a space or punctuation, trigger autocorrect
-    if (val.endsWith(' ') || val.endsWith('.') || val.endsWith(',') || val.endsWith('!') || val.endsWith('?')) {
-      const result = engineRef.current!.analyze(val);
-      if (result.correctedText !== val) {
-        // Save current into history before replacing
-        setHistory(prev => {
-          const next = [...prev, val];
-          return next.slice(-5); // keep last 5
-        });
-        setInputText(result.correctedText);
-        setCorrectedText(result.correctedText);
-        setTypos(result.corrections);
-        toast.success('Auto-corrected spelling typo!', { duration: 1500 });
-      }
-    } else {
-      // General analysis without replacement for live UI suggestions
-      const result = engineRef.current!.analyze(val);
-      setCorrectedText(result.correctedText);
-      setTypos(result.corrections);
+    const result = engineRef.current!.analyze(val);
+    setCorrectedText(result.correctedText);
+    setTypos(result.corrections);
+
+    // Commit a correction only at a word boundary; keep the preview current either way.
+    const reachedWordBoundary = /[\s.,!?;:)]$/u.test(val);
+    if (reachedWordBoundary && result.correctedText !== val) {
+      setHistory((previous) => [...previous, val].slice(-5));
+      setInputText(result.correctedText);
+      toast.success('Auto-corrected spelling typo!', { duration: 1500 });
     }
   };
 
@@ -127,7 +118,7 @@ export default function AutocorrectStudio() {
           </label>
           <div className="p-4 rounded-xl bg-black/40 border border-white/5 font-mono text-sm text-pw-text min-h-[100px] leading-relaxed whitespace-pre-wrap">
             {inputText ? (
-              <span>{inputText}</span>
+              <span>{correctedText}</span>
             ) : (
               <span className="text-pw-muted italic">Suggestions will appear here as you type...</span>
             )}

@@ -1,47 +1,23 @@
 import { createHash } from 'node:crypto';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
+import { isQuizResponseMediaPath } from '@ping-world/core';
+import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import { readJsonWithinLimit } from '@/lib/api-auth';
 import { getRequestUser, getRequestUserFromToken } from '@/lib/api-auth';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
-import { calculateDobAgeYears, resolvePipedText } from '@/lib/quiz/quiz-piping';
+import { calculateDobAgeYears, resolvePipedText } from '@ping-world/core';
 import { getCountryByCode } from '@/lib/countries/countries-data';
+import {
+  calculateWeightedCheckboxScore,
+  dedupeQuizAnswers,
+  evaluateQuizAnswer as evaluateSharedQuizAnswer,
+  hasQuizAnswerValue,
+} from '@ping-world/core';
 import {
   isNotificationRecipientActive,
   sendPushToUser,
 } from '@/lib/notifications/push-server';
-
-function sameValue(left: unknown, right: unknown, options: any[] = []) {
-  const normalizeOption = (value: unknown) => {
-    const byId = options.find(
-      (option: any, index: number) =>
-        String(option?.id ?? index) === String(value),
-    );
-    if (byId) return String(byId.id ?? value);
-    const index = Number(value);
-    return Number.isInteger(index) && options[index] ?
-        String(options[index]?.id ?? value)
-      : String(value);
-  };
-  if (Array.isArray(left) || Array.isArray(right)) {
-    const leftValues = (Array.isArray(left) ? left : [left])
-      .map(normalizeOption)
-      .sort();
-    const rightValues = (Array.isArray(right) ? right : [right])
-      .map(normalizeOption)
-      .sort();
-    return (
-      leftValues.length === rightValues.length &&
-      leftValues.every((item, index) => item === rightValues[index])
-    );
-  }
-  // Numeric option indexes and stable option IDs both occur in legacy saved
-  // answers. Resolve both through the same option list before comparison.
-  return options.length ?
-      normalizeOption(left) === normalizeOption(right)
-    : String(left ?? '').trim() === String(right ?? '').trim();
-}
 
 function hasSubmittedAnswer(answer: any): boolean {
   if (!answer || answer.passed) return false;
@@ -77,11 +53,12 @@ function sanitizeRevisionAnswer(value: unknown, depth = 0): unknown {
 }
 
 export async function POST(request: NextRequest) {
-  const ip = getClientIp(request);
-  if (isRateLimited(ip, 'api:quiz-response', 12, 60_000).limited) {
+  const rateLimit = await checkSharedRateLimit(request, 'api:quiz-response', 12, 60_000);
+  if (rateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((rateLimit.reset - Date.now()) / 1000));
     return NextResponse.json(
-      { error: 'Too many submissions. Try again shortly.' },
-      { status: 429 },
+      { error: 'Too many submissions. Try again shortly.', retryAfter },
+      { status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' } },
     );
   }
   try {
@@ -179,9 +156,11 @@ export async function POST(request: NextRequest) {
         question,
       ]),
     );
-    let rawAnswers =
-      Array.isArray(submitted.answers) ?
-        submitted.answers.slice(0, questions.length)
+    if (Array.isArray(submitted.answers) && submitted.answers.length > 1000) {
+      return NextResponse.json({ error: 'Too many answer entries.' }, { status: 413 });
+    }
+    let rawAnswers = Array.isArray(submitted.answers)
+      ? submitted.answers.slice(0, 1000)
       : [];
     let attempt: Record<string, any> | null = null;
     if (
@@ -348,15 +327,118 @@ export async function POST(request: NextRequest) {
           );
       }
     }
-    if (
-      (quiz.settings as Record<string, unknown> | null)?.isPrivate &&
-      !attempt
-    ) {
+    // Every remote submission must be tied to a verified, server-stored
+    // attempt. The final request body is not authoritative for the question path.
+    if (!attempt) {
       return NextResponse.json(
-        { error: 'Private assessments require a verified attempt.' },
+        { error: 'A verified assessment attempt is required.' },
         { status: 403 },
       );
     }
+
+    const attemptState =
+      attempt.answers && typeof attempt.answers === 'object'
+        ? attempt.answers
+        : {};
+    const storedVisitedIds = Array.isArray(attemptState.__visitedQuestionIds)
+      ? attemptState.__visitedQuestionIds.map(String)
+      : [];
+    const calculateAllBranches = attemptState.__calculateAllBranches === true;
+    const allQuestionsInPath =
+      calculateAllBranches ||
+      (Boolean(attemptState.__attemptSettings?.quizScroll) &&
+        attemptState.__attemptSettings?.quizLayout !== 'scroll_show');
+    const pathSource = allQuestionsInPath
+      ? Array.isArray(attempt.question_order)
+        ? attempt.question_order
+        : []
+      : storedVisitedIds;
+    const verifiedPathIds = Array.from(
+      new Set(pathSource.map(String).filter((id) => questionMap.has(id))),
+    );
+    if (!verifiedPathIds.length) {
+      return NextResponse.json(
+        { error: 'The saved attempt has no verified question path. Please refresh and try again.' },
+        { status: 409 },
+      );
+    }
+
+    // Treat questionId as the response key. Repeated client entries must not
+    // increase earned or possible points; the latest saved value wins on revisits.
+    const verifiedPathSet = new Set(verifiedPathIds);
+    rawAnswers = dedupeQuizAnswers(rawAnswers, new Set(questionMap.keys()))
+      .filter((answer: any) => verifiedPathSet.has(String(answer.questionId)));
+
+    const uploadCandidates: Array<{
+      path: string;
+      questionId: string;
+      question: Record<string, any>;
+    }> = [];
+    for (const raw of rawAnswers) {
+      if (!raw || typeof raw !== 'object') continue;
+      const candidate = raw as Record<string, unknown>;
+      const questionId = String(candidate.questionId || '');
+      const question = questionMap.get(questionId) as Record<string, any> | undefined;
+      if (!question) continue;
+
+      if (
+        candidate.fileUrl !== undefined &&
+        candidate.fileUrl !== null &&
+        typeof candidate.fileUrl !== 'string'
+      ) {
+        return NextResponse.json({ error: 'Invalid response file reference.' }, { status: 400 });
+      }
+      const filePath = typeof candidate.fileUrl === 'string' ? candidate.fileUrl : '';
+      if (!filePath) continue;
+      if (
+        question.type !== 'upload' ||
+        !attempt?.id ||
+        !isQuizResponseMediaPath(filePath, quizId, String(attempt.id), questionId)
+      ) {
+        return NextResponse.json({ error: 'Response file does not belong to this question and attempt.' }, { status: 400 });
+      }
+      uploadCandidates.push({ path: filePath, questionId, question });
+    }
+
+    if (uploadCandidates.length) {
+      if (!attempt?.id) {
+        return NextResponse.json({ error: 'A verified assessment attempt is required for file uploads.' }, { status: 403 });
+      }
+      const uploadFolder = `${quizId}/${String(attempt.id)}`;
+      const { data: storedObjects, error: storageListError } = await admin.storage
+        .from('quiz-response-media')
+        .list(uploadFolder, { limit: 1000 });
+      if (storageListError) {
+        console.error('[api/quiz-responses] Could not verify response uploads:', storageListError.message);
+        return NextResponse.json({ error: 'Could not verify uploaded response files.' }, { status: 503 });
+      }
+
+      const objectsByPath = new Map(
+        (storedObjects || []).map((object: any) => [
+          `${uploadFolder}/${String(object.name)}`,
+          object,
+        ]),
+      );
+      for (const upload of uploadCandidates) {
+        const storedObject = objectsByPath.get(upload.path) as any;
+        if (!storedObject) {
+          return NextResponse.json({ error: 'An uploaded response file could not be found. Please upload it again.' }, { status: 400 });
+        }
+        const actualSize = Number(storedObject.metadata?.size);
+        const maxFileSizeMb = Math.min(
+          50,
+          Math.max(1, Number(upload.question.maxFileSize) || 5),
+        );
+        if (Number.isFinite(actualSize) && actualSize > maxFileSizeMb * 1024 * 1024) {
+          await admin.storage.from('quiz-response-media').remove([upload.path]).catch(() => undefined);
+          return NextResponse.json(
+            { error: `This question accepts files up to ${maxFileSizeMb} MB.` },
+            { status: 413 },
+          );
+        }
+      }
+    }
+
     let answers = rawAnswers.flatMap((raw: unknown) => {
       if (!raw || typeof raw !== 'object') return [];
       const candidate = raw as Record<string, unknown>;
@@ -365,7 +447,9 @@ export async function POST(request: NextRequest) {
         | Record<string, any>
         | undefined;
       if (!question) return [];
-      const answer = candidate.answer;
+      const answer = question.type === 'upload' && !candidate.fileUrl
+        ? undefined
+        : candidate.answer;
       let correctValue = decodeStoredCorrectAnswer(question.correctIndex);
       const hasCorrectAnswer =
         correctValue !== null &&
@@ -389,72 +473,46 @@ export async function POST(request: NextRequest) {
       let correct: boolean | undefined;
       let pointsEarned = 0;
       let pointsPossible = 0;
-      const hasSubmittedValue =
-        answer !== undefined &&
-        answer !== null &&
-        answer !== '' &&
-        !(Array.isArray(answer) && answer.length === 0);
+      const hasSubmittedValue = hasQuizAnswerValue(answer);
       if (candidate.passed === true) {
         // Skips are part of the reached question path, but are unanswered:
         // do not assign correctness or earned/possible points here. The path
         // total calculation below accounts for their question separately.
       } else if (quiz.type === 'quiz' && question.type === 'upload') {
-        const hasUpload = Boolean(candidate.fileUrl || hasSubmittedValue);
+        const hasUpload = typeof candidate.fileUrl === 'string' && candidate.fileUrl.length > 0;
         if (hasUpload) {
           correct = true;
           pointsPossible = 1;
           pointsEarned = 1;
         }
-      } else if (
-        quiz.type === 'quiz' &&
-        !hasCorrectAnswer &&
-        hasSubmittedValue &&
-        !candidate.passed
-      ) {
-        // A keyed answer is the only basis for marking something incorrect.
-        correct = true;
-        pointsPossible = 1;
-        pointsEarned = 1;
       } else if (quiz.type === 'quiz' && hasCorrectAnswer) {
+        const pipingContext = {
+          userData: attempt?.user_data || submitted.userData || {},
+          userAnswers: rawAnswers as any[],
+          questions,
+        };
+        correct =
+          evaluateSharedQuizAnswer(
+            question,
+            answer,
+            correctValue,
+            question.type === 'input'
+              ? (rawExpected) =>
+                  resolvePipedText(
+                    rawExpected,
+                    pipingContext,
+                    false,
+                    rawExpected,
+                  ).trim()
+              : undefined,
+          ) === true;
+
         if (question.type === 'input') {
-          const actual = String(answer ?? '').trim();
-          const rawExpected = String(correctValue ?? '').trim();
-          const expected = resolvePipedText(
-            rawExpected,
-            {
-              userData: attempt?.user_data || submitted.userData || {},
-              userAnswers: rawAnswers as any[],
-              questions,
-            },
-            false,
-            rawExpected,
-          ).trim();
-          correct =
-            question.caseSensitive ?
-              actual === expected
-            : actual.toLowerCase() === expected.toLowerCase();
           pointsPossible = 1;
           pointsEarned = correct ? 1 : 0;
         } else {
-          correct =
-            question.type === 'true_false' ?
-              String(answer ?? '')
-                .trim()
-                .toLowerCase() ===
-              String(correctValue ?? '')
-                .trim()
-                .toLowerCase()
-            : sameValue(
-                answer,
-                correctValue,
-                Array.isArray(question.options) ? question.options : [],
-              );
           const options =
             Array.isArray(question.options) ? question.options : [];
-          const correctIds = (
-            Array.isArray(correctValue) ? correctValue : [correctValue]).map(
-            String,
-          );
           const hasCustomWeights = options.some(
             (option: any) =>
               option?.scoreWeight !== undefined &&
@@ -476,34 +534,13 @@ export async function POST(request: NextRequest) {
           };
           if (question.type === 'checkbox') {
             if (hasCustomWeights) {
-              pointsPossible = correctIds.reduce(
-                (sum, id) => sum + weightFor(id),
-                0,
+              const weightedScore = calculateWeightedCheckboxScore(
+                question,
+                answer,
+                correctValue,
               );
-              const selectedIds = (Array.isArray(answer) ? answer : []).map(
-                (value: unknown) => {
-                  const optionIndex = Number(value);
-                  const option =
-                    Number.isInteger(optionIndex) ?
-                      options[optionIndex]
-                    : undefined;
-                  const byId = options.find(
-                    (item: any, index: number) =>
-                      String(item?.id ?? index) === String(value),
-                  );
-                  return String(
-                    byId?.id ??
-                      (option && typeof option === 'object' ?
-                        option.id
-                      : value),
-                  );
-                },
-              );
-              pointsEarned = selectedIds.reduce(
-                (sum: number, id: unknown) =>
-                  correctIds.includes(String(id)) ? sum + weightFor(id) : sum,
-                0,
-              );
+              pointsPossible = weightedScore.possible;
+              pointsEarned = weightedScore.earned;
             } else {
               pointsPossible = 1;
               pointsEarned = correct ? 1 : 0;
@@ -552,12 +589,11 @@ export async function POST(request: NextRequest) {
                 ...(typeof revision.fileType === 'string' ?
                   { fileType: revision.fileType.slice(0, 100) }
                 : {}),
-                ...(typeof revision.fileUrl === 'string' ?
-                  { fileUrl: revision.fileUrl.slice(0, 2_000_000) }
-                : {}),
-                ...(typeof revision.correct === 'boolean' ?
-                  { correct: revision.correct }
-                : {}),
+                ...(typeof revision.fileUrl === 'string' &&
+                  attempt?.id &&
+                  isQuizResponseMediaPath(revision.fileUrl, quizId, String(attempt.id), questionId)
+                  ? { fileUrl: revision.fileUrl }
+                  : {}),
                 ...((
                   typeof revision.recordedAt === 'string' &&
                   Number.isFinite(Date.parse(revision.recordedAt))
@@ -809,35 +845,14 @@ export async function POST(request: NextRequest) {
         .filter(hasSubmittedAnswer)
         .map((answer: any) => String(answer.questionId)),
     ).size;
-    const storedVisitedIds =
-      Array.isArray(attempt?.answers?.__visitedQuestionIds) ?
-        attempt.answers.__visitedQuestionIds.map(String)
-      : [];
-    const calculateAllBranches =
-      attempt ?
-        attempt.answers?.__calculateAllBranches === true
-      : (quiz.settings as any)?.calculateAllBranches === true;
-    const allQuestionsInPath =
-      calculateAllBranches ||
-      (attempt ?
-        Boolean(attempt.answers?.__attemptSettings?.quizScroll) &&
-        attempt.answers?.__attemptSettings?.quizLayout !== 'scroll_show'
-      : Boolean((quiz.settings as any)?.quizScroll) &&
-        (quiz.settings as any)?.quizLayout !== 'scroll_show');
-    const reachedFlowIds =
-      allQuestionsInPath ?
-        (
-          attempt?.question_order ||
-          questions.map((question: any) => String(question.id))
-        ).map(String)
-      : Array.from(
-          new Set([
-            ...(attempt ? storedVisitedIds : []),
-            ...answers.map((answer: any) => String(answer.questionId)),
-          ]),
-        );
-    const logicQuestionIds = new Set(questions.filter((question: any) => question.type === 'logic').map((question: any) => String(question.id)));
-    const currentPathQuestionIds = reachedFlowIds.filter((id: string) => !logicQuestionIds.has(String(id)));
+    const logicQuestionIds = new Set(
+      questions
+        .filter((question: any) => question.type === 'logic')
+        .map((question: any) => String(question.id)),
+    );
+    const currentPathQuestionIds = verifiedPathIds.filter(
+      (id: string) => !logicQuestionIds.has(String(id)),
+    );
     if (!['timeout', 'violation'].includes(String(submitted.submissionReason || ''))) {
       const answeredQuestionIds = new Set(
         answers.filter(hasSubmittedAnswer).map((answer: any) => String(answer.questionId)),
@@ -858,10 +873,9 @@ export async function POST(request: NextRequest) {
       ...questionMap.keys(),
     ]);
     const branchHistory = (
-      Array.isArray(attempt?.answers?.__branchHistory) ?
-        attempt.answers.__branchHistory
-      : Array.isArray(submitted.branchHistory) ? submitted.branchHistory
-      : [])
+      Array.isArray(attempt.answers?.__branchHistory)
+        ? attempt.answers.__branchHistory
+        : [])
       .slice(-200)
       .flatMap((entry: any) => {
         if (
@@ -917,13 +931,16 @@ export async function POST(request: NextRequest) {
           0,
         )
       : 0;
-    const pathQuestions = currentPathQuestionIds
-      .map((id: string) => questionMap.get(String(id)))
+    const pathQuestions = Array.from(new Set(currentPathQuestionIds.map(String)))
+      .map((id: string) => questionMap.get(id))
       .filter(Boolean) as any[];
     if (quiz.type === 'quiz' && allQuestionsInPath) {
       const answeredIds = new Set(
         answers
-          .filter((answer: any) => !answer.passed)
+          .filter((answer: any) =>
+            !answer.passed &&
+            (hasQuizAnswerValue(answer.answer) || hasQuizAnswerValue(answer.fileUrl)),
+          )
           .map((answer: any) => String(answer.questionId)),
       );
       for (const question of pathQuestions) {
@@ -939,7 +956,8 @@ export async function POST(request: NextRequest) {
           key === '' ||
           (Array.isArray(key) && key.length === 0)
         ) {
-          scorePossible += 1;
+          // Open-response questions without an answer key are manually reviewed
+          // and do not inflate the automatic score denominator.
           continue;
         }
         if (question.type === 'input') {
@@ -979,7 +997,10 @@ export async function POST(request: NextRequest) {
     } else if (quiz.type === 'quiz') {
       const reachedIds = new Set(
         answers
-          .filter((answer: any) => !answer.passed)
+          .filter((answer: any) =>
+            !answer.passed &&
+            (hasQuizAnswerValue(answer.answer) || hasQuizAnswerValue(answer.fileUrl)),
+          )
           .map((answer: any) => String(answer.questionId)),
       );
       const reachedQuestionIds = new Set(currentPathQuestionIds.map(String));
@@ -1000,7 +1021,8 @@ export async function POST(request: NextRequest) {
           key === '' ||
           (Array.isArray(key) && key.length === 0)
         ) {
-          scorePossible += 1;
+          // Open-response questions without an answer key are manually reviewed
+          // and do not inflate the automatic score denominator.
           continue;
         }
         if (question.type === 'input') {

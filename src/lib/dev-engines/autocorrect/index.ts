@@ -1,5 +1,7 @@
+import { countWords } from "@ping-world/core";
+
 // ============================================================
-// AutoCorrect Engine — Industry-standard typo correction
+// AutoCorrect Engine — Dictionary-assisted typo correction
 // Soundex phonetic matching + Levenshtein edit distance
 // Comprehensive English dictionary (verbs, nouns, adjectives)
 // ============================================================
@@ -1184,7 +1186,7 @@ export class AutoCorrectEngine {
   }
 
   public getHistory(): string[] {
-    return this.history;
+    return [...this.history];
   }
 
   public undo(): string | null {
@@ -1214,15 +1216,16 @@ export class AutoCorrectEngine {
         };
       }
 
-      const words = text.split(/(\s+|[^\w\s'])/);
+      const chunks = text.split(/(\s+|[^\p{L}\p{M}\p{N}_'])/u);
       const corrections: AutoCorrectResult['corrections'] = [];
       const suggestionsSet = new Set<string>();
+      const supportsEnglishDictionary = !config.language || config.language.toLowerCase().startsWith('en');
 
       let charOffset = 0;
-      const correctedWords = words.map((chunk) => {
+      const correctedWords = chunks.map((chunk) => {
         const lower = chunk.toLowerCase();
 
-        if (/^[\w']+$/.test(chunk)) {
+        if (supportsEnglishDictionary && /^[\p{L}\p{M}\p{N}_']+$/u.test(chunk)) {
           // Direct dictionary replacement lookup
           if (this.replacements.has(lower)) {
             const suggestion = this.preserveCase(
@@ -1242,9 +1245,14 @@ export class AutoCorrectEngine {
           }
 
           // Phonetic & stem suffix check fallback
-          if (chunk.length > 2 && !this.isCorrectWithSuffix(lower)) {
-            const closest = this.findClosest(lower, 2);
-            if (closest && closest.distance <= 2) {
+          if (/^[a-z][a-z']*$/i.test(chunk) && chunk.length > 2 && !this.isCorrectWithSuffix(lower)) {
+            const maxDistance = config.sensitivity === 'low'
+              ? 1
+              : config.sensitivity === 'high'
+                ? (lower.length >= 5 ? 2 : 1)
+                : (lower.length >= 7 ? 2 : 1);
+            const closest = this.findClosest(lower, maxDistance);
+            if (closest && closest.distance <= maxDistance) {
               const suggestion = this.preserveCase(chunk, closest.word);
               corrections.push({
                 word: chunk,
@@ -1265,18 +1273,21 @@ export class AutoCorrectEngine {
       });
 
       const correctedText = correctedWords.join('');
+      const totalWords = countWords(text, config.language);
+      const maxSuggestions = Number.isFinite(config.maxSuggestions)
+        ? Math.max(0, Math.min(50, Math.floor(config.maxSuggestions!)))
+        : 8;
       return {
         originalText: text,
         correctedText,
         corrections,
-        suggestions: Array.from(suggestionsSet).slice(
-          0,
-          config.maxSuggestions || 8,
-        ),
+        suggestions: Array.from(suggestionsSet).slice(0, maxSuggestions),
         stats: {
-          totalWords: words.length,
+          totalWords,
           correctedCount: corrections.length,
-          accuracy: corrections.length / words.length,
+          accuracy: totalWords > 0
+            ? Math.max(0, (totalWords - corrections.length) / totalWords)
+            : 0,
         },
       };
     } catch (e) {
@@ -1307,7 +1318,8 @@ export class AutoCorrectEngine {
 
   /** Word-level lookup: is this word valid? */
   public isValid(word: string): boolean {
-    return this.dictionary.has(word.toLowerCase());
+    const normalized = word.toLocaleLowerCase();
+    return !this.replacements.has(normalized) && this.isCorrectWithSuffix(normalized);
   }
 
   /** Extend the dictionary with custom terms */
@@ -1316,20 +1328,22 @@ export class AutoCorrectEngine {
   }
 
   /** Attach auto-correction to DOM inputs on blur */
-  public attachToLayout(selector = 'input[type="text"], textarea'): void {
-    if (typeof window === 'undefined') return;
+  public attachToLayout(selector = 'input[type="text"], textarea'): () => void {
+    if (typeof document === 'undefined') return () => undefined;
+    const cleanups: Array<() => void> = [];
     try {
-      const els = document.querySelectorAll<
-        HTMLInputElement | HTMLTextAreaElement
-      >(selector);
+      const els = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(selector);
       els.forEach((el) => {
-        el.addEventListener('blur', () => {
+        const handleBlur = () => {
           if (el.value) el.value = this.correct(el.value);
-        });
+        };
+        el.addEventListener('blur', handleBlur);
+        cleanups.push(() => el.removeEventListener('blur', handleBlur));
       });
     } catch {
-      /* no-op in SSR */
+      return () => undefined;
     }
+    return () => cleanups.forEach((cleanup) => cleanup());
   }
 
   // ---- Private helpers ----

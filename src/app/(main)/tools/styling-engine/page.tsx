@@ -1,9 +1,13 @@
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import StylingPreviewer from '@/components/dev-engines/StylingPreviewer';
 
-export const metadata = {
-  title: 'Responsive Glassmorphism Styling Decorator',
-  description: 'Generate high-fidelity premium designs, liquid glass textures, custom button states, and live styling tokens.',
-};
+export const metadata = createProductPageMetadata({
+  title: "Glassmorphism Styling Decorator",
+  description: "Experiment with glass surfaces, gradients, shadows and reusable interface styling tokens in a live preview.",
+  path: "/tools/styling-engine",
+  keywords: ["glassmorphism generator","CSS styling","design tokens","UI decorator"],
+  
+});
 
 export default function StylingEngineUserPage() {
   return (

@@ -1,0 +1,14 @@
+import sharedConfig from "../product.json";
+
+/** Canonical product metadata shared by web, desktop and mobile. Keep secrets and runtime APIs out. */
+export const PRODUCT = sharedConfig.product;
+
+/** Stable app identifiers and local namespaces; independent of any parent/holding company. */
+export const PLATFORM_IDENTITY = sharedConfig.platformIdentity;
+
+export type ProductConfig = typeof PRODUCT;
+export type PlatformIdentity = typeof PLATFORM_IDENTITY;
+
+/** Shared pricing, entitlement limits and Pro appearance options. */
+export const BILLING = sharedConfig.billing;
+export type BillingConfig = typeof BILLING;

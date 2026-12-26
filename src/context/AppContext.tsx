@@ -12,6 +12,8 @@ import {
 import { supabase } from '@/lib/supabase';
 import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
 import { HybridStorage } from '@/lib/storage-utils';
+import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
+import { BILLING } from '@ping-world/config';
 import type { User } from '@supabase/supabase-js';
 
 // ─── Types ──────────────────────────────────────────────────────
@@ -295,6 +297,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.unsubscribe();
   }, [loadSession, checkCache]);
+
+  useEffect(() => {
+    let active = true;
+    const preferencesPort = createBrowserPreferencesPort();
+    const applyAppearance = () => {
+      void preferencesPort.load().then((preferences) => {
+        if (!active) return;
+        const style = premiumTier === 'pro'
+          ? preferences.appearance.proStyle
+          : 'classic';
+        const root = document.documentElement;
+        const styleConfig = BILLING.proExperience.styles.find((item) => item.id === style)
+          ?? BILLING.proExperience.styles[0];
+        root.dataset.pwProStyle = style;
+        root.dataset.pwProDensity = styleConfig.density;
+        root.style.setProperty('--pw-primary', styleConfig.primary);
+        root.style.setProperty('--pw-secondary', styleConfig.secondary);
+      }).catch(() => {
+        if (!active) return;
+        document.documentElement.dataset.pwProStyle = 'classic';
+        document.documentElement.dataset.pwProDensity = 'comfortable';
+        document.documentElement.style.setProperty('--pw-primary', '#985cff');
+        document.documentElement.style.setProperty('--pw-secondary', '#2255fd');
+      });
+    };
+
+    applyAppearance();
+    window.addEventListener('pw_platform_preferences', applyAppearance);
+    return () => {
+      active = false;
+      window.removeEventListener('pw_platform_preferences', applyAppearance);
+    };
+  }, [premiumTier]);
 
   const value: AppContextValue = {
     user,

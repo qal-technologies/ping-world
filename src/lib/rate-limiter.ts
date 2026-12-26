@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { NextRequest } from 'next/server';
 
 interface RateLimitInfo {
@@ -5,51 +6,54 @@ interface RateLimitInfo {
   resetTime: number;
 }
 
-// In-memory store for rate limiting. Note that in a serverless environment, this will reset
-// when the instance cold-starts, but it provides a lightweight, dependency-free layer of protection.
+// This is a bounded, per-process fallback. Production deployments still need
+// a shared atomic store to enforce limits across serverless instances.
 const rateLimitStore = new Map<string, RateLimitInfo>();
+const MAX_RATE_LIMIT_ENTRIES = 10_000;
+let operationsSinceCleanup = 0;
 
-// Clean up stale entries every 5 minutes
-if (typeof globalThis !== 'undefined') {
-  const global = globalThis as any;
-  if (!global.rateLimitCleanupInterval) {
-    global.rateLimitCleanupInterval = setInterval(() => {
-      const now = Date.now();
-      for (const [key, info] of rateLimitStore.entries()) {
-        if (now > info.resetTime) {
-          rateLimitStore.delete(key);
-        }
-      }
-    }, 5 * 60 * 1000);
+function pruneExpired(now: number): void {
+  for (const [key, info] of rateLimitStore) {
+    if (now >= info.resetTime) rateLimitStore.delete(key);
+  }
+
+  if (rateLimitStore.size > MAX_RATE_LIMIT_ENTRIES) {
+    const oldest = [...rateLimitStore.entries()]
+      .sort((a, b) => a[1].resetTime - b[1].resetTime)
+      .slice(0, rateLimitStore.size - MAX_RATE_LIMIT_ENTRIES);
+    for (const [key] of oldest) rateLimitStore.delete(key);
   }
 }
 
 /**
- * Extracts client IP address from request headers safely.
+ * Extract a validated address from proxy-provided request headers.
+ * Prefer the single-address proxy header; when using a forwarded chain, use
+ * its right-most valid address rather than a caller-controlled first entry.
  */
 export function getClientIp(req: NextRequest): string {
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp && isIP(realIp)) return realIp;
+
   const forwardedFor = req.headers.get('x-forwarded-for');
   if (forwardedFor) {
-    return forwardedFor.split(',')[0].trim();
+    const candidates = forwardedFor.split(',').map((value) => value.trim()).filter((value) => isIP(value));
+    const trustedEdgeCandidate = candidates.at(-1);
+    if (trustedEdgeCandidate) return trustedEdgeCandidate;
   }
-  const realIp = req.headers.get('x-real-ip');
-  if (realIp) {
-    return realIp;
-  }
-  return '127.0.0.1';
+
+  return 'unknown';
 }
 
 /**
- * Checks if a request by a client IP for a specific route has exceeded the limit.
- * @returns An object stating if it's limited, remaining quota, and time of reset.
+ * Best-effort per-process limiter. It bounds memory and avoids a background
+ * interval, but must be backed by shared storage for production-wide limits.
  */
 export function isRateLimited(
   ip: string,
   route: string,
   limit: number,
-  windowMs: number
+  windowMs: number,
 ): { limited: boolean; remaining: number; reset: number } {
-  // In development on localhost, grant elevated quota so rapid local testing/reloads never hit 429 errors
   const isLocalDev =
     process.env.NODE_ENV !== 'production' &&
     (ip === '127.0.0.1' ||
@@ -60,13 +64,24 @@ export function isRateLimited(
       ip.startsWith('10.'));
 
   const effectiveLimit = isLocalDev ? Math.max(limit * 50, 1000) : limit;
-
   const now = Date.now();
+  if (++operationsSinceCleanup >= 128) {
+    operationsSinceCleanup = 0;
+    pruneExpired(now);
+  }
+
   const key = `${ip}:${route}`;
   const info = rateLimitStore.get(key);
 
-  if (!info || now > info.resetTime) {
+  if (!info || now >= info.resetTime) {
     const resetTime = now + windowMs;
+    if (rateLimitStore.size >= MAX_RATE_LIMIT_ENTRIES && !rateLimitStore.has(key)) {
+      pruneExpired(now);
+      if (rateLimitStore.size >= MAX_RATE_LIMIT_ENTRIES) {
+        const oldest = rateLimitStore.keys().next().value;
+        if (oldest) rateLimitStore.delete(oldest);
+      }
+    }
     rateLimitStore.set(key, { count: 1, resetTime });
     return { limited: false, remaining: effectiveLimit - 1, reset: resetTime };
   }

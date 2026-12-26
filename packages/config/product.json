@@ -1,0 +1,346 @@
+{
+  "product": {
+    "name": "Ping World",
+    "shortName": "Ping World",
+    "tagline": "Your world of tools.",
+    "description": "A hybrid multi-utility and creator platform for productivity, media, content and everyday digital workflows.",
+    "version": "1.0.0",
+    "launchDate": "2026-08-01",
+    "urls": {
+      "web": "https://ping-world.vercel.app",
+      "support": "mailto:ping.world@gmail.com",
+      "developer": "https://pascodes-tech.netlify.app"
+    },
+    "supportEmail": "ping.world@gmail.com",
+    "developer": {
+      "name": "Poshcodes",
+      "contact": "https://wa.me/2349016561308",
+      "website": "https://pascodes-tech.netlify.app"
+    },
+    "social": {
+      "youtube": "https://www.youtube.com/@ping-world",
+      "x": "https://x.com/ping_world",
+      "instagram": "https://www.instagram.com/ping.world",
+      "linkedin": "https://www.linkedin.com/company/ping-world"
+    },
+    "legal": {
+      "privacyPath": "/privacy",
+      "termsPath": "/terms"
+    },
+    "website": {
+      "locale": "en",
+      "category": "Productivity & Utilities",
+      "classification": "Web Application",
+      "themeColor": "#0A0C1B",
+      "logoPath": "/images/logo.png",
+      "manifestPath": "/manifest.webmanifest",
+      "applicationDescription": "A collection of productivity, content creation, media and utility tools for everyday digital workflows.",
+      "keywords": [
+        "Ping World tools",
+        "online productivity tools",
+        "quiz builder",
+        "PDF tool",
+        "image editor",
+        "image editing tool",
+        "URL shortener",
+        "QR code generator",
+        "anonymous messaging",
+        "image toolkit",
+        "content creation tools",
+        "quiz",
+        "quiz taker",
+        "social media platform",
+        "creator hub",
+        "calculator",
+        "currency converter",
+        "free tools",
+        "media editor",
+        "document tools"
+      ],
+      "countryName": "Nigeria",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Web",
+      "browserRequirements": "Requires JavaScript and a modern web browser.",
+      "backgroundColor": "#02040f",
+      "display": "standalone",
+      "orientation": "portrait",
+      "startUrl": "/"
+    }
+  },
+  "platformIdentity": {
+    "desktop": {
+      "identifier": "com.pingworld.desktop",
+      "storageNamespace": "pingworld:"
+    },
+    "mobile": {
+      "iosBundleIdentifier": "com.pingworld.mobile",
+      "androidPackage": "com.pingworld.mobile",
+      "storageNamespace": "pingworld:",
+      "scheme": "pingworld"
+    }
+  },
+  "billing": {
+    "currency": "USD",
+    "tierOrder": [
+      "free",
+      "flexible",
+      "standard",
+      "pro"
+    ],
+    "tiers": {
+      "free": {
+        "label": "Free",
+        "badge": "FREE",
+        "color": "#6b7280",
+        "maxExpiryDays": 2,
+        "minExpiryDays": 1,
+        "aiRequestsPerMinute": 2,
+        "maxQuizzes": 5,
+        "maxMessages": 5,
+        "publicInbox": false,
+        "proTools": false,
+        "prioritySupport": false,
+        "description": "Access the core Ping World tools with practical everyday limits.",
+        "price": {
+          "monthly": null,
+          "yearly": null
+        }
+      },
+      "flexible": {
+        "label": "Flexible",
+        "badge": "FLEX",
+        "color": "#3bf654",
+        "maxExpiryDays": 7,
+        "minExpiryDays": 3,
+        "aiRequestsPerMinute": 5,
+        "maxQuizzes": 10,
+        "maxMessages": 10,
+        "publicInbox": true,
+        "proTools": false,
+        "prioritySupport": false,
+        "description": "Choose selected tools to unlock higher usage limits and their paid features.",
+        "price": {
+          "monthly": 2.99,
+          "yearly": 29.99
+        }
+      },
+      "standard": {
+        "label": "Standard",
+        "badge": "STD",
+        "color": "#8c5bff",
+        "maxExpiryDays": 14,
+        "minExpiryDays": 7,
+        "aiRequestsPerMinute": 10,
+        "maxQuizzes": 20,
+        "maxMessages": 20,
+        "publicInbox": true,
+        "proTools": false,
+        "prioritySupport": true,
+        "description": "Unlock higher limits across Ping World tools with additional account benefits.",
+        "price": {
+          "monthly": 9.99,
+          "yearly": 99.99
+        }
+      },
+      "pro": {
+        "label": "Pro",
+        "badge": "PRO",
+        "color": "#f59e0b",
+        "maxExpiryDays": 30,
+        "minExpiryDays": 14,
+        "aiRequestsPerMinute": 15,
+        "maxQuizzes": null,
+        "maxMessages": null,
+        "publicInbox": true,
+        "proTools": true,
+        "prioritySupport": true,
+        "description": "Get the highest usage limits, Pro tool capabilities and the exclusive Pro interface experience.",
+        "price": {
+          "monthly": 19.99,
+          "yearly": 199.99
+        }
+      }
+    },
+    "flexibleFeatures": [
+      {
+        "id": "composer",
+        "label": "Creator Hub",
+        "monthly": 2.99,
+        "yearly": 29.99
+      },
+      {
+        "id": "quiz",
+        "label": "Quizzable Pro",
+        "monthly": 2.49,
+        "yearly": 24.99
+      },
+      {
+        "id": "pdf",
+        "label": "PDF Studio Pro",
+        "monthly": 1.49,
+        "yearly": 14.99
+      },
+      {
+        "id": "anonlink",
+        "label": "AnonLink Pro",
+        "monthly": 0.99,
+        "yearly": 9.99
+      },
+      {
+        "id": "text-editor",
+        "label": "Rich Notes & Editor Pro",
+        "monthly": 0.99,
+        "yearly": 9.99
+      },
+      {
+        "id": "images",
+        "label": "Media Editor & Business Card Pro",
+        "monthly": 1.99,
+        "yearly": 19.99
+      }
+    ],
+    "comparisonFeatures": [
+      {
+        "id": "quiz-limit",
+        "label": "Quizzes",
+        "values": {
+          "free": "5 quizzes",
+          "flexible": "10 quizzes",
+          "standard": "20 quizzes",
+          "pro": "Unlimited"
+        }
+      },
+      {
+        "id": "message-limit",
+        "label": "Anonymous messages",
+        "values": {
+          "free": "5 messages",
+          "flexible": "10 messages",
+          "standard": "20 messages",
+          "pro": "Unlimited"
+        }
+      },
+      {
+        "id": "expiry",
+        "label": "Message and quiz expiry",
+        "values": {
+          "free": "Up to 2 days",
+          "flexible": "Up to 7 days",
+          "standard": "Up to 14 days",
+          "pro": "Up to 30 days"
+        }
+      },
+      {
+        "id": "public-board",
+        "label": "Public message board",
+        "values": {
+          "free": false,
+          "flexible": true,
+          "standard": true,
+          "pro": true
+        }
+      },
+      {
+        "id": "ai-requests",
+        "label": "AI requests per minute",
+        "values": {
+          "free": "2",
+          "flexible": "5",
+          "standard": "10",
+          "pro": "15"
+        }
+      },
+      {
+        "id": "pro-tools",
+        "label": "Pro-exclusive tool features",
+        "values": {
+          "free": false,
+          "flexible": false,
+          "standard": false,
+          "pro": true
+        }
+      },
+      {
+        "id": "csv-export",
+        "label": "CSV export",
+        "values": {
+          "free": true,
+          "flexible": true,
+          "standard": true,
+          "pro": true
+        }
+      },
+      {
+        "id": "priority-support",
+        "label": "Priority support",
+        "values": {
+          "free": false,
+          "flexible": false,
+          "standard": true,
+          "pro": true
+        }
+      },
+      {
+        "id": "pro-appearance",
+        "label": "Exclusive interface styles",
+        "values": {
+          "free": false,
+          "flexible": false,
+          "standard": false,
+          "pro": true
+        }
+      }
+    ],
+    "proExperience": {
+      "minimumTier": "pro",
+      "defaultStyle": "classic",
+      "styles": [
+        {
+          "id": "classic",
+          "name": "Classic",
+          "description": "The familiar Ping World interface.",
+          "primary": "#985cff",
+          "density": "comfortable",
+          "layout": "balanced",
+          "secondary": "#2255fd"
+        },
+        {
+          "id": "violet",
+          "name": "Violet Focus",
+          "description": "A refined violet-forward workspace.",
+          "primary": "#985cff",
+          "density": "comfortable",
+          "layout": "balanced",
+          "secondary": "#7c3aed"
+        },
+        {
+          "id": "cyan",
+          "name": "Cyan Focus",
+          "description": "A cooler cyan-forward workspace.",
+          "primary": "#22d4fd",
+          "density": "comfortable",
+          "layout": "balanced",
+          "secondary": "#0ea5e9"
+        },
+        {
+          "id": "amber",
+          "name": "Amber Focus",
+          "description": "A warm amber-forward workspace.",
+          "primary": "#f59e0b",
+          "density": "comfortable",
+          "layout": "balanced",
+          "secondary": "#d97706"
+        },
+        {
+          "id": "compact",
+          "name": "Compact Workspace",
+          "description": "A denser layout for information-heavy workspaces.",
+          "primary": "#985cff",
+          "density": "compact",
+          "layout": "compact",
+          "secondary": "#2255fd"
+        }
+      ]
+    }
+  }
+}

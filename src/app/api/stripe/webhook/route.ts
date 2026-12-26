@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { readTextWithinLimit } from '@/lib/api-auth';
 import { sendThemedEmail } from '@/lib/email/resend';
 import { FLEXIBLE_FEATURES, readFlexibleTools } from '@/lib/config/premium';
 import { clearExpiredPremiumQuizData } from '@/lib/quiz/clear-expired-premium-data';
@@ -47,16 +48,16 @@ export async function POST(request: NextRequest) {
       { error: 'Webhook not configured.' },
       { status: 503 },
     );
-  if (Number(request.headers.get('content-length') || 0) > 1_000_000)
-    return NextResponse.json(
-      { error: 'Webhook payload is too large.' },
-      { status: 413 },
-    );
-  const rawBody = await request.text();
-  if (
-    new TextEncoder().encode(rawBody).byteLength > 1_000_000 ||
-    !validStripeSignature(rawBody, signature, secret)
-  ) {
+  let rawBody: string;
+  try {
+    rawBody = await readTextWithinLimit(request, 1_000_000);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'PAYLOAD_TOO_LARGE') {
+      return NextResponse.json({ error: 'Webhook payload is too large.' }, { status: 413 });
+    }
+    return NextResponse.json({ error: 'Invalid webhook payload.' }, { status: 400 });
+  }
+  if (!validStripeSignature(rawBody, signature, secret)) {
     return NextResponse.json(
       { error: 'Invalid webhook signature.' },
       { status: 400 },

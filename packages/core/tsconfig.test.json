@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "skipLibCheck": true,
+    "rootDir": "./src",
+    "outDir": "../../.pw-core-tests"
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/quizEvaluation.ts",
+    "src/quizValidation.ts",
+    "src/anonymousMessages.ts",
+    "src/quizResponseMedia.ts",
+    "src/quizPiping.ts"
+  ]
+}

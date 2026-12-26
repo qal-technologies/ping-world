@@ -10,16 +10,13 @@ import type {
 import { type AppFileDescriptor } from '../shared/AppFileViewer';
 import { useAppContext } from '@/context/AppContext';
 import { usePageLayout } from '../layout';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppModal } from '../ui/AppModalProvider';
 import ThemedSwitch from '@/components/ui/ThemedSwitch';
 import { countQuestions, decodeStoredCorrectAnswer } from './func';
 import { DEFAULT_PINGWORLD_SHOWCASE_QUIZ } from '@/lib/quiz/default-quiz-template';
-import {
-  generateQuizId,
-  isExpired,
-  seedTemplateStorageKey,
-} from '@/app/(main)/quiz/page';
+import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
+import { seedTemplateStorageKey } from './func';
 import { toast } from 'sonner';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
@@ -92,6 +89,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import NextImage from 'next/image';
+import { validateQuizDraft } from '@ping-world/core';
 
 export default function QuizBuilder({
   quiz,
@@ -177,26 +175,44 @@ export default function QuizBuilder({
     };
   }, [editedQuiz.questions]);
 
-  useEffect(() => {
-    // Autosave to draft storage as the user types
-    const timer = setTimeout(async () => {
-      if (editedQuiz.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id) {
-        try {
-          localStorage.setItem(
-            seedTemplateStorageKey(),
-            JSON.stringify(editedQuiz),
-          );
-        } catch {
-          toast.error(
-            'Could not save the local template draft on this device.',
-          );
-        }
-      } else {
-        await HybridStorage.saveQuizDraft(editedQuiz.id, editedQuiz);
-      }
-    }, 1000); // Debounce saves by 1 second
+  const draftSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const draftSaveRevisionRef = useRef(0);
 
-    return () => clearTimeout(timer);
+  useEffect(() => {
+    // Serialize draft writes so a slower older save cannot overwrite a newer edit.
+    const revision = ++draftSaveRevisionRef.current;
+    const draftSnapshot = editedQuiz;
+    const timer = window.setTimeout(() => {
+      draftSaveQueueRef.current = draftSaveQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          if (revision !== draftSaveRevisionRef.current) return;
+          try {
+            if (draftSnapshot.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id) {
+              localStorage.setItem(
+                seedTemplateStorageKey(),
+                JSON.stringify(draftSnapshot),
+              );
+            } else {
+              await HybridStorage.saveQuizDraft(
+                draftSnapshot.id,
+                draftSnapshot,
+              );
+            }
+          } catch {
+            if (revision === draftSaveRevisionRef.current) {
+              toast.error('Your quiz draft could not be saved on this device.');
+            }
+          }
+        });
+    }, 1000);
+
+    return () => {
+      window.clearTimeout(timer);
+      if (draftSaveRevisionRef.current === revision) {
+        draftSaveRevisionRef.current += 1;
+      }
+    };
   }, [editedQuiz, user?.id]);
 
   const addQuestion = (category?: string) => {
@@ -775,6 +791,21 @@ export default function QuizBuilder({
           </Button>
           <Button
             onClick={async () => {
+              const validation = validateQuizDraft(editedQuiz);
+              if (!validation.valid) {
+                const firstIssue = validation.issues[0];
+                toast.error(firstIssue?.message || 'Please review the assessment before saving.');
+                if (firstIssue?.questionId) {
+                  const invalidIndex = editedQuiz.questions.findIndex(
+                    (question) => question.id === firstIssue.questionId,
+                  );
+                  if (invalidIndex >= 0) setCurrentStep(invalidIndex);
+                } else {
+                  setCurrentStep(-1);
+                }
+                return;
+              }
+
               const hasExpired = await isExpired(editedQuiz);
               if (hasExpired) {
                 toast.warning(
@@ -786,8 +817,16 @@ export default function QuizBuilder({
                 (q) =>
                   q.skipTo ||
                   q.skipToCat ||
+                  q.elseSkipTo ||
+                  q.elseSkipToCat ||
+                  q.logicExpression ||
+                  q.logicTrueRoute ||
+                  q.logicFalseRoute ||
+                  q.inputBranchRules?.length ||
                   q.options?.some(
-                    (o) => typeof o === 'object' && (o.skipTo || o.skipToCat),
+                    (o) =>
+                      typeof o === 'object' &&
+                      (o.skipTo || o.skipToCat || o.elseSkipTo || o.elseSkipToCat || o.branchCondition),
                   ),
               );
               if (
@@ -2393,9 +2432,16 @@ export default function QuizBuilder({
                       (q) =>
                         q.skipTo ||
                         q.skipToCat ||
+                        q.elseSkipTo ||
+                        q.elseSkipToCat ||
+                        q.logicExpression ||
+                        q.logicTrueRoute ||
+                        q.logicFalseRoute ||
+                        q.inputBranchRules?.length ||
                         q.options?.some(
                           (o) =>
-                            typeof o === 'object' && (o.skipTo || o.skipToCat),
+                            typeof o === 'object' &&
+                            (o.skipTo || o.skipToCat || o.elseSkipTo || o.elseSkipToCat || o.branchCondition),
                         ),
                     ) &&
                       editedQuiz.randomizeOptions && (

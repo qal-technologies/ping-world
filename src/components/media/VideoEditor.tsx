@@ -1,0 +1,203 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Download, Film, Upload, Video } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { toast } from 'sonner';
+import { isSupportedVideoFile, VideoEditingEngine, MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from '@ping-world/platform-web/video-editing';
+import { downloadBlob } from '@/lib/image/download-blob';
+
+interface VideoEditorProps {
+  initialFile?: File | null;
+}
+
+export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
+  const [file, setFile] = useState<File | null>(initialFile);
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [duration, setDuration] = useState(0);
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const mountedRef = useRef(true);
+  const engineRef = useRef(new VideoEditingEngine());
+  const exportAbortRef = useRef<AbortController | null>(null);
+
+  const acceptFile = useCallback((nextFile: File) => {
+    if (!isSupportedVideoFile(nextFile)) {
+      toast.error('Choose a supported video file.');
+      return;
+    }
+    if (nextFile.size > MAX_VIDEO_UPLOAD_BYTES) {
+      toast.error(`Choose a video under ${Math.round(MAX_VIDEO_UPLOAD_BYTES / (1024 * 1024))} MB for local editing.`);
+      return;
+    }
+    exportAbortRef.current?.abort();
+    exportAbortRef.current = null;
+    videoRef.current?.pause();
+    setDuration(0);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setProgress(0);
+    setFile(nextFile);
+  }, []);
+
+  useEffect(() => {
+    if (initialFile) acceptFile(initialFile);
+  }, [initialFile, acceptFile]);
+
+  useEffect(() => {
+    if (!file) {
+      setSourceUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setSourceUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      exportAbortRef.current?.abort();
+      exportAbortRef.current = null;
+      videoRef.current?.pause();
+    };
+  }, []);
+
+  const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const nextFile = event.target.files?.[0];
+    event.target.value = '';
+    if (nextFile) acceptFile(nextFile);
+  };
+
+  const handleMetadata = () => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) {
+      toast.error('The selected video could not be decoded.');
+      return;
+    }
+    setDuration(video.duration);
+    setTrimStart(0);
+    setTrimEnd(video.duration);
+  };
+
+  const handleCancelExport = () => {
+    exportAbortRef.current?.abort();
+    videoRef.current?.pause();
+    setProgress(0);
+  };
+
+  const handleExport = async () => {
+    const video = videoRef.current;
+    if (!video || !file || duration <= 0) return;
+
+    const controller = new AbortController();
+    exportAbortRef.current?.abort();
+    exportAbortRef.current = controller;
+    setExporting(true);
+    setProgress(0);
+    video.pause();
+
+    try {
+      const output = await engineRef.current.trimVideo(video, {
+        startTime: trimStart,
+        endTime: trimEnd,
+        maxOutputBytes: 250 * 1024 * 1024,
+        signal: controller.signal,
+        onProgress: (value) => {
+          if (mountedRef.current) setProgress(value);
+        },
+      });
+
+      if (controller.signal.aborted) return;
+      const baseName = file.name.replace(/\.[^/.]+$/, '') || 'video';
+      const extension = output.type.includes('webm') ? 'webm' : 'video';
+      downloadBlob(output, `pingworld-${baseName}-trimmed.${extension}`);
+      toast.success('Trimmed video exported.');
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        toast.info('Video export cancelled.');
+      } else {
+        toast.error(error instanceof Error ? error.message : 'Video export failed.');
+      }
+    } finally {
+      if (exportAbortRef.current === controller) exportAbortRef.current = null;
+      if (mountedRef.current) setExporting(false);
+    }
+  };
+
+  return (
+    <Card className="flex flex-col gap-5 border-white/10 bg-pw-surface/40 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Video className="h-5 w-5 text-pw-primary" />
+          <div>
+            <h2 className="font-bold">Video trim studio</h2>
+            <p className="text-xs text-pw-muted">Local preview and bounded WebM trim export</p>
+          </div>
+        </div>
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/5">
+          <Upload className="h-4 w-4" />
+          Choose video
+          <input className="sr-only" type="file" accept="video/*" onChange={handleUpload} disabled={exporting} />
+        </label>
+      </div>
+
+      {!file || !sourceUrl ? (
+        <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-black/10 p-6 text-center">
+          <Film className="h-10 w-10 text-pw-muted" />
+          <p className="text-sm text-pw-muted">Choose a video to preview and trim. Files stay on this device.</p>
+        </div>
+      ) : (
+        <>
+          <video
+            ref={videoRef}
+            src={sourceUrl}
+            controls
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={handleMetadata}
+            className="max-h-[65vh] w-full rounded-xl bg-black"
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="space-y-2 text-xs">
+              <span className="flex justify-between"><span>Start</span><strong>{trimStart.toFixed(2)}s</strong></span>
+              <input type="range" min={0} max={Math.max(0, duration)} step={0.05} value={Math.min(trimStart, duration)} onChange={(event) => setTrimStart(Math.min(Number(event.target.value), trimEnd - 0.05))} className="w-full accent-pw-primary" disabled={!duration || exporting} />
+            </label>
+            <label className="space-y-2 text-xs">
+              <span className="flex justify-between"><span>End</span><strong>{trimEnd.toFixed(2)}s</strong></span>
+              <input type="range" min={0} max={Math.max(0, duration)} step={0.05} value={Math.min(trimEnd, duration)} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 0.05))} className="w-full accent-pw-primary" disabled={!duration || exporting} />
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-pw-muted">
+              {duration ? `${(trimEnd - trimStart).toFixed(2)}s selected · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : 'Reading video metadata…'}
+            </span>
+            {exporting ? (
+              <Button variant="outline" onClick={handleCancelExport} className="gap-2">
+                Cancel export
+              </Button>
+            ) : (
+              <Button onClick={handleExport} disabled={!duration || trimEnd <= trimStart} className="gap-2">
+                <Download className="h-4 w-4" />
+                Export trimmed WebM
+              </Button>
+            )}
+          </div>
+          {exporting && (
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full bg-pw-primary transition-[width]" style={{ width: `${progress}%` }} />
+            </div>
+          )}
+          <p className="text-[11px] leading-relaxed text-pw-muted">
+            Export records the selected playback range in real time. Output is WebM, with a maximum {Math.round(MAX_VIDEO_TRIM_DURATION_SECONDS / 60)}-minute export segment. Browser support for local video capture varies by device.
+          </p>
+        </>
+      )}
+    </Card>
+  );
+}

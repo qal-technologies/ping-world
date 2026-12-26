@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MessageCircle,
@@ -30,13 +29,13 @@ interface MessageRow {
   isSeen: boolean;
   timestamp: string;
   expires_at?: string;
-  sender_country?: string;
-  sender_timezone?: string;
+  recipient_id?: string;
   pre_reply?: string;
 }
 
 import { useAppContext } from '@/context/AppContext';
 import { cn } from '@/lib/utils';
+import { PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
 
 export default function MessageLandingPage() {
   const { premiumTier, user, isFeatureUnlocked, username } = useAppContext();
@@ -62,10 +61,19 @@ export default function MessageLandingPage() {
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [copiedLink, setCopiedLink] = useState<'inbox' | 'public' | null>(null);
 
+  const configuredInboxTier = resolveTier(premiumTier);
+  const inboxTier =
+    configuredInboxTier === 'free' && isPremium ? 'flexible' : configuredInboxTier;
+  const maxActiveMessages = PREMIUM_TIERS[inboxTier].maxMessages;
+  const activeMessageUsage = Number.isFinite(maxActiveMessages)
+    ? Math.min(100, (messages.length / Math.max(1, maxActiveMessages)) * 100)
+    : 0;
+
   const [loading, setLoading] = useState(false);
 
   // Load username & messages
   useEffect(() => {
+    let cancelled = false;
     const fetchUserAndMessages = async () => {
       setLoading(true);
       try {
@@ -73,68 +81,79 @@ export default function MessageLandingPage() {
         if (user) {
           userId = user.id;
 
-          HybridStorage.getAll('message');
-
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('is_public_inbox, custom_question, message_expiry_days')
-            .eq('id', user.id)
-            .single();
-
-          const cachedLinkId =
-            user.user_metadata?.custom_link_id ||
-            localStorage.getItem('pw_anon_custom_link_id') ||
-            '';
-          setLinkId(cachedLinkId);
-
-          if (profile) {
-            setIsPublicInbox(!!profile.is_public_inbox);
-            setMessageTitle(profile.custom_question || '');
-            if (profile.message_expiry_days) {
-              setExpiryDays(profile.message_expiry_days);
-            }
+          const metadata = user.user_metadata || {};
+          setLinkId(
+            typeof metadata.custom_link_id === 'string'
+              ? metadata.custom_link_id
+              : '',
+          );
+          setIsPublicInbox(metadata.is_public_inbox === true);
+          setMessageTitle(
+            typeof metadata.custom_question === 'string'
+              ? metadata.custom_question.slice(0, 160)
+              : '',
+          );
+          const configuredExpiry = Number(metadata.message_expiry_days);
+          if (Number.isFinite(configuredExpiry) && configuredExpiry > 0) {
+            const configuredTier = resolveTier(premiumTier);
+            const expiryTier = configuredTier === 'free' && isPremium ? 'flexible' : configuredTier;
+            const maxDays = PREMIUM_TIERS[expiryTier].maxExpiryDays;
+            setExpiryDays(Math.max(1, Math.min(maxDays, Math.round(configuredExpiry))));
           }
         }
 
-        if (!userId) return;
+        if (!userId) {
+          if (!cancelled) setMessages([]);
+          return;
+        }
 
         const formatMsgs = (list: any[]): MessageRow[] =>
-          (list || []).map((m: any) => ({
-            id: m.id,
-            content: m.content || '',
-            isSeen: !!(m.is_seen || m.isSeen),
-            timestamp: m.created_at || m.timestamp || new Date().toISOString(),
-            expires_at: m.expires_at,
-            sender_country: m.sender_country || 'Unknown',
-            sender_timezone: m.sender_timezone || 'Local',
-            pre_reply: m.pre_reply,
-          }));
+          (list || [])
+            .filter((message: any) => {
+              if (!message.expires_at) return true;
+              const expiry = Date.parse(message.expires_at);
+              return !Number.isFinite(expiry) || expiry > Date.now();
+            })
+            .map((m: any) => ({
+              id: m.id,
+              content: m.content || '',
+              isSeen: !!(m.is_seen || m.isSeen),
+              timestamp: m.created_at || m.timestamp || new Date().toISOString(),
+              expires_at: m.expires_at,
+              pre_reply: m.sender_tag || m.pre_reply || undefined,
+            }));
 
         // Fetch messages via HybridStorage (instant local + background sync)
         const initial = await HybridStorage.getAll('message', (fresh) => {
-          setMessages(formatMsgs(fresh));
+          if (!cancelled) setMessages(formatMsgs(fresh));
         });
-        setMessages(formatMsgs(initial));
+        if (!cancelled) setMessages(formatMsgs(initial));
       } catch (err) {
         console.error('Failed to load messages:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchUserAndMessages();
-  }, []);
+    void fetchUserAndMessages();
+    return () => { cancelled = true; };
+  }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier, isPremium]);
 
-  const handleCopy = (type: 'inbox' | 'public') => {
+  const handleCopy = async (type: 'inbox' | 'public') => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const publicSlug = linkId.trim() || username;
     const path =
-      type === 'inbox' ? `/u/${username}` : `/u/${username}/messages`;
-    navigator.clipboard.writeText(`${origin}${path}`);
-    setCopiedLink(type);
-    toast.success(
-      `${type === 'inbox' ? 'Inbox input' : 'Public board'} link copied!`,
-    );
-    setTimeout(() => setCopiedLink(null), 2000);
+      type === 'inbox' ? `/u/${encodeURIComponent(publicSlug)}`
+      : `/u/${encodeURIComponent(publicSlug)}/messages`;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+      await navigator.clipboard.writeText(`${origin}${path}`);
+      setCopiedLink(type);
+      toast.success(`${type === 'inbox' ? 'Inbox input' : 'Public board'} link copied!`);
+      window.setTimeout(() => setCopiedLink(null), 2000);
+    } catch {
+      toast.error('Could not copy the link. Check clipboard permissions and try again.');
+    }
   };
 
   const saveInboxSettings = async () => {
@@ -147,20 +166,59 @@ export default function MessageLandingPage() {
     try {
       if (!user) throw new Error('Not authenticated');
 
-      // 1. Update profiles table with verified columns
-      await HybridStorage.save(
-        'message',
-        {
-          custom_question: messageTitle.trim() || null,
-          message_expiry_days: expiryDays,
+      if (isPublicInbox && !isPremium) {
+        throw new Error('A paid AnonLink entitlement is required to publish a message board.');
+      }
+      const configuredTier = resolveTier(premiumTier);
+      const expiryTier = configuredTier === 'free' && isPremium ? 'flexible' : configuredTier;
+      const maxDays = PREMIUM_TIERS[expiryTier].maxExpiryDays;
+      const safeExpiryDays = Math.max(1, Math.min(maxDays, Math.round(Number(expiryDays) || 1)));
+      const safeQuestion = messageTitle.trim().slice(0, 160);
+      const safeLinkId = linkId.trim().toLowerCase();
+      if (safeLinkId && !/^[a-z0-9_-]{3,40}$/.test(safeLinkId)) {
+        throw new Error('Custom link IDs must be 3–40 characters using lowercase letters, numbers, hyphens or underscores.');
+      }
+
+      const previousLinkId =
+        typeof user.user_metadata?.custom_link_id === 'string'
+          ? user.user_metadata.custom_link_id
+          : null;
+      const { error: authUpdateError } = await supabase.auth.updateUser({
+        data: {
+          custom_question: safeQuestion || null,
+          message_expiry_days: safeExpiryDays,
           is_public_inbox: isPublicInbox,
-          custom_link_id: linkId.trim() || null,
+          custom_link_id: safeLinkId || null,
           is_anonymous: true,
         },
-        'message',
-      );
+      });
+      if (authUpdateError) throw authUpdateError;
 
-      toast.success('Inbox configurations saved successfully!');
+      const { data: profileUpdate, error: profileUpdateError } = await supabase
+        .from('profiles')
+        .update({ custom_link_id: safeLinkId || null })
+        .eq('id', user.id)
+        .select('id')
+        .maybeSingle();
+
+      if (profileUpdateError || !profileUpdate) {
+        await supabase.auth.updateUser({
+          data: { custom_link_id: previousLinkId },
+        });
+        const message = profileUpdateError?.message || 'Profile record not found.';
+        if (message.includes('CUSTOM_LINK_ID_TAKEN')) {
+          throw new Error('That custom link ID is already in use. Choose another one.');
+        }
+        if (message.includes('CUSTOM_LINK_ID_INVALID')) {
+          throw new Error('Use 3–40 lowercase letters, numbers, hyphens or underscores.');
+        }
+        throw new Error('The custom link could not be saved. Apply the AnonLink database update and try again.');
+      }
+
+      setExpiryDays(safeExpiryDays);
+      setMessageTitle(safeQuestion);
+      setLinkId(safeLinkId);
+      toast.success('Inbox configurations saved successfully.');
     } catch (err: any) {
       console.error('Failed to save settings:', err);
       toast.error('Failed to save configurations: ' + (err.message || err));
@@ -170,30 +228,49 @@ export default function MessageLandingPage() {
   };
 
   const markAsRead = async (id: string) => {
+    if (!user?.id) {
+      toast.error('Sign in to update this message.');
+      return;
+    }
     try {
-      const target = messages.find((m) => m.id === id);
-      if (target) {
-        await HybridStorage.save(
-          id,
-          { ...target, isSeen: true, is_seen: true },
-          'message',
-        );
-      }
-      setMessages(
-        messages.map((m) => (m.id === id ? { ...m, isSeen: true } : m)),
+      const { data, error } = await supabase
+        .from('messages')
+        .update({ is_seen: true })
+        .eq('id', id)
+        .eq('recipient_id', user.id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('This message is no longer available.');
+      await HybridStorage.updateLocal(id, 'message', { isSeen: true, is_seen: true });
+      setMessages((current) =>
+        current.map((message) => message.id === id ? { ...message, isSeen: true } : message),
       );
-    } catch (err) {
-      toast.error('Failed to update status');
+    } catch {
+      toast.error('Could not update this message. Check your connection and try again.');
     }
   };
 
   const deleteMessage = async (id: string) => {
+    if (!user?.id) {
+      toast.error('Sign in to delete this message.');
+      return;
+    }
     try {
-      await HybridStorage.delete(id, 'message');
-      setMessages(messages.filter((m) => m.id !== id));
-      toast.success('Secret message deleted');
+      const { data, error } = await supabase
+        .from('messages')
+        .delete()
+        .eq('id', id)
+        .eq('recipient_id', user.id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('This message is no longer available.');
+      await HybridStorage.removeLocal(id, 'message');
+      setMessages((current) => current.filter((message) => message.id !== id));
+      toast.success('Anonymous message deleted.');
     } catch {
-      toast.error('Failed to delete message');
+      toast.error('Could not delete this message. Check your connection and try again.');
     }
   };
 
@@ -300,30 +377,12 @@ export default function MessageLandingPage() {
                         {/* Meta Row */}
                         <div className='flex items-center justify-between gap-4 text-[10px] text-pw-muted font-mono mb-4 border-b border-white/5 pb-3'>
                           <div className='flex flex-wrap items-center gap-3'>
-                            <span className='flex items-center gap-1.5 font-bold text-pw-primary border border-pw-primary/20 bg-pw-primary/10 rounded px-2 py-1'>
-                              {(
-                                msg.sender_country &&
-                                msg.sender_country !== 'Unknown'
-                              ) ?
-                                <Image
-                                  src={`https://flagcdn.com/w20/${msg.sender_country.toLowerCase()}.png`}
-                                  alt={msg.sender_country}
-                                  width={16}
-                                  height={12}
-                                  className='w-4 h-3 object-cover rounded-sm border border-white/10 shrink-0'
-                                  unoptimized
-                                  onError={(e) => {
-                                    (
-                                      e.currentTarget as HTMLImageElement
-                                    ).style.display = 'none';
-                                  }}
-                                />
-                              : null}
-                              {msg.sender_country || 'Unknown'}
+                            <span className='font-bold text-pw-primary border border-pw-primary/20 bg-pw-primary/10 rounded px-2 py-1'>
+                              Anonymous
                             </span>
                             <span className='flex items-center gap-1'>
                               <Clock className='h-3 w-3' />{' '}
-                              {msg.sender_timezone}
+                              {new Date(msg.timestamp).toLocaleString()}
                             </span>
                             {msg.expires_at && (
                               <span className='hidden sm:inline-flex items-center gap-1 text-pw-warning'>
@@ -402,6 +461,32 @@ export default function MessageLandingPage() {
                       </p>
                     </div>
                   </div>
+                  <div className='space-y-2 px-1 pt-1'>
+                    <div className='flex items-center justify-between gap-3 text-[10px] font-bold uppercase tracking-wide text-pw-muted'>
+                      <span>Active inbox capacity</span>
+                      <span className='font-mono text-pw-text'>
+                        {messages.length} / {Number.isFinite(maxActiveMessages) ? maxActiveMessages : 'Unlimited'}
+                      </span>
+                    </div>
+                    {Number.isFinite(maxActiveMessages) && (
+                      <div
+                        className='h-1.5 overflow-hidden rounded-full bg-white/10'
+                        role='progressbar'
+                        aria-label='Active inbox capacity'
+                        aria-valuemin={0}
+                        aria-valuemax={maxActiveMessages}
+                        aria-valuenow={Math.min(messages.length, maxActiveMessages)}
+                      >
+                        <div
+                          className='h-full rounded-full bg-pw-primary transition-[width]'
+                          style={{ width: `${activeMessageUsage}%` }}
+                        />
+                      </div>
+                    )}
+                    <p className='text-[10px] text-pw-muted'>
+                      Expired or deleted messages free up capacity.
+                    </p>
+                  </div>
                 </Card>
 
                 <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 space-y-2 sm:bkblur'>
@@ -415,7 +500,7 @@ export default function MessageLandingPage() {
                           Send Message Link
                         </span>
                         <span className='text-xs font-medium text-pw-primary truncate'>
-                          /u/{username}
+                          /u/{linkId || username}
                         </span>
                       </div>
                       <Button
@@ -445,7 +530,7 @@ export default function MessageLandingPage() {
                               'text-xs font-medium text-pw-secondary truncate',
                               !isPremium && 'slection-none opacity-90',
                             )}>
-                            /u/{username}/messages
+                            /u/{linkId || username}/messages
                           </span>
                         </div>
                         <Button
@@ -558,15 +643,14 @@ export default function MessageLandingPage() {
                         id='link-id'
                         value={linkId}
                         onChange={(e) =>
-                          setLinkId(e.target.value.toLowerCase())
+                          setLinkId(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40))
                         }
                         placeholder='link-id'
                         className='bg-white/5 border-white/10 h-10 text-xs'
                       />
                     </div>
                     <span className='text-[10px] text-pw-muted'>
-                      All in small case and no special characters apart from
-                      (-){' '}
+                      3–40 characters: lowercase letters, numbers, hyphens or underscores. Must be unique.
                     </span>
                   </div>
 

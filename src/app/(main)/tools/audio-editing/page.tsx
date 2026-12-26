@@ -1,9 +1,13 @@
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import AudioVisualizer from '@/components/dev-engines/AudioVisualizer';
 
-export const metadata = {
-  title: 'Audio Synthesizer & Editor',
-  description: 'Synthesize custom frequency waveforms, upload audio tracks, analyze tempos, keys, and export trimmed WAV segments.',
-};
+export const metadata = createProductPageMetadata({
+  title: "Audio Synthesizer & Editor",
+  description: "Create waveforms, inspect audio, trim tracks and export supported audio formats locally in your browser.",
+  path: "/tools/audio-editing",
+  keywords: ["audio editor","audio trim","waveform generator","WAV export"],
+  
+});
 
 export default function AudioEditingUserPage() {
   return (

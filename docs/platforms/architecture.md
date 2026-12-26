@@ -1,0 +1,122 @@
+# Ping World — Hybrid Platform Architecture
+
+## Product direction
+
+Ping World is a hybrid, adaptive multi-utility platform. The existing Next.js application remains the web product. Desktop and mobile are first-class clients with platform-appropriate interaction models; they are not thin wrappers around the website.
+
+## Non-negotiable architecture principles
+
+1. **Shared domain, separate presentation.** Share pure TypeScript business logic, tool metadata, validation, task orchestration, settings contracts and design tokens. Do not force web, desktop and mobile to share every UI component.
+2. **Progressive capability.** Every capability declares what it needs (browser API, native file access, worker, network, storage, GPU, etc.). The app selects the best available implementation and falls back safely.
+3. **Adaptive by context.** Layout and interaction respond to available width/height, orientation, pointer/touch/keyboard, safe areas, reduced motion/transparency, memory and processing capability.
+4. **Local-first where practical.** Prefer local processing for private files and media. Network-dependent features state their requirements clearly. Never silently upload user files.
+5. **Bounded resource use.** Large files are streamed or processed in chunks where supported. Use bounded concurrency, cancellation, progress, cleanup and back-pressure.
+6. **Accessible by default.** Keyboard navigation, screen-reader semantics, visible focus, adequate contrast, scalable text and reduced-motion support are required.
+7. **Brand continuity.** Preserve Ping World's navy, violet, blue and cyan identity, typography and restrained glass treatments. Effects are progressive enhancement, not a requirement for legibility.
+8. **No platform lock-in.** Domain packages must not import React, Next.js, React Native, Tauri, Electron, browser globals or Node APIs.
+
+## Platform strategy
+
+- **Web:** Keep the existing Next.js 16 application and its current routes/deployment. Refactor incrementally to consume shared packages.
+- **Desktop:** Tauri 2 + a dedicated Next.js App Router client renderer in `apps/desktop`, exported as static assets and bundled locally by Tauri. This keeps the same React/Next toolchain and removes the Vite renderer without shipping a Node server. The root web app contains server route handlers and dynamic routes, so its entire route tree is not statically reusable. Share domain engines, product config, contracts and selected client-safe components; keep server APIs and all privileged secrets on the web backend. Never bundle service-role, payment or provider secrets into desktop/mobile clients.
+- **Mobile:** Expo / React Native with native navigation, safe-area-aware layouts, native pickers and touch-first controls. Do not treat the web app as the mobile UI.
+- **Shared:** Framework-agnostic core, product configuration, design tokens, platform contracts and tool catalogue. Web-specific browser APIs live in `packages/platform-web`; native mobile adapters live with the Expo app.
+
+## Capability model
+
+A tool describes its capabilities and supported execution modes. A runtime adapter reports what the current platform can do. A resolver chooses the highest-priority compatible implementation and returns a clear unsupported result when none is available. Capability detection must be feature-based, not based only on user-agent strings. Detection reports API availability only; it must not silently request permissions or claim that a camera, microphone or filesystem operation is authorized.
+
+## Shared settings and persistence
+
+- `UserPreferences` is a versioned, normalized shared model for theme, density, motion, transparency, sound, haptics and privacy defaults.
+- `PreferencesPort` and `StoragePort` keep persistence independent of UI frameworks.
+- Browser and desktop WebView use local storage for lightweight, non-secret preferences. Mobile uses AsyncStorage for lightweight, non-secret preferences.
+- Never store secrets or large file payloads in these preference stores. Sensitive material requires a purpose-built secure storage design.
+- Local processing is preferred by default; network processing and analytics require explicit product decisions and consent.
+
+## Interaction and feedback services
+
+Alerts, confirmations, prompts, toasts, sound and haptics are requested through platform-neutral contracts. Each client provides its own renderer and native feedback adapter. Dialog requests must be queued; each request settles exactly once; unmounting or cancellation cannot leave unresolved promises.
+
+- Web dialogs use the existing themed modal provider, which queues concurrent requests.
+- Web and desktop use Web Audio only after a trusted user gesture unlocks the audio context. Sound is opt-in and disabled by default. Web and desktop settings control the shared sound preference. Mobile uses one reusable Expo Audio player with a tiny locally cached cue; microphone and background-audio permissions are disabled.
+- Web haptics are feature-detected through the browser vibration API; mobile uses Expo Haptics. Unsupported feedback is a no-op and never blocks the primary task.
+- Desktop and mobile now provide platform-native alert, confirm, prompt and toast renderers on the shared request queue. The renderers still require device-level accessibility and lifecycle smoke testing. Native audio and haptic adapters now exist on all three clients; physical-device behavior and lifecycle smoke tests remain outstanding.
+
+## Tool catalogue and discovery
+
+The catalogue is serializable and contains platform readiness states. UI renderers map icon names to their own icon libraries. Related-tool discovery is shared and deterministic: curated relationships rank first, then category, tag and keyword overlap. It excludes the current tool and filters out tools unavailable on the active platform. It requires no tracking or personal data. Each renderer owns the recommendation presentation.
+
+## Media and file processing
+
+- Keep file handles and large binary payloads out of global state. Platform file adapters expose opaque IDs rather than native paths or raw file contents.
+- Prefer streams, transferable buffers and chunked pipelines over repeated full-file copies.
+- Provide cancellation and progress events.
+- Validate MIME types and file signatures where relevant; do not trust filename extensions.
+- Keep text segmentation primitives (`segmentWords`, `segmentSentences`, `segmentCharacters`, `segmentLines`, `segmentParagraphs` and their counters) independently exported from the core package; higher-level text analysis composes these primitives instead of maintaining private duplicates. Grapheme-aware text utilities and every editor/counter UI should consume these shared functions rather than reimplementing segmentation or count rules. Where `Intl.Segmenter` is unavailable, the grapheme fallback preserves combining marks, emoji modifiers, common ZWJ sequences, flag pairs and CRLF clusters.
+- Use web workers, native workers or platform-specific processors behind the same task contract.
+- Treat file permissions as scoped capabilities and request access only when needed.
+- Shared file/media contracts are implemented with browser, Tauri and Expo adapters for user-selected files, bounded chunk reads/writes, cancellation checks, cleanup, and optional share/release operations. Browser fallback exports are capped to avoid unbounded memory use. Native file operations are not yet connected to individual tool engines.
+
+## Repository layout
+
+```text
+apps/
+  desktop/   # Tauri + Next.js static export
+  mobile/    # Expo + React Native
+packages/
+  core/        # framework-agnostic domain logic and orchestration
+  config/      # canonical product metadata
+  contracts/   # platform ports and capability types
+  tokens/      # brand and semantic design tokens
+  catalogue/   # serializable tool definitions and discovery metadata
+  platform-web/# browser runtime, feedback and storage adapters
+docs/
+  platforms/ # architecture, decisions, implementation status
+```
+
+The existing Next.js application remains at the repository root. Do not move it or alter deployment assumptions without a separate validated migration.
+
+## Current implementation sequence
+
+1. Smoke-test native file picker/read/write/share workflows on supported operating systems.
+2. Add native mobile audio feedback and complete runtime capability reporting.
+3. Smoke-test shared dialogs, toasts, haptics, settings, navigation and file workflows on actual desktop/mobile devices.
+4. Reconcile all tool routes and catalogue metadata; audit the existing website for incomplete functionality, security, accessibility, performance and UX consistency.
+5. Upgrade existing tools in priority order using shared domain engines and platform-specific interfaces.
+6. Add further tools only when existing workflows and quality gates are stable.
+
+## Decision record
+
+- Keep the existing web app at the repository root.
+- Use Tauri for desktop with a Next.js static renderer and Expo for mobile. Keep server-only features behind authenticated remote API contracts.
+- Do not add a second package manager or regenerate the root npm lockfile as a side effect of architecture scaffolding.
+- Keep native dependencies aligned with the selected Expo SDK using Expo's compatibility tooling.
+- Keep native permissions least-privilege and feature-specific.
+- Every meaningful milestone must include build/typecheck/test evidence; never report an unrun check as passing.
+
+
+## Reusable tool engines
+
+- Keep quiz definitions, evaluation, weighted scoring, answer deduplication and draft/branch validation in `packages/core`. React builders and response screens are adapters; they must not own the canonical scoring or validation rules.
+- Keep browser-specific audio and image processing in `packages/platform-web`. The Web Audio engine owns decode/analysis/stereo WAV trim; the image canvas engine owns crop, color-key pixels and verified MIME export. Native clients should implement platform-specific media adapters against shared domain contracts rather than importing browser globals.
+- Keep business-card QR selection in core: validated HTTP(S) website first, mailto second, vCard fallback.
+- Public anonymous inbox access must not be granted through broad table SELECT policies. Public board reads go through a server endpoint that checks the recipient's trusted paid entitlement and explicit public-board preference before selecting active messages. Private inbox reads/updates/deletes remain recipient-scoped by RLS.
+- Store user-editable inbox preferences in Auth user metadata only as preferences; never use user metadata as the trusted source of tier or paid entitlement. The profile tier and active flexible entitlement are checked server-side.
+
+
+## Shared tool engines and configuration
+
+The serializable tool catalogue is maintained in `packages/catalogue/src/index.ts`. Each tool entry carries a stable ID, route, category, tag, icon key, accent, version/readiness, short and detailed descriptions, keywords, related tool IDs, access requirements and execution capabilities. Web-only icon components are mapped in `src/lib/platform/toolCatalogue.ts`; platform clients should consume the shared catalogue and map icon keys to native components rather than maintaining their own tool lists.
+
+Billing and Pro experience configuration lives in `packages/config/product.json` and is exposed through `@ping-world/config`. `src/lib/config/premium.ts` is the web compatibility layer for tier resolution, flexible entitlements and limits. Platform implementations should read this shared configuration rather than duplicating plan prices or entitlement rules.
+
+The shared core now owns quiz answer evaluation, weighted checkbox scoring, quiz draft validation, quiz piping/conditional evaluation, anonymous-message payload normalization and quiz response media path validation. Existing app imports are retained as compatibility adapters where needed. These modules are framework-independent and are intended for web, desktop and mobile consumers.
+
+The web platform package owns browser-specific engines: media file classification, image codecs, DOM capture, audio processing and video processing. The media route presents one Editor entry point; the selected file is classified by the core router and only the matching image, audio or video editor is mounted. Profile-picture and business-card tools remain separate modes, not extra editor tabs.
+
+DOM exports use the maintained `html2canvas-pro` fork through `packages/platform-web/src/domCapture.ts`, with bounded output dimensions, explicit MIME verification, cross-origin handling and AbortSignal propagation. This is the common capture path for profile-picture and business-card exports. Image-editor canvas exports remain on the image codec path so user-selected formats and alpha handling are preserved.
+
+Audio and video editing are engine-backed rather than implemented as UI-only algorithms. Browser processing is deliberately bounded: audio analysis samples a capped number of frames and audio trimming exports PCM WAV; video export is a browser MediaRecorder workflow with file-size limits and cancellation. These are not yet substitutes for a native multitrack or frame-accurate desktop editing pipeline. A future desktop implementation can provide native processing behind the same domain contracts without changing the web UI.
+
+Pro interface preferences are stored through the shared preferences contract. The current web implementation applies configured accent palettes and an initial compact style; richer layout-specific Pro arrangements remain incremental work and must not be represented as complete until implemented and tested on each platform.

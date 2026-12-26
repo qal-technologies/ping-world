@@ -1,33 +1,14 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
 import IpLocatorClient from "./IpLocatorClient";
 
-export const metadata: Metadata = {
-  title: "IP Locator",
-  description:
-    "Look up any IP address to find precise physical locations, coordinates, maps, ISP data, and country metadata. Built securely by Qal Technologies and engineered by Poshcodes.",
-  keywords: [
-    "IP Locator",
-    'ip address',
-    "GeoIP lookup",
-    "ISP tracker",
-    "IP coordinates mapping",
-    "Ping World Network Tools",
-    "Qal Technologies"
-  ],
-  openGraph: {
-    title: "IP Locator | Ping World",
-    description: "Look up any IP address to find precise physical locations, coordinates, maps, ISP data, and country metadata.",
-    url: `${COMPANY.domain}/tools/ip-locator`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "IP Locator | Ping World",
-    description: "Look up any IP address to find precise physical locations, coordinates, maps, ISP data, and country metadata.",
-  }
-};
+export const metadata = createProductPageMetadata({
+  title: "IP Address Lookup",
+  description: "Inspect public IP address information such as network provider and approximate region. Results are not a precise location of a person or device.",
+  path: "/tools/ip-locator",
+  keywords: ["IP lookup","IP address information","GeoIP","network provider"],
+  
+});
 
 export default function IpLocatorPage() {
   return <IpLocatorClient />;

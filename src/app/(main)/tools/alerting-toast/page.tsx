@@ -1,9 +1,13 @@
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import AlertToastRenderer from '@/components/dev-engines/AlertToastRenderer';
 
-export const metadata = {
-  title: 'Alert & Notification Center',
-  description: 'Design and customize advanced interactive notifications, chime alerts, vibration sequences, and modal confirmations.',
-};
+export const metadata = createProductPageMetadata({
+  title: "Alert & Notification Center",
+  description: "Preview and configure themed alerts, confirmations, toast notifications, sound cues and supported haptic feedback.",
+  path: "/tools/alerting-toast",
+  keywords: ["notification builder","toast notifications","alert center","haptic feedback"],
+  
+});
 
 export default function AlertingToastUserPage() {
   return (

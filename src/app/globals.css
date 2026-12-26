@@ -65,6 +65,12 @@
   --sidebar-ring: var(--pw-primary);
 }
 
+/* Compact Pro density adjusts shared radius tokens; accent colours are
+   read directly from the cross-platform product configuration. */
+:root[data-pw-pro-style="compact"] {
+  --radius: 0.45rem;
+}
+
 /* ─── Tailwind Theme Extension ──────────────────────────────── */
 @theme inline {
   /* Brand utilities */

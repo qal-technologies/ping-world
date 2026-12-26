@@ -1,0 +1,76 @@
+export type ThemePreference = "system" | "dark" | "light";
+export type DensityPreference = "system" | "compact" | "comfortable";
+export type MotionPreference = "system" | "reduced" | "full";
+export type ProInterfaceStyle = "classic" | "violet" | "cyan" | "amber" | "compact";
+
+export interface UserPreferences {
+  version: 1;
+  appearance: {
+    theme: ThemePreference;
+    density: DensityPreference;
+    motion: MotionPreference;
+    transparency: "system" | "reduced" | "full";
+    proStyle: ProInterfaceStyle;
+  };
+  feedback: {
+    soundEnabled: boolean;
+    hapticsEnabled: boolean;
+  };
+  privacy: {
+    preferLocalProcessing: boolean;
+    usageAnalytics: boolean;
+  };
+}
+
+export const DEFAULT_PREFERENCES: Readonly<UserPreferences> = {
+  version: 1,
+  appearance: { theme: "system", density: "system", motion: "system", transparency: "system", proStyle: "classic" },
+  feedback: { soundEnabled: false, hapticsEnabled: true },
+  privacy: { preferLocalProcessing: true, usageAnalytics: false },
+};
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === "string" && allowed.includes(value as T) ? value as T : fallback;
+}
+
+function booleanOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function defaultPreferences(): UserPreferences {
+  return {
+    version: 1,
+    appearance: { ...DEFAULT_PREFERENCES.appearance },
+    feedback: { ...DEFAULT_PREFERENCES.feedback },
+    privacy: { ...DEFAULT_PREFERENCES.privacy },
+  };
+}
+
+/** Safely normalizes persisted or imported settings; unknown fields are ignored. */
+export function normalizePreferences(input: unknown): UserPreferences {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return defaultPreferences();
+
+  const value = input as Record<string, unknown>;
+  const appearance = value.appearance && typeof value.appearance === "object" ? value.appearance as Record<string, unknown> : {};
+  const feedback = value.feedback && typeof value.feedback === "object" ? value.feedback as Record<string, unknown> : {};
+  const privacy = value.privacy && typeof value.privacy === "object" ? value.privacy as Record<string, unknown> : {};
+
+  return {
+    version: 1,
+    appearance: {
+      theme: oneOf(appearance.theme, ["system", "dark", "light"], DEFAULT_PREFERENCES.appearance.theme),
+      density: oneOf(appearance.density, ["system", "compact", "comfortable"], DEFAULT_PREFERENCES.appearance.density),
+      motion: oneOf(appearance.motion, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.motion),
+      transparency: oneOf(appearance.transparency, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.transparency),
+      proStyle: oneOf(appearance.proStyle, ["classic", "violet", "cyan", "amber", "compact"], DEFAULT_PREFERENCES.appearance.proStyle),
+    },
+    feedback: {
+      soundEnabled: booleanOr(feedback.soundEnabled, DEFAULT_PREFERENCES.feedback.soundEnabled),
+      hapticsEnabled: booleanOr(feedback.hapticsEnabled, DEFAULT_PREFERENCES.feedback.hapticsEnabled),
+    },
+    privacy: {
+      preferLocalProcessing: booleanOr(privacy.preferLocalProcessing, DEFAULT_PREFERENCES.privacy.preferLocalProcessing),
+      usageAnalytics: booleanOr(privacy.usageAnalytics, DEFAULT_PREFERENCES.privacy.usageAnalytics),
+    },
+  };
+}

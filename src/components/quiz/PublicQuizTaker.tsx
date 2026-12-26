@@ -19,6 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
+import { quizHasBranching } from '@ping-world/core';
 import {
   quizHaptic,
   type Question,
@@ -493,9 +494,10 @@ function Taker() {
         visitedQuestionIds: Array.from(
           new Set([
             ...(previous.visitedQuestionIds || []),
-            ...(activeQuestions[currentQuestion]?.id ?
-              [activeQuestions[currentQuestion].id]
-            : []),
+            ...visitedQuestionIds,
+            ...(activeQuestions[currentQuestion]?.id
+              ? [activeQuestions[currentQuestion].id]
+              : []),
           ]),
         ),
         branchHistory,
@@ -1767,8 +1769,9 @@ function Taker() {
         userAnswers,
         correctAnswersRef.current,
         scorePathIds,
+        { userData, isSurvey: quiz?.type === 'survey' },
       ),
-    [activeQuestions, userAnswers, scorePathIds.join('|')],
+    [activeQuestions, userAnswers, scorePathIds.join('|'), userData, quiz?.type],
   );
   const totalQuestions =
     quiz?.calculateAllBranches ?
@@ -1808,10 +1811,19 @@ function Taker() {
   );
 
   const computedCategoryScores = useMemo(() => {
-    if (!quiz || userAnswers.length === 0) return {};
-    return calculateCategoryScores(quiz.questions, userAnswers);
-  }, [quiz, userAnswers]);
-  const categoryScores = serverCategoryScores || computedCategoryScores;
+    if (!quiz || scorePathIds.length === 0) return {};
+    return calculateCategoryScores(
+      quiz.questions,
+      userAnswers,
+      scorePathIds,
+      correctAnswersRef.current,
+      { userData, isSurvey: quiz.type === 'survey' },
+    );
+  }, [quiz, userAnswers, scorePathIds.join('|')]);
+  const categoryScores =
+    serverCategoryScores && Object.keys(serverCategoryScores).length > 0
+      ? serverCategoryScores
+      : computedCategoryScores;
 
   const confirmLeaveQuiz = (onConfirm: () => void) => {
     pendingUnloadCb.current = onConfirm;
@@ -2060,6 +2072,7 @@ function Taker() {
           .filter((question) => question.type !== 'logic')
           .map((question) => question.id)
       : frozenQuestionIds,
+      { userData: frozenUserData, isSurvey: quiz?.type === 'survey' },
     );
     const frozenScore =
       existingSnapshot?.score ??
@@ -2398,6 +2411,7 @@ function Taker() {
       answersToSave,
       correctAnswersRef.current,
       routePathIds,
+      { userData, isSurvey: quiz?.type === 'survey' },
     );
     if (q)
       setVisitedQuestionIds((previous) =>
@@ -3212,16 +3226,7 @@ function Taker() {
             <div className='relative flex flex-col gap-3 mb-2 pt-1 px-2'>
               {/* Only show progress bar if NO branching is detected */}
               {(() => {
-                const hasBranching = activeQuestions.some(
-                  (quest) =>
-                    quest.skipTo ||
-                    quest.skipToCat ||
-                    (quest.inputBranchRules &&
-                      quest.inputBranchRules.length > 0) ||
-                    (quest.options as any[])?.some(
-                      (opt: any) => opt?.skipTo || opt?.skipToCat,
-                    ),
-                );
+                const hasBranching = quizHasBranching(activeQuestions);
                 if (hasBranching) return null;
 
                 return (

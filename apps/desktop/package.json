@@ -1,0 +1,41 @@
+{
+  "name": "@ping-world/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1 --port 1420",
+    "typecheck": "tsc --noEmit",
+    "build": "next build",
+    "build:tauri": "npm run verify:config && npm run build && npm run generate:icons",
+    "generate:icons": "tauri icon src-tauri/icons/ping-world.svg",
+    "tauri": "npm run verify:config && tauri",
+    "test:core": "tsc -p ../../packages/core/tsconfig.test.json && node --test ../../packages/core/test/*.test.cjs",
+    "verify:config": "node scripts/verify-config.mjs",
+    "dev:tauri": "npm run verify:config && tauri dev",
+    "test:platform": "tsc -p ../../packages/platform-web/tsconfig.test.json && node --test ../../packages/platform-web/test/*.test.cjs"
+  },
+  "dependencies": {
+    "@ping-world/catalogue": "file:../../packages/catalogue",
+    "@ping-world/config": "file:../../packages/config",
+    "@ping-world/core": "file:../../packages/core",
+    "@ping-world/platform-web": "file:../../packages/platform-web",
+    "@ping-world/tokens": "file:../../packages/tokens",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0",
+    "@tauri-apps/plugin-fs": "^2.0.0",
+    "lucide-react": "^0.575.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "next": "^16.2.10",
+    "@ping-world/contracts": "file:../../packages/contracts",
+    "html2canvas-pro": "2.6.9"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.9.0",
+    "@types/node": "^22.0.0"
+  }
+}

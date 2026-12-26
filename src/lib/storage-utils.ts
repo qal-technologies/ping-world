@@ -858,11 +858,19 @@ async function persistQuizMedia(value: any, path: string) {
   const blob = await optimizeImageForStorage(await response.blob());
   if (blob.size > 50 * 1024 * 1024)
     throw new Error('Quiz images must be smaller than 50 MB to upload.');
-  const extension =
-    (blob.type.split('/')[1] || 'bin')
-      .split(';')[0]
-      .replace(/[^a-zA-Z0-9]/g, '')
-      .slice(0, 12) || 'bin';
+  const imageExtensions: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/apng': 'apng',
+    'image/avif': 'avif',
+    'image/svg+xml': 'svg',
+    'image/bmp': 'bmp',
+  };
+  const normalizedType = blob.type.toLowerCase().split(';')[0];
+  const extension = imageExtensions[normalizedType] ||
+    (normalizedType.split('/')[1] || 'bin').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) || 'bin';
   const storagePath = `${path}-${await blobFingerprint(blob)}.${extension}`;
   const contentType = blob.type || unpacked.type || 'application/octet-stream';
   const {
@@ -1721,7 +1729,9 @@ async function externalizeResponseMedia(quizId: string, response: any) {
         'image/png': 'png',
         'image/webp': 'webp',
         'image/gif': 'gif',
+        'image/apng': 'apng',
         'image/avif': 'avif',
+        'image/svg+xml': 'svg',
         'image/bmp': 'bmp',
       };
       const extension =
@@ -1731,7 +1741,7 @@ async function externalizeResponseMedia(quizId: string, response: any) {
           ?.replace(/[^a-zA-Z0-9]/g, '')
           .slice(0, 12) ||
         'bin';
-      const path = `${safeStorageSegment(quizId)}/${safeStorageSegment(String(response.submissionId || response.attemptId || 'pending'))}/${safeStorageSegment(String(answer.questionId || index))}-${await blobFingerprint(blob)}.${extension}`;
+      const path = `${safeStorageSegment(quizId)}/${safeStorageSegment(String(response.attemptId))}/${safeStorageSegment(String(answer.questionId || index))}-${await blobFingerprint(blob)}.${extension}`;
       if (!response.attemptId || !response.attemptToken) {
         throw new Error(
           'This response upload has no active attempt authorization. Keep the response saved locally and retry from the assessment.',
@@ -1749,6 +1759,7 @@ async function externalizeResponseMedia(quizId: string, response: any) {
           questionId: String(answer.questionId || ''),
           objectPath: path,
           contentType,
+          fileSize: blob.size,
         }),
       });
       const signed = await signingResponse.json().catch(() => null);
@@ -2850,6 +2861,40 @@ export const HybridStorage = {
     }
 
     return localFlat;
+  },
+
+  /** Update a cached record after its remote mutation has already succeeded. */
+  async updateLocal(
+    id: string,
+    type: StorageItem['type'],
+    updates: Record<string, unknown>,
+  ): Promise<boolean> {
+    const owner = activeStorageUserId;
+    const rows = await readLocal(type, owner);
+    const item = rows.find((entry) => entry.id === id);
+    if (!item || activeStorageUserId !== owner) return false;
+    item.content = {
+      ...(item.content && typeof item.content === 'object' ? item.content : {}),
+      ...updates,
+    };
+    item.updated_at = new Date().toISOString();
+    item.is_synced = true;
+    return writeLocal(type, rows, owner);
+  },
+
+  /** Remove a cached record after its remote deletion has already succeeded. */
+  async removeLocal(
+    id: string,
+    type: StorageItem['type'],
+  ): Promise<boolean> {
+    const owner = activeStorageUserId;
+    const rows = await readLocal(type, owner);
+    if (activeStorageUserId !== owner) return false;
+    return writeLocal(
+      type,
+      rows.filter((entry) => entry.id !== id),
+      owner,
+    );
   },
 
   /* A way to get an exact quiz by it's id without reading an entire collection from it */

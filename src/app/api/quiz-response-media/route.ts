@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
+import { isQuizResponseMediaPath } from '@ping-world/core';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import { readJsonWithinLimit } from '@/lib/api-auth';
 import { readQuizTierEntitlements } from '@/lib/quiz/quiz-privacy';
@@ -9,9 +10,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const allowedContentType = /^(image\/(jpeg|png|webp|avif|gif|bmp|svg\+xml)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+|application\/(pdf|json|zip|x-zip-compressed|msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation))|text\/(plain|csv))$/i;
+const allowedContentType = /^(image\/(jpeg|png|apng|webp|avif|gif|bmp|svg\+xml)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+|application\/(pdf|json|zip|x-zip-compressed|msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation))|text\/(plain|csv))$/i;
 
-const safeSegment = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100) || 'media';
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Issue attempt-scoped signed uploads for private taker attachments. */
@@ -29,13 +29,12 @@ export async function POST(request: NextRequest) {
     const questionId = typeof body.questionId === 'string' ? body.questionId : '';
     const objectPath = typeof body.objectPath === 'string' ? body.objectPath : '';
     const contentType = typeof body.contentType === 'string' ? body.contentType.slice(0, 120).trim().toLowerCase() : '';
+    const requestedFileSize = Number(body.fileSize);
     if (!UUID.test(quizId) || !UUID.test(attemptId) || attemptToken.length < 40 || attemptToken.length > 256 ||
       !questionId || questionId.length > 100 || !allowedContentType.test(contentType)) {
       return NextResponse.json({ error: 'Invalid response file upload.' }, { status: 400 });
     }
-    const pathParts = objectPath.split('/');
-    const leafPattern = new RegExp(`^${safeSegment(questionId)}-[a-zA-Z0-9_-]{1,100}\\.[a-zA-Z0-9]{1,12}$`);
-    if (objectPath.length > 512 || pathParts.length !== 3 || pathParts[0] !== quizId || pathParts[1] !== attemptId || !leafPattern.test(pathParts[2])) {
+    if (!isQuizResponseMediaPath(objectPath, quizId, attemptId, questionId)) {
       return NextResponse.json({ error: 'Invalid response file path.' }, { status: 400 });
     }
 
@@ -59,6 +58,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'This question does not accept file uploads.' }, { status: 400 });
     }
     const question = questionValue as Record<string, unknown>;
+    const maxFileSizeMb = Math.min(
+      50,
+      Math.max(1, Number(question.maxFileSize) || 5),
+    );
+    if (
+      Number.isFinite(requestedFileSize) &&
+      requestedFileSize > 0 &&
+      requestedFileSize > maxFileSizeMb * 1024 * 1024
+    ) {
+      return NextResponse.json(
+        { error: `This question accepts files up to ${maxFileSizeMb} MB.` },
+        { status: 413 },
+      );
+    }
     const entitlements = await readQuizTierEntitlements(admin, typeof quiz.user_id === 'string' ? quiz.user_id : null);
     const storedTypes = typeof question.allowedTypes === 'string' ? question.allowedTypes.split(',').map((type) => type.trim().toLowerCase()).filter(Boolean) : [];
     const selectedTypes = entitlements.quiz ? storedTypes : storedTypes.filter((type: string) => type !== '.' && !type.endsWith('.zip') && !type.startsWith('video/') && !type.startsWith('audio/'));

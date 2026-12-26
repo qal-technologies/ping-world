@@ -49,7 +49,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { HybridStorage } from '@/lib/storage-utils';
 import { useAppContext } from '@/context/AppContext';
-import { computeExpiry } from '@/lib/config/premium';
+import { computeExpiry, PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
 import ActivityIndicator from '@/components/ui/ActivityIndicator';
 import { DEFAULT_PINGWORLD_SHOWCASE_QUIZ } from '@/lib/quiz/default-quiz-template';
 import {
@@ -65,23 +65,21 @@ import {
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { exportQuizFeedbackPdf } from '@/lib/quiz/pdf-export';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
-import { type Quiz, type QuestionType, quizHaptic } from '.';
+import { type Quiz, quizHaptic } from '.';
 import { supabase } from '@/lib/supabase';
 import { useInAppNotification } from '@/lib/notifications/useInAppNotification';
 import NextImage from 'next/image';
 import QuizBuilder from '@/components/quiz/Builder';
 import { capFirst, cn } from '@/lib/utils';
-import { countQuestions } from '@/components/quiz/func';
+import { countQuestions, seedTemplateStorageKey } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
-
-const seedTemplateStorageKey = () => `pw_quiz_template_v1`;
+import { validateQuizDraft } from '@ping-world/core';
+import { downloadBlob } from '@/lib/image/download-blob';
+import { generateQuizId, isQuizExpired as isExpired, normalizeQuizExpiryDate } from '@/lib/quiz/quiz-utils';
 
 // Helper: compute a capped expiry date max 3 days out
 export function computeQuizExpiry(daysUntilExpiry: number): string {
-  const capped = Math.min(Math.max(daysUntilExpiry, 1), 3);
-  const d = new Date();
-  d.setDate(d.getDate() + capped);
-  return d.toISOString();
+  return normalizeQuizExpiryDate(daysUntilExpiry, 3);
 }
 
 // Helper: human-readable countdown from now to expiry
@@ -99,27 +97,6 @@ export function quizExpiryCountdown(expires_at: string): {
   return { label: `${hours}h left`, urgent: hours < 6 };
 }
 
-const isExpired = async (quiz: Quiz): Promise<boolean> => {
-  const now = Date.now();
-  if (quiz.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id || quiz.isTemplate)
-    return false;
-  if (quiz.expires_at) {
-    const expiresAt = new Date(quiz.expires_at).getTime();
-    const isExpired = expiresAt < now;
-    return isExpired;
-  } else {
-    return false;
-  }
-};
-
-const generateQuizId = () => {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
-    return crypto.randomUUID();
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
-    const random = (Math.random() * 16) | 0;
-    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
-  });
-};
 
 const normalizeQuizRecord = (quiz: any): Quiz => ({
   ...quiz,
@@ -156,7 +133,12 @@ export default function QuizPage() {
   const { premiumTier, isFeatureUnlocked, user, username, isLoading } =
     useAppContext();
   const quizUnlocked = isFeatureUnlocked('quiz');
-  const assessmentTier = quizUnlocked ? premiumTier : 'free';
+  const configuredAssessmentTier = resolveTier(premiumTier);
+  const assessmentTier = !quizUnlocked
+    ? 'free'
+    : configuredAssessmentTier === 'free'
+      ? 'flexible'
+      : configuredAssessmentTier;
 
   const triggerExport = (
     defaultName: string,
@@ -895,14 +877,7 @@ export default function QuizPage() {
         format,
         (filename) => {
           const blob = new Blob([content], { type: mimeType });
-          const link = document.createElement('a');
-          const url = URL.createObjectURL(blob);
-          link.setAttribute('href', url);
-          link.setAttribute('download', `${filename}.${format}`);
-          link.style.visibility = 'hidden';
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
+          downloadBlob(blob, `${filename}.${format}`);
           toast.success(`Responses exported to ${format.toUpperCase()}!`);
         },
       );
@@ -1215,6 +1190,22 @@ export default function QuizPage() {
   };
 
   const handleSaveQuiz = async (quiz: Quiz, isImport?: boolean) => {
+    const isExistingAssessment = quizzes.some((item) => item.id === quiz.id);
+    const isNewAssessment =
+      !isExistingAssessment &&
+      !quiz.isTemplate &&
+      quiz.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id;
+    const savedAssessmentCount = quizzes.filter(
+      (item) => !item.isTemplate && item.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id,
+    ).length;
+    const maxQuizzes = PREMIUM_TIERS[assessmentTier].maxQuizzes;
+    if (isNewAssessment && savedAssessmentCount >= maxQuizzes) {
+      toast.error(
+        `Your ${PREMIUM_TIERS[assessmentTier].label} plan allows up to ${maxQuizzes} saved assessments. Delete one or upgrade to create another.`,
+      );
+      return;
+    }
+
     let removedTierFeatures = false;
     const originalQuizId = quiz.id;
     const hasDatabaseUuid =
@@ -1340,31 +1331,12 @@ export default function QuizPage() {
         'Create an access key before saving a private assessment.',
       );
 
-    // Check if questions are valid
-    const optionQuestionTypes: QuestionType[] = [
-      'multiple_choice',
-      'true_false',
-      'dropdown',
-      'checkbox',
-    ];
-    const invalid = quiz.questions.some((question) => {
-      if (question.type !== 'logic') {
-        if (!question.text?.trim()) return true;
-        if (!optionQuestionTypes.includes(question.type)) return false;
-        return (
-          !question.options?.length ||
-          question.options.some(
-            (option) => !option?.id?.trim() || !option?.text?.trim(),
-          )
-        );
-      } else {
-        if (!question.logicExpression || !question.logicTrueRoute) return true;
-      }
-    });
-    if (invalid && !isImport)
+    const validation = validateQuizDraft(quiz);
+    if (!validation.valid) {
       return toast.error(
-        'Please fill in all questions, options or logic expression.',
+        validation.issues[0]?.message || 'Please review the assessment before saving.',
       );
+    }
 
     // Obfuscate answer key for security
     const securedQuestions = quiz.questions.map((q) => {

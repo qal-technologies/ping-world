@@ -1,6 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import { BILLING } from '@ping-world/config';
 import {
   CheckCircle,
   X,
@@ -46,60 +47,11 @@ const TIER_ICONS: Record<PremiumTier, React.ReactNode> = {
   pro: <Rocket className='h-6 w-6' />,
 };
 
-const FEATURES: {
-  label: string;
-  tiers: Record<PremiumTier, string | boolean>;
-}[] = [
-  {
-    label: 'Quiz Builder',
-    tiers: {
-      free: '5 quizzes',
-      flexible: '20 quizzes',
-      standard: '100 quizzes',
-      pro: 'Unlimited',
-    },
-  },
-  {
-    label: 'Quiz / Message Expiry',
-    tiers: {
-      free: '2 days',
-      flexible: '3–7 days',
-      standard: '7–14 days',
-      pro: 'Up to 30 days',
-    },
-  },
-  {
-    label: 'Anonymous Messages',
-    tiers: {
-      free: '20 messages',
-      flexible: '100 messages',
-      standard: '500 messages',
-      pro: 'Unlimited',
-    },
-  },
-  {
-    label: 'Public Message Board',
-    tiers: { free: false, flexible: true, standard: true, pro: true },
-  },
-  {
-    label: 'AI Requests / day',
-    tiers: { free: '5', flexible: '15', standard: '30', pro: '60' },
-  },
-  {
-    label: 'Pro-exclusive Tools',
-    tiers: { free: false, flexible: false, standard: false, pro: true },
-  },
-  {
-    label: 'CSV Export',
-    tiers: { free: true, flexible: true, standard: true, pro: true },
-  },
-  {
-    label: 'Priority Support',
-    tiers: { free: false, flexible: false, standard: true, pro: true },
-  },
-];
-
-const TIER_ORDER: PremiumTier[] = ['free', 'flexible', 'standard', 'pro'];
+const FEATURES = BILLING.comparisonFeatures.map((feature) => ({
+  label: feature.label,
+  tiers: feature.values as Record<PremiumTier, string | boolean>,
+}));
+const TIER_ORDER = [...BILLING.tierOrder] as PremiumTier[];
 
 export function remainingPlanLabel(
   expiresAt: unknown,

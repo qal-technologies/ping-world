@@ -1,15 +1,18 @@
 'use client';
 import { ThemedSlider } from '@/components/ui/themed-slider';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { Play, Square, Volume2, Music, Download, Upload, Sliders, AudioLines, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { AudioEditingEngine, AudioMetadata } from '@/lib/dev-engines/audio-editing';
+import { AudioEditingEngine, createOscillatorPreview, type AudioMetadata, type AudioSegmentRange } from '@ping-world/platform-web/audio-editing';
 import { toast } from 'sonner';
 import { tagWavBlob } from '@/lib/pingworld-attribution';
+import { downloadBlob } from '@/lib/image/download-blob';
+import { classifyMediaFile } from '@ping-world/core';
+import { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_SEGMENTS } from '@ping-world/platform-web/audio-editing';
 
-export default function AudioVisualizer() {
+export default function AudioVisualizer({ initialFile = null }: { initialFile?: File | null }) {
   const [freq, setFreq] = useState(440);
   const [waveType, setWaveType] = useState<'sine' | 'square' | 'sawtooth' | 'triangle'>('sine');
   const [volume, setVolume] = useState(0.5);
@@ -18,79 +21,244 @@ export default function AudioVisualizer() {
   // File Upload states
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [audioMetadata, setAudioMetadata] = useState<AudioMetadata | null>(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
+  const audioPreviewRef = useRef<HTMLAudioElement>(null);
+  const trimPreviewCleanupRef = useRef<(() => void) | null>(null);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(5);
-  const [exportFormat, setExportFormat] = useState<'wav' | 'mp3'>('wav');
+  const [fadeInSeconds, setFadeInSeconds] = useState(0);
+  const [fadeOutSeconds, setFadeOutSeconds] = useState(0);
+  const [segments, setSegments] = useState<AudioSegmentRange[]>([]);
+  const [segmentExports, setSegmentExports] = useState<Array<{ name: string; url: string }>>([]);
+  const [isBatchExporting, setIsBatchExporting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
+  const playbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
+    trimPreviewCleanupRef.current?.();
+    audioPreviewRef.current?.pause();
+    engineRef.current.dispose();
+  }, []);
 
   const handlePlay = () => {
     try {
+      if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
       engineRef.current.generateTone(freq, 2.0, waveType, volume);
       setIsPlaying(true);
-      setTimeout(() => setIsPlaying(false), 2000);
+      playbackTimerRef.current = setTimeout(() => {
+        setIsPlaying(false);
+        playbackTimerRef.current = null;
+      }, 2000);
     } catch (e) {
       console.error(e);
     }
   };
 
   const handleStop = () => {
+    audioPreviewRef.current?.pause();
+    if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
+    playbackTimerRef.current = null;
     engineRef.current.stop();
     setIsPlaying(false);
   };
 
   const handleDownload = async () => {
-    const blob = await tagWavBlob(engineRef.current.exportWAV(freq, 2.0, waveType));
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pingworld_${waveType}_${freq}Hz.wav`;
-    a.click();
-    toast.success('Generated synthesis WAV exported!');
+    try {
+      const blob = await tagWavBlob(
+        engineRef.current.exportWAV(freq, 2.0, waveType),
+      );
+      downloadBlob(blob, `pingworld_${waveType}_${freq}Hz.wav`);
+      toast.success('Generated synthesis WAV exported!');
+    } catch {
+      toast.error('Could not export the generated WAV file.');
+    }
   };
 
-  // Upload Analysis handler
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const loadAudioFile = useCallback(async (file: File) => {
+    if (classifyMediaFile(file) !== 'audio') {
+      toast.error('Choose a supported audio file.');
+      return;
+    }
+    if (file.size > MAX_AUDIO_UPLOAD_BYTES) {
+      toast.error(`Choose an audio file under ${Math.round(MAX_AUDIO_UPLOAD_BYTES / (1024 * 1024))} MB for local editing.`);
+      return;
+    }
 
     setUploadedFile(file);
-    toast.info('Decoding uploaded audio...');
+    setAudioMetadata(null);
+    toast.info('Decoding uploaded audio locally...');
     try {
       const meta = await engineRef.current.analyzeUploadedAudio(file);
+      if (!Number.isFinite(meta.duration) || meta.duration <= 0) {
+        throw new Error('Audio duration could not be read.');
+      }
       setAudioMetadata(meta);
       setTrimStart(0);
       setTrimEnd(Math.min(meta.duration, 5));
+      setFadeInSeconds(0);
+      setFadeOutSeconds(0);
+      setSegments([]);
+      setSegmentExports([]);
       toast.success('Audio analysis complete!');
-    } catch (err) {
-      toast.error('Failed to decode audio file.');
+    } catch (error) {
+      setUploadedFile(null);
+      setAudioMetadata(null);
+      toast.error(error instanceof Error ? error.message : 'This audio file could not be decoded by your browser.');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (initialFile) void loadAudioFile(initialFile);
+  }, [initialFile, loadAudioFile]);
+
+  useEffect(() => {
+    if (!uploadedFile) {
+      setAudioPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(uploadedFile);
+    setAudioPreviewUrl(url);
+    return () => {
+      trimPreviewCleanupRef.current?.();
+      audioPreviewRef.current?.pause();
+      URL.revokeObjectURL(url);
+    };
+  }, [uploadedFile]);
+
+
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) await loadAudioFile(file);
+  };
+
+  const handlePreviewTrim = async () => {
+    const audio = audioPreviewRef.current;
+    if (!audio || !audioMetadata) return;
+    if (!audio.paused) {
+      audio.pause();
+      return;
+    }
+
+    trimPreviewCleanupRef.current?.();
+    const stopAtEnd = () => {
+      if (audio.currentTime >= trimEnd) audio.pause();
+    };
+    const cleanup = () => {
+      audio.removeEventListener('timeupdate', stopAtEnd);
+      audio.removeEventListener('pause', cleanup);
+      if (trimPreviewCleanupRef.current === cleanup) {
+        trimPreviewCleanupRef.current = null;
+      }
+    };
+
+    trimPreviewCleanupRef.current = cleanup;
+    try {
+      audio.currentTime = trimStart;
+      audio.addEventListener('timeupdate', stopAtEnd);
+      audio.addEventListener('pause', cleanup, { once: true });
+      await audio.play();
+    } catch {
+      cleanup();
+      toast.error('The selected audio range could not be previewed.');
     }
   };
 
-  // Export Trimmed & Converted Audio
+  const handleAddSegment = () => {
+    if (!uploadedFile || trimEnd <= trimStart) {
+      toast.error('Choose a valid audio range first.');
+      return;
+    }
+    if (segments.length >= MAX_AUDIO_SEGMENTS) {
+      toast.error(`A batch can contain at most ${MAX_AUDIO_SEGMENTS} segments.`);
+      return;
+    }
+    setSegments((current) => [
+      ...current,
+      { startTime: trimStart, endTime: trimEnd },
+    ]);
+  };
+
+  const handleExportSegments = async () => {
+    if (!uploadedFile || !engineRef.current) return;
+    const ranges = segments.length
+      ? segments
+      : [{ startTime: trimStart, endTime: trimEnd }];
+    setIsBatchExporting(true);
+    try {
+      audioPreviewRef.current?.pause();
+      const maxBatchFadeSeconds = Math.min(
+        ...ranges.map((range) => Math.max(0, (range.endTime - range.startTime) / 2)),
+      );
+      const blobs = await engineRef.current.trimAudioSegments(uploadedFile, ranges, {
+        fadeInSeconds: Math.min(fadeInSeconds, maxBatchFadeSeconds),
+        fadeOutSeconds: Math.min(fadeOutSeconds, maxBatchFadeSeconds),
+      });
+      const baseName = uploadedFile.name.replace(/\\.[^/.]+$/, '') || 'audio';
+      const outputs = blobs.map((blob, index) => ({
+        name: `${baseName}-segment-${index + 1}.wav`,
+        url: URL.createObjectURL(blob),
+      }));
+      setSegmentExports(outputs);
+      toast.success(`${outputs.length} audio segment(s) are ready to download.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Batch audio export failed.');
+    } finally {
+      setIsBatchExporting(false);
+    }
+  };
+
+  const removeSegment = (index: number) => {
+    setSegments((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  useEffect(() => {
+    return () => {
+      segmentExports.forEach((item) => URL.revokeObjectURL(item.url));
+    };
+  }, [segmentExports]);
+
+  // This engine currently emits PCM WAV. Do not relabel WAV bytes as MP3.
   const handleExportTrimmed = async () => {
     if (!uploadedFile || !audioMetadata) return;
-    toast.info(`Trimming and converting to ${exportFormat.toUpperCase()}...`);
+    if (
+      !Number.isFinite(trimStart) ||
+      !Number.isFinite(trimEnd) ||
+      trimStart < 0 ||
+      trimEnd <= trimStart ||
+      trimEnd > audioMetadata.duration
+    ) {
+      toast.error('Choose a valid audio trim range.');
+      return;
+    }
 
+    toast.info('Trimming audio and exporting WAV...');
     try {
-      const trimmedBlob = await engineRef.current.trimAudio(uploadedFile, trimStart, trimEnd);
-      // Simulate/mock conversion to MP3 container headers if needed, otherwise output WAV PCM
-      let finalBlob = exportFormat === 'mp3'
-        ? new Blob([trimmedBlob], { type: 'audio/mp3' })
-        : trimmedBlob;
-      if (exportFormat === 'wav') finalBlob = await tagWavBlob(finalBlob);
-
-      const url = URL.createObjectURL(finalBlob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `trimmed_${uploadedFile.name.replace(/\.[^/.]+$/, "")}.${exportFormat}`;
-      a.click();
-      toast.success(`Successfully converted & exported trimmed audio!`);
-    } catch (err) {
-      toast.error('Export error.');
+      const maxFadeSeconds = Math.max(0, (trimEnd - trimStart) / 2);
+      audioPreviewRef.current?.pause();
+      const trimmedBlob = await engineRef.current.trimAudio(
+        uploadedFile,
+        trimStart,
+        trimEnd,
+        {
+          fadeInSeconds: Math.min(fadeInSeconds, maxFadeSeconds),
+          fadeOutSeconds: Math.min(fadeOutSeconds, maxFadeSeconds),
+        },
+      );
+      const finalBlob = await tagWavBlob(trimmedBlob);
+      const baseName = uploadedFile.name.replace(/\.[^/.]+$/, '') || 'audio';
+      downloadBlob(finalBlob, `trimmed_${baseName}.wav`);
+      toast.success('Trimmed WAV exported successfully.');
+    } catch {
+      toast.error('Audio export failed. Your original file is unchanged.');
     }
   };
+
+  const maxFadeSeconds = Math.max(0, (trimEnd - trimStart) / 2);
 
   return (
     <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass sm:glass sm:bkblur p-3 sm:p-6 flex flex-col gap-6'>
@@ -105,23 +273,22 @@ export default function AudioVisualizer() {
         </span>
       </div>
 
-      {/* Waveform Visualizer Canvas Mock */}
+      {/* Waveform derived from decoded audio samples */}
       <div className='h-28 rounded-xl bg-black/60 border border-white/10 flex items-center justify-center relative overflow-hidden'>
-        <div className='flex items-center h-full px-4 py-1 w-full justify-around'>
-          {Array.from({ length: 40 }).map((_, i) => {
-            const h =
-              isPlaying ? Math.floor(Math.sin(i + Date.now() * 0.01) * 45 + 50)
-              : uploadedFile ? Math.floor(Math.sin(i * 0.3) * 20 + 35)
-              : i % 2 === 0 ? 12
-              : 6;
-            return (
-              <div
-                key={i}
-                className='w-1 bg-pw-primary rounded-full transition-all duration-75'
-                style={{ height: `${h}%`, opacity: isPlaying || uploadedFile ? 0.9 : 0.3 }}
-              />
-            );
-          })}
+        <div className='flex items-center h-full gap-[2px] px-4 py-2 w-full justify-around'>
+          {(uploadedFile && audioMetadata
+            ? audioMetadata.waveform
+            : createOscillatorPreview(waveType, 64)
+          ).map((amplitude, index) => (
+            <div
+              key={index}
+              className='min-w-[2px] flex-1 bg-pw-primary rounded-full transition-[height] duration-100'
+              style={{
+                height: `${Math.max(3, amplitude * 100)}%`,
+                opacity: uploadedFile && audioMetadata ? 0.9 : 0.35,
+              }}
+            />
+          ))}
         </div>
       </div>
 
@@ -209,6 +376,49 @@ export default function AudioVisualizer() {
             </Button>
           </div>
 
+          {audioPreviewUrl && (
+            <div className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-pw-text truncate">{uploadedFile?.name}</span>
+                <span className="text-[10px] text-pw-muted">Local playback</span>
+              </div>
+              <audio
+                ref={audioPreviewRef}
+                src={audioPreviewUrl}
+                controls
+                preload="metadata"
+                className="w-full"
+                onError={() => toast.error('This browser cannot play the selected audio format.')}
+              />
+            </div>
+          )}
+
+          <Card className="p-4 rounded-xl bg-pw-surface/40 border border-white/5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-bold uppercase tracking-wide text-pw-primary">Waveform</span>
+              <span className="text-[10px] text-pw-muted">
+                {uploadedFile && audioMetadata ? 'Analyzed audio' : `${waveType} oscillator preview`}
+              </span>
+            </div>
+            <div
+              role="img"
+              aria-label={uploadedFile && audioMetadata ? 'Waveform generated from the selected audio file' : `Preview of a ${waveType} oscillator waveform`}
+              className="flex h-20 items-center gap-[2px] overflow-hidden"
+            >
+              {(audioMetadata?.waveform?.length
+                ? audioMetadata.waveform
+                : createOscillatorPreview(waveType, 64)
+              ).map((amplitude, index) => (
+                <span
+                  key={index}
+                  aria-hidden="true"
+                  className="min-w-[2px] flex-1 rounded-full bg-pw-primary/85"
+                  style={{ height: `${Math.max(3, amplitude * 100)}%` }}
+                />
+              ))}
+            </div>
+          </Card>
+
           {audioMetadata && (
             <div className="p-4 rounded-xl bg-pw-surface/40 border border-white/5 flex flex-col gap-3">
               <div className="flex items-center gap-1.5 text-xs font-bold text-pw-primary uppercase">
@@ -257,7 +467,13 @@ export default function AudioVisualizer() {
                       max={audioMetadata.duration}
                       step="0.1"
                       value={trimStart}
-                      onChange={e => setTrimStart(Math.min(Number(e.target.value), trimEnd - 0.1))}
+                      onChange={e => {
+                        const nextStart = Math.min(Number(e.target.value), trimEnd - 0.1);
+                        setTrimStart(nextStart);
+                        const nextMaxFade = Math.max(0, (trimEnd - nextStart) / 2);
+                        setFadeInSeconds((current) => Math.min(current, nextMaxFade));
+                        setFadeOutSeconds((current) => Math.min(current, nextMaxFade));
+                      }}
                       className="w-full h-1 accent-pw-primary"
                     />
                   </div>
@@ -269,27 +485,119 @@ export default function AudioVisualizer() {
                       max={audioMetadata.duration}
                       step="0.1"
                       value={trimEnd}
-                      onChange={e => setTrimEnd(Math.max(Number(e.target.value), trimStart + 0.1))}
+                      onChange={e => {
+                        const nextEnd = Math.max(Number(e.target.value), trimStart + 0.1);
+                        setTrimEnd(nextEnd);
+                        const nextMaxFade = Math.max(0, (nextEnd - trimStart) / 2);
+                        setFadeInSeconds((current) => Math.min(current, nextMaxFade));
+                        setFadeOutSeconds((current) => Math.min(current, nextMaxFade));
+                      }}
                       className="w-full h-1 accent-pw-primary"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 pt-1">
-                  <select
-                    value={exportFormat}
-                    onChange={e => setExportFormat(e.target.value as any)}
-                    className="h-10 rounded-xl bg-pw-surface/50 border border-white/10 px-3 text-xs text-pw-text focus:outline-none"
+                <div className="grid grid-cols-2 gap-3 border-t border-white/5 pt-3">
+                  <div className="min-w-0">
+                    <label className="text-[10px] text-pw-muted font-bold block mb-1">
+                      Fade In: {fadeInSeconds.toFixed(1)}s
+                    </label>
+                    <ThemedSlider
+                      min="0"
+                      max={maxFadeSeconds}
+                      step="0.05"
+                      value={Math.min(fadeInSeconds, maxFadeSeconds)}
+                      onChange={(event) => setFadeInSeconds(Math.min(Number(event.target.value), maxFadeSeconds))}
+                      className="w-full h-1 accent-pw-primary"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="text-[10px] text-pw-muted font-bold block mb-1">
+                      Fade Out: {fadeOutSeconds.toFixed(1)}s
+                    </label>
+                    <ThemedSlider
+                      min="0"
+                      max={maxFadeSeconds}
+                      step="0.05"
+                      value={Math.min(fadeOutSeconds, maxFadeSeconds)}
+                      onChange={(event) => setFadeOutSeconds(Math.min(Number(event.target.value), maxFadeSeconds))}
+                      className="w-full h-1 accent-pw-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-black/10 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white">Batch segments</p>
+                      <p className="text-[10px] text-pw-muted">{segments.length}/50 saved ranges</p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleAddSegment}
+                      disabled={!uploadedFile || segments.length >= 50}
+                      className="h-8 px-3 text-[10px]"
+                    >
+                      Add current range
+                    </Button>
+                  </div>
+                  {segments.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {segments.map((segment, index) => (
+                        <button
+                          key={`${segment.startTime}-${segment.endTime}-${index}`}
+                          type="button"
+                          onClick={() => removeSegment(index)}
+                          className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-pw-muted hover:text-white"
+                          title="Remove this segment"
+                        >
+                          {index + 1}. {segment.startTime.toFixed(1)}–{segment.endTime.toFixed(1)}s ×
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleExportSegments}
+                    disabled={!uploadedFile || isBatchExporting}
+                    className="h-9 w-full text-xs"
                   >
-                    <option value="wav">WAV format</option>
-                    <option value="mp3">MP3 format</option>
-                  </select>
+                    {isBatchExporting ? 'Preparing segments…' : `Prepare ${segments.length || 1} WAV segment(s)`}
+                  </Button>
+                  {segmentExports.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {segmentExports.map((item, index) => (
+                        <a
+                          key={item.url}
+                          href={item.url}
+                          download={item.name}
+                          className="rounded-md border border-pw-primary/20 bg-pw-primary/10 px-2 py-1 text-[10px] text-pw-primary hover:bg-pw-primary/20"
+                        >
+                          Download segment {index + 1}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-[10px] font-mono text-pw-muted">PCM WAV</span>
+                  <Button
+                    variant="outline"
+                    onClick={handlePreviewTrim}
+                    className="h-10 font-bold text-xs flex-1 gap-1.5"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    Preview Selection
+                  </Button>
                   <Button
                     onClick={handleExportTrimmed}
                     className="h-10 btn-primary font-bold text-xs flex-1 gap-1.5"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Export Trimmed Audio
+                    Export WAV
                   </Button>
                 </div>
               </div>

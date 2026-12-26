@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "rootDir": "..",
+    "outDir": "../../.pw-platform-tests",
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": [
+    "src/secureEncryption.ts",
+    "src/random.ts",
+    "../core/src/secureRandom.ts",
+    "src/imageCodec.ts",
+    "src/imageOptimization.ts",
+    "../core/src/imageProcessing.ts",
+    "src/audioEditing.ts",
+    "src/imageCanvasEngine.ts",
+    "src/videoEditing.ts",
+    "../core/src/mediaFileRouting.ts",
+    "src/domCapture.ts",
+    "src/types/html2canvas-pro.d.ts"
+  ]
+}

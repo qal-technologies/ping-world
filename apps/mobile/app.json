@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Ping World",
+    "slug": "ping-world-mobile",
+    "scheme": "pingworld",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ]
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pingworld.mobile"
+    },
+    "android": {
+      "package": "com.pingworld.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#020311"
+      }
+    }
+  }
+}

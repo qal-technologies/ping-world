@@ -14,17 +14,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { supabase } from '@/lib/supabase';
-import { HybridStorage } from '@/lib/storage-utils';
 import { COMPANY } from '@/lib/config/company';
-import { resolveTier, computeExpiry } from '@/lib/config/premium';
 
 interface Profile {
   id: string;
   username: string;
   display_name: string;
   avatar_url?: string;
-  subscription_tier?: string;
+  tier?: string;
   custom_question?: string;
 }
 
@@ -46,20 +43,11 @@ const PRE_REPLIES = [
   '🤫 Your secret is safe with me',
 ];
 
-function getCountryFromLocale(): string {
-  try {
-    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-    const region = new Intl.Locale(locale).region;
-    return region ?? 'Unknown';
-  } catch {
-    return 'Unknown';
-  }
-}
-
 import { AlertTriangle } from 'lucide-react';
 
 export default function PublicInboxForm({ profile, username }: Props) {
   const [message, setMessage] = useState('');
+  const [honeypot, setHoneypot] = useState('');
   const [selectedPreReply, setSelectedPreReply] = useState<string>('');
   const [isSending, setIsSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -82,21 +70,26 @@ export default function PublicInboxForm({ profile, username }: Props) {
     return new URLSearchParams(window.location.search).get(key);
   };
 
-  // If offline or local testing with no remote profile found, create a local mock profile
-  const resolvedProfile: Profile = profile || {
-    id: `local-recipient-${username}`,
-    username: username || 'creator',
-    display_name: username || 'Creator',
-    subscription_tier: 'free',
-    custom_question: 'Send me an anonymous question or confession!',
-  };
+  if (!profile) {
+    return (
+      <div className='min-h-[calc(100vh-64px)] flex items-center justify-center px-4'>
+        <Card className='card-glow max-w-md p-8 text-center'>
+          <Lock className='mx-auto mb-4 h-10 w-10 text-pw-muted' />
+          <h2 className='mb-2 text-xl font-bold'>Inbox unavailable</h2>
+          <p className='text-sm text-pw-muted'>This inbox could not be found or is no longer available.</p>
+        </Card>
+      </div>
+    );
+  }
 
-  const customQuestionQuery = getParam('question');
+  const resolvedProfile: Profile = profile;
+
+  const customQuestionQuery = getParam('question')?.slice(0, 160) || null;
   const activePromptQuestion = customQuestionQuery || resolvedProfile.custom_question;
   const activePromptText =
     activePromptQuestion ?
       `"${activePromptQuestion}"`
-    : 'Your identity is completely hidden. Senders will only see your message, nothing else.';
+    : 'Your account details are not attached to the message. Avoid including identifying information in the text.';
 
   const handleSend = async () => {
     if (!message.trim()) {
@@ -114,41 +107,34 @@ export default function PublicInboxForm({ profile, username }: Props) {
 
     setIsSending(true);
     try {
-      const senderCountry = getCountryFromLocale();
-      const tier = resolveTier(resolvedProfile.subscription_tier);
-      const expiresAt = computeExpiry(tier, 7);
-      const msgId =
-        'msg-' + Date.now() + '-' + Math.random().toString(36).substr(2, 6);
+      const response = await fetch('/api/anonymous-messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({
+          recipientId: resolvedProfile.id,
+          content: message.trim(),
+          preReply: selectedPreReply || null,
+          honeypot,
+        }),
+      });
+      const result = (await response.json().catch(() => null)) as
+        | { success?: boolean; error?: string }
+        | null;
 
-      const payload = {
-        id: msgId,
-        recipient_id: resolvedProfile.id,
-        recipientId: resolvedProfile.id,
-        content: message.trim(),
-        pre_reply: selectedPreReply || null,
-        sender_country: senderCountry,
-        is_seen: false,
-        isSeen: false,
-        expires_at: expiresAt.toISOString(),
-        created_at: new Date().toISOString(),
-      };
-
-      // jules edit: Always persist messages first to local storage via HybridStorage
-      await HybridStorage.save(msgId, payload, 'message');
+      if (!response.ok || result?.success !== true) {
+        throw new Error(result?.error || 'Your message could not be delivered.');
+      }
 
       setSent(true);
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        toast.info(
-          'Saved locally to browser storage - will sync when back online!',
-        );
-      } else {
-        toast.success(
-          'Your anonymous message was delivered and cached locally!',
-        );
-      }
+      toast.success('Your anonymous message was delivered.');
     } catch (err) {
-      console.error('[PublicInboxForm] send error:', err);
-      toast.error('Failed to send your message. Please try again.');
+      console.error('[PublicInboxForm] delivery failed:', err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Failed to send your message. Please try again.',
+      );
     } finally {
       setIsSending(false);
     }
@@ -166,8 +152,7 @@ export default function PublicInboxForm({ profile, username }: Props) {
           </div>
           <h2 className='text-2xl font-bold mb-3'>Message Sent!</h2>
           <p className='text-sm text-pw-muted mb-8'>
-            Your anonymous message was delivered to{' '}
-            <strong>@{resolvedProfile.username}</strong>. They have no idea who sent it.
+            Your message was delivered without attaching your account. The recipient may still see details you choose to include in the message.
           </p>
           <div className='flex gap-3 justify-center flex-wrap'>
             <Button
@@ -202,7 +187,7 @@ export default function PublicInboxForm({ profile, username }: Props) {
         <div className='text-center mb-8'>
           <div className='inline-flex items-center gap-1.5 badge border-pw-primary/20 bg-pw-primary/10 text-pw-primary mb-4'>
             <Lock className='h-3.5 w-3.5' />
-            100% Anonymous
+            Sender identity hidden
           </div>
           <h1 className='text-3xl sm:text-4xl font-extrabold font-display mb-3'>
             Message <span className='gradient-text'>@{resolvedProfile.username}</span>
@@ -222,13 +207,16 @@ export default function PublicInboxForm({ profile, username }: Props) {
           </div>
         )}
 
+        <p className='mx-auto mb-5 max-w-lg text-center text-xs leading-relaxed text-pw-muted'>
+          Your account identity is not shared with the recipient. Limited request data is used for spam prevention; raw IP addresses are not stored in message records.
+        </p>
         {/* Privacy row */}
         <div className='flex flex-wrap items-center justify-center gap-4 text-[11px] text-pw-muted font-mono mb-8'>
           <span className='flex items-center gap-1.5'>
             <Shield className='h-3.5 w-3.5 text-pw-success' /> No login needed
           </span>
           <span className='flex items-center gap-1.5'>
-            <Globe className='h-3.5 w-3.5 text-pw-primary' /> No IP stored
+            <Globe className='h-3.5 w-3.5 text-pw-primary' /> No raw IP stored
           </span>
           <span className='flex items-center gap-1.5'>
             <Lock className='h-3.5 w-3.5 text-pw-warning' /> Expires
@@ -243,7 +231,22 @@ export default function PublicInboxForm({ profile, username }: Props) {
             <label className='text-xs font-bold uppercase tracking-widest text-pw-muted block mb-3'>
               Your anonymous message
             </label>
-            <textarea
+            <div
+            aria-hidden='true'
+            className='absolute left-[-10000px] top-auto h-px w-px overflow-hidden'
+          >
+            <label htmlFor='website-verification-field'>Website</label>
+            <input
+              id='website-verification-field'
+              name='website'
+              type='text'
+              tabIndex={-1}
+              autoComplete='off'
+              value={honeypot}
+              onChange={(event) => setHoneypot(event.target.value)}
+            />
+          </div>
+          <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={

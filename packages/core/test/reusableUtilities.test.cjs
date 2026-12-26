@@ -1,0 +1,506 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const dates = require("../../../.pw-core-tests/dateUtils.js");
+const math = require("../../../.pw-core-tests/mathUtils.js");
+const text = require("../../../.pw-core-tests/textUtils.js");
+const segments = require("../../../.pw-core-tests/textSegmentation.js");
+const preferences = require("../../../.pw-core-tests/preferences.js");
+
+test("date helpers reject invalid values and use calendar-day arithmetic", () => {
+  assert.equal(dates.toValidDate("not-a-date"), null);
+  assert.equal(dates.differenceInCalendarDays("2026-12-24T23:00:00Z", "2026-12-25T01:00:00Z"), 1);
+  assert.equal(dates.isSameCalendarDay("2026-12-25T01:00:00Z", "2026-12-25T23:00:00Z"), true);
+  assert.equal(dates.toISOStringOrNull("invalid"), null);
+});
+
+test("math helpers handle statistics and invalid boundaries", () => {
+  assert.equal(math.clamp(12, 0, 10), 10);
+  assert.equal(math.roundTo(1.005, 2), 1.01);
+  assert.equal(math.percentageChange(0, 10), null);
+  assert.equal(math.greatestCommonDivisor(54, 24), 6);
+  assert.equal(math.leastCommonMultiple(4, 6), 12);
+  assert.deepEqual(math.summarizeNumbers([1, 2, 3, 4]), {
+    count: 4, sum: 10, mean: 2.5, median: 2.5, minimum: 1, maximum: 4,
+    range: 3, populationStandardDeviation: Math.sqrt(1.25),
+  });
+});
+
+test("text helpers preserve unicode and enforce chunk bounds", () => {
+  assert.equal(text.normalizeTextWhitespace("  hello   world\r\n  next  "), "hello world\nnext");
+  assert.equal(text.slugifyText("  Crème brûlée / 東京  "), "crème-brûlée-東京");
+  assert.deepEqual(text.splitTextIntoChunks("one two three four", 8), ["one two", "three", "four"]);
+  assert.equal(text.countOccurrences("Aa aa", "aa", false), 2);
+  assert.equal(text.truncateText("A😀BC", 2), "A…");
+  assert.deepEqual(text.splitTextIntoChunks("A😀BC", 2), ["A😀", "BC"]);
+});
+
+const images = require("../../../.pw-core-tests/imageProcessing.js");
+const qr = require("../../../.pw-core-tests/qrPayload.js");
+const mediaRouting = require("../../../.pw-core-tests/mediaFileRouting.js");
+const quizEvaluation = require("../../../.pw-core-tests/quizEvaluation.js");
+const quizValidation = require("../../../.pw-core-tests/quizValidation.js");
+const anonymousMessages = require("../../../.pw-core-tests/anonymousMessages.js");
+const quizResponseMedia = require("../../../.pw-core-tests/quizResponseMedia.js");
+const quizPiping = require("../../../.pw-core-tests/quizPiping.js");
+
+test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
+  assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
+  let disposed = false;
+  const result = await images.processImage("source", {
+    async decode() { return { image: { id: 1 }, width: 4000, height: 2000, dispose() { disposed = true; } }; },
+    async encode(_image, options) { return options; },
+  }, { maxWidth: 1000 });
+  assert.equal(result.width, 1000);
+  assert.equal(result.height, 500);
+  assert.equal(disposed, true);
+
+  const detailed = await images.processImageWithMetadata("source", {
+    async decode() { return { image: {}, width: 300, height: 150 }; },
+    async encode(_image, options) { return options; },
+  }, { maxWidth: 100 });
+  assert.equal(detailed.sourceWidth, 300);
+  assert.equal(detailed.sourceHeight, 150);
+  assert.equal(detailed.width, 100);
+  assert.equal(detailed.height, 50);
+});
+
+test("QR payload builder formats common payloads and validates inputs", () => {
+  assert.equal(qr.createQrPayload({ type: "url", value: "https://example.com" }), "https://example.com/");
+  assert.match(qr.createQrPayload({ type: "wifi", ssid: "Office;Guest", password: "a;b" }), /S:Office\\;Guest;/);
+  assert.match(qr.createQrPayload({ type: "contact", name: "Ada Lovelace", email: "ada@example.com" }), /BEGIN:VCARD/);
+  const contact = qr.createQrPayload({
+    type: "contact",
+    name: "Ada, Lovelace;Engineer\nResearcher",
+    organization: "Analytical, Engines;Ltd",
+    website: "https://example.com",
+  });
+  assert.match(contact, /FN:Ada\\, Lovelace\\;Engineer\\nResearcher/);
+  assert.match(contact, /ORG:Analytical\\, Engines\\;Ltd/);
+  assert.throws(() => qr.createQrPayload({ type: "contact", name: "Ada", email: "not-an-email" }), TypeError);
+  assert.throws(() => qr.createQrPayload({ type: "contact", name: "Ada", website: "javascript:alert(1)" }), TypeError);
+  assert.throws(() => qr.createQrPayload({ type: "phone", number: "123:payload" }), TypeError);
+  assert.doesNotMatch(qr.createQrPayload({ type: "wifi", ssid: "Guest", password: "ignored", security: "nopass" }), /P:/);
+  assert.throws(() => qr.createQrPayload({ type: "url", value: "javascript:alert(1)" }), TypeError);
+});
+
+test("text segmentation helpers are independently reusable", () => {
+  assert.deepEqual(segments.segmentWords("Hello, world! don't stop."), ["Hello", "world", "don't", "stop"]);
+  assert.deepEqual(segments.segmentSentences("First sentence. Second sentence!"), ["First sentence.", "Second sentence!"]);
+  assert.deepEqual(segments.segmentLines("one\r\ntwo\n"), ["one", "two", ""]);
+  assert.deepEqual(segments.segmentLines("one\n\ntwo", { includeEmpty: false }), ["one", "two"]);
+  assert.deepEqual(segments.segmentParagraphs("one\n\ntwo\n\nthree"), ["one", "two", "three"]);
+  assert.equal(segments.countWords("one two three"), 3);
+  assert.equal(segments.countWords("one two", "not_a_valid_locale_tag!"), 2);
+  assert.equal(segments.countSentences("One. Two."), 2);
+  assert.equal(segments.countParagraphs("One\n\nTwo"), 2);
+  assert.equal(segments.countLines("One\nTwo"), 2);
+  assert.deepEqual(segments.segmentCharacters("A😀e\u0301"), ["A", "😀", "e\u0301"]);
+});
+
+test("grapheme fallback preserves combining marks, joined emoji and flags", () => {
+  const originalSegmenter = Intl.Segmenter;
+  Object.defineProperty(Intl, "Segmenter", { configurable: true, value: undefined });
+  const combiningCharacter = String.fromCharCode(0x0301);
+  try {
+    assert.deepEqual(
+      segments.segmentCharacters("A😀e" + combiningCharacter + "👩🏽‍💻🇳🇬"),
+      ["A", "😀", "e" + combiningCharacter, "👩🏽‍💻", "🇳🇬"],
+    );
+  } finally {
+    Object.defineProperty(Intl, "Segmenter", { configurable: true, writable: true, value: originalSegmenter });
+  }
+});
+
+test("media routing classifies only supported image, audio and video inputs", () => {
+  assert.equal(mediaRouting.classifyMediaFile({ name: "photo.webp", type: "image/webp" }), "image");
+  assert.equal(mediaRouting.classifyMediaFile({ name: "track.mp3", type: "application/octet-stream" }), "audio");
+  assert.equal(mediaRouting.classifyMediaFile({ name: "clip.mov", type: "" }), "video");
+  assert.equal(mediaRouting.classifyMediaFile({ name: "notes.pdf", type: "application/pdf" }), "unsupported");
+  assert.equal(mediaRouting.classifyMediaFile({ name: "fake.mp4", type: "application/pdf" }), "unsupported");
+});
+
+test("shared quiz grading normalizes legacy option indexes and stable IDs", () => {
+  const question = {
+    type: "multiple_choice",
+    options: [{ id: "red", text: "Red" }, { id: "blue", text: "Blue" }],
+  };
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, 1, "blue"), true);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "blue", 1), true);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "red", "blue"), false);
+});
+
+test("shared quiz grading compares checkbox sets independent of order", () => {
+  const question = {
+    type: "checkbox",
+    options: [{ id: "a" }, { id: "b" }, { id: "c" }],
+  };
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, ["b", "a"], ["a", "b"]), true);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, [0, 2], ["a", "b"]), false);
+});
+
+test("shared quiz grading resolves piped input text and handles unanswered keys", () => {
+  const question = { type: "input", caseSensitive: false, options: [] };
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(question, "PORT HARCOURT", "@city", (value) => value.replace("@city", "Port Harcourt")),
+    true,
+  );
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "", "answer"), false);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, "free response", null), undefined);
+  assert.equal(quizEvaluation.evaluateQuizAnswer(question, undefined, null), undefined);
+});
+
+test("quiz draft validation catches incomplete questions and invalid routes", () => {
+  const invalid = quizValidation.validateQuizDraft({
+    title: "Assessment",
+    type: "quiz",
+    questions: [{
+      id: "q1",
+      type: "multiple_choice",
+      text: "",
+      options: [{ id: "a", text: "A" }],
+      correctIndex: "missing",
+      skipTo: "deleted-question",
+    }],
+  });
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.issues.some((issue) => issue.code === "missing-question-text"));
+  assert.ok(invalid.issues.some((issue) => issue.code === "insufficient-options"));
+  assert.ok(invalid.issues.some((issue) => issue.code === "invalid-answer-key"));
+  assert.ok(invalid.issues.some((issue) => issue.code === "unknown-branch-target"));
+});
+
+test("quiz draft validation accepts supported end and category routes", () => {
+  const valid = quizValidation.validateQuizDraft({
+    title: "Branching assessment",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "multiple_choice", text: "Choose", category: "Start", options: [{ id: "a", text: "A" }, { id: "b", text: "B" }], correctIndex: "a", skipTo: "end" },
+      { id: "q2", type: "input", text: "Explain", category: "Details", options: [], correctIndex: "" },
+    ],
+  });
+  assert.equal(valid.valid, true);
+});
+
+test("weighted checkbox scoring is bounded and penalizes wrong selections", () => {
+  const question = {
+    type: "checkbox",
+    options: [
+      { id: "a", scoreWeight: 2 },
+      { id: "b", scoreWeight: 1 },
+      { id: "c", scoreWeight: 1 },
+    ],
+  };
+  assert.deepEqual(
+    quizEvaluation.calculateWeightedCheckboxScore(question, ["a", "b"], ["a", "b"]),
+    { earned: 3, possible: 3 },
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateWeightedCheckboxScore(question, ["a", "b", "c"], ["a", "b"]),
+    { earned: 2, possible: 3 },
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateWeightedCheckboxScore(question, ["a", "a", "b"], ["a", "b"]),
+    { earned: 3, possible: 3 },
+  );
+});
+
+test("quiz answer deduplication keeps the latest answer and filters unknown IDs", () => {
+  const answers = [
+    { questionId: "q1", answer: "first" },
+    { questionId: "unknown", answer: "ignored" },
+    { questionId: "q1", answer: "latest" },
+    { questionId: "q2", answer: "second" },
+  ];
+  assert.deepEqual(
+    quizEvaluation.dedupeQuizAnswers(answers, new Set(["q1", "q2"])),
+    [
+      { questionId: "q1", answer: "latest" },
+      { questionId: "q2", answer: "second" },
+    ],
+  );
+});
+
+test("business card QR payloads resolve to real URLs, email links or vCards", () => {
+  assert.equal(
+    qr.createBusinessCardQrPayload({ website: "example.com", email: "hello@example.com" }),
+    "https://example.com/",
+  );
+  assert.equal(
+    qr.createBusinessCardQrPayload({ email: "hello@example.com" }),
+    "mailto:hello@example.com",
+  );
+  const contact = qr.createBusinessCardQrPayload({
+    website: "javascript:alert(1)",
+    email: "invalid",
+    name: "Ada Lovelace",
+    company: "Analytical Engines",
+    phone: "+441234567890",
+  });
+  assert.match(contact, /^BEGIN:VCARD\r\n/);
+  assert.match(contact, /FN:Ada Lovelace/);
+  assert.match(contact, /TEL:\+441234567890/);
+});
+
+test("quiz validation rejects cyclic direct branching routes", () => {
+  const options = [
+    { id: "yes", text: "Yes" },
+    { id: "no", text: "No" },
+  ];
+  const result = quizValidation.validateQuizDraft({
+    title: "Branch cycle",
+    type: "survey",
+    questions: [
+      { id: "q1", type: "multiple_choice", text: "First?", options, skipTo: "q2" },
+      { id: "q2", type: "multiple_choice", text: "Second?", options, skipTo: "q1" },
+    ],
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((issue) => issue.code === "branch-cycle"));
+});
+
+test("quiz validation requires true-false options and a logic true destination", () => {
+  const trueFalse = quizValidation.validateQuizDraft({
+    title: "Incomplete",
+    type: "survey",
+    questions: [{ id: "q1", type: "true_false", text: "Ready?", options: [{ id: "yes", text: "Yes" }] }],
+  });
+  assert.ok(trueFalse.issues.some((issue) => issue.code === "insufficient-options"));
+
+  const logic = quizValidation.validateQuizDraft({
+    title: "Logic",
+    type: "survey",
+    questions: [{ id: "q1", type: "logic", logicExpression: "answer === true" }],
+  });
+  assert.ok(logic.issues.some((issue) => issue.code === "missing-logic-route"));
+});
+
+test("shared quiz branching detection covers logic, input and option fallback routes", () => {
+  assert.equal(quizValidation.quizHasBranching([
+    { id: "logic", type: "logic", logicTrueRoute: "q2" },
+  ]), true);
+  assert.equal(quizValidation.quizHasBranching([
+    { id: "input", type: "input", inputBranchRules: [{ keyword: "yes" }] },
+  ]), true);
+  assert.equal(quizValidation.quizHasBranching([
+    { id: "choice", type: "multiple_choice", options: [{ id: "a", elseSkipTo: "q2" }] },
+  ]), true);
+  assert.equal(quizValidation.quizHasBranching([
+    { id: "plain", type: "multiple_choice", options: [{ id: "a" }, { id: "b" }] },
+  ]), false);
+});
+
+test("preferences normalize Pro appearance to the safe default when invalid", () => {
+  const defaults = preferences.normalizePreferences({});
+  assert.equal(defaults.appearance.proStyle, "classic");
+  const selected = preferences.normalizePreferences({
+    appearance: { proStyle: "cyan" },
+  });
+  assert.equal(selected.appearance.proStyle, "cyan");
+  const invalid = preferences.normalizePreferences({
+    appearance: { proStyle: "javascript:alert(1)" },
+  });
+  assert.equal(invalid.appearance.proStyle, "classic");
+});
+
+test("shared quiz scoring ignores keyless essays and untrusted client correctness flags", () => {
+  const questions = [
+    { id: "essay", type: "input", options: [] },
+    { id: "choice", type: "multiple_choice", options: [{ id: "right" }, { id: "wrong" }] },
+    {
+      id: "weighted",
+      type: "checkbox",
+      options: [
+        { id: "a", scoreWeight: 2 },
+        { id: "b", scoreWeight: 1 },
+        { id: "c", scoreWeight: 1 },
+      ],
+    },
+  ];
+  const answers = [
+    { questionId: "essay", answer: "An essay response", correct: true },
+    { questionId: "choice", answer: "wrong", correct: true },
+    { questionId: "weighted", answer: ["a", "b", "c"], correct: true },
+  ];
+  const score = quizEvaluation.calculateQuizScore(
+    questions,
+    answers,
+    { essay: null, choice: "right", weighted: ["a", "b"] },
+    ["essay", "choice", "weighted", "weighted"],
+  );
+  assert.deepEqual(score, { earned: 2, possible: 4 });
+});
+
+test("shared quiz scoring resolves piped answers and credits uploaded files by completion", () => {
+  const questions = [
+    { id: "city", type: "input", options: [], caseSensitive: false },
+    { id: "upload", type: "upload", options: [] },
+  ];
+  const score = quizEvaluation.calculateQuizScore(
+    questions,
+    [
+      { questionId: "city", answer: "PORT HARCOURT" },
+      { questionId: "upload", fileUrl: "https://files.example.test/answer.pdf" },
+    ],
+    { city: "@city" },
+    ["city", "upload"],
+    { resolveExpectedText: (value) => value.replace("@city", "Port Harcourt") },
+  );
+  assert.deepEqual(score, { earned: 2, possible: 2 });
+});
+
+test("shared quiz scoring suppresses scores for surveys and deduplicates revisited answers", () => {
+  const questions = [
+    { id: "q1", type: "multiple_choice", options: [{ id: "yes" }, { id: "no" }] },
+  ];
+  const answers = [
+    { questionId: "q1", answer: "yes" },
+    { questionId: "q1", answer: "no" },
+  ];
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(questions, answers, { q1: "yes" }, ["q1"]),
+    { earned: 0, possible: 1 },
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(questions, answers, { q1: "yes" }, ["q1"], { isSurvey: true }),
+    { earned: 0, possible: 0 },
+  );
+});
+
+test("anonymous message payload validation normalizes content and sender tags", () => {
+  const payload = anonymousMessages.normalizeAnonymousMessagePayload({
+    recipientId: "550e8400-e29b-41d4-a716-446655440000",
+    content: "  Hello\u0000 there  ",
+    senderTag: "  Reply\u0000\nTag  ",
+  });
+  assert.equal(payload.content, "Hello there");
+  assert.equal(payload.senderTag, "ReplyTag");
+});
+
+test("anonymous message payload validation rejects malformed recipients and message lengths", () => {
+  assert.throws(
+    () => anonymousMessages.normalizeAnonymousMessagePayload({
+      recipientId: "not-a-uuid",
+      content: "Hello",
+    }),
+    /inbox could not be found/i,
+  );
+  assert.throws(
+    () => anonymousMessages.normalizeAnonymousMessagePayload({
+      recipientId: "550e8400-e29b-41d4-a716-446655440000",
+      content: "no",
+    }),
+    /3 to 1,000 characters/i,
+  );
+});
+
+test("quiz response media paths must match quiz, attempt and question scope", () => {
+  const valid = "quiz-1/attempt-2/question_1-abc123.webp";
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "quiz-1", "attempt-2", "question_1"), true);
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "other-quiz", "attempt-2", "question_1"), false);
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "quiz-1", "other-attempt", "question_1"), false);
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath(valid, "quiz-1", "attempt-2", "question-2"), false);
+  assert.equal(quizResponseMedia.isQuizResponseMediaPath("../attempt-2/question_1-a.webp", "quiz-1", "attempt-2", "question_1"), false);
+});
+
+test("quiz draft validation detects loops through normal progression and category routes", () => {
+  const progressionLoop = quizValidation.validateQuizDraft({
+    title: "Looping assessment",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "input", text: "First", options: [] },
+      { id: "q2", type: "input", text: "Second", options: [], skipTo: "q1" },
+    ],
+  });
+  assert.ok(progressionLoop.issues.some((issue) => issue.code === "branch-cycle"));
+
+  const categoryLoop = quizValidation.validateQuizDraft({
+    title: "Category loop",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "input", text: "First", category: "Start", options: [], skipToCat: "Start" },
+      { id: "q2", type: "input", text: "Second", category: "Details", options: [] },
+    ],
+  });
+  assert.ok(categoryLoop.issues.some((issue) => issue.code === "branch-cycle"));
+});
+
+test("quiz draft validation accepts a forward category route without a loop", () => {
+  const valid = quizValidation.validateQuizDraft({
+    title: "Category route",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "input", text: "First", category: "Start", options: [], skipToCat: "Details" },
+      { id: "q2", type: "input", text: "Second", category: "Details", options: [] },
+    ],
+  });
+  assert.equal(valid.valid, true);
+});
+
+test("shared quiz piping resolves participant details and arithmetic expressions", () => {
+  const context = { userData: { name: "Ada Lovelace" }, score: 7 };
+  assert.equal(quizPiping.resolvePipedText("Hello @name", context), "Hello Ada Lovelace");
+  assert.equal(quizPiping.resolvePipedText("Total: @eval:{2 + 3 * 4}", context), "Total: 14");
+  assert.equal(quizPiping.resolvePipedText("Value: @eval:{(2 + 3) * 4}", context), "Value: 20");
+});
+
+test("shared quiz conditions support text and numeric comparisons", () => {
+  const context = { userData: { name: "Ada" }, score: 7 };
+  assert.equal(quizPiping.evaluateQuizCondition("@name MATCH 'Ada'", context), true);
+  assert.equal(quizPiping.evaluateQuizCondition("@name MATCH 'ada'", context), false);
+  assert.equal(quizPiping.evaluateQuizCondition("@name match 'ada'", context), true);
+  assert.equal(quizPiping.evaluateQuizCondition("@score >= 5", context), true);
+  assert.equal(quizPiping.evaluateQuizCondition("@score < 5", context), false);
+});
+
+test("unkeyed written quiz responses remain ungraded", () => {
+  const question = {
+    id: "essay-1",
+    type: "input",
+    text: "Explain your answer",
+    options: [],
+    correctIndex: null,
+  };
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(question, "A detailed response", null),
+    undefined,
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(
+      [question],
+      [{ questionId: "essay-1", answer: "A detailed response" }],
+      {},
+      ["essay-1"],
+    ),
+    { earned: 0, possible: 0 },
+  );
+});
+
+test("quiz upload scoring requires a file reference, not a filename", () => {
+  const question = { id: "upload-1", type: "upload", options: [] };
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(question, { answer: "fake-file-name.pdf" }, null),
+    undefined,
+  );
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(question, { fileUrl: "quiz-1/attempt-1/upload-1-a.pdf" }, null),
+    true,
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(
+      [question],
+      [{ questionId: "upload-1", answer: "fake-file-name.pdf" }],
+      {},
+      ["upload-1"],
+    ),
+    { earned: 0, possible: 1 },
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(
+      [question],
+      [{ questionId: "upload-1", fileUrl: "quiz-1/attempt-1/upload-1-a.pdf" }],
+      {},
+      ["upload-1"],
+    ),
+    { earned: 1, possible: 1 },
+  );
+});

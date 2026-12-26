@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import {
   MessageSquare,
@@ -15,7 +14,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { supabase } from '@/lib/supabase';
 import { COMPANY } from '@/lib/config/company';
 
 interface Profile {
@@ -29,7 +27,6 @@ interface MessageRow {
   id: string;
   content: string;
   pre_reply?: string;
-  sender_country?: string;
   created_at: string;
 }
 
@@ -44,54 +41,44 @@ export default function PublicBoardClient({ profile, username }: Props) {
   const [isPublic, setIsPublic] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     if (!profile) {
       setLoading(false);
       return;
     }
 
     const fetchPublicData = async () => {
+      setLoading(true);
       try {
-        // Fetch recipient's profile settings (checking if they allowed public boards)
-        // Since we check user metadata or user profiles table, let's fetch:
-        const { data: userProfile, error: profileErr } = await supabase
-          .from('profiles')
-          .select('is_public_inbox, tier')
-          .eq('id', profile.id)
-          .single();
-
-        if (profileErr) throw profileErr;
-
-        // Public inbox is only allowed for paid tiers (flexible, standard, pro)
-        const isPaidTier =
-          userProfile?.tier === 'flexible' ||
-          userProfile?.tier === 'standard' ||
-          userProfile?.tier === 'pro';
-
-        const checkPublic = !!userProfile?.is_public_inbox && isPaidTier;
-        setIsPublic(checkPublic);
-
-        if (checkPublic) {
-          // Fetch messages where recipient matches and expires_at is not passed
-          const nowStr = new Date().toISOString();
-          const { data: msgs, error: msgsErr } = await supabase
-            .from('messages')
-            .select('id, content, pre_reply, sender_country, created_at')
-            .eq('recipient_id', profile.id)
-            .gt('expires_at', nowStr)
-            .order('created_at', { ascending: false });
-
-          if (msgsErr) throw msgsErr;
-          setMessages(msgs || []);
+        const response = await fetch(
+          `/api/public-inbox?username=${encodeURIComponent(username)}`,
+          { cache: 'no-store' },
+        );
+        const result = (await response.json().catch(() => null)) as
+          | { isPublic?: boolean; messages?: MessageRow[] }
+          | null;
+        if (cancelled) return;
+        if (!response.ok) {
+          setIsPublic(false);
+          setMessages([]);
+          return;
         }
-      } catch (err) {
-        console.error('[PublicBoardClient] error:', err);
+        setIsPublic(result?.isPublic === true);
+        setMessages(Array.isArray(result?.messages) ? result.messages : []);
+      } catch (error) {
+        if (!cancelled) {
+          console.error('[PublicBoardClient] error:', error);
+          setIsPublic(false);
+          setMessages([]);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchPublicData();
-  }, [profile]);
+    void fetchPublicData();
+    return () => { cancelled = true; };
+  }, [profile?.id, username]);
 
   if (!profile) {
     return (
@@ -114,7 +101,7 @@ export default function PublicBoardClient({ profile, username }: Props) {
     return (
       <div className='min-h-[calc(100vh-64px)] flex flex-col items-center justify-center gap-4 px-4'>
         <div className='h-8 w-8 rounded-full border-2 border-pw-primary border-t-transparent animate-spin' />
-        <p className='text-xs text-pw-muted font-mono'>Decrypting public messages...</p>
+        <p className='text-xs text-pw-muted font-mono'>Loading public messages...</p>
       </div>
     );
   }
@@ -198,22 +185,9 @@ export default function PublicBoardClient({ profile, username }: Props) {
                 {/* Meta row */}
                 <div className='flex items-center justify-between text-[10px] text-pw-muted font-mono mb-3.5 border-b border-white/5 pb-2.5'>
                   <div className='flex items-center gap-3'>
-                    {msg.sender_country && (
-                      <span className='flex items-center gap-1.5 text-pw-primary border border-pw-primary/10 bg-pw-primary/5 rounded px-2 py-1 font-bold uppercase'>
-                        <Image
-                          src={`https://flagcdn.com/w20/${msg.sender_country.toLowerCase()}.png`}
-                          alt={msg.sender_country}
-                          width={16}
-                          height={12}
-                          className="w-4 h-3 object-cover rounded-sm border border-white/10 shrink-0"
-                          unoptimized
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                          }}
-                        />
-                        {msg.sender_country}
-                      </span>
-                    )}
+                    <span className='rounded px-2 py-1 border border-pw-primary/10 bg-pw-primary/5 text-pw-primary font-bold uppercase'>
+                      Anonymous
+                    </span>
                     <span className='flex items-center gap-1'>
                       <Calendar className='h-3 w-3' />{' '}
                       {new Date(msg.created_at).toLocaleDateString()}

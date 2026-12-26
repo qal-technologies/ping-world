@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { createBusinessCardQrPayload } from '@ping-world/core';
+import { captureElementToBlob } from '@ping-world/platform-web/dom-capture';
 import Image from 'next/image';
 import {
   Download,
@@ -16,7 +19,6 @@ import {
   MapPin,
   Palette,
   RotateCcw,
-  QrCode,
   Layers,
   ArrowLeftRight,
   Check,
@@ -38,7 +40,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
-import { makeHtml2CanvasCloneColorSafe } from '@/lib/image/html2canvas-color-safety';
+import { downloadBlob } from '@/lib/image/download-blob';
 import { cn } from '@/lib/utils';
 import { useAppContext } from '@/context/AppContext';
 import { motion } from 'framer-motion';
@@ -64,6 +66,22 @@ interface CardData {
   twitter: string;
   address: string;
   logoUrl: string | null;
+}
+
+/** Keep QR output large enough to scan from a normal phone camera. */
+function BusinessCardQrCode({ value, size = 80 }: { value: string; size?: number }) {
+  return (
+    <QRCodeSVG
+      value={value}
+      size={size}
+      level="M"
+      includeMargin
+      bgColor="#ffffff"
+      fgColor="#111827"
+      title="Scan to open the business website, email or contact card"
+      style={{ width: size, height: size, display: "block", flexShrink: 0 }}
+    />
+  );
 }
 
 type TemplateId =
@@ -290,6 +308,7 @@ function BusinessCardPreview({
   template,
   showBack,
   logoDataUrl,
+  qrValue,
   layoutType,
   isExporting = false,
   isPremium = false,
@@ -298,10 +317,16 @@ function BusinessCardPreview({
   template: Template;
   showBack: boolean;
   logoDataUrl: string | null;
+  qrValue: string;
   layoutType?: CardLayoutType;
   isExporting?: boolean;
   isPremium?: boolean;
 }) {
+  const qrActionLabel =
+    qrValue.startsWith('mailto:') ? 'EMAIL LINK'
+    : /^https?:\/\//i.test(qrValue) ? 'WEBSITE LINK'
+    : 'CONTACT CARD';
+
   const activeLayout = layoutType || template.layoutType || 'classic-split';
 
   return (
@@ -468,12 +493,9 @@ function BusinessCardPreview({
               <div
                 className='p-2 rounded-xl bg-black/60 border shrink-0 flex flex-col items-center gap-1'
                 style={{ borderColor: `${template.accent}66` }}>
-                <QrCode
-                  className='h-9 w-9'
-                  style={{ color: template.accent }}
-                />
+                <BusinessCardQrCode value={qrValue} size={80} />
                 <span className='text-[7px] font-bold tracking-tighter'>
-                  SCAN_NODE
+                  {qrActionLabel}
                 </span>
               </div>
             </div>
@@ -639,7 +661,7 @@ function BusinessCardPreview({
                 </p>
                 <div className='h-[1px] w-24 bg-gradient-to-r from-transparent via-amber-400/60 to-transparent' />
                 <div className='flex items-center gap-2'>
-                  <QrCode className='h-6 w-6 text-amber-400' />
+                  <BusinessCardQrCode value={qrValue} size={80} />
                   <span className='text-[8px] text-amber-300/80 font-mono'>
                     VIP ACCESS PRIVILEGE
                   </span>
@@ -754,10 +776,7 @@ function BusinessCardPreview({
                 </div>
 
                 <div className='flex items-center gap-3 pt-2 border-t border-white/10'>
-                  <QrCode
-                    className='h-8 w-8 shrink-0'
-                    style={{ color: template.accent }}
-                  />
+                  <BusinessCardQrCode value={qrValue} size={80} />
                   <div className='text-[8px] space-y-0.5 text-white/70 truncate'>
                     {data.linkedin && (
                       <p className='truncate'>in/{data.linkedin}</p>
@@ -844,7 +863,7 @@ function BusinessCardPreview({
             : /* Holo Back */
               <div className='flex flex-col items-center justify-center h-full space-y-2 text-center'>
                 <div className='p-2 rounded-xl bg-white/10 border border-white/20 shadow-inner'>
-                  <QrCode className='h-10 w-10 text-white' />
+                  <BusinessCardQrCode value={qrValue} size={80} />
                 </div>
                 <p className='text-[9px] font-bold text-white uppercase tracking-widest'>
                   TAP OR SCAN TO CONNECT
@@ -981,10 +1000,7 @@ function BusinessCardPreview({
                   background: `${template.accent}22`,
                   border: `1.5px solid ${template.accent}55`,
                 }}>
-                <QrCode
-                  className='h-6 w-6'
-                  style={{ color: template.accent }}
-                />
+                <BusinessCardQrCode value={qrValue} size={80} />
               </div>
             </div>
           }
@@ -1033,54 +1049,58 @@ export default function BusinessCardMaker() {
   const backRef = useRef<HTMLDivElement>(null);
 
   const template = TEMPLATES.find((t) => t.id === templateId) ?? TEMPLATES[0];
+  const qrValue = createBusinessCardQrPayload(data);
+  const qrIsWebsite = /^https?:\/\//i.test(qrValue);
+  const qrIsEmail = qrValue.startsWith("mailto:");
+  const qrDestinationLabel = qrIsWebsite
+    ? qrValue
+    : qrIsEmail
+      ? qrValue.slice("mailto:".length).split("?")[0]
+      : "Contact card (vCard)";
 
   const set = (k: keyof CardData) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setData((prev) => ({ ...prev, [k]: e.target.value }));
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Choose an image file for the business logo.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Choose a logo image under 10 MB.');
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = (ev) => setLogoDataUrl(ev.target?.result as string);
+    reader.onload = (ev) => {
+      const result = ev.target?.result;
+      if (typeof result === 'string') setLogoDataUrl(result);
+      else toast.error('Could not read the logo image.');
+    };
+    reader.onerror = () => toast.error('Could not read the logo image.');
     reader.readAsDataURL(file);
   };
 
   const exportCard = async (side: 'front' | 'back') => {
     const ref = side === 'front' ? frontRef : backRef;
-    if (!ref.current) return;
-    ref.current.dataset.captureRoot ||= crypto.randomUUID();
+    const source = ref.current;
+    if (!source) return;
     setExporting(true);
     try {
-      const { default: html2canvas } = await import('html2canvas');
-      const canvas = await html2canvas(ref.current, {
+      const blob = await captureElementToBlob(source, {
         backgroundColor: null,
-        scale: 6, // ~300 dpi equivalent print quality
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        onclone: (clonedDoc) => {
-          makeHtml2CanvasCloneColorSafe(ref.current!, clonedDoc);
-          // Remove watermark overlay from exported high-res canvas
-          const watermarkOverlays = clonedDoc.querySelectorAll(
-            '.pointer-events-none.select-none.z-30',
-          );
-          watermarkOverlays.forEach((el) => el.remove());
-        },
+        scale: 6,
+        maxPixels: 8_000_000,
+        type: 'image/png',
+        omitSelectors: ['.pointer-events-none.select-none.z-30'],
       });
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (value) =>
-            value ?
-              resolve(value)
-            : reject(new Error('Could not encode image.')),
-          'image/png',
-        ),
-      );
-      const url = URL.createObjectURL(await tagImageBlob(blob));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `business-card-${side}-${Date.now()}.png`;
-      a.click();
+      const attributedBlob = await tagImageBlob(blob);
+      if (attributedBlob.type !== 'image/png') {
+        throw new Error('The export metadata step changed the PNG format.');
+      }
+      downloadBlob(attributedBlob, `business-card-${side}-${Date.now()}.png`);
       toast.success(`${side === 'front' ? 'Front' : 'Back'} card exported!`);
     } catch (e) {
       toast.error(`Export failed. Please try again.  ${e}`);
@@ -1122,6 +1142,7 @@ export default function BusinessCardMaker() {
                 layoutType={activeLayout}
                 showBack={false}
                 logoDataUrl={logoDataUrl}
+                qrValue={qrValue}
                 isPremium={isPremium}
                 isExporting={exporting}
               />
@@ -1148,6 +1169,7 @@ export default function BusinessCardMaker() {
                 layoutType={activeLayout}
                 showBack={true}
                 logoDataUrl={logoDataUrl}
+                qrValue={qrValue}
                 isPremium={isPremium}
                 isExporting={exporting}
               />
@@ -1167,6 +1189,20 @@ export default function BusinessCardMaker() {
               }}>
               <ChevronRight />
             </button>
+          )}
+        </div>
+        <div className='flex w-full max-w-[350px] items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2 text-[10px]'>
+          <span className='shrink-0 text-pw-muted'>QR destination</span>
+          {qrIsWebsite ? (
+            <a href={qrValue} target='_blank' rel='noopener noreferrer' className='min-w-0 truncate font-semibold text-pw-primary underline-offset-2 hover:underline'>
+              {qrDestinationLabel}
+            </a>
+          ) : qrIsEmail ? (
+            <a href={qrValue} className='min-w-0 truncate font-semibold text-pw-primary underline-offset-2 hover:underline'>
+              {qrDestinationLabel}
+            </a>
+          ) : (
+            <span className='min-w-0 truncate font-semibold text-pw-text'>{qrDestinationLabel}</span>
           )}
         </div>
         {orientation === 'flip' && (

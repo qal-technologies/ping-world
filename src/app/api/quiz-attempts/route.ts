@@ -788,7 +788,9 @@ export async function POST(request: NextRequest) {
       ) ?
         body.userData
       : attempt.user_data || {};
-    const visitedIds = validIds(body.visitedQuestionIds, attemptKnownIds);
+    const submittedOrderSet = new Set(submittedOrder);
+    const visitedIds = validIds(body.visitedQuestionIds, attemptKnownIds)
+      .filter((id) => submittedOrderSet.has(id));
     const branchHistory = normalizeBranchHistory(
       body.branchHistory,
       attemptKnownIds,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Settings,
@@ -19,6 +19,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
+import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
+import type { UserPreferences, ProInterfaceStyle } from '@ping-world/core';
+import { BILLING } from '@ping-world/config';
+import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '@/components/ui/AppModalProvider';
 import { Navigo } from '@/lib/navigo';
@@ -34,7 +38,7 @@ import {
 } from '@/lib/notifications/web-push';
 
 function SettingsContent() {
-  const { user, username, refresh, isPremium } = useAppContext();
+  const { user, username, refresh, premiumTier } = useAppContext();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showConfirm, showPrompt } = useAppModal();
@@ -83,9 +87,22 @@ function SettingsContent() {
   const [inAppPosition, setInAppPosition] = useState<'top' | 'bottom'>('top');
   const [inAppSound, setInAppSound] = useState(true);
   const [inAppHaptics, setInAppHaptics] = useState(true);
+  const preferencesPort = useMemo(() => createBrowserPreferencesPort(), []);
+  const [platformPreferences, setPlatformPreferences] = useState<UserPreferences>(() => normalizePreferences(DEFAULT_PREFERENCES));
   const [isUpdatingPush, setIsUpdatingPush] = useState(false);
   const [pushPermission, setPushPermission] =
     useState<NotificationPermission>('default');
+
+  useEffect(() => {
+    let active = true;
+    void preferencesPort.load().then((value) => {
+      if (!active) return;
+      setPlatformPreferences(value);
+      setInAppSound(value.feedback.soundEnabled);
+      setInAppHaptics(value.feedback.hapticsEnabled);
+    });
+    return () => { active = false; };
+  }, [preferencesPort]);
 
   const notificationStorageKey = user?.id ? `pw_settings_${user.id}` : '';
   const persistNotificationPreference = async (
@@ -162,8 +179,23 @@ function SettingsContent() {
     value: boolean,
   ) => {
     if (!user?.id) return;
-    if (key === 'inAppSound') setInAppSound(value);
-    else setInAppHaptics(value);
+    const nextPlatformPreferences = normalizePreferences({
+      ...platformPreferences,
+      feedback: {
+        ...platformPreferences.feedback,
+        [key === 'inAppSound' ? 'soundEnabled' : 'hapticsEnabled']: value,
+      },
+    });
+    try {
+      await preferencesPort.save(nextPlatformPreferences);
+      setPlatformPreferences(nextPlatformPreferences);
+      if (key === 'inAppSound') setInAppSound(value);
+      else setInAppHaptics(value);
+      window.dispatchEvent(new Event('pw_platform_preferences'));
+    } catch {
+      toast.error('Could not save this device preference.');
+      return;
+    }
     try {
       const current = JSON.parse(
         localStorage.getItem(notificationStorageKey) || '{}',
@@ -190,6 +222,39 @@ function SettingsContent() {
         error.message,
       );
     window.dispatchEvent(new Event('pw_notification_preferences'));
+  };
+
+  const persistLocalProcessingPreference = async (value: boolean) => {
+    const next = normalizePreferences({
+      ...platformPreferences,
+      privacy: { ...platformPreferences.privacy, preferLocalProcessing: value },
+    });
+    try {
+      await preferencesPort.save(next);
+      setPlatformPreferences(next);
+      window.dispatchEvent(new Event('pw_platform_preferences'));
+    } catch {
+      toast.error('Could not save the local-processing preference on this device.');
+    }
+  };
+
+  const persistProStyle = async (style: ProInterfaceStyle) => {
+    if (premiumTier !== 'pro') {
+      toast.error('The Pro interface experience is available on the Pro plan.');
+      return;
+    }
+    const next = normalizePreferences({
+      ...platformPreferences,
+      appearance: { ...platformPreferences.appearance, proStyle: style },
+    });
+    try {
+      await preferencesPort.save(next);
+      setPlatformPreferences(next);
+      window.dispatchEvent(new Event('pw_platform_preferences'));
+      toast.success('Pro interface style updated.');
+    } catch {
+      toast.error('Could not save your Pro interface preference.');
+    }
   };
 
   // Safe Auth Guard check using Supabase session to prevent redirect loops
@@ -234,14 +299,11 @@ function SettingsContent() {
     const placement =
       localPreferences.inAppPosition ?? preferences.inAppPosition;
     setInAppPosition(placement === 'bottom' ? 'bottom' : 'top');
-    setInAppSound(
-      localPreferences.inAppSound !== false && preferences.inAppSound !== false,
-    );
-    setInAppHaptics(
-      localPreferences.inAppHaptics !== false &&
-        preferences.inAppHaptics !== false,
-    );
-  }, [user]);
+    const savedSound = localPreferences.inAppSound ?? preferences.inAppSound;
+    const savedHaptics = localPreferences.inAppHaptics ?? preferences.inAppHaptics;
+    setInAppSound(typeof savedSound === 'boolean' ? savedSound : platformPreferences.feedback.soundEnabled);
+    setInAppHaptics(typeof savedHaptics === 'boolean' ? savedHaptics : platformPreferences.feedback.hapticsEnabled);
+  }, [user, platformPreferences.feedback.soundEnabled, platformPreferences.feedback.hapticsEnabled]);
 
   const handleToggleWebPush = async () => {
     if (isUpdatingPush) return;
@@ -645,6 +707,39 @@ function SettingsContent() {
         <TabsContent
           value='preferences'
           className='sm:space-y-4 self-center'>
+          <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 sm:bg-[#0c0d1c]/70 sm:bkblur sm:border sm:border-white/5 sm:rounded-2xl space-y-3 sm:shadow-xl max-w-2xl mb-4'>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <div>
+                <h3 className='text-lg font-bold font-display text-white'>Pro interface experience</h3>
+                <p className='text-xs text-pw-muted'>Choose a refined accent and workspace density. Your selection is saved on this device.</p>
+              </div>
+              <span className='rounded-full border border-pw-primary/25 bg-pw-primary/10 px-2.5 py-1 text-[10px] font-bold text-pw-primary'>
+                {premiumTier === 'pro' ? 'PRO ACTIVE' : 'PRO EXCLUSIVE'}
+              </span>
+            </div>
+            <div className='flex flex-wrap items-center gap-3'>
+              <select
+                aria-label='Pro interface style'
+                value={platformPreferences.appearance.proStyle}
+                onChange={(event) => void persistProStyle(event.target.value as ProInterfaceStyle)}
+                disabled={premiumTier !== 'pro'}
+                className='min-w-0 flex-1 rounded-xl border border-white/10 bg-pw-surface/70 px-3 py-2.5 text-sm text-pw-text disabled:cursor-not-allowed disabled:opacity-50'>
+                {BILLING.proExperience.styles.map((style) => (
+                  <option key={style.id} value={style.id}>{style.name}</option>
+                ))}
+              </select>
+              {premiumTier === 'pro' ? (
+                <span className='text-xs text-pw-muted'>Applies across the web workspace.</span>
+              ) : (
+                <Button type='button' onClick={() => router.push('/pricing')} className='h-10 gap-2'>
+                  Explore Pro
+                </Button>
+              )}
+            </div>
+            <p className='text-[11px] leading-relaxed text-pw-muted'>
+              {BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.description}
+            </p>
+          </Card>
           <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 sm:bg-[#0c0d1c]/70 sm:bkblur sm:border sm:border-white/5 sm:rounded-2xl space-y-2 sm:shadow-xl max-w-2xl'>
             <div>
               <h3 className='text-lg font-bold font-display text-white'>
@@ -727,6 +822,13 @@ function SettingsContent() {
                   />
                 </label>
               </div>
+              <label className='flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/3 px-3 py-3'>
+                <span>
+                  <span className='block text-xs font-bold text-white'>Prefer local processing</span>
+                  <span className='text-[10px] text-pw-muted'>Keep supported file and media processing on this device.</span>
+                </span>
+                <input type='checkbox' checked={platformPreferences.privacy.preferLocalProcessing} onChange={(event) => void persistLocalProcessingPreference(event.target.checked)} className='h-4 w-4 shrink-0 accent-pw-primary' />
+              </label>
               <div className='flex items-center justify-between p-2 px-3 rounded-2xl bg-white/3 bkblur border border-white/5'>
                 <div className='flex items-center gap-3'>
                   <Bell className='h-4 w-4 text-pw-primary' />
