@@ -915,41 +915,60 @@ export class NavigoCore {
     return `${this.config.storagePrefix}${this.config.lastLocationStorageKey}`;
   }
 
-  public trackLastLocation (): void {
-    if(typeof window === 'undefined') return;
-
+  public trackLastLocation(): void {
+    if (typeof window === 'undefined') return;
     const path = window.location.pathname;
-    const isAuth = this.config.authRoutes.some((route) => path === route || path.startsWith(`${route}/`));
-    if(isAuth) return;
+    const isAuth = this.config.authRoutes.some(route => path === route || path.startsWith(`${route}/`));
+    if (isAuth) return;
 
+    const safe = this.sanitizeResumeTarget(`${path}${window.location.search}${window.location.hash}`);
+    if (!safe) return;
+    const url = new URL(safe, window.location.origin);
     const record: LastLocationRecord = {
-      pathname: path,
-      search: window.location.search,
-      hash: window.location.hash,
+      pathname: url.pathname,
+      search: url.search,
+      hash: url.hash,
       timestamp: Date.now(),
-      scrollY: window.scrollY,
+      scrollY: Number.isFinite(window.scrollY) ? Math.max(0, Math.floor(window.scrollY)) : 0,
     };
-
-    this.storage.setItem(this.lastLocationKey, JSON.stringify(record));
+    try { this.storage.setItem(this.lastLocationKey, JSON.stringify(record)); }
+    catch { /* optional resume history must not interrupt navigation */ }
   }
 
-  public getLastLocation (fallback?: string): string {
-    const defaultFallback = fallback || this.config.defaultHomeRoute;
-    if(typeof window === 'undefined') return defaultFallback;
+  /** Returns a recent, validated, same-origin last location or a safe fallback. */
+  public getLastLocation(fallback?: string): string {
+    const defaultFallback = this.sanitizeResumeTarget(fallback || this.config.defaultHomeRoute) ??
+      this.sanitizeUrl(this.config.defaultHomeRoute);
+    if (typeof window === 'undefined') return defaultFallback;
 
     const raw = this.storage.getItem(this.lastLocationKey);
-    if(!raw) return defaultFallback;
-
+    if (!raw || raw.length > 16_384) return defaultFallback;
     try {
-      const record: LastLocationRecord = JSON.parse(raw);
-      if(!record || !record.pathname) return defaultFallback;
-      return `${record.pathname}${record.search || ''}${record.hash || ''}`;
+      const record: unknown = JSON.parse(raw);
+      if (!record || typeof record !== 'object') return defaultFallback;
+      const value = record as Partial<LastLocationRecord>;
+      const now = Date.now();
+      if (
+        typeof value.pathname !== 'string' ||
+        !value.pathname.startsWith('/') ||
+        (value.search !== undefined && (typeof value.search !== 'string' || value.search.length > 4096)) ||
+        (value.hash !== undefined && (typeof value.hash !== 'string' || value.hash.length > 2048)) ||
+        !Number.isFinite(value.timestamp) ||
+        (value.timestamp as number) > now + 60_000 ||
+        now - (value.timestamp as number) > 24 * 60 * 60 * 1000
+      ) return defaultFallback;
+
+      const safe = this.sanitizeResumeTarget(`${value.pathname}${value.search || ''}${value.hash || ''}`);
+      if (!safe) return defaultFallback;
+      const pathname = new URL(safe, window.location.origin).pathname;
+      const isAuth = this.config.authRoutes.some(route => pathname === route || pathname.startsWith(`${route}/`));
+      return isAuth ? defaultFallback : safe;
     } catch {
       return defaultFallback;
     }
   }
 
-  public async resumeLastLocation (fallback?: string, options: NavigationOptions = {}): Promise<boolean> {
+  public async resumeLastLocation(fallback?: string, options: NavigationOptions = {}): Promise<boolean> {
     const target = this.getLastLocation(fallback);
     return this.navigate(target, options);
   }
