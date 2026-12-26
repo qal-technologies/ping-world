@@ -135,8 +135,8 @@ export function createLiveQuizEditableState<
     getGroupKey: (question) => String(question.category ?? "").trim() || null,
   });
   for (const question of input.questions) {
-    if (!question.type || question.type.length > 64 || !question.text?.trim() || question.text.length > 20_000) {
-      throw new TypeError("Every live question must have a valid type and text.");
+    if (!question.id?.trim() || question.id.length > 128 || !question.type || question.type.length > 64 || !question.text?.trim() || question.text.length > 20_000) {
+      throw new TypeError("Every live question must have a valid ID, type and text.");
     }
   }
   const questions = input.questions.map((question) => ({
