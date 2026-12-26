@@ -158,4 +158,13 @@ Ping World's tools are not considered complete merely because their pages exist.
 - AnonLink custom-link IDs are stored on profiles and resolved by the public inbox API. The SQL migration also contains atomic inbox capacity and quiz quota enforcement; apply and validate migrations before deployment.
 - The canonical product JSON already includes product identity, billing tiers, flexible entitlements and Pro appearance presets. The tool catalogue already has typed short and detailed descriptions, keywords, icon/accent, platform readiness, access and execution metadata. Extend these sources rather than adding competing configuration files.
 - Pro appearance settings already support theme styles, navigation layouts, visual effects and locally WebP-compressed background images. Keep entitlement checks and preferences in shared configuration/contracts.
+## Configuration domains and Quiz builder extraction — 26 December 2026
+
+- Shared configuration is split into `packages/config/data/product.json`, `identity.json`, `billing.json` and `appearance.json`. The former monolithic `product.json` was removed.
+- Typed domain modules live in `packages/config/src`; `@ping-world/config` remains the single aggregate entry point and also exposes explicit product, identity, billing and appearance subpaths.
+- Billing now owns tier prices, usage limits, flexible entitlements, comparison rows and shared tool benefit copy. Pro appearance presets and minimum-tier configuration live separately in appearance data.
+- Pricing UI derives tier and flexible-tool benefit copy from shared billing config; only icon component and Tailwind class mappings remain presentation-specific.
+- Quiz question grouping, movement within groups, category reordering, category assignment and category disbanding now live in `packages/core/src/quizBuilder.ts`. The web builder delegates these operations to the shared engine.
+- Category reordering now preserves unrelated question slots while swapping the relative order of the two category groups.
+- The config package has its own TypeScript compilation/test target, included in the root `npm test` command.
 
