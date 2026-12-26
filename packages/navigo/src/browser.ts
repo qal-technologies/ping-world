@@ -51,7 +51,7 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
       if (options.replace) win.history.replaceState(options.state ?? null, "", destination);
       else win.history.pushState(options.state ?? null, "", destination);
       if (options.scroll !== false && typeof win.scrollTo === "function") {
-        try { win.scrollTo({ top: 0, left: 0, behavior: "auto" }); } catch { /* optional */ }
+        try { win.scrollTo({ top: 0, left: 0, behavior: typeof options.scroll === "string" ? options.scroll : "auto" }); } catch { /* optional */ }
       }
       const EventConstructor = (win as Window & typeof globalThis).CustomEvent ?? globalThis.CustomEvent;
       const event = EventConstructor
