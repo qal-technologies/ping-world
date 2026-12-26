@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { extractBearerToken } from '@ping-world/core';
 
 const getSupabaseAuthConfig = () => ({
   url: process.env.NEXT_PUBLIC_SUPABASE_URL,
