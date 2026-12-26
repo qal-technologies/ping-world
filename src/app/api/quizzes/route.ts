@@ -21,13 +21,14 @@ export async function GET(request: NextRequest) {
     const countOnly = request.nextUrl.searchParams.get("count") === "1";
     if (countOnly) {
       const countId = request.nextUrl.searchParams.get("id");
-      const countQuery = admin
+      if (countId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(countId)) {
+        return NextResponse.json({ error: "Invalid assessment ID." }, { status: 400 });
+      }
+      let countQuery = admin
         .from("quizzes")
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id);
-      if (countId && /^[0-9a-f-]{36}$/i.test(countId)) {
-        countQuery.eq("id", countId);
-      }
+      if (countId) countQuery = countQuery.eq("id", countId);
       const { count, error } = await countQuery;
       if (error) throw error;
       return NextResponse.json(
