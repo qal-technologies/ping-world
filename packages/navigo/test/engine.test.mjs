@@ -184,3 +184,129 @@ test("validates constructor options and disposes idempotently", () => {
   engine.dispose(); engine.dispose();
   assert.throws(() => engine.getHistory(), /disposed/i);
 });
+
+
+test("follows safe route guard redirects and rule fallbacks", async () => {
+  const log = [];
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(log) });
+  engine.registerRule({ pattern: "/private/**", guard: () => false, fallback: "/login?reason=private" });
+  const result = await engine.navigate("/private/account");
+  assert.equal(result.ok, true);
+  assert.equal(result.url, "/login?reason=private");
+  assert.deepEqual(log.map(item => item.url), ["/login?reason=private"]);
+  engine.dispose();
+});
+
+test("rejects redirect loops and unsafe redirect destinations", async () => {
+  const log = [];
+  const loop = new NavigationEngine({ origin: "https://example.com", adapter: adapter(log) });
+  loop.registerRule({ pattern: "/a", guard: () => "/b" });
+  loop.registerRule({ pattern: "/b", guard: () => "/a" });
+  assert.equal((await loop.navigate("/a")).reason, "redirect-loop");
+  assert.equal(log.length, 0);
+  loop.dispose();
+
+  const unsafe = new NavigationEngine({ origin: "https://example.com", adapter: adapter(log) });
+  unsafe.registerRule({ pattern: "/private", guard: () => "https://evil.example/" });
+  assert.equal((await unsafe.navigate("/private")).reason, "invalid-target");
+  assert.equal(log.length, 0);
+  unsafe.dispose();
+});
+
+test("ad-hoc guard exceptions return a controlled blocked result", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter() });
+  const result = await engine.navigate("/private", { guard: async () => { throw new Error("guard failure"); } });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "blocked");
+  engine.dispose();
+});
+
+test("guard timeouts and caller cancellation settle without navigation", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(), guardTimeoutMs: 5 });
+  const timed = await engine.navigate("/slow", { guard: () => new Promise(() => {}) });
+  assert.equal(timed.reason, "timeout");
+
+  const controller = new AbortController();
+  const pending = engine.navigate("/cancel", { guard: () => new Promise(() => {}), signal: controller.signal });
+  controller.abort("test cancellation");
+  assert.equal((await pending).reason, "cancelled");
+  engine.dispose();
+});
+
+test("serializes adapter commits when a newer navigation supersedes an in-flight one", async () => {
+  let current = "/";
+  let releaseFirst;
+  const log = [];
+  const engine = new NavigationEngine({
+    origin: "https://example.com",
+    adapter: {
+      getCurrentUrl: () => current,
+      navigate: async (url) => {
+        log.push("start:" + url);
+        if (url === "/first") {
+          await new Promise(resolve => { releaseFirst = resolve; });
+        }
+        current = url;
+        log.push("end:" + url);
+      },
+    },
+  });
+
+  const first = engine.navigate("/first");
+  await new Promise(resolve => setImmediate(resolve));
+  const second = engine.navigate("/second");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(log.includes("start:/second"), false);
+  releaseFirst();
+  assert.equal((await first).ok, true);
+  assert.equal((await second).ok, true);
+  assert.deepEqual(log, ["start:/first", "end:/first", "start:/second", "end:/second"]);
+  assert.deepEqual(engine.getHistory(), ["/", "/first", "/second"]);
+  engine.dispose();
+});
+
+test("restores persisted history, supports back navigation and external popstate updates", async () => {
+  const storage = new MemoryStorage();
+  let current = "/";
+  const listeners = new Set();
+  const makeAdapter = () => ({
+    getCurrentUrl: () => current,
+    navigate: async (url) => { current = url; },
+    subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener); },
+  });
+  const first = new NavigationEngine({ origin: "https://example.com", storage, adapter: makeAdapter() });
+  await first.navigate("/a");
+  await first.navigate("/b");
+  assert.equal(first.canGoBack(), true);
+  first.dispose();
+
+  const restored = new NavigationEngine({ origin: "https://example.com", storage, adapter: makeAdapter() });
+  assert.deepEqual(restored.getHistory(), ["/", "/a", "/b"]);
+  assert.equal((await restored.back()).url, "/a");
+  assert.deepEqual(restored.getHistory(), ["/", "/a"]);
+  current = "/";
+  for (const listener of listeners) listener("/");
+  assert.deepEqual(restored.getHistory(), ["/"]);
+  restored.dispose();
+  assert.equal(listeners.size, 0);
+});
+
+test("applies a configured base path once and matches guards against app-relative routes", async () => {
+  const log = [];
+  const engine = new NavigationEngine({
+    origin: "https://example.com",
+    basePath: "/console",
+    adapter: adapter(log),
+  });
+  let matchedId;
+  engine.registerRule({
+    pattern: "/users/:id",
+    guard: ({ params }) => { matchedId = params.id; return true; },
+  });
+  const result = await engine.navigate("/users/42");
+  assert.equal(result.ok, true);
+  assert.equal(result.url, "/console/users/42");
+  assert.equal(matchedId, "42");
+  assert.equal(engine.resolve("/console/users/42"), "/console/users/42");
+  engine.dispose();
+});
