@@ -1,0 +1,235 @@
+export type LiveQuizEditRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
+export type LiveQuizQuestionImpact = "reopen" | "regrade" | "preserve_existing_answers";
+
+export interface LiveQuizEditableQuestion {
+  id: string;
+  type: string;
+  text: string;
+}
+
+export interface LiveQuizQuestionVersion<T extends LiveQuizEditableQuestion> {
+  revision: number;
+  changedAt: string;
+  question: T;
+  impactPolicy: LiveQuizQuestionImpact | "created";
+}
+
+export interface LiveQuizEditableQuestionRecord<T extends LiveQuizEditableQuestion> {
+  id: string;
+  revision: number;
+  question: T;
+  history: readonly LiveQuizQuestionVersion<T>[];
+}
+
+export interface LiveQuizEditableState<
+  T extends LiveQuizEditableQuestion,
+  S extends object,
+  F extends Record<string, boolean>,
+> {
+  status: LiveQuizEditRoomStatus;
+  currentQuestionIndex: number;
+  contentRevision: number;
+  settingsRevision: number;
+  questions: readonly LiveQuizEditableQuestionRecord<T>[];
+  settings: S;
+  features: F;
+  appliedCommandIds: readonly string[];
+}
+
+export type LiveQuizEditOperation<T, S, F extends Record<string, boolean>> =
+  | { type: "question.add"; question: T }
+  | { type: "question.update"; question: T; expectedQuestionRevision: number; impactPolicy: LiveQuizQuestionImpact }
+  | { type: "question.remove"; questionId: string; expectedQuestionRevision: number }
+  | { type: "settings.update"; patch: Partial<S> }
+  | { type: "feature.set"; feature: keyof F & string; enabled: boolean };
+
+export interface LiveQuizEditCommand<T, S, F extends Record<string, boolean>> {
+  commandId: string;
+  expectedRevision: number;
+  expectedSettingsRevision?: number;
+  operation: LiveQuizEditOperation<T, S, F>;
+}
+
+export type LiveQuizEditEvent =
+  | { type: "question.added"; questionId: string; revision: number; contentRevision: number }
+  | { type: "question.updated"; questionId: string; revision: number; contentRevision: number; impactPolicy: LiveQuizQuestionImpact; rescoreRequired: boolean }
+  | { type: "question.removed"; questionId: string; contentRevision: number }
+  | { type: "settings.updated"; settingsRevision: number; changedKeys: string[] }
+  | { type: "feature.updated"; feature: string; enabled: boolean; settingsRevision: number };
+
+export type LiveQuizEditResult<T extends LiveQuizEditableQuestion, S extends object, F extends Record<string, boolean>> =
+  | { status: "applied"; state: LiveQuizEditableState<T, S, F>; events: readonly LiveQuizEditEvent[]; rescoreQuestionIds: readonly string[] }
+  | { status: "duplicate" | "conflict" | "rejected"; state: LiveQuizEditableState<T, S, F>; events: readonly []; reason: string };
+
+/**
+ * Pure host-edit reducer. The server must derive role from the authenticated
+ * session, persist the new state transactionally, and publish events only after
+ * the database commit. Never accept the actor role from an untrusted client.
+ */
+export function applyLiveQuizHostEdit<
+  T extends LiveQuizEditableQuestion,
+  S extends object,
+  F extends Record<string, boolean>,
+>(
+  state: LiveQuizEditableState<T, S, F>,
+  command: LiveQuizEditCommand<T, S, F>,
+  actor: { role: "host" | "participant" },
+  now = new Date().toISOString(),
+): LiveQuizEditResult<T, S, F> {
+  const reject = (status: "conflict" | "rejected", reason: string) => ({
+    status, state, events: [] as const, reason,
+  });
+  if (actor.role !== "host") return reject("rejected", "Only the room host can edit live room content or settings.");
+  if (!command.commandId || command.commandId.length > 128) {
+    return reject("rejected", "A valid bounded command ID is required.");
+  }
+  if (state.appliedCommandIds.includes(command.commandId)) {
+    return { status: "duplicate", state, events: [], reason: "This host command has already been applied." };
+  }
+  if (!Number.isInteger(command.expectedRevision) || command.expectedRevision !== state.contentRevision) {
+    return reject("conflict", "Room content changed. Refresh the host workspace before retrying.");
+  }
+  if (!Number.isFinite(Date.parse(now))) return reject("rejected", "Invalid edit timestamp.");
+  if (state.status === "finished" || state.status === "cancelled") {
+    return reject("rejected", "Finished or cancelled rooms cannot be edited.");
+  }
+
+  const remember = (next: LiveQuizEditableState<T, S, F>) => ({
+    ...next,
+    appliedCommandIds: [...state.appliedCommandIds, command.commandId].slice(-500),
+  });
+  const operation = command.operation;
+
+  if (operation.type === "question.add") {
+    if (state.questions.length >= 500) return reject("rejected", "A live room cannot contain more than 500 questions.");
+    const question = operation.question;
+    if (!question?.id || question.id.length > 128 || !question.type || !question.text?.trim()) {
+      return reject("rejected", "The new question is incomplete or invalid.");
+    }
+    if (state.questions.some((entry) => entry.id === question.id)) {
+      return reject("conflict", "A question with this ID already exists in the room.");
+    }
+    const record: LiveQuizEditableQuestionRecord<T> = {
+      id: question.id,
+      revision: 1,
+      question,
+      history: [{ revision: 1, changedAt: now, question, impactPolicy: "created" }],
+    };
+    const contentRevision = state.contentRevision + 1;
+    const next = remember({ ...state, contentRevision, questions: [...state.questions, record] });
+    return {
+      status: "applied",
+      state: next,
+      events: [{ type: "question.added", questionId: question.id, revision: 1, contentRevision }],
+      rescoreQuestionIds: [],
+    };
+  }
+
+  if (operation.type === "question.update") {
+    const index = state.questions.findIndex((entry) => entry.id === operation.question.id);
+    if (index < 0) return reject("rejected", "The question does not exist in this room.");
+    const existing = state.questions[index];
+    if (existing.revision !== operation.expectedQuestionRevision) {
+      return reject("conflict", "This question has a newer revision. Refresh before editing it again.");
+    }
+    if (operation.question.id !== existing.id || !operation.question.text?.trim()) {
+      return reject("rejected", "Question identity cannot change and question text is required.");
+    }
+    if (index <= state.currentQuestionIndex && !operation.impactPolicy) {
+      return reject("rejected", "Editing an active or completed question requires an explicit answer-impact policy.");
+    }
+    const revision = existing.revision + 1;
+    const updated: LiveQuizEditableQuestionRecord<T> = {
+      id: existing.id,
+      revision,
+      question: operation.question,
+      history: [...existing.history, {
+        revision, changedAt: now, question: operation.question, impactPolicy: operation.impactPolicy,
+      }].slice(-20),
+    };
+    const questions = state.questions.map((entry, entryIndex) => entryIndex === index ? updated : entry);
+    const contentRevision = state.contentRevision + 1;
+    const next = remember({ ...state, contentRevision, questions });
+    return {
+      status: "applied",
+      state: next,
+      events: [{
+        type: "question.updated",
+        questionId: existing.id,
+        revision,
+        contentRevision,
+        impactPolicy: operation.impactPolicy,
+        rescoreRequired: operation.impactPolicy === "regrade",
+      }],
+      rescoreQuestionIds: operation.impactPolicy === "regrade" ? [existing.id] : [],
+    };
+  }
+
+  if (operation.type === "question.remove") {
+    const index = state.questions.findIndex((entry) => entry.id === operation.questionId);
+    if (index < 0) return reject("rejected", "The question does not exist in this room.");
+    if (index <= state.currentQuestionIndex) {
+      return reject("rejected", "Active or completed questions cannot be removed; use an explicit skip or correction instead.");
+    }
+    if (state.questions[index].revision !== operation.expectedQuestionRevision) {
+      return reject("conflict", "This question has a newer revision. Refresh before removing it.");
+    }
+    const contentRevision = state.contentRevision + 1;
+    const next = remember({
+      ...state,
+      contentRevision,
+      questions: state.questions.filter((entry) => entry.id !== operation.questionId),
+    });
+    return {
+      status: "applied",
+      state: next,
+      events: [{ type: "question.removed", questionId: operation.questionId, contentRevision }],
+      rescoreQuestionIds: [],
+    };
+  }
+
+  if (command.expectedSettingsRevision !== state.settingsRevision) {
+    return reject("conflict", "Room settings changed. Refresh the host workspace before retrying.");
+  }
+  const settingsRevision = state.settingsRevision + 1;
+  if (operation.type === "settings.update") {
+    const safePatch = Object.fromEntries(
+      Object.entries(operation.patch).filter(([key]) =>
+        key !== "__proto__" && key !== "prototype" && key !== "constructor"
+      ),
+    ) as Partial<S>;
+    const changedKeys = Object.keys(safePatch);
+    if (!changedKeys.length) return reject("rejected", "No valid settings were supplied.");
+    const next = remember({
+      ...state,
+      settingsRevision,
+      settings: { ...state.settings, ...safePatch },
+    });
+    return {
+      status: "applied",
+      state: next,
+      events: [{ type: "settings.updated", settingsRevision, changedKeys }],
+      rescoreQuestionIds: [],
+    };
+  }
+
+  if (!(operation.feature in state.features)) {
+    return reject("rejected", "This room feature is not supported.");
+  }
+  const next = remember({
+    ...state,
+    settingsRevision,
+    features: { ...state.features, [operation.feature]: operation.enabled },
+  });
+  return {
+    status: "applied",
+    state: next,
+    events: [{
+      type: "feature.updated",
+      feature: operation.feature,
+      enabled: operation.enabled,
+      settingsRevision,
+    }],
+    rescoreQuestionIds: [],
+  };
+}
