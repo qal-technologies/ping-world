@@ -35,14 +35,18 @@ export interface LiveRoomEditState<TQuestion extends LiveRoomQuestionLike> {
   sequence: number;
   phase: "lobby" | "question" | "reveal" | "paused" | "finished" | "cancelled";
   currentQuestionId: string | null;
+  revealedQuestionIds: readonly string[];
   questions: readonly TQuestion[];
   settings: LiveRoomEditableSettings;
   features: LiveRoomFeatureSettings;
 }
 
+export type LiveQuestionImpactPolicy = "reopen" | "regrade" | "preserve_existing_answers";
+
 export type LiveRoomEditCommand<TQuestion extends LiveRoomQuestionLike> =
-  | { type: "question.replace"; questionId: string; question: TQuestion }
+  | { type: "question.replace"; questionId: string; question: TQuestion; impactPolicy?: LiveQuestionImpactPolicy }
   | { type: "question.append"; questions: readonly TQuestion[] }
+  | { type: "question.remove"; questionId: string }
   | { type: "settings.update"; patch: Partial<LiveRoomEditableSettings> }
   | { type: "feature.set"; feature: LiveRoomFeatureKey; enabled: boolean };
 
@@ -53,24 +57,34 @@ export interface LiveRoomEditEvent {
   operation: LiveRoomEditCommand<LiveRoomQuestionLike>["type"];
   questionIds: string[];
   changedSettings: string[];
+  requiresAnswerReset: boolean;
+  requiresRegrade: boolean;
   feature?: { key: LiveRoomFeatureKey; enabled: boolean };
 }
 
+export interface LiveRoomEditOptions {
+  actorRole: "host" | "participant";
+  expectedRevision: number;
+  /** Persist this key under a unique (room_id, idempotency_key) constraint. */
+  idempotencyKey: string;
+}
+
 /**
- * Applies host-only live edits with optimistic concurrency. Call this from an
- * authenticated server action after verifying the host's room membership and
- * persisting the new aggregate transactionally.
+ * Applies a host edit to an in-memory room aggregate. The caller must first
+ * authenticate host membership, then persist this result transactionally
+ * using expectedRevision and a unique idempotency key.
  */
 export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
   state: LiveRoomEditState<TQuestion>,
   command: LiveRoomEditCommand<TQuestion>,
-  options: { actorRole: "host" | "participant"; expectedRevision: number },
+  options: LiveRoomEditOptions,
 ): { state: LiveRoomEditState<TQuestion>; event: LiveRoomEditEvent } {
-  if (options.actorRole !== "host") {
-    throw new Error("Only the room host can edit live room content or settings.");
-  }
+  if (options.actorRole !== "host") throw new Error("Only the room host can edit live room content or settings.");
   if (!Number.isSafeInteger(options.expectedRevision) || options.expectedRevision !== state.revision) {
     throw new Error("The room changed since this edit was opened. Refresh and try again.");
+  }
+  if (!/^[A-Za-z0-9_-]{12,128}$/.test(options.idempotencyKey)) {
+    throw new TypeError("A valid edit idempotency key is required.");
   }
   if (state.phase === "finished" || state.phase === "cancelled") {
     throw new Error("A finished or cancelled room cannot be edited.");
@@ -81,11 +95,14 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
   }
 
   let questions = [...state.questions];
+  const revealed = new Set(state.revealedQuestionIds);
   let settings = { ...state.settings };
   let features = { ...state.features };
   let questionIds: string[] = [];
   let changedSettings: string[] = [];
   let feature: LiveRoomEditEvent["feature"];
+  let requiresAnswerReset = false;
+  let requiresRegrade = false;
 
   switch (command.type) {
     case "question.replace": {
@@ -95,6 +112,18 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
       }
       if (!command.question.text.trim() || command.question.text.length > 20_000) {
         throw new RangeError("A question must contain between 1 and 20000 characters.");
+      }
+      const isCurrent = state.phase === "question" && state.currentQuestionId === command.questionId;
+      const hasBeenRevealed = revealed.has(command.questionId);
+      if ((isCurrent || hasBeenRevealed) && !command.impactPolicy) {
+        throw new Error("Choose how existing answers are handled before editing an active or revealed question.");
+      }
+      if (command.impactPolicy === "reopen") {
+        if (!isCurrent) throw new Error("Only the active unrevealed question can be reopened.");
+        requiresAnswerReset = true;
+        revealed.delete(command.questionId);
+      } else if (command.impactPolicy === "regrade") {
+        requiresRegrade = true;
       }
       questions[index] = command.question;
       questionIds = [command.questionId];
@@ -118,6 +147,17 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
       questionIds = command.questions.map((question) => question.id);
       break;
     }
+    case "question.remove": {
+      const index = questions.findIndex((question) => question.id === command.questionId);
+      if (index < 0) throw new Error("The question does not exist in this room.");
+      if (questions.length <= 1) throw new Error("A live room must retain at least one question.");
+      if (state.currentQuestionId === command.questionId || revealed.has(command.questionId)) {
+        throw new Error("An active or revealed question cannot be removed.");
+      }
+      questions.splice(index, 1);
+      questionIds = [command.questionId];
+      break;
+    }
     case "settings.update": {
       const patch = command.patch;
       const allowed = new Set([
@@ -134,7 +174,8 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
         throw new RangeError("Question duration must be 5–600 seconds or null.");
       }
       if (patch.revealPolicy === "timer" &&
-          (patch.questionDurationSeconds === null || (patch.questionDurationSeconds === undefined && settings.questionDurationSeconds === null))) {
+          (patch.questionDurationSeconds === null ||
+            (patch.questionDurationSeconds === undefined && settings.questionDurationSeconds === null))) {
         throw new Error("Timer reveal requires a configured question duration.");
       }
       if (patch.advancePolicy === "after_delay" &&
@@ -159,6 +200,7 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
     revision: state.revision + 1,
     sequence: state.sequence + 1,
     questions,
+    revealedQuestionIds: [...revealed],
     settings,
     features,
   };
@@ -171,6 +213,8 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
       operation: command.type,
       questionIds,
       changedSettings,
+      requiresAnswerReset,
+      requiresRegrade,
       ...(feature ? { feature } : {}),
     },
   };
