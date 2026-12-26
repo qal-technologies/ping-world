@@ -28,7 +28,7 @@ export default function QuizLiveWorkspacePage() {
   const [advancePolicy, setAdvancePolicy] = useState<'host' | 'all_seen' | 'after_delay'>('host');
   const [purpose, setPurpose] = useState<'competition' | 'teaching' | 'examination'>('competition');
   const [leaderboardVisibility, setLeaderboardVisibility] = useState<'hidden' | 'participants' | 'host_only' | 'after_finish'>('participants');
-  const [allowReactions, setAllowReactions] = useState(true);
+  const [allowReactions, setAllowReactions] = useState(false);
   const [rankBySpeedOnTie, setRankBySpeedOnTie] = useState(false);
 
   useEffect(() => {
@@ -261,8 +261,8 @@ export default function QuizLiveWorkspacePage() {
                 <option value='after_finish'>After the room finishes</option>
               </select>
               <label className='mt-4 flex items-center gap-2 text-sm text-pw-muted' htmlFor='live-reactions'>
-                <input id='live-reactions' type='checkbox' checked={allowReactions} disabled={purpose === 'examination'} onChange={(event) => setAllowReactions(event.target.checked)} />
-                Allow participant reactions
+                <input id='live-reactions' type='checkbox' checked={allowReactions} disabled onChange={(event) => setAllowReactions(event.target.checked)} />
+                Allow participant reactions (realtime adapter pending)
               </label>
               <label className='mt-3 flex items-center gap-2 text-sm text-pw-muted' htmlFor='live-speed-tie'>
                 <input id='live-speed-tie' type='checkbox' checked={rankBySpeedOnTie} onChange={(event) => setRankBySpeedOnTie(event.target.checked)} />
