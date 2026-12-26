@@ -19,7 +19,6 @@
 
 import { NavigoCore } from './core';
 import { NavigationEngine } from '@ping-world/navigo/engine';
-import { NavigoServer } from './server';
 import { buildQueryString, matchRoutePattern } from '@ping-world/navigo/url';
 import type {
   BroadcastFilter,
@@ -174,12 +173,17 @@ export const Navigo = {
         : typeof options.guard === 'function'
           ? () => options.guard!()
           : options.guard,
-      scroll: options.scroll !== false,
+      scroll: options.scroll ?? true,
       hard: options.hard === true,
     });
 
     if (!result.ok && result.reason === 'blocked' && options.fallback) {
       await activeEngine.navigate(options.fallback, { replace: true });
+    }
+    if (result.ok && options.restoreForm && typeof window !== 'undefined') {
+      const restore = () => getCore().restoreFormState();
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(restore);
+      else window.setTimeout(restore, 0);
     }
     return result.ok;
   },
@@ -776,9 +780,6 @@ export const Navigo = {
   cleanupStaleData(): void {
     getCore().cleanupStaleData();
   },
-
-  // Preserve the established Next.js/Express/Web Fetch server API.
-  server: NavigoServer,
 
 };
 
