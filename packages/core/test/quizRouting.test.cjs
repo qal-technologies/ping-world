@@ -31,7 +31,7 @@ test("recomputes the path when an earlier answer changes", () => {
       { questionId: "q2", answer: "active answer" },
     ],
   });
-  assert.deepEqual(path, ["q1", "q2"]);
+  assert.deepEqual(path, ["q1", "q2", "q3"]);
 });
 
 test("stops at an unanswered participant question", () => {
