@@ -55,3 +55,20 @@ test("rejects missing or duplicate question identities", () => {
     { ok: false, reason: "duplicate_question_id" },
   );
 });
+
+test("prepares live questions using persisted group order after group membership changes", () => {
+  const result = prepareQuizForLiveRoom({
+    id: "quiz-order",
+    title: "Stable sections",
+    questionGroupOrder: ["A", "B"],
+    questions: [
+      { id: "standalone", type: "input", text: "Standalone" },
+      { id: "b1", category: "B", type: "input", text: "B1" },
+      { id: "a2", category: "A", type: "input", text: "A2" },
+      { id: "b2", category: "B", type: "input", text: "B2" },
+    ],
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.snapshot.questionOrder, ["standalone", "a2", "b1", "b2"]);
+  assert.deepEqual(result.snapshot.groups.map((group) => group.id), ["A", "B"]);
+});
