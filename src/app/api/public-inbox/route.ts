@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const tier = resolveTier(profile.tier);
+    const tier = resolveTier(authResult.user.app_metadata?.tier ?? profile.tier);
     const flexibleAnonLink = activeFlexibleEntitlements(
       authResult.user.app_metadata,
     ).some((entry) => entry.toolId === "anonlink");
