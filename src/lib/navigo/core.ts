@@ -1332,17 +1332,33 @@ export class NavigoCore {
       ('fromRoute' in payload && typeof payload.fromRoute !== 'string')
     ) return;
 
+    let safeFromRoute: string | undefined;
+    let safeData: unknown = 'data' in payload ? payload.data : undefined;
     try {
-      if ('fromRoute' in payload && typeof payload.fromRoute === 'string' &&
-          !resolveNavigoSafeUrl(payload.fromRoute, window.location.origin)) return;
+      if ('fromRoute' in payload) {
+        if (typeof payload.fromRoute !== 'string') return;
+        const safe = this.sanitizeResumeTarget(payload.fromRoute);
+        if (!safe) return;
+        safeFromRoute = safe;
+      }
+      if (payload.action === 'REDIRECT') {
+        if (!payload.data || typeof payload.data !== 'object' ||
+            !('target' in payload.data) || typeof payload.data.target !== 'string') return;
+        const safeTarget = this.sanitizeResumeTarget(payload.data.target);
+        if (!safeTarget) return;
+        safeData = { target: safeTarget };
+      }
     } catch { return; }
 
-    const message = payload as BroadcastPayload;
+    const message = {
+      ...(payload as BroadcastPayload),
+      ...(safeFromRoute ? { fromRoute: safeFromRoute } : {}),
+      ...(safeData !== undefined ? { data: safeData } : {}),
+    } as BroadcastPayload;
 
     // A broadcast is only a navigation hint; never trust it as authorization.
     if (message.action === 'REDIRECT' && message.data && typeof message.data.target === 'string') {
-      const safeTarget = resolveNavigoSafeUrl(message.data.target, window.location.origin);
-      if (safeTarget) void this.navigate(safeTarget, { replace: true });
+      void this.navigate(message.data.target, { replace: true });
     }
 
     // Notify registered listeners
@@ -1408,7 +1424,7 @@ export class NavigoCore {
     const currentRoute =
       options.fromRoute || (typeof window !== 'undefined' ? window.location.pathname : '/');
     const fromRoute = typeof window !== 'undefined'
-      ? resolveNavigoSafeUrl(currentRoute, window.location.origin)
+      ? this.sanitizeResumeTarget(currentRoute)
       : null;
     if (!fromRoute) return;
 
@@ -1418,7 +1434,7 @@ export class NavigoCore {
         /^https?:\/\//i.test(actionOrPayload);
       if (isRedirect) {
         const target = typeof window !== 'undefined'
-          ? resolveNavigoSafeUrl(actionOrPayload, window.location.origin)
+          ? this.sanitizeResumeTarget(actionOrPayload)
           : null;
         if (!target) return;
         payload = {
@@ -1447,7 +1463,7 @@ export class NavigoCore {
           /[\u0000-\u001f\u007f]/.test(key))) return;
       const requestedRoute = actionOrPayload.fromRoute ?? fromRoute;
       const safeRoute = typeof window !== 'undefined'
-        ? resolveNavigoSafeUrl(requestedRoute, window.location.origin)
+        ? this.sanitizeResumeTarget(requestedRoute)
         : null;
       if (!safeRoute) return;
       payload = {
