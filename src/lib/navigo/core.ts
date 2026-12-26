@@ -20,6 +20,12 @@
  * @packageDocumentation
  */
 
+import {
+  appendQueryParams as appendNavigoQueryParams,
+  buildQueryString as buildNavigoQueryString,
+  matchRoutePattern as matchNavigoRoutePattern,
+  resolveSafeUrl as resolveNavigoSafeUrl,
+} from '@ping-world/navigo';
 import type {
   BroadcastFilter,
   BroadcastPayload,
@@ -367,37 +373,12 @@ export class NavigoCore {
    */
   public sanitizeUrl(url: NavigationTarget): string {
     const fallback = this.config.defaultHomeRoute || '/';
-    const raw = typeof url === 'string' ? url : url.toString();
-    const trimmed = raw.trim();
-    if (
-      !trimmed ||
-      Array.from(trimmed).some((character) => {
-        const code = character.charCodeAt(0);
-        return code <= 0x1f || code === 0x7f;
-      }) ||
-      trimmed.includes(String.fromCharCode(92)) ||
-      trimmed.startsWith('//')
-    ) return fallback;
-
-    try {
-      const baseOrigin =
-        typeof window !== 'undefined'
-          ? window.location.origin
-          : new URL(this.config.siteDomain || 'https://example.com').origin;
-      const parsed = new URL(trimmed, baseOrigin);
-      if (
-        (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
-        parsed.origin !== baseOrigin ||
-        parsed.username !== '' ||
-        parsed.password !== ''
-      ) return fallback;
-
-      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    } catch {
-      return fallback;
-    }
+    const baseOrigin =
+      typeof window !== 'undefined'
+        ? window.location.origin
+        : new URL(this.config.siteDomain || 'https://example.com').origin;
+    return resolveNavigoSafeUrl(url, baseOrigin) || fallback;
   }
-
   // ─────────────────────────────────────────────────────────────────────────────
   // 2. SMART ORIGIN TRACKING & AUTO-RESUME
   // ─────────────────────────────────────────────────────────────────────────────
@@ -1068,23 +1049,7 @@ export class NavigoCore {
     let finalUrl = destination;
     if (options.params && Object.keys(options.params).length > 0) {
       try {
-        const base =
-          typeof window !== 'undefined'
-            ? window.location.origin
-            : this.config.siteDomain;
-        const parsed = new URL(destination, base);
-        for (const [key, value] of Object.entries(options.params)) {
-          if (value === undefined || value === null) continue;
-          parsed.searchParams.delete(key);
-          if (Array.isArray(value)) {
-            for (const item of value) {
-              if (item !== undefined && item !== null) parsed.searchParams.append(key, String(item));
-            }
-          } else {
-            parsed.searchParams.set(key, String(value));
-          }
-        }
-        finalUrl = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+        finalUrl = appendNavigoQueryParams(destination, options.params);
       } catch {
         return false;
       }
@@ -1561,82 +1526,20 @@ export class NavigoCore {
     pattern: string,
     pathname: string
   ): { matches: boolean; params: RouteParams } {
-    if (typeof pattern !== 'string' || typeof pathname !== 'string' || !pattern.startsWith('/')) {
-      return { matches: false, params: {} };
-    }
-
-    const cleanPattern = pattern.split(/[?#]/, 1)[0].replace(/[/]+$/, '') || '/';
-    const cleanPath = pathname.split(/[?#]/, 1)[0].replace(/[/]+$/, '') || '/';
-
-    let decodedPattern: string;
-    let decodedPath: string;
-    try {
-      decodedPattern = decodeURI(cleanPattern);
-      decodedPath = decodeURI(cleanPath);
-    } catch {
-      return { matches: false, params: {} };
-    }
-
-    if (decodedPattern === decodedPath) return { matches: true, params: {} };
-
-    if (decodedPattern.endsWith('/*')) {
-      const prefix = decodedPattern.slice(0, -2);
-      if (decodedPath === prefix || decodedPath.startsWith(`${prefix}/`)) {
-        return { matches: true, params: {} };
-      }
-    }
-
-    const patternSegments = decodedPattern.split('/').filter(Boolean);
-    const pathSegments = decodedPath.split('/').filter(Boolean);
-    if (patternSegments.length !== pathSegments.length) {
-      return { matches: false, params: {} };
-    }
-
-    const params: RouteParams = {};
-    for (let index = 0; index < patternSegments.length; index++) {
-      const patternSegment = patternSegments[index];
-      const pathSegment = pathSegments[index];
-
-      if (patternSegment === '*') continue;
-      if (patternSegment.startsWith(':')) {
-        const name = patternSegment.slice(1);
-        if (!name || Object.prototype.hasOwnProperty.call(params, name)) {
-          return { matches: false, params: {} };
-        }
-        params[name] = pathSegment;
-        continue;
-      }
-      if (patternSegment !== pathSegment) return { matches: false, params: {} };
-    }
-
-    return { matches: true, params };
+    // Legacy Navigo treated a terminal /* as a catch-all. Preserve that
+    // contract while the package's standalone API gives * single-segment meaning.
+    const compatiblePattern = pattern.endsWith('/*')
+      ? `${pattern.slice(0, -2)}/**`
+      : pattern;
+    return matchNavigoRoutePattern(compatiblePattern, pathname);
   }
-
   // ─────────────────────────────────────────────────────────────────────────────
   // 11. QUERY STRING BUILDER & BREADCRUMBS
   // ─────────────────────────────────────────────────────────────────────────────
 
   public buildQueryString (params: QueryParams): string {
-    const searchParams = new URLSearchParams();
-
-    for(const [key, value] of Object.entries(params)) {
-      if(value === undefined || value === null) continue;
-
-      if(Array.isArray(value)) {
-        for(const item of value) {
-          if(item !== undefined && item !== null) {
-            searchParams.append(key, String(item));
-          }
-        }
-      } else {
-        searchParams.set(key, String(value));
-      }
-    }
-
-    const qs = searchParams.toString();
-    return qs ? `?${qs}` : '';
+    return buildNavigoQueryString(params);
   }
-
   public generateBreadcrumbs (
     pathname: string,
     customLabels: Record<string, string> = {}
