@@ -50,7 +50,7 @@ export interface NavigationAdapter {
   getCurrentUrl(): string;
   navigate(
     url: string,
-    options: { readonly replace: boolean; readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal; readonly scroll?: boolean; readonly hard?: boolean },
+    options: { readonly replace: boolean; readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal; readonly scroll?: boolean | ScrollBehavior; readonly hard?: boolean },
   ): void | Promise<void>;
   /** Optional location subscription for browser back/forward and host-router changes. */
   subscribe?(listener: (url: string) => void): () => void;
@@ -89,7 +89,7 @@ export interface NavigateOptions {
   readonly guard?: boolean | ((context: NavigationContext) => boolean | string | Promise<boolean | string>);
   readonly signal?: AbortSignal;
   /** Whether the host should preserve scroll position. */
-  readonly scroll?: boolean;
+  readonly scroll?: boolean | ScrollBehavior;
   /** Request a full-document navigation when the adapter supports it. */
   readonly hard?: boolean;
   readonly meta?: Readonly<Record<string, unknown>>;
