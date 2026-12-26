@@ -103,7 +103,10 @@ test("audio normalization returns normalized copies without mutating input", () 
   const [normalized] = normalizeAudioChannels([source], 0.9);
   assert.ok(Math.abs(normalized[2] - 0.9) < 1e-6);
   assert.ok(Math.abs(normalized[1] + 0.36) < 1e-6);
-  assert.deepEqual(Array.from(source), [0.1, -0.2, 0.5]);
+  assert.ok(Math.abs(source[0] - 0.1) < 1e-7);
+  assert.ok(Math.abs(source[1] + 0.2) < 1e-7);
+  assert.equal(source[2], 0.5);
+  assert.notEqual(normalized, source);
   assert.throws(() => normalizeAudioChannels([source], 1.2), RangeError);
 });
 
