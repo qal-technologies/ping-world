@@ -103,6 +103,10 @@ export function createNextNavigationAdapter(
         if (options.signal) {
           entry.onAbort = () => settle(destination, entry, new Error("Navigation aborted."));
           options.signal.addEventListener("abort", entry.onAbort, { once: true });
+          if (options.signal.aborted) {
+            entry.onAbort();
+            return;
+          }
         }
         const group = pending.get(destination) ?? new Set<Pending>();
         group.add(entry);
