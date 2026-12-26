@@ -478,3 +478,10 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [ ] Populate the hub with persisted active/recent rooms after room storage APIs are implemented.
 
 - [x] Align the Live Room setup timer range with the authoritative runtime/configuration limit (5–600 seconds, or blank for untimed).
+
+### Live Room API contracts
+
+- [x] Define create/join request contracts and participant answer/seen request contracts.
+- [x] Define separate host and participant snapshot contracts, including explicit host-only question content and participant-safe question/reveal projections.
+- [x] Define a shared leaderboard projection contract for participant snapshots.
+- [ ] Implement authenticated API routes and persistence adapters against these contracts.
