@@ -45,3 +45,4 @@ export interface PlatformServices {
   preferences: PreferencesPort;
 }
 export * from "./files";
+export * from "./quiz";
