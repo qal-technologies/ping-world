@@ -11,6 +11,7 @@ const {
   shouldApplyLiveQuizEvent,
   finishLiveQuizRoom,
   cancelLiveQuizRoom,
+  reconcileLiveQuizQuestionOrder,
 } = require("../../../.pw-core-tests/core/src/liveQuizRuntime.js");
 
 const config = { questionCount: 2, questionDurationMs: 30_000 };
@@ -152,4 +153,40 @@ test("host can cancel a room from lobby or active phase without revealing answer
   assert.equal(cancelledActive.questionEndsAt, null);
   assert.equal(cancelledActive.answerRevealedAt, null);
   assert.throws(() => cancelLiveQuizRoom(cancelledActive, 3_000), /terminal state/i);
+});
+
+test("keeps the active live question stable when grouped display order changes", () => {
+  const ordered = { questionCount: 3, questionIds: ["q-a", "q-b", "q-c"], questionDurationMs: 30_000 };
+  let state = startLiveQuizQuestion(createLiveQuizRuntime(), ordered, 1_000);
+  assert.equal(state.currentQuestionId, "q-a");
+  state = revealLiveQuizAnswer(state, 31_000);
+  state = advanceLiveQuizQuestion(state, ordered, 32_000);
+  assert.equal(state.currentQuestionIndex, 1);
+  assert.equal(state.currentQuestionId, "q-b");
+
+  const reordered = reconcileLiveQuizQuestionOrder(state, ["q-b", "q-a", "q-c"]);
+  assert.equal(reordered.currentQuestionId, "q-b");
+  assert.equal(reordered.currentQuestionIndex, 0);
+  assert.equal(reordered.sequence, state.sequence + 1);
+  assert.equal(reordered.questionEndsAt, state.questionEndsAt);
+});
+
+test("rejects invalid or active-question-removing live order changes", () => {
+  const active = startLiveQuizQuestion(
+    createLiveQuizRuntime(),
+    { questionCount: 2, questionIds: ["q-a", "q-b"] },
+    1_000,
+  );
+  assert.throws(
+    () => reconcileLiveQuizQuestionOrder(active, ["q-b"]),
+    /active question cannot be removed/i,
+  );
+  assert.throws(
+    () => reconcileLiveQuizQuestionOrder(active, ["q-a", "q-a"]),
+    /unique question IDs/i,
+  );
+  assert.throws(
+    () => startLiveQuizQuestion(createLiveQuizRuntime(), { questionCount: 2, questionIds: ["q-a"] }, 0),
+    /match the question count/i,
+  );
 });
