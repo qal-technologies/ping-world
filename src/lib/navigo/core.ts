@@ -578,13 +578,11 @@ export class NavigoCore {
    */
   public async resume (fallback?: string, options: NavigationOptions = {}): Promise<void> {
     const target = this.getOrigin(fallback);
-    // Remove used origin from stack to avoid loops
-    this.popOrigin();
-
-    // Form snapshots are keyed to the route being restored. Restoring here
-    // would target the login/current page; the destination page should call
-    // restoreFormState (or use useFormPreservation) after it has mounted.
-    await this.navigate(target, {...options, replace: true});
+    // Keep the saved origin if navigation is blocked or the adapter fails.
+    const resumed = await this.navigate(target, { ...options, replace: true });
+    if (resumed) this.popOrigin();
+    // Form snapshots are keyed to the destination route and should be restored
+    // by that page after it has mounted.
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -1767,50 +1765,70 @@ export class NavigoCore {
    * Pushes a new origin onto the origin stack in safe storage.
    * Stores a JSON‑encoded array; the newest entry is at the end.
    */
-  private pushOrigin (origin: string): void {
+  private pushOrigin(origin: string): void {
+    const safe = this.sanitizeResumeTarget(origin);
+    if (!safe) return;
+    const pathname = new URL(safe, typeof window !== 'undefined' ? window.location.origin : this.config.siteDomain).pathname;
+    const isAuth = this.config.authRoutes.some(route => pathname === route || pathname.startsWith(`${route}/`));
+    if (isAuth) return;
+
     const existing = this.storage.getItem(this.originKey);
     let stack: string[] = [];
-    if(existing) {
-      try {stack = JSON.parse(existing);} catch { /* ignore malformed */}
+    if (existing) {
+      try {
+        const parsed: unknown = JSON.parse(existing);
+        if (Array.isArray(parsed)) {
+          stack = parsed
+            .filter((item): item is string => typeof item === 'string')
+            .map(item => this.sanitizeResumeTarget(item))
+            .filter((item): item is string => item !== null);
+        }
+      } catch {
+        this.storage.removeItem(this.originKey);
+      }
     }
-    // Ensure we don't store auth routes.
-    const isAuth = this.config.authRoutes.some((route) => origin === route || origin.startsWith(`${route}?`) || origin.startsWith(`${route}/`));
-    if(isAuth) return;
-    if (stack[stack.length - 1] === origin) return;
-    stack.push(origin);
-    if (stack.length > this.config.maxStackDepth) {
-      stack = stack.slice(-this.config.maxStackDepth);
-    }
+    if (stack.at(-1) === safe) return;
+    stack.push(safe);
+    if (stack.length > this.config.maxStackDepth) stack = stack.slice(-this.config.maxStackDepth);
     this.storage.setItem(this.originKey, JSON.stringify(stack));
   }
 
-  /**
-   * Retrieves the most recent origin from the stack without removing it.
-   */
-  private peekOrigin (): string | null {
+  /** Returns the newest valid origin without mutating the stack. */
+  private peekOrigin(): string | null {
     const stored = this.storage.getItem(this.originKey);
-    if(!stored) return null;
+    if (!stored) return null;
     try {
-      const stack: string[] = JSON.parse(stored);
-      if(stack.length === 0) return null;
-      return stack[stack.length - 1];
-    } catch {return null;}
+      const parsed: unknown = JSON.parse(stored);
+      if (!Array.isArray(parsed)) return null;
+      for (let index = parsed.length - 1; index >= 0; index--) {
+        const item = parsed[index];
+        if (typeof item !== 'string') continue;
+        const safe = this.sanitizeResumeTarget(item);
+        if (safe) return safe;
+      }
+      return null;
+    } catch {
+      return null;
+    }
   }
 
-  /**
-   * Removes the most recent origin from the stack.
-   */
-  private popOrigin (): void {
+  /** Removes the newest stack entry and clears malformed storage. */
+  private popOrigin(): void {
     const stored = this.storage.getItem(this.originKey);
-    if(!stored) return;
+    if (!stored) return;
     try {
-      const stack: string[] = JSON.parse(stored);
-      stack.pop();
-      if(stack.length === 0) {
+      const parsed: unknown = JSON.parse(stored);
+      if (!Array.isArray(parsed)) {
         this.storage.removeItem(this.originKey);
-      } else {
-        this.storage.setItem(this.originKey, JSON.stringify(stack));
+        return;
       }
+      const stack = parsed
+        .filter((item): item is string => typeof item === 'string')
+        .map(item => this.sanitizeResumeTarget(item))
+        .filter((item): item is string => item !== null);
+      stack.pop();
+      if (stack.length === 0) this.storage.removeItem(this.originKey);
+      else this.storage.setItem(this.originKey, JSON.stringify(stack.slice(-this.config.maxStackDepth)));
     } catch {
       this.storage.removeItem(this.originKey);
     }
