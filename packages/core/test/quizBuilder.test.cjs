@@ -7,7 +7,7 @@ const {
   moveQuizCategory,
   disbandQuizCategory,
   setQuizQuestionCategory,
-} = require("../../../.pw-core-tests/src/quizBuilder.js");
+} = require("../../../.pw-core-tests/core/src/quizBuilder.js");
 
 const sample = () => [
   { id: "a1", category: "Science" },
