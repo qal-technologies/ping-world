@@ -15,7 +15,7 @@ const initial = () => ({
   features: { leaderboard: true, chat: false, reactions: true, audio: false, participantRequests: true },
   appliedCommandIds: [],
 });
-const host = { role: "host" };
+const host = { role: "host", capabilities: { editQuestions: true, addQuestions: true, removeQuestions: true, editSettings: true, manageFeatures: true } };
 const run = (state, operation, extra = {}) => applyLiveQuizHostEdit(
   state,
   { commandId: "cmd-" + Math.random().toString(36).slice(2), expectedRevision: state.contentRevision, operation, ...extra },
@@ -66,7 +66,7 @@ test("uses independent settings revisions and host-controlled feature switches",
 test("rejects participant edits, stale content revisions and finished rooms", () => {
   const state = initial();
   const command = { commandId: "cmd-1", expectedRevision: 4, operation: { type: "question.add", question: { id: "q3", type: "input", text: "x" } } };
-  assert.equal(applyLiveQuizHostEdit(state, command, { role: "participant" }).status, "rejected");
+  assert.equal(applyLiveQuizHostEdit(state, command, { role: "participant", capabilities: host.capabilities }).status, "rejected");
   assert.equal(applyLiveQuizHostEdit(state, { ...command, expectedRevision: 3 }, host).status, "conflict");
   assert.equal(applyLiveQuizHostEdit({ ...state, status: "finished" }, command, host).status, "rejected");
 });
@@ -78,4 +78,15 @@ test("makes host commands idempotent", () => {
   const second = applyLiveQuizHostEdit(first.state, command, host, "2026-12-26T12:00:01.000Z");
   assert.equal(second.status, "duplicate");
   assert.equal(second.state.questions.length, 3);
+});
+
+test("honours host capability switches for live additions and settings", () => {
+  const state = initial();
+  const noAdd = { ...host, capabilities: { ...host.capabilities, addQuestions: false } };
+  const add = { commandId: "no-add", expectedRevision: 4, operation: { type: "question.add", question: { id: "q3", type: "input", text: "x" } } };
+  assert.equal(applyLiveQuizHostEdit(state, add, noAdd).status, "rejected");
+
+  const noSettings = { ...host, capabilities: { ...host.capabilities, editSettings: false } };
+  const settings = { commandId: "no-settings", expectedRevision: 4, expectedSettingsRevision: 2, operation: { type: "settings.update", patch: { questionDurationSeconds: 30 } } };
+  assert.equal(applyLiveQuizHostEdit(state, settings, noSettings).status, "rejected");
 });
