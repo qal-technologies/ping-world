@@ -89,4 +89,4 @@ The engine is suitable for quiz/question banks, document sections, media playlis
 
 ## Standalone package
 
-The engine source now lives in `packages/index-mapping`, with independent package metadata, TypeScript declarations configuration and a package README. Its intended public import is `@ping-world/index-mapping`. It is deliberately marked private in the monorepo until package build, API review, license selection and release checks are complete. `@ping-world/core/index-mapping` remains as a backwards-compatible facade for Ping World consumers.
+The engine source now lives in `packages/index-mapping`, with independent package metadata, TypeScript declarations configuration, build/test scripts and a package README. Its intended public import is `@ping-world/index-mapping`. It is deliberately marked private in the monorepo until package build, API review, license selection and release checks are complete. `@ping-world/core/index-mapping` remains as a backwards-compatible facade for Ping World consumers.
