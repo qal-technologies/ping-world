@@ -42,6 +42,9 @@
       "@ping-world/contracts": [
         "../../packages/contracts/src/index.ts"
       ],
+      "@ping-world/contracts/*": [
+        "../../packages/contracts/src/*"
+      ],
       "@ping-world/platform-web": [
         "../../packages/platform-web/src/index.ts"
       ],
