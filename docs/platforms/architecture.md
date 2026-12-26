@@ -260,3 +260,11 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Normal quiz taking and live-room preparation both consume the generic index-mapping projection, so grouped questions are contiguous and maintain their within-group order. Group moves operate on stable group keys; consumers rebuild mappings after group size changes and restore the active question by stable ID, never by a stale display index.
 
 - Quiz now persists `questionGroupOrder` as stable metadata. The builder updates it when groups move; normal quiz taking and live-room preparation pass it to the mapping engine so deleting a group's first question cannot silently reorder the remaining groups. Explicit group ordering changes only group slots, preserving standalone item positions.
+
+
+## Quiz attempt sequence integrity
+
+- The client may submit a randomized question order only when the saved assessment enables question randomization. The server still requires a complete permutation of the server-owned question IDs, exactly once each.
+- Grouped questions must remain contiguous and follow the persisted questionGroupOrder stored inside the quiz settings JSON. When randomization is disabled, the server also verifies the exact canonical sequence generated from source order, group units and standalone positions.
+- The sequence validator lives in packages/core/src/quizAttempts.ts so future assessment clients can reuse the same contract without duplicating route-specific rules.
+- Final branch scoring derives question definitions and logic-question exclusions from the immutable per-attempt snapshots, not a subsequently edited quiz row.
