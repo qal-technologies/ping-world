@@ -176,4 +176,12 @@ Ping World's tools are not considered complete merely because their pages exist.
 - Quiz builder grouping, category assignment, question movement, category movement and disbanding are now reusable core operations. The web builder delegates to these helpers.
 - The question explanation dialog is extracted from the oversized builder. Its save operation now uses one functional state update, avoiding a stale-state overwrite that could discard the explanation text.
 - CI now runs root typecheck and all shared tests, plus the dedicated config tests in desktop validation.
+## Configuration and Quiz domain boundaries — 26 December 2026
+
+- Canonical product configuration is split under packages/config/data: product.json, identity.json, billing.json and appearance.json. Use focused TypeScript imports from @ping-world/config/product, /identity, /billing and /appearance; the aggregate @ping-world/config entry remains for convenience.
+- The tool catalogue remains independently owned by packages/catalogue. Do not move tool definitions back into product metadata or create duplicate catalogues.
+- Quiz domain interfaces live in packages/contracts/src/quiz.ts. The Next.js quiz route keeps compatibility type re-exports only; reusable components and storage adapters should depend on shared contracts.
+- Shared browser haptics live in packages/platform-web. Framework-independent draft persistence ordering lives in packages/core/src/serializedWriteQueue.ts.
+- Quiz category labels are validated case-insensitively because branch routing normalizes category tokens. The editor is keyed by quiz ID to prevent stale state across assessment switches.
+- Authenticated quiz API requests send Supabase access tokens using Authorization: Bearer headers. Server-side body-token compatibility remains temporarily for older clients.
 
