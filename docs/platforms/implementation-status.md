@@ -214,3 +214,5 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - Video export now supports bounded 0.5×–2× playback speed and optional audio muting, with the original preview playback rate restored after completion. Adjusted output duration is validated before export.
 - Audio trim and batch export support optional peak normalization. Batch output has a combined 100 MB ceiling in addition to per-segment, decoded-sample, duration and segment-count limits.
 - AnonLink public boards now expose only explicitly approved messages and include non-expiring messages. Inbox owners can approve/unapprove messages; the owner inbox preserves explicit false moderation state when merging local and remote records.
+
+- Updated `html2canvas-pro` to 2.7.0 in the root app and shared web adapter; profile, business-card and other DOM capture paths use the shared renderer.
