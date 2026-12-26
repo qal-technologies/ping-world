@@ -55,7 +55,7 @@ const stableEntry = resolveItemKey(mapping, recordId);
 2. All members of a group are projected contiguously.
 3. Members retain their original source order.
 4. Items without a group key remain standalone units and retain their relative order.
-5. A group can be moved as a unit with `moveIndexGroup`; member order is preserved.
+5. A group can move one position among groups with `moveIndexGroup`; it exchanges the source slots occupied by it and the adjacent group, preserving each group's member order and leaving standalone items and unrelated groups in their original source slots.
 6. Every time the source collection changes (insert, delete, regroup or reorder), rebuild the mapping. The engine is immutable and does not retain stale state.
 
 Optional `groupOrder` places listed groups in the requested order, followed by unlisted groups in first-seen order. `compareGroups` provides custom group ordering and takes precedence over `groupOrder`. Explicit group ordering places grouped units before standalone units; standalone relative order is preserved.
@@ -71,7 +71,7 @@ Maps are used instead of plain objects to safely support arbitrary string keys s
 
 ## Group navigation and edits
 
-Use stable group keys to navigate between groups. Use the group's start/end display positions to render boundaries, but resolve each displayed item through its entry before reading or mutating canonical data.
+Use stable group keys to navigate between groups. Use the group's start/end display positions to render boundaries, but resolve each displayed item through its entry before reading or mutating canonical data. Moving a group changes which group occupies the shared source slots; it does not compact or rewrite unrelated standalone records.
 
 After adding/removing a member, regrouping or moving a group, rebuild the mapping from the updated canonical array. This automatically recalculates group sizes and all subsequent display indices. Existing item identity and item-specific state should be keyed by stable item key, not by index.
 
