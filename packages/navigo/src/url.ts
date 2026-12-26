@@ -41,7 +41,8 @@ function hasUnsafePathSegment(rawValue: string): boolean {
  * Rejects credentials, protocol-relative URLs, dangerous schemes, encoded path
  * separators/control characters and malformed destinations.
  */
-export function resolveSafeUrl(target: NavigationTarget, origin: string): string | null {
+export function resolveSafeUrl(target: NavigationTarget, origin: string, maxLength = MAX_URL_LENGTH): string | null {
+  if (!Number.isSafeInteger(maxLength) || maxLength < 1 || maxLength > 32768) return null;
   if (typeof origin !== "string" || !origin.trim()) return null;
   let base: URL;
   try { base = new URL(origin); } catch { return null; }
@@ -51,12 +52,21 @@ export function resolveSafeUrl(target: NavigationTarget, origin: string): string
     base.pathname !== "/" || base.search || base.hash
   ) return null;
 
-  const raw = typeof target === "string" ? target : target && typeof target === "object" && typeof (target as URL).href === "string" ? (target as URL).href : null;
+  let raw: string | null = null;
+  try {
+    raw = typeof target === "string"
+      ? target
+      : target && typeof target === "object" && typeof (target as URL).href === "string"
+        ? (target as URL).href
+        : null;
+  } catch {
+    return null;
+  }
   if (typeof raw !== "string") return null;
   const value = raw.trim();
   if (
     !value ||
-    value.length > MAX_URL_LENGTH ||
+    value.length > maxLength ||
     CONTROL_CHARS.test(value) ||
     DANGEROUS_PROTOCOL.test(value) ||
     value.startsWith("//") ||
@@ -78,18 +88,20 @@ export function resolveSafeUrl(target: NavigationTarget, origin: string): string
     const path = resolved.pathname || "/";
     if (!path.startsWith("/")) return null;
     const result = path + resolved.search + resolved.hash;
-    return result.length <= MAX_URL_LENGTH ? result : null;
+    return result.length <= maxLength ? result : null;
   } catch {
     return null;
   }
 }
 
 /** Validates and appends bounded query parameters without corrupting fragments. */
-export function appendQueryParams(path: string, params: QueryParams): string {
+export function appendQueryParams(path: string, params: QueryParams, maxLength = MAX_URL_LENGTH): string {
+  const safePath = resolveSafeUrl(path, "https://navigo.invalid", maxLength);
+  if (!safePath) throw new TypeError("Query parameters can only be appended to a safe same-origin path.");
   if (!params || typeof params !== "object" || Array.isArray(params)) {
     throw new TypeError("Query parameters must be a plain record.");
   }
-  const url = new URL(path, "https://navigo.invalid");
+  const url = new URL(safePath, "https://navigo.invalid");
   const entries = Object.entries(params);
   if (entries.length > MAX_QUERY_ENTRIES) throw new RangeError("Too many query parameters.");
 
@@ -104,7 +116,7 @@ export function appendQueryParams(path: string, params: QueryParams): string {
     }
   }
   const result = url.pathname + url.search + url.hash;
-  if (result.length > MAX_URL_LENGTH) throw new RangeError("Resulting URL is too long.");
+  if (result.length > maxLength) throw new RangeError("Resulting URL is too long.");
   return result;
 }
 
