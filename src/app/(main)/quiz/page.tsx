@@ -17,7 +17,6 @@ import {
   MessageSquare,
   RefreshCw,
   Play,
-  BarChart2,
   Crown,
   CloudCheck,
   EyeOff,
@@ -2293,16 +2292,14 @@ export default function QuizPage() {
                 {/* Comprehensive Collapsible Admin Analytics Overview for Feedback Responses */}
                 {viewingResponses.responses &&
                   viewingResponses.responses.length > 0 &&
-                  viewingAnalytics &&
-                  (() => {
-                    return (
-                      <QuizAnalyticsPanel
-                        quiz={viewingResponses}
-                        analytics={viewingAnalytics}
-                        showAnalytics={showAnalytics}
-                        onToggle={() => setShowAnalytics((current) => !current)}
-                      />
-                    );                  })()}
+                  viewingAnalytics && (
+                    <QuizAnalyticsPanel
+                      quiz={viewingResponses}
+                      analytics={viewingAnalytics}
+                      showAnalytics={showAnalytics}
+                      onToggle={() => setShowAnalytics((current) => !current)}
+                    />
+                  )}
 
                 {(
                   !viewingResponses.responses ||
