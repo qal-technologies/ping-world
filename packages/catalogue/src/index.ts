@@ -4,6 +4,19 @@ import type { RecommendationOptions } from "../../core/src/recommendations";
 export type ToolCategory = "Engagement" | "Content" | "Media" | "Utility" | "Security";
 
 export type ToolPlan = "free" | "flexible" | "standard" | "pro";
+export type ToolExecutionMode = "local" | "hybrid" | "remote";
+
+export interface ToolExecutionDefinition {
+  mode: ToolExecutionMode;
+  requiredCapabilities?: readonly string[];
+  supportedFileTypes?: readonly string[];
+  /** Reference to a shared engine/config module; avoid copying limits into tool metadata. */
+  limitsSource?: string;
+  maxFileSizeMB?: number;
+  maxDurationSeconds?: number;
+  maxOutputSizeMB?: number;
+  outputFormats?: readonly string[];
+}
 
 export interface ToolDefinition {
   id: string;
@@ -12,7 +25,7 @@ export interface ToolDefinition {
   description: string;
   descriptions: { short: string; detailed: string };
   access?: { minimumTier: ToolPlan; flexibleFeatureId?: string; proFeatureIds?: readonly string[] };
-  execution?: { mode: "local" | "hybrid" | "remote"; requiredCapabilities?: readonly string[]; supportedFileTypes?: readonly string[]; maxFileSizeMB?: number };
+  execution?: ToolExecutionDefinition;
   href: string;
   category: ToolCategory;
   tag: string;
@@ -43,7 +56,7 @@ export const tools: readonly ToolDefinition[] = [
   { id: "encryption", title: "Secure Encryption", description: "Encrypt and authenticate text locally with AES-256-GCM and PBKDF2-SHA-256.", href: "/tools/encryption", category: "Security", tag: "Encryption", accent: "#985cff", icon: "lock", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, descriptions: { short: "Encrypt and authenticate text locally with AES-256-GCM and PBKDF2-SHA-256.", detailed: "Encrypt and authenticate text locally using modern authenticated encryption and key derivation." }, keywords: ["cryptography","privacy","security","password","data"], relatedToolIds: ["password-gen"], execution: {"mode":"local","requiredCapabilities":["secure-crypto"]} },
   { id: "pdf-tools", title: "PDF & Word Tool", description: "Create, inspect and transform supported document formats locally.", href: "/tools/pdf", category: "Utility", tag: "PDF", accent: "#ff3b30", icon: "file-text", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, descriptions: { short: "Create, inspect and transform supported document formats locally.", detailed: "View, create and transform supported document formats using local processing where the browser and file format permit." }, keywords: ["pdf","documents","word","files","conversion","editing"], relatedToolIds: ["text-editor","media","email-user"], access: {"minimumTier":"free","flexibleFeatureId":"pdf"}, execution: {"mode":"local","requiredCapabilities":["file.read","file.write"]} },
   { id: "autocorrect-user", title: "AutoCorrect Studio", description: "Spell-checking and text correction workspace.", href: "/tools/autocorrect", category: "Content", tag: "Autocorrect", accent: "#ffe000", icon: "type", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, descriptions: { short: "Spell-checking and text correction workspace.", detailed: "Review text and apply language-aware spelling suggestions with reusable Unicode-aware text processing." }, keywords: ["writing","spelling","grammar","proofreading","text"], relatedToolIds: ["word-counter","text-editor","composer"] },
-  { id: "audio-user", title: "Audio Synthesizer & Editor", description: "Inspect, edit and export supported audio formats.", href: "/tools/audio-editing", category: "Media", tag: "Audio Edit", accent: "#a770ff", icon: "audio-lines", version: { value: "1.0", status: "Beta" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, descriptions: { short: "Inspect, edit and export supported audio formats.", detailed: "Generate tones, inspect audio characteristics, preview ranges and export supported local audio edits. Heavy processing remains bounded by device capability." }, keywords: ["audio","sound","music","waveform","editing","media"], relatedToolIds: ["media","styling-user"], execution: {"mode":"local","requiredCapabilities":["audio.playback","file.read"],"supportedFileTypes":["audio/*"],"maxFileSizeMB":100} },
+  { id: "audio-user", title: "Audio Synthesizer & Editor", description: "Inspect, edit and export supported audio formats.", href: "/tools/audio-editing", category: "Media", tag: "Audio Edit", accent: "#a770ff", icon: "audio-lines", version: { value: "1.0", status: "Beta" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, descriptions: { short: "Inspect, edit and export supported audio formats.", detailed: "Generate tones, inspect audio characteristics, preview ranges and export supported local audio edits. Heavy processing remains bounded by device capability." }, keywords: ["audio","sound","music","waveform","editing","media"], relatedToolIds: ["media","styling-user"], execution: {"mode":"local","requiredCapabilities":["audio.playback","file.read"],"supportedFileTypes":["audio/*"],"limitsSource":"@ping-world/platform-web/media-limits"} },
   { id: "alerts-user", title: "Alert & Toast Center", description: "Themed dialogs, notifications and platform feedback.", href: "/tools/alerting-toast", category: "Utility", tag: "Alerts", accent: "#ff0055", icon: "bell", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, descriptions: { short: "Themed dialogs, notifications and platform feedback.", detailed: "Explore Ping World's reusable themed dialogs, notifications, sound and haptic feedback systems." }, keywords: ["notifications","feedback","dialogs","sound","haptics"], relatedToolIds: ["anonlink","password-gen"] },
   { id: "email-user", title: "Modular Email Builder", description: "Compose responsive HTML email layouts.", href: "/tools/email-engine", category: "Content", tag: "Email Tool", accent: "#00f0ff", icon: "mail", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, descriptions: { short: "Compose responsive HTML email layouts.", detailed: "Compose and preview responsive HTML email layouts." }, keywords: ["email","html","templates","writing","documents"], relatedToolIds: ["composer","text-editor"] },
   { id: "styling-user", title: "Glassmorphism Style Decorator", description: "Generate glass and liquid-inspired interface styling tokens.", href: "/tools/styling-engine", category: "Utility", tag: "CSS Style", accent: "#ffad61", icon: "zap", version: { value: "1.0", status: "Stable" }, platforms: { web: "available", desktop: "planned", mobile: "planned" }, descriptions: { short: "Generate glass and liquid-inspired interface styling tokens.", detailed: "Generate reusable CSS styling ideas and visual treatment tokens." }, keywords: ["css","design","colors","visual","interface"], relatedToolIds: ["color-palette","media"] },
