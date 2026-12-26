@@ -135,8 +135,8 @@ export default function MessageLandingPage() {
             .map((m) => ({
               id: m.id,
               content: m.content || '',
-              isSeen: !!(m.is_seen || m.isSeen),
-              isApproved: !!(m.is_approved || m.isApproved),
+              isSeen: typeof m.is_seen === 'boolean' ? m.is_seen : m.isSeen === true,
+              isApproved: typeof m.is_approved === 'boolean' ? m.is_approved : m.isApproved === true,
               timestamp: m.created_at || m.timestamp || new Date().toISOString(),
               expires_at: m.expires_at,
               pre_reply: m.sender_tag || m.pre_reply || undefined,
