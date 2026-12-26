@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Radio, Users, ListOrdered, ShieldCheck, Clock3, LockKeyhole } from 'lucide-react';
+import { ArrowLeft, Radio, Users, ListOrdered, ShieldCheck, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -90,11 +90,6 @@ export default function QuizLiveWorkspacePage() {
   }, [isAuthLoading, quizId, user?.id]);
 
   const totalGroups = setup.status === 'ready' ? setup.snapshot.groups.length : 0;
-  const groupedQuestionIds = useMemo(
-    () => new Set(setup.status === 'ready' ? setup.snapshot.groups.flatMap((group) => group.questionIds) : []),
-    [setup],
-  );
-
   return (
     <main className='mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8'>
       <div className='mb-6 flex flex-wrap items-center justify-between gap-3'>
