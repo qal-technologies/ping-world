@@ -296,3 +296,9 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - Production consumers now import only the domain they need: pricing and premium logic use the billing subpath, AppContext uses appearance, and checkout metadata uses product identity. This avoids routing every consumer through the aggregate configuration entry point.
 - Config contract tests additionally verify tier ordering, non-negative prices and limits, comparison coverage for every tier, and Pro appearance style identifiers.
 
+### Quiz production-readiness pass (in progress)
+- Corrected the shared bearer-token parser used by authenticated API routes; added strict token-character parsing and regression tests. The bounded large-body token route now passes its explicit 240 KB maximum to the token verifier, matching its 256 KB request-body limit.
+- Extracted bearer header parsing into the framework-independent core package so API consumers share one implementation.
+- Unified persisted quiz response total scoring with the shared core scoring engine instead of maintaining a second route-local denominator/earned-score algorithm. Per-question correctness details remain generated server-side.
+- Hardened shared scoring so skipped answers cannot receive credit from a retained earlier answer while their reached question still contributes to the possible score. Added regression coverage for skipped uploads, unanswered reached questions, keyless written responses and weighted checkbox scoring.
+- Quiz is not yet declared production-ready. Remaining work includes end-to-end authoring/respondent/recovery flows, branching and piping parity, manual grading/reporting, file uploads, accessibility, API authorization/data-integrity review, and CI validation.
