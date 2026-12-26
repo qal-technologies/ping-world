@@ -1819,6 +1819,14 @@ export default function QuizPage() {
                     )}
                   />
                 </Button>
+                <Button
+                  variant='outline'
+                  title='Open Live Rooms workspace'
+                  onClick={() => router.push('/quiz/live')}
+                  className='bg-pw-primary/10 border-pw-primary/25 text-pw-primary hover:bg-pw-primary/15 gap-2 h-10 px-4 rounded-xl'>
+                  <Radio className='h-4 w-4' />
+                  <span className='hidden sm:inline'>Live Rooms</span>
+                </Button>
                 <div className='relative'>
                   <Button
                     variant='outline'
