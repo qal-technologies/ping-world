@@ -34,6 +34,8 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run build
 
   desktop-renderer:
@@ -55,6 +57,7 @@ jobs:
       - run: npm run build
       - run: npm run test:core
       - run: npm run test:platform
+      - run: npm run test:config
       - uses: dtolnay/rust-toolchain@1.97.0
       - name: Install Tauri Linux build dependencies
         run: |
