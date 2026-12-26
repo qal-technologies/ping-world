@@ -390,6 +390,38 @@ test("shared quiz scoring resolves piped answers and credits uploaded files by c
   assert.deepEqual(score, { earned: 2, possible: 2 });
 });
 
+test("shared quiz scoring never credits a skipped answer even if it retains an earlier correct value", () => {
+  const questions = [
+    { id: "choice", type: "multiple_choice", options: [{ id: "yes" }, { id: "no" }] },
+    { id: "upload", type: "upload", options: [] },
+  ];
+  const score = quizEvaluation.calculateQuizScore(
+    questions,
+    [
+      { questionId: "choice", answer: "yes", passed: true },
+      { questionId: "upload", fileUrl: "quiz-1/attempt-1/upload.pdf", passed: true },
+    ],
+    { choice: "yes" },
+    ["choice", "upload"],
+  );
+  assert.deepEqual(score, { earned: 0, possible: 2 });
+});
+
+test("shared quiz scoring includes unanswered reached questions but excludes keyless essays", () => {
+  const questions = [
+    { id: "choice", type: "multiple_choice", options: [{ id: "yes" }, { id: "no" }] },
+    { id: "essay", type: "input", options: [] },
+    { id: "weighted", type: "checkbox", options: [{ id: "a", scoreWeight: 2 }, { id: "b", scoreWeight: 1 }] },
+  ];
+  const score = quizEvaluation.calculateQuizScore(
+    questions,
+    [{ questionId: "weighted", answer: ["a"] }],
+    { choice: "yes", essay: null, weighted: ["a", "b"] },
+    ["choice", "essay", "weighted"],
+  );
+  assert.deepEqual(score, { earned: 2, possible: 4 });
+});
+
 test("shared quiz scoring suppresses scores for surveys and deduplicates revisited answers", () => {
   const questions = [
     { id: "q1", type: "multiple_choice", options: [{ id: "yes" }, { id: "no" }] },
