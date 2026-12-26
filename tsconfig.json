@@ -76,6 +76,9 @@
       ],
       "@ping-world/config/*": [
         "./packages/config/src/*"
+      ],
+      "@ping-world/index-mapping": [
+        "./packages/index-mapping/src/index.ts"
       ]
     }
   },
