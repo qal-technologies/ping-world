@@ -208,7 +208,7 @@ export default function PublicInboxForm({ profile, username }: Props) {
         )}
 
         <p className='mx-auto mb-5 max-w-lg text-center text-xs leading-relaxed text-pw-muted'>
-          Your account identity is not shared with the recipient. Limited request data is used for spam prevention; raw IP addresses are not stored in message records.
+          Your account identity is not shared with the recipient. The inbox owner may use private word filters, so matching messages may not be delivered. Limited request data is used for spam prevention; raw IP addresses are not stored in message records.
         </p>
         {/* Privacy row */}
         <div className='flex flex-wrap items-center justify-center gap-4 text-[11px] text-pw-muted font-mono mb-8'>
