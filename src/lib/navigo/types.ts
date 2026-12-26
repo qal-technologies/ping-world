@@ -338,6 +338,9 @@ export interface NavigoConfig {
    */
   defaultHomeRoute?: string;
 
+  /** Optional application mount path used by the standalone navigation engine. */
+  basePath?: string;
+
   /**
    * Array of route patterns that should never be saved as return origins.
    * @default ['/login', '/register', '/reset-password']
