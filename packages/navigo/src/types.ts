@@ -76,6 +76,8 @@ export interface NavigationEngineOptions {
   readonly maxUrlLength?: number;
   readonly maxRedirects?: number;
   readonly guardTimeoutMs?: number;
+  /** Maximum time an adapter may take to commit a navigation. Defaults to 30000 ms. */
+  readonly navigationTimeoutMs?: number;
   readonly adapter?: NavigationAdapter;
 }
 
