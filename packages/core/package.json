@@ -18,6 +18,7 @@
     "./qr": "./src/qrPayload.ts",
     "./text-segmentation": "./src/textSegmentation.ts",
     "./ranking": "./src/ranking.ts",
-    "./live-room-edits": "./src/liveRoomEdits.ts"
+    "./live-quiz-editing": "./src/liveQuizEditing.ts",
+    "./live-room-requests": "./src/liveRoomRequests.ts"
   }
 }
