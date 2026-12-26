@@ -27,7 +27,9 @@ export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapte
     getCurrentUrl: () => router.getCurrentUrl(),
     async navigate(url, options) {
       if (options.signal?.aborted) {
-        throw new DOMException("Navigation aborted before router dispatch.", "AbortError");
+        const error = new Error("Navigation aborted before router dispatch.");
+        error.name = "AbortError";
+        throw error;
       }
       if (options.replace) {
         await router.replace(url, { state: options.state, signal: options.signal });
