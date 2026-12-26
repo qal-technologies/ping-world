@@ -47,3 +47,5 @@ export * from "./liveRoomRequests";
 export * from "./indexMapping";
 
 export * from "./liveQuizPreparation";
+
+export * from "./liveQuizParticipation";
