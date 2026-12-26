@@ -7,6 +7,7 @@ export interface QuizAnalyticsQuestion {
   id: string;
   text?: string;
   type?: string;
+  category?: string;
   options?: readonly (QuizAnalyticsOption | string | null | undefined)[];
 }
 
