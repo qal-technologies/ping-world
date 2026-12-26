@@ -1375,7 +1375,7 @@ export class NavigoCore {
     let payload: BroadcastPayload<T>;
     if (typeof actionOrPayload === 'string') {
       const isRedirect = actionOrPayload.startsWith('/') ||
-        /^https?:\\/\\//i.test(actionOrPayload);
+        /^https?:\/\//i.test(actionOrPayload);
       if (isRedirect) {
         const target = typeof window !== 'undefined'
           ? resolveNavigoSafeUrl(actionOrPayload, window.location.origin)
