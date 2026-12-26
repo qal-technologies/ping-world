@@ -7,34 +7,96 @@ export interface SerializedWriteQueue {
   flush(): Promise<void>;
 }
 
+interface WriteJob {
+  revision: number;
+  task: () => void | Promise<void>;
+  resolve: (written: boolean) => void;
+  reject: (error: unknown) => void;
+}
+
 /**
  * Serialize asynchronous draft persistence while coalescing stale queued writes.
- * A task already in progress is allowed to finish; the newest queued task then
- * runs after it, preventing older slow writes from overwriting newer state.
+ * The first write starts synchronously; once a write has started it is allowed
+ * to finish, while only the newest not-yet-started write is retained.
  */
 export function createSerializedWriteQueue(): SerializedWriteQueue {
   let revision = 0;
-  let tail: Promise<void> = Promise.resolve();
+  let active = false;
+  let pending: WriteJob | null = null;
+  let idlePromise: Promise<void> = Promise.resolve();
+  let resolveIdle: (() => void) | null = null;
+
+  const markBusy = () => {
+    if (resolveIdle) return;
+    idlePromise = new Promise<void>((resolve) => {
+      resolveIdle = resolve;
+    });
+  };
+
+  const settleIdle = () => {
+    if (active || pending) return;
+    resolveIdle?.();
+    resolveIdle = null;
+  };
+
+  const run = (job: WriteJob) => {
+    active = true;
+    let execution: Promise<void>;
+    try {
+      execution = Promise.resolve(job.task());
+    } catch (error) {
+      execution = Promise.reject(error);
+    }
+
+    void execution
+      .then(
+        () => job.resolve(true),
+        (error: unknown) => job.reject(error),
+      )
+      .finally(() => {
+        active = false;
+        const next = pending;
+        pending = null;
+        if (next) {
+          if (next.revision !== revision) {
+            next.resolve(false);
+          } else {
+            run(next);
+            return;
+          }
+        }
+        settleIdle();
+      });
+  };
 
   return {
     enqueue(task) {
-      const currentRevision = ++revision;
-      const result = tail.then(async () => {
-        if (currentRevision !== revision) return false;
-        await task();
-        return true;
+      const jobRevision = ++revision;
+      markBusy();
+      const result = new Promise<boolean>((resolve, reject) => {
+        const job: WriteJob = {
+          revision: jobRevision,
+          task,
+          resolve,
+          reject,
+        };
+        if (!active) {
+          run(job);
+        } else {
+          pending?.resolve(false);
+          pending = job;
+        }
       });
-      tail = result.then(
-        () => undefined,
-        () => undefined,
-      );
       return result;
     },
     invalidate() {
       revision += 1;
+      pending?.resolve(false);
+      pending = null;
+      settleIdle();
     },
     flush() {
-      return tail;
+      return idlePromise;
     },
   };
 }
