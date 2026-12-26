@@ -147,7 +147,10 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - Remote submissions require a verified attempt. The scoring path is derived from saved attempt state rather than the final response payload; the attempt snapshot records the visited-question set.
 - Upload answers are checked against the current quiz/attempt/question path and verified against the response storage bucket before they can earn credit. Per-question size limits are checked at signing and again against stored object metadata.
 - Save-time validation blocks malformed drafts and detected route cycles.
-- Remaining limitation: the server uses persisted visited IDs as the path authority but does not yet independently recompute every conditional branch from the saved answers. Do not use this as a high-stakes proctored assessment until that server-side branch replay and stronger abuse controls are complete.
+- Branch-aware submission scoring now reconstructs the progressive path on the server from the immutable attempt question snapshots and server-stored answers, using the shared branch resolver. Participant-supplied visited IDs are no longer treated as proof of the active branch path at final scoring. Full high-stakes/proctored readiness still requires adversarial E2E coverage, stronger identity controls and abuse monitoring.
+
+- [x] Recompute progressive branch paths from server-stored attempt answers and immutable question snapshots before final scoring; exclude abandoned-branch answers from the verified scoring path.
+- [ ] Add adversarial API tests for tampered visited IDs, stale branch answers, edited quiz definitions and conditional/piped branch expressions.
 
 ### Media
 - The Editor view now starts with one image/audio/video upload surface. File classification selects the relevant editor; no separate image/audio/video tabs were added.
