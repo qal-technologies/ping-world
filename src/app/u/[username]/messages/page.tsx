@@ -22,12 +22,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PublicBoardPage({ params }: Props) {
   const { username } = await params;
 
-  // Resolve the user profile
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, username, display_name, avatar_url')
-    .eq('username', username)
-    .single();
+  const safeSlug = username.trim().toLowerCase();
+  if (!/^[a-z0-9_.-]{1,40}$/.test(safeSlug)) {
+    return <PublicBoardClient profile={null} username={username} />;
+  }
 
-  return <PublicBoardClient profile={profile} username={username} />;
+  const columns = 'id, username, display_name, avatar_url';
+  const { data: usernameProfile } = await supabase
+    .from('profiles')
+    .select(columns)
+    .eq('username', safeSlug)
+    .maybeSingle();
+  const { data: customLinkProfile } = usernameProfile
+    ? { data: null }
+    : await supabase
+        .from('profiles')
+        .select(columns)
+        .eq('custom_link_id', safeSlug)
+        .maybeSingle();
+  const profile = usernameProfile || customLinkProfile;
+
+  return <PublicBoardClient profile={profile} username={safeSlug} />;
 }
