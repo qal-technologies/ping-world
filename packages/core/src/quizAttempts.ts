@@ -1,3 +1,5 @@
+export const MAX_QUIZ_ATTEMPT_QUESTIONS = 500;
+
 export type QuizAttemptAction = "start" | "save" | "quit";
 
 /**
@@ -60,6 +62,7 @@ export function validateQuizAttemptQuestionOrder<
   if (
     sourceIds.some((id) => !id) ||
     sourceIdSet.size !== sourceIds.length ||
+    sourceIds.length > MAX_QUIZ_ATTEMPT_QUESTIONS ||
     questionOrder.length !== sourceIds.length ||
     submittedIdSet.size !== questionOrder.length ||
     questionOrder.some(
