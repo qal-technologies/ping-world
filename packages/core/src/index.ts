@@ -37,6 +37,7 @@ export * from "./liveQuizRuntime";
 export * from "./liveQuizLeaderboard";
 export * from "./liveQuizPolicies";
 export * from "./liveQuizRoomConfiguration";
+export * from "./liveQuizEditing";
 
 export * from "./ranking";
 
