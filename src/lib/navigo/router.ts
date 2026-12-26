@@ -300,9 +300,12 @@ export const Navigo = {
     fallback?: string,
     options: NavigationOptions = {},
   ): Promise<void> {
-    const target = getCore().getOrigin(fallback);
-    getCore().clearOrigin();
-    await Navigo.to(target, { ...options, replace: true });
+    const core = getCore();
+    const target = core.getOrigin(fallback);
+    const resumed = await Navigo.to(target, { ...options, replace: true });
+    // Keep the saved origin when a guard or adapter prevents navigation so
+    // the user can retry after the underlying problem is resolved.
+    if (resumed) core.clearOrigin();
   },
 
   /**
