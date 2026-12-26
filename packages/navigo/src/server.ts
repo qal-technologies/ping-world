@@ -81,8 +81,9 @@ function normalizePolicyPath(value: string): string | null {
     value.length > 2048 ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
-    /[?#\\u0000-\\u001f\\u007f]/.test(value) ||
-    value.includes(String.fromCharCode(92))
+    /[?#]/.test(value) ||
+    value.includes(String.fromCharCode(92)) ||
+    hasControlCharacters(value)
   ) return null;
 
   const segments: string[] = [];
@@ -95,8 +96,9 @@ function normalizePolicyPath(value: string): string | null {
       segment === ".." ||
       segment.includes("/") ||
       segment.includes(String.fromCharCode(92)) ||
-      /[\\u0000-\\u001f\\u007f]/.test(segment) ||
-      /(?:%25)+(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(segment) || /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(segment)
+      hasControlCharacters(segment) ||
+      /(?:%25)+(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(segment) ||
+      /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(segment)
     ) return null;
     segments.push(segment);
   }
