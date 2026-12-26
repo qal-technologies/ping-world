@@ -11,6 +11,7 @@ test("shared configuration exposes separate product domains through one entry po
   assert.equal("billing" in config.PRODUCT, false);
   assert.equal("platformIdentity" in config.PRODUCT, false);
   assert.equal("proExperience" in config.BILLING, false);
+  assert.equal("featureBenefits" in config.BILLING, true);
 });
 
 test("billing and appearance retain canonical identifiers", () => {
@@ -27,4 +28,16 @@ test("billing and appearance retain canonical identifiers", () => {
     config.PRO_APPEARANCE.effectStyles.map((style) => style.id),
     ["none", "shadow", "glow", "glitter"],
   );
+});
+
+test("shared pricing benefit copy covers every flexible feature exactly once", () => {
+  const featureIds = config.BILLING.flexibleFeatures.map((feature) => feature.id);
+  const benefitIds = config.BILLING.featureBenefits.map((benefit) => benefit.id);
+  assert.deepEqual(benefitIds, featureIds);
+  assert.equal(new Set(benefitIds).size, benefitIds.length);
+  for (const benefit of config.BILLING.featureBenefits) {
+    assert.ok(benefit.title);
+    assert.ok(benefit.free);
+    assert.ok(benefit.premium);
+  }
 });
