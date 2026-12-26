@@ -245,8 +245,9 @@ export const Navigo = {
    * ```
    */
   async back(fallback?: string): Promise<void> {
-    if (activeEngine) { await activeEngine.back(fallback); return; }
-    return getCore().back(fallback);
+    const target = fallback || getCore().getConfig().defaultHomeRoute;
+    if (activeEngine) { await activeEngine.back(target); return; }
+    return getCore().back(target);
   },
 
   /**
