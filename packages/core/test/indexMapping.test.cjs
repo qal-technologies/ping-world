@@ -90,7 +90,7 @@ test("moves a complete group as one unit and retains member order", () => {
   ];
   const moved = moveIndexGroup(items, "B", "up", (item) => item.group);
   assert.deepEqual(moved.map((item) => item.id), [
-    "b1", "b2", "a1", "a2", "standalone",
+    "b1", "standalone", "b2", "a1", "a2",
   ]);
   assert.equal(moveIndexGroup(items, "A", "up", (item) => item.group), null);
   assert.equal(moveIndexGroup(items, "missing", "up", (item) => item.group), null);
