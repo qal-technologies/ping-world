@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { isQuizResponseMediaPath } from '@ping-world/core';
-import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
+import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import { readJsonWithinLimit } from '@/lib/api-auth';
 import { getRequestUser, getRequestUserFromToken } from '@/lib/api-auth';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
@@ -53,11 +53,12 @@ function sanitizeRevisionAnswer(value: unknown, depth = 0): unknown {
 }
 
 export async function POST(request: NextRequest) {
-  const ip = getClientIp(request);
-  if (isRateLimited(ip, 'api:quiz-response', 12, 60_000).limited) {
+  const rateLimit = await checkSharedRateLimit(request, 'api:quiz-response', 12, 60_000);
+  if (rateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((rateLimit.reset - Date.now()) / 1000));
     return NextResponse.json(
-      { error: 'Too many submissions. Try again shortly.' },
-      { status: 429 },
+      { error: 'Too many submissions. Try again shortly.', retryAfter },
+      { status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' } },
     );
   }
   try {
