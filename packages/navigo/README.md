@@ -66,6 +66,7 @@ engine.dispose();
 | --- | --- |
 | `@ping-world/navigo` | Engine, contracts, URL helpers, storage, browser adapters and Fetch server helpers |
 | `@ping-world/navigo/browser` | Browser History API, full-document navigation and tab-scoped storage adapters |
+| `@ping-world/navigo/adapters` | Framework-neutral router callback adapter for custom SPA and native navigation systems |
 | `@ping-world/navigo/server` | Standard Web Fetch security helpers and response-header integration |
 | `@ping-world/navigo/url` | URL validation, query serialization and route matching |
 | `@ping-world/navigo/storage` | Bounded memory and tab-scoped storage ports |
@@ -106,6 +107,7 @@ A route guard receives `to`, `from`, optional decoded route `params`, optional m
 
 - `createHistoryAdapter(window?)` uses `history.pushState/replaceState`, emits `navigo:navigate`, and subscribes to programmatic changes plus browser `popstate`.
 - `createLocationAdapter(window?)` performs same-origin full-document navigation for simple/static applications.
+- `createRouterAdapter(routerPort)` adapts explicit `getCurrentUrl`, `push`, `replace` and optional `subscribe` callbacks without importing a router framework. This is the integration point for Next.js, React Router and native shells.
 - `createBrowserStoragePort()` uses tab-scoped `sessionStorage` when available and falls back to bounded memory storage.
 
 The browser adapters require a real or explicitly supplied Window when constructed. Importing the package during SSR is safe; browser globals are not read at module initialization. A host SPA may listen for `navigo:navigate` or provide its own adapter.
