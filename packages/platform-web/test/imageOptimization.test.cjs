@@ -119,3 +119,19 @@ test("video output duration accounts for playback speed", () => {
   assert.throws(() => validateVideoOutputDuration(600, 0.5), RangeError);
   assert.throws(() => validateVideoOutputDuration(100, 0), RangeError);
 });
+
+test("WebP background encoder rejects unsupported and empty images before browser decoding", async () => {
+  const { encodeImageAsWebP } = require("../../../.pw-platform-tests/platform-web/src/imageOptimization.js");
+  await assert.rejects(
+    () => encodeImageAsWebP(new Blob(["<svg/>"], { type: "image/svg+xml" })),
+    /PNG, JPEG or WebP/,
+  );
+  await assert.rejects(
+    () => encodeImageAsWebP(new Blob([], { type: "image/png" })),
+    /empty/,
+  );
+  await assert.rejects(
+    () => encodeImageAsWebP(new Blob(["x"], { type: "image/png" }), { maxDimension: 5000 }),
+    /between 1 and 4096/,
+  );
+});
