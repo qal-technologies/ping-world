@@ -39,6 +39,7 @@ const images = require("../../../.pw-core-tests/core/src/imageProcessing.js");
 const qr = require("../../../.pw-core-tests/core/src/qrPayload.js");
 const mediaRouting = require("../../../.pw-core-tests/core/src/mediaFileRouting.js");
 const quizEvaluation = require("../../../.pw-core-tests/core/src/quizEvaluation.js");
+const quizAttempts = require("../../../.pw-core-tests/core/src/quizAttempts.js");
 const quizValidation = require("../../../.pw-core-tests/core/src/quizValidation.js");
 const anonymousMessages = require("../../../.pw-core-tests/core/src/anonymousMessages.js");
 const quizResponseMedia = require("../../../.pw-core-tests/core/src/quizResponseMedia.js");
@@ -121,6 +122,15 @@ test("media routing classifies only supported image, audio and video inputs", ()
   assert.equal(mediaRouting.classifyMediaFile({ name: "clip.mov", type: "" }), "video");
   assert.equal(mediaRouting.classifyMediaFile({ name: "notes.pdf", type: "application/pdf" }), "unsupported");
   assert.equal(mediaRouting.classifyMediaFile({ name: "fake.mp4", type: "application/pdf" }), "unsupported");
+});
+
+test("quiz attempt action parsing preserves legacy saves and rejects unknown actions", () => {
+  assert.equal(quizAttempts.parseQuizAttemptAction(undefined), "save");
+  assert.equal(quizAttempts.parseQuizAttemptAction("start"), "start");
+  assert.equal(quizAttempts.parseQuizAttemptAction("save"), "save");
+  assert.equal(quizAttempts.parseQuizAttemptAction("quit"), "quit");
+  assert.equal(quizAttempts.parseQuizAttemptAction("delete"), null);
+  assert.equal(quizAttempts.parseQuizAttemptAction(null), null);
 });
 
 test("shared quiz grading normalizes legacy option indexes and stable IDs", () => {
