@@ -69,3 +69,8 @@ test("allows the room to choose competition or ordinal display ranks", () => {
     [1, 2, 3],
   );
 });
+
+test("supports optional competition and ordinal tie policies", () => {
+  assert.deepEqual(buildLiveQuizLeaderboard(records, { tieMode: "competition" }).map((row) => row.rank), [1, 1, 3]);
+  assert.deepEqual(buildLiveQuizLeaderboard(records, { tieMode: "ordinal" }).map((row) => row.rank), [1, 2, 3]);
+});
