@@ -144,6 +144,9 @@ export interface QuizLiveRoomSettings {
   allowReactions?: boolean;
   /** Only use answer speed as a tie-break when explicitly enabled. */
   rankBySpeedOnTie?: boolean;
+  /** Feature switches are controlled by the host; chat is opt-in and disabled by default. */
+  features?: Partial<LiveQuizRoomFeatureSettings>;
+  chatSettings?: LiveQuizChatSettings;
 }
 
 export type LiveQuizRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
@@ -284,6 +287,13 @@ export type LiveQuizRoomEvent =
   | { type: "answer.revealed"; roomId: string; sequence: number; questionId: string; at: string }
   | { type: "reaction.created"; roomId: string; sequence: number; participantId: string; targetParticipantId?: string; reaction: LiveQuizReactionKind; at: string }
   | { type: "leaderboard.changed"; roomId: string; sequence: number; at: string }
+  | { type: "question.updated"; roomId: string; sequence: number; questionId: string; revision: number; at: string }
+  | { type: "questions.appended"; roomId: string; sequence: number; questionIds: string[]; revision: number; at: string }
+  | { type: "settings.updated"; roomId: string; sequence: number; changedKeys: string[]; revision: number; at: string }
+  | { type: "feature.updated"; roomId: string; sequence: number; feature: LiveQuizRoomFeatureKey; enabled: boolean; revision: number; at: string }
+  | { type: "participant.requested_feature"; roomId: string; sequence: number; requestId: string; feature: LiveQuizRoomFeatureKey; at: string }
+  | { type: "participant.request_resolved"; roomId: string; sequence: number; requestId: string; status: "approved" | "denied"; at: string }
+  | { type: "chat.message.created"; roomId: string; sequence: number; message: LiveQuizChatMessage; at: string }
   | { type: "question.added" | "question.updated" | "question.removed"; roomId: string; sequence: number; revision: number; questionId: string; at: string }
   | { type: "room.settings.updated" | "room.feature.updated"; roomId: string; sequence: number; revision: number; at: string }
   | { type: "participant.feature_requested"; roomId: string; sequence: number; requestId: string; feature: LiveQuizFeatureName; at: string }
