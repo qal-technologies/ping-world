@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
 import type { UserPreferences, ProInterfaceStyle } from '@ping-world/core';
 import { BILLING } from '@ping-world/config';
+import { tierAtLeast } from '@/lib/config/premium';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '@/components/ui/AppModalProvider';
@@ -39,6 +40,7 @@ import {
 
 function SettingsContent() {
   const { user, username, refresh, premiumTier } = useAppContext();
+  const hasProAppearance = tierAtLeast(premiumTier, BILLING.proExperience.minimumTier);
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showConfirm, showPrompt } = useAppModal();
@@ -239,7 +241,7 @@ function SettingsContent() {
   };
 
   const persistProStyle = async (style: ProInterfaceStyle) => {
-    if (premiumTier !== 'pro') {
+    if (!hasProAppearance) {
       toast.error('The Pro interface experience is available on the Pro plan.');
       return;
     }
@@ -714,7 +716,7 @@ function SettingsContent() {
                 <p className='text-xs text-pw-muted'>Choose a refined accent and workspace density. Your selection is saved on this device.</p>
               </div>
               <span className='rounded-full border border-pw-primary/25 bg-pw-primary/10 px-2.5 py-1 text-[10px] font-bold text-pw-primary'>
-                {premiumTier === 'pro' ? 'PRO ACTIVE' : 'PRO EXCLUSIVE'}
+                {hasProAppearance ? 'PRO ACTIVE' : 'PRO EXCLUSIVE'}
               </span>
             </div>
             <div className='flex flex-wrap items-center gap-3'>
@@ -722,13 +724,13 @@ function SettingsContent() {
                 aria-label='Pro interface style'
                 value={platformPreferences.appearance.proStyle}
                 onChange={(event) => void persistProStyle(event.target.value as ProInterfaceStyle)}
-                disabled={premiumTier !== 'pro'}
+                disabled={!hasProAppearance}
                 className='min-w-0 flex-1 rounded-xl border border-white/10 bg-pw-surface/70 px-3 py-2.5 text-sm text-pw-text disabled:cursor-not-allowed disabled:opacity-50'>
                 {BILLING.proExperience.styles.map((style) => (
                   <option key={style.id} value={style.id}>{style.name}</option>
                 ))}
               </select>
-              {premiumTier === 'pro' ? (
+              {hasProAppearance ? (
                 <span className='text-xs text-pw-muted'>Applies across the web workspace.</span>
               ) : (
                 <Button type='button' onClick={() => router.push('/pricing')} className='h-10 gap-2'>
