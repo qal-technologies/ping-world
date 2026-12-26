@@ -1,0 +1,56 @@
+{
+  "name": "@ping-world/navigo",
+  "version": "0.1.0",
+  "description": "Framework-agnostic navigation, URL safety, route policy and browser integration primitives.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "pack:dry-run": "npm pack --dry-run"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qal-technologies/ping-world.git",
+    "directory": "packages/navigo"
+  },
+  "homepage": "https://github.com/qal-technologies/ping-world/tree/platforms-integration/packages/navigo",
+  "bugs": {
+    "url": "https://github.com/qal-technologies/ping-world/issues"
+  },
+  "keywords": [
+    "navigation",
+    "router",
+    "route-guards",
+    "url-safety",
+    "typescript",
+    "framework-agnostic"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
