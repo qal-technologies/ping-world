@@ -177,4 +177,8 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Quiz category labels must be unique after case normalization because editor grouping and runtime branch matching must agree. Validation rejects casing-only duplicates.
 - The quiz editor must be keyed by the active quiz ID so switching assessments cannot retain state from a previous editor instance.
 - Authenticated quiz API calls send Supabase access tokens in the Authorization Bearer header. Do not add session tokens to request JSON bodies; retain temporary server-side body-token compatibility only for older clients.
+## Quiz domain contracts
+- Quiz domain types belong in `packages/contracts/src/quiz.ts`. UI components, storage adapters and route handlers should import these contracts rather than importing types from a Next.js page or route module.
+- Keep route-level exports as temporary compatibility re-exports during migration. Runtime browser capabilities such as vibration belong in `packages/platform-web`, not inside route modules.
+- Platform-specific consumers should depend on the shared contracts package explicitly and use its `./quiz` subpath when they need only assessment types.
 
