@@ -8,7 +8,7 @@
  * - Smart Origin Tracking & Auto-Resume ("Return where you came from")
  * - Form Input Progress Recovery & State Preservation (safe, opt-in, auto-clearing)
  * - Last Location Tracking (opt-in restoration of last visited URL)
- * - Safe Multi-Tier Storage (sessionStorage -> localStorage -> cookie -> window.name -> Memory Map)
+ * - Session-scoped storage with bounded in-memory fallback
  * - Conditional, Leak-Free Fallbacks (Never writes duplicate tiers simultaneously)
  * - Data-Saver & Slow-Network-Aware Speculative Prefetching (LRU capped, no lag)
  * - Pattern-Based Secure Route Guards (bulk, wildcard, params, async)
@@ -71,6 +71,8 @@ const SENSITIVE_INPUT_REGEXES: RegExp[] = [
 class SafeStorage {
   private memory = new Map<string, string>();
   private session: Storage | null | undefined;
+  private readonly maxMemoryEntries = 128;
+  private readonly maxMemoryValueLength = 256 * 1024;
 
   /**
    * Resolve sessionStorage once, using a guarded write/remove probe. Browser
@@ -106,7 +108,11 @@ class SafeStorage {
         this.session = null;
       }
     }
-    return this.memory.get(key) ?? null;
+    const value = this.memory.get(key);
+    if (value === undefined) return null;
+    this.memory.delete(key);
+    this.memory.set(key, value);
+    return value;
   }
 
   /** Write once to session storage, or to memory if the browser rejects the write. */
@@ -120,6 +126,12 @@ class SafeStorage {
       } catch {
         this.session = null;
       }
+    }
+    if (!key || key.length > 512 || typeof value !== 'string' || value.length > this.maxMemoryValueLength) return;
+    this.memory.delete(key);
+    if (this.memory.size >= this.maxMemoryEntries) {
+      const oldest = this.memory.keys().next().value as string | undefined;
+      if (oldest !== undefined) this.memory.delete(oldest);
     }
     this.memory.set(key, value);
   }
@@ -204,7 +216,10 @@ export class NavigoCore {
    * Returns the compatibility singleton. Prefer create() for isolated runtimes.
    */
   public static getInstance(customConfig?: NavigoConfig): NavigoCore {
-    if (!NavigoCore.instance) NavigoCore.instance = new NavigoCore(customConfig);
+    // Never retain request-specific state in a process-wide server singleton.
+    // Client-side callers still share the compatibility singleton per tab.
+    if (typeof window === 'undefined') return new NavigoCore(customConfig);
+    if (!NavigoCore.instance || NavigoCore.instance.disposed) NavigoCore.instance = new NavigoCore(customConfig);
     else if (customConfig) NavigoCore.instance.configure(customConfig);
     return NavigoCore.instance;
   }
