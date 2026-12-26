@@ -692,6 +692,19 @@ test("preference style defaults and validation derive from shared billing config
   );
 });
 
+test("quiz branch path reconciliation removes decisions made after a backward navigation point", () => {
+  const result = quizRouting.reconcileQuizBranchPath(
+    ["q1", "q2"],
+    "q3",
+    [
+      { fromQuestionId: "q1", targetQuestionId: "q2", questionIds: ["q2", "q2a"], at: "2026-01-01T00:00:00.000Z" },
+      { fromQuestionId: "q3", targetQuestionId: "old-branch", questionIds: ["old-branch", "old-follow-up"], at: "2026-01-01T00:01:00.000Z" },
+    ],
+  );
+  assert.deepEqual(result.visitedQuestionIds, ["q1", "q2", "q3", "q2a"]);
+  assert.deepEqual(result.branchHistory.map((entry) => entry.fromQuestionId), ["q1"]);
+});
+
 test("shared quiz routing resolves option, input and logic branches", () => {
   const questions = [
     {
