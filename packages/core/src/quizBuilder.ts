@@ -89,10 +89,10 @@ function getQuestionGroupIndices<T extends QuizBuilderItem>(
 ): number[] {
   const question = questions[index];
   if (!question) return [];
-  const targetCategory = category !== undefined ? category : question.category;
+  const targetCategory = String(category !== undefined ? category : question.category ?? "").trim();
   return questions.flatMap((item, itemIndex) => {
     const matches = targetCategory
-      ? item.category === targetCategory
+      ? String(item.category ?? "").trim() === targetCategory
       : !String(item.category ?? "").trim();
     return matches ? [itemIndex] : [];
   });
@@ -256,7 +256,7 @@ export function setQuizQuestionCategory<T extends QuizBuilderItem>(
   const updated = { ...target, category: cleanCategory };
   let lastGroupIndex = -1;
   for (let index = next.length - 1; index >= 0; index -= 1) {
-    if (next[index].category === cleanCategory) {
+    if (String(next[index].category ?? "").trim() === cleanCategory) {
       lastGroupIndex = index;
       break;
     }
