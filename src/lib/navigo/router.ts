@@ -184,15 +184,14 @@ export const Navigo = {
     }
 
     const navigationGuard = options.guard;
+    const engineGuard = typeof navigationGuard === 'function'
+      ? async () => await navigationGuard()
+      : navigationGuard;
     const result = await activeEngine.navigate(route, {
       replace: options.replace === true,
       state: options.state,
       params: options.params,
-      guard: navigationGuard === undefined
-        ? undefined
-        : async () => typeof navigationGuard === 'function'
-          ? await navigationGuard()
-          : navigationGuard,
+      guard: engineGuard,
       scroll: options.scroll ?? true,
       hard: options.hard === true,
       meta: { ...options.meta, __navigoOptions: options },
