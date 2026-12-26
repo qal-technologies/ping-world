@@ -1,3 +1,5 @@
+import { calculateWeightedCheckboxScore, evaluateQuizAnswer, type QuizEvaluationQuestion } from "./quizEvaluation";
+
 export type LiveQuizParticipantStatus = "active" | "left" | "removed";
 
 export interface LiveQuizParticipantRecord {
@@ -200,5 +202,43 @@ export function getLiveQuizQuestionProgress<TAnswer>(
       state.seen.filter((item) => item.questionId === questionId && active.has(item.participantId))
         .map((item) => item.participantId),
     ).size,
+  };
+}
+
+export interface LiveQuizAnswerGrade {
+  graded: boolean;
+  correct: boolean | null;
+  pointsEarned: number;
+  pointsPossible: number;
+}
+
+/**
+ * Grade one answer using the same shared evaluation rules as normal Quiz.
+ * The caller must supply a server-decoded answer key from the private host
+ * snapshot; this result and the key must never be sent before answer reveal.
+ */
+export function gradeLiveQuizAnswer(
+  question: QuizEvaluationQuestion,
+  answer: unknown,
+  decodedCorrectAnswer: unknown,
+): LiveQuizAnswerGrade {
+  if (question.type === "checkbox") {
+    const weighted = calculateWeightedCheckboxScore(question, answer, decodedCorrectAnswer);
+    return {
+      graded: true,
+      correct: weighted.earned === weighted.possible,
+      pointsEarned: weighted.earned,
+      pointsPossible: weighted.possible,
+    };
+  }
+  const correct = evaluateQuizAnswer(question, answer, decodedCorrectAnswer);
+  if (correct === undefined) {
+    return { graded: false, correct: null, pointsEarned: 0, pointsPossible: 0 };
+  }
+  return {
+    graded: true,
+    correct,
+    pointsEarned: correct ? 1 : 0,
+    pointsPossible: 1,
   };
 }
