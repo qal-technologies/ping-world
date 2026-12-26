@@ -93,3 +93,16 @@ test("bounds input size before sorting", () => {
     /cannot exceed 2/i,
   );
 });
+
+test("supports date criteria and rejects mixed value types", () => {
+  const items = [
+    { id: "later", at: new Date("2026-12-26T12:00:00.000Z") },
+    { id: "earlier", at: new Date("2026-12-25T12:00:00.000Z") },
+  ];
+  assert.deepEqual(rankItems(items, {
+    criteria: [{ id: "date", select: (item) => item.at, direction: "asc" }],
+  }).map((row) => row.item.id), ["earlier", "later"]);
+  assert.throws(() => rankItems([{ value: "one" }, { value: 2 }], {
+    criteria: [{ id: "mixed", select: (item) => item.value }],
+  }), /mixed value types/i);
+});
