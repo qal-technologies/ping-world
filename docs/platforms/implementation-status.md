@@ -395,3 +395,13 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [ ] Complete standalone package build, API/license review and npm release preparation before making it public.
 
 - [x] Add independent package build and regression-test scripts, and include the standalone engine test suite in the repository-wide `npm test` command.
+
+### Live quiz participation engine
+
+- [x] Add bounded, server-time answer submission with current-question and active-membership validation.
+- [x] Add idempotent submission handling and opt-in answer revision support with revision counters.
+- [x] Add reveal-gated, unique answer-seen acknowledgements.
+- [x] Derive answered/seen progress from active room membership rather than client-supplied counts.
+- [x] Add payload-size bounds and regression tests for stale questions, late answers, inactive participants, duplicate submissions and seen acknowledgement lifecycle.
+- [ ] Persist participation state and score projections transactionally in the live room database schema.
+- [ ] Connect the pure participation engine to authenticated answer/seen API routes and private Broadcast events.
