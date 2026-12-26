@@ -59,7 +59,7 @@ function installRule(engine: NavigationEngine, rule: SecureRouteRule, pattern: s
         const decision = typeof rule.guard === 'boolean'
           ? rule.guard
           : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
-        if (decision !== true) {
+        if (decision === false) {
         const navigationOptions = context.meta?.__navigoOptions as NavigationOptions | undefined;
         if (navigationOptions?.saveOrigin !== false) getCore().saveOrigin(context.from);
         rule.onDenied?.(context.to, context.from);
