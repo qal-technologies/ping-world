@@ -69,12 +69,41 @@ function botResult(classification: BotClassification, botName: string, ai: boole
 }
 
 /** Matches a configured path on segment boundaries, avoiding /adminish matches for /admin. */
+function normalizePolicyPath(value: string): string | null {
+  if (
+    typeof value !== "string" ||
+    value.length > 2048 ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    /[?#\\u0000-\\u001f\\u007f]/.test(value) ||
+    value.includes("\\\\")
+  ) return null;
+
+  const segments: string[] = [];
+  for (const rawSegment of value.split("/")) {
+    if (!rawSegment) continue;
+    let segment: string;
+    try { segment = decodeURIComponent(rawSegment); } catch { return null; }
+    if (
+      segment === "." ||
+      segment === ".." ||
+      segment.includes("/") ||
+      segment.includes("\\\\") ||
+      /[\\u0000-\\u001f\\u007f]/.test(segment) ||
+      /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(segment)
+    ) return null;
+    segments.push(segment);
+  }
+  return segments.length ? "/" + segments.join("/") : "/";
+}
+
+/** Matches encoded or plain paths on segment boundaries; malformed paths fail closed. */
 export function isPathWithinPrefix(pathname: string, configured: string): boolean {
   if (typeof pathname !== "string" || typeof configured !== "string") return false;
-  const prefix = configured.trim();
-  if (!prefix.startsWith("/") || /[?#\u0000-\u001f\u007f]/.test(prefix) || prefix.includes("\\")) return false;
-  const normalized = prefix.length > 1 ? prefix.replace(/\/+$/, "") : "/";
-  return normalized === "/" ? pathname.startsWith("/") : pathname === normalized || pathname.startsWith(normalized + "/");
+  const path = normalizePolicyPath(pathname);
+  const prefix = normalizePolicyPath(configured);
+  if (!path || !prefix) return false;
+  return prefix === "/" ? true : path === prefix || path.startsWith(prefix + "/");
 }
 
 /** Returns headers that a host adapter should merge into its outgoing response. */
@@ -117,6 +146,21 @@ export function applyWebSecurityHeaders(response: Response, request: Request, op
  * replacement for authorization in the application’s own data/API handlers.
  */
 export function createWebSecurityHandler(options: NavigoServerOptions = {}) {
+  if (
+    options.authorizePaths !== undefined &&
+    (!Array.isArray(options.authorizePaths) ||
+      options.authorizePaths.some(path => normalizePolicyPath(path) === null))
+  ) {
+    throw new TypeError("Navigo authorizePaths must contain only safe absolute path prefixes.");
+  }
+  if (
+    options.blockedUserAgentPatterns !== undefined &&
+    (!Array.isArray(options.blockedUserAgentPatterns) ||
+      options.blockedUserAgentPatterns.some(pattern => !(pattern instanceof RegExp)))
+  ) {
+    throw new TypeError("Navigo blockedUserAgentPatterns must contain regular expressions.");
+  }
+
   return async (request: Request): Promise<Response | null> => {
     const userAgent = request.headers.get("user-agent") ?? "";
     if (options.blockedUserAgentPatterns?.some(pattern => {
