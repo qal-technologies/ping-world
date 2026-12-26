@@ -5,7 +5,7 @@ import { Download, Film, Upload, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { isSupportedVideoFile, VideoEditingEngine } from '@ping-world/platform-web/video-editing';
+import { isSupportedVideoFile, VideoEditingEngine, MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from '@ping-world/platform-web/video-editing';
 import { downloadBlob } from '@/lib/image/download-blob';
 
 interface VideoEditorProps {
@@ -30,8 +30,8 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       toast.error('Choose a supported video file.');
       return;
     }
-    if (nextFile.size > 250 * 1024 * 1024) {
-      toast.error('Choose a video under 250 MB for local editing.');
+    if (nextFile.size > MAX_VIDEO_UPLOAD_BYTES) {
+      toast.error(`Choose a video under ${Math.round(MAX_VIDEO_UPLOAD_BYTES / (1024 * 1024))} MB for local editing.`);
       return;
     }
     exportAbortRef.current?.abort();
@@ -137,7 +137,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
           <Video className="h-5 w-5 text-pw-primary" />
           <div>
             <h2 className="font-bold">Video trim studio</h2>
-            <p className="text-xs text-pw-muted">Local preview and WebM trim export</p>
+            <p className="text-xs text-pw-muted">Local preview and bounded WebM trim export</p>
           </div>
         </div>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/5">
@@ -194,7 +194,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
             </div>
           )}
           <p className="text-[11px] leading-relaxed text-pw-muted">
-            Export records the selected playback range in real time. Output is WebM; browser support for local video capture varies by device.
+            Export records the selected playback range in real time. Output is WebM, with a maximum ${Math.round(MAX_VIDEO_TRIM_DURATION_SECONDS / 60)}-minute export segment. Browser support for local video capture varies by device.
           </p>
         </>
       )}
