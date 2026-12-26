@@ -506,7 +506,6 @@ test("quiz upload scoring requires a file reference, not a filename", () => {
 });
 
 test("business card QR prefers a real website or mailto destination", () => {
-  const qr = require("../../../.pw-core-tests/qrPayload.js");
   assert.equal(
     qr.createBusinessCardQrPayload({
       name: "Ada Lovelace",
