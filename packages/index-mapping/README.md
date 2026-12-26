@@ -77,5 +77,5 @@ See the [full API guide](https://github.com/qal-technologies/ping-world/blob/pla
 ## Distribution notes
 
 - The package build emits ESM JavaScript and TypeScript declarations under dist/.
-- The npm package file allowlist includes only dist/ and this README; tests and monorepo internals are excluded.
+- The npm package file allowlist includes dist/, src/ (for source-map and declaration-map navigation), and this README; tests and monorepo internals are excluded.
 - Before the first release, choose and add an explicit license, confirm ownership/access to the @ping-world npm scope, and test the packed tarball in a separate consumer project.
