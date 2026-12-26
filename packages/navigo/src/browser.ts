@@ -43,8 +43,16 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
         throw Exception ? new Exception("Navigation aborted", "AbortError") : new Error("Navigation aborted");
       }
       const destination = safePath(url);
+      if (options.hard) {
+        if (options.replace) win.location.replace(destination);
+        else win.location.assign(destination);
+        return;
+      }
       if (options.replace) win.history.replaceState(options.state ?? null, "", destination);
       else win.history.pushState(options.state ?? null, "", destination);
+      if (options.scroll !== false && typeof win.scrollTo === "function") {
+        try { win.scrollTo({ top: 0, left: 0, behavior: "auto" }); } catch { /* optional */ }
+      }
       const EventConstructor = (win as Window & typeof globalThis).CustomEvent ?? globalThis.CustomEvent;
       const event = EventConstructor
         ? new EventConstructor("navigo:navigate", {
