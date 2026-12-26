@@ -141,3 +141,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 
 - Public AnonLink board reads must filter on `is_approved = true` and retain only non-expiring or future-expiry messages. Recipient approval is an explicit moderation boundary; the public-board toggle is a separate account-level gate.
 - Audio batch processing enforces a combined output-byte budget before allocating each additional WAV blob. Video speed changes must validate the adjusted output duration, not only the selected source range.
+
+- Run shared core and platform-web tests through the root scripts (`npm run test:core`, `npm run test:platform-web`, or `npm test`); run `npm run typecheck` before builds.
