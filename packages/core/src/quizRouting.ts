@@ -200,3 +200,97 @@ export function reconcileQuizBranchPath(
     })),
   };
 }
+
+export interface QuizBranchReplayAnswer {
+  questionId: string;
+  answer: unknown;
+  passed?: boolean;
+}
+
+export interface ReplayQuizBranchPathInput {
+  questions: readonly QuizRoutingQuestion[];
+  questionOrder: readonly string[];
+  answers: readonly QuizBranchReplayAnswer[];
+  context?: Omit<PipingContext, "questions" | "userAnswers">;
+}
+
+/**
+ * Reconstructs the active path from saved answers using the same branch
+ * resolver as the participant UI. Answers from abandoned branches are never
+ * added to the replay context or returned path.
+ */
+export function replayQuizBranchPath(
+  input: ReplayQuizBranchPathInput,
+): string[] {
+  const orderedIds = Array.from(
+    new Set(input.questionOrder.map((id) => String(id)).filter(Boolean)),
+  );
+  const questionMap = new Map(
+    input.questions.map((question) => [String(question.id), question]),
+  );
+  const answerMap = new Map(
+    input.answers.map((answer) => [String(answer.questionId), answer]),
+  );
+  const visited: string[] = [];
+  const visitedSet = new Set<string>();
+  const replayedAnswers: Array<{ questionId: string; answer: unknown }> = [];
+  let currentId = orderedIds[0];
+
+  for (let step = 0; currentId && step < orderedIds.length; step += 1) {
+    if (visitedSet.has(currentId)) break;
+    const question = questionMap.get(currentId);
+    if (!question) break;
+
+    visitedSet.add(currentId);
+    visited.push(currentId);
+
+    const saved = answerMap.get(currentId);
+    const answer = saved?.passed ? undefined : saved?.answer;
+    const context: PipingContext = {
+      ...input.context,
+      questions: input.questions,
+      userAnswers: replayedAnswers,
+    };
+
+    if (saved && !saved.passed) {
+      replayedAnswers.push({ questionId: currentId, answer });
+    }
+
+    if (question.type !== "logic" && !saved) break;
+
+    const resolution = resolveQuizBranch(
+      question,
+      question.options ?? [],
+      Array.isArray(answer) ? answer[0] : answer,
+      typeof answer === "string" ? answer : "",
+      {
+        ...context,
+        userAnswers: replayedAnswers,
+      },
+    );
+
+    const target = resolution.targetQuestionId;
+    if (target?.toLowerCase() === "end") break;
+
+    let nextId: string | undefined;
+    if (target) {
+      nextId = target;
+    } else if (resolution.category) {
+      nextId = orderedIds.find((id) =>
+        questionMap
+          .get(id)
+          ?.category?.trim()
+          .toLowerCase() === resolution.category?.trim().toLowerCase(),
+      );
+    } else {
+      const currentIndex = orderedIds.indexOf(currentId);
+      nextId = orderedIds[currentIndex + 1];
+    }
+
+    if (!nextId || visitedSet.has(nextId)) break;
+    currentId = nextId;
+  }
+
+  return visited;
+}
+
