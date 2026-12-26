@@ -584,6 +584,12 @@ async function listQuizResponses(
           (questionId: string) =>
             (attemptQuestionMap.get(questionId) as any)?.type !== 'logic',
         );
+        const activePathSet = new Set(currentPathQuestionIds);
+        // Never score or expose answers from branches abandoned after a
+        // participant changed an earlier response.
+        answers = answers.filter((answer: any) =>
+          activePathSet.has(String(answer?.questionId || '')),
+        );
         const branchHistory =
           Array.isArray(snapshot.__branchHistory) ?
             snapshot.__branchHistory
