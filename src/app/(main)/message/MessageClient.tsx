@@ -455,7 +455,7 @@ export default function MessageLandingPage() {
                             {msg.isApproved && (
                               <span className='inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-pw-success bg-pw-success/10 font-bold'>
                                 <Eye className='h-3 w-3' />
-                                PUBLIC
+                                APPROVED
                               </span>
                             )}
                           </div>
@@ -465,12 +465,12 @@ export default function MessageLandingPage() {
                               <button
                                 onClick={() => toggleMessageApproval(msg.id, !msg.isApproved)}
                                 className='text-pw-primary hover:text-pw-primary/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1 flex items-center gap-1'
-                                title={msg.isApproved ? 'Hide from public board' : 'Publish to public board'}
-                                aria-label={msg.isApproved ? 'Hide message from public board' : 'Publish message to public board'}
+                                title={msg.isApproved ? 'Remove approval from public board' : 'Approve for public board'}
+                                aria-label={msg.isApproved ? 'Remove public board approval' : 'Approve message for public board'}
                               >
                                 {msg.isApproved ? <EyeOff className='h-4 w-4' /> : <Eye className='h-4 w-4' />}
                                 <span className='font-bold uppercase text-[9px] hidden sm:inline'>
-                                  {msg.isApproved ? 'Hide' : 'Publish'}
+                                  {msg.isApproved ? 'Unapprove' : 'Approve'}
                                 </span>
                               </button>
                             )}
