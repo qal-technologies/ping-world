@@ -524,6 +524,9 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Preserve supported randomization while validating its boundaries; when randomization is disabled, require the exact canonical group/standalone sequence.
 - [x] Derive logic-question exclusions for final scoring from immutable attempt question snapshots, preventing later edits to the current quiz from changing the attempt denominator.
 - [x] Expand branch replay regression coverage for conditional option routes, false fallbacks, logic questions, category routes, abandoned branches, explicit end routes and loop protection.
-- [x] Quiz quality workflow run 51990719959 on commit a2734d24c99e45fab72239ae62361bff4bf6ae05: npm test passed (221 core tests, 36 contracts tests, 5 index-mapping tests, 5 config tests; 267 total), and npm run typecheck passed.
-- [ ] Await platform client workflow run 51990719928 for the current commit, including the Next.js production build, desktop static export and native host checks.
+- [x] Quiz attempt order is capped consistently at 500 questions across server validation, visited-ID tracking and branch history.
+- [x] Progress saves and attempt recovery must retain the exact server-owned question sequence created at attempt start; clients cannot shorten, duplicate or reorder it later.
+- [x] Quiz quality workflow run 51992131469 on code commit 295da6d6cdac609d05669252c13c9a64b4096246: npm test passed (223 core tests, 36 platform-web tests, 5 config tests, 5 index-mapping tests; 269 total), and npm run typecheck passed.
+- [x] The standalone index-mapping package build, 5 package tests and scoped npm pack dry-run passed. The tarball preview contains the ESM bundle, TypeScript declarations, source files and README; package is prepared but not published.
+- [ ] Await platform client workflow run 51992131505 for the current code commit, including the Next.js production build, desktop static export and Tauri native host checks.
 - [ ] Add database-backed API integration tests for attempt creation and final submission, including hostile sequence tampering and concurrent answer updates.
