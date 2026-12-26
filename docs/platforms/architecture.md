@@ -243,3 +243,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - `liveQuizProjection.ts` is the explicit privacy boundary between the privileged host snapshot and participant question/reveal views. The question projector copies only visible question content and visible options, stripping answer keys, explanations, branch routes, hidden options and scoring metadata. A separate answer-reveal projector refuses to emit answer data unless the room phase is `reveal`.
 
 - The live-edit reducer now treats `currentQuestionId` as the stable cursor identity and `currentQuestionIndex` as its current grouped display position. Every add/update/remove rebuilds the generic index mapping and reconciles the numeric cursor by ID, so changing a question's group or changing group size cannot silently move the host to a different question.
+
+- `createLiveQuizEditableState` initializes revisioned question records and sets the first active question by stable ID in grouped display order. The live edit reducer uses the same mapping when evaluating active/completed/future restrictions and after category changes.
