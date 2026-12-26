@@ -1294,8 +1294,7 @@ export class NavigoCore {
     ) return;
 
     try {
-      if ('data' in payload && !this.isSafeBroadcastData(payload.data)) return;
-      if ('fromRoute' in payload && payload.fromRoute !== undefined &&
+      if ('fromRoute' in payload && typeof payload.fromRoute === 'string' &&
           !resolveNavigoSafeUrl(payload.fromRoute, window.location.origin)) return;
     } catch { return; }
 
