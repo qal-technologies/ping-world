@@ -258,3 +258,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 
 - Live quiz scoring now delegates to the same `calculateQuizScore` path used by normal Quiz, preserving custom option weights, weighted checkbox partial credit, upload marks and optional server-resolved piped input. The live API must decode answer keys only on the server and keep grades private until reveal.
 - Normal quiz taking and live-room preparation both consume the generic index-mapping projection, so grouped questions are contiguous and maintain their within-group order. Group moves operate on stable group keys; consumers rebuild mappings after group size changes and restore the active question by stable ID, never by a stale display index.
+
+- Quiz now persists `questionGroupOrder` as stable metadata. The builder updates it when groups move; normal quiz taking and live-room preparation pass it to the mapping engine so deleting a group's first question cannot silently reorder the remaining groups. Explicit group ordering changes only group slots, preserving standalone item positions.
