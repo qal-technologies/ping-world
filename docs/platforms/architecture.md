@@ -172,4 +172,9 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Keep question/category ordering operations in `packages/core/src/quizBuilder.ts`; React owns UI state and confirmation/toast feedback only.
 - Extract large dialogs and focused builder panels into their own components. When saving related question and quiz-level settings, use one functional state update to avoid overwriting a sibling update with a stale snapshot.
 - Keep validation, flow analysis, runtime branch resolution and response submission path verification in sync. The server's verified attempt path is authoritative; submitted client paths are not.
+## Shared draft persistence and quiz consistency
+- Reusable editors should use `createSerializedWriteQueue` from `@ping-world/core` for asynchronous draft writes. It serializes persistence, skips stale queued snapshots, and allows the newest write to follow any already-running operation.
+- Quiz category labels must be unique after case normalization because editor grouping and runtime branch matching must agree. Validation rejects casing-only duplicates.
+- The quiz editor must be keyed by the active quiz ID so switching assessments cannot retain state from a previous editor instance.
+- Authenticated quiz API calls send Supabase access tokens in the Authorization Bearer header. Do not add session tokens to request JSON bodies; retain temporary server-side body-token compatibility only for older clients.
 
