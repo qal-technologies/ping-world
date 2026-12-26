@@ -3,6 +3,8 @@ export type LiveQuizPhase = "lobby" | "question" | "reveal" | "paused" | "finish
 export interface LiveQuizRuntimeState {
   phase: LiveQuizPhase;
   currentQuestionIndex: number;
+  /** Stable question identity; numeric index is its current display position. */
+  currentQuestionId: string | null;
   questionStartedAt: number | null;
   questionEndsAt: number | null;
   answerRevealedAt: number | null;
@@ -12,6 +14,8 @@ export interface LiveQuizRuntimeState {
 
 export interface LiveQuizTimingConfig {
   questionCount: number;
+  /** Stable IDs in the current grouped display order. */
+  questionIds?: readonly string[];
   questionDurationMs?: number | null;
   /** Optional per-question overrides, aligned with the room's question order. */
   questionDurationsMs?: readonly (number | null)[];
@@ -23,6 +27,15 @@ const MAX_QUESTION_DURATION_MS = 10 * 60_000;
 function validateConfig(config: LiveQuizTimingConfig): void {
   if (!Number.isInteger(config.questionCount) || config.questionCount < 1) {
     throw new RangeError("A live quiz must contain at least one question.");
+  }
+  if (config.questionIds) {
+    if (
+      config.questionIds.length !== config.questionCount ||
+      config.questionIds.some((id) => typeof id !== "string" || !id.trim()) ||
+      new Set(config.questionIds).size !== config.questionIds.length
+    ) {
+      throw new RangeError("Question IDs must be unique, non-empty and match the question count.");
+    }
   }
   const durations = config.questionDurationsMs;
   if (durations && durations.length !== config.questionCount) {
@@ -52,6 +65,7 @@ export function createLiveQuizRuntime(): LiveQuizRuntimeState {
   return {
     phase: "lobby",
     currentQuestionIndex: 0,
+    currentQuestionId: null,
     questionStartedAt: null,
     questionEndsAt: null,
     answerRevealedAt: null,
@@ -73,6 +87,7 @@ export function startLiveQuizQuestion(
   return {
     ...state,
     phase: "question",
+    currentQuestionId: config.questionIds?.[state.currentQuestionIndex] ?? state.currentQuestionId,
     questionStartedAt: now,
     questionEndsAt: duration === null ? null : now + duration,
     answerRevealedAt: null,
@@ -131,6 +146,7 @@ export function advanceLiveQuizQuestion(
     ...state,
     phase: "question",
     currentQuestionIndex: nextIndex,
+    currentQuestionId: config.questionIds?.[nextIndex] ?? state.currentQuestionId,
     questionStartedAt: now,
     questionEndsAt: durationForQuestion(config, nextIndex) === null
       ? null
@@ -177,6 +193,40 @@ export function resumeLiveQuizQuestion(
       : now + state.pausedRemainingMs,
     sequence: state.sequence + 1,
     pausedRemainingMs: null,
+  };
+}
+
+/**
+ * Reconcile the runtime cursor after a grouped question-order change.
+ * The active question remains the same stable ID even when its display index moves.
+ */
+export function reconcileLiveQuizQuestionOrder(
+  state: LiveQuizRuntimeState,
+  questionIds: readonly string[],
+): LiveQuizRuntimeState {
+  if (
+    questionIds.length < 1 ||
+    questionIds.length > 500 ||
+    questionIds.some((id) => typeof id !== "string" || !id.trim()) ||
+    new Set(questionIds).size !== questionIds.length
+  ) {
+    throw new RangeError("The updated live question order must contain 1–500 unique question IDs.");
+  }
+  if (state.phase === "finished" || state.phase === "cancelled") {
+    throw new Error("A terminal live room cannot change its question order.");
+  }
+  const activeQuestionId =
+    state.currentQuestionId ?? questionIds[state.currentQuestionIndex];
+  if (!activeQuestionId) throw new Error("The active question identity is unavailable.");
+  const nextIndex = questionIds.indexOf(activeQuestionId);
+  if (nextIndex < 0) {
+    throw new Error("The active question cannot be removed or omitted from the updated order.");
+  }
+  return {
+    ...state,
+    currentQuestionId: activeQuestionId,
+    currentQuestionIndex: nextIndex,
+    sequence: state.sequence + 1,
   };
 }
 
