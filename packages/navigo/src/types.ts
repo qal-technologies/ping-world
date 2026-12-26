@@ -1,6 +1,6 @@
 /** Framework-independent public contracts for Navigo. */
 
-/** A local navigation target. Absolute URLs are accepted only when same-origin. */
+/** A navigation destination. Absolute URLs are accepted only when same-origin. */
 export type NavigationTarget = string | URL;
 
 /** URL components retained when navigating. */
@@ -12,10 +12,19 @@ export interface NavigationLocation {
   readonly origin: string;
 }
 
-/** Result returned by a navigation attempt. */
+/** Explicit outcomes prevent callers confusing blocked navigation with success. */
+export type NavigationFailureReason =
+  | "invalid-target"
+  | "blocked"
+  | "cancelled"
+  | "redirect-loop"
+  | "timeout"
+  | "adapter-unavailable"
+  | "adapter-error";
+
 export type NavigationResult =
-  | { readonly ok: true; readonly url: string }
-  | { readonly ok: false; readonly reason: "invalid-target" | "blocked" | "adapter-unavailable" | "adapter-error"; readonly url?: string; readonly redirect?: string; readonly error?: unknown };
+  | { readonly ok: true; readonly url: string; readonly redirectedFrom?: readonly string[] }
+  | { readonly ok: false; readonly reason: NavigationFailureReason; readonly url?: string; readonly redirectTo?: string; readonly redirectChain?: readonly string[]; readonly error?: unknown };
 
 /** Primitive query values supported by the URL builder. */
 export type QueryValue = string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
@@ -29,6 +38,7 @@ export interface NavigationContext {
   readonly to: string;
   readonly from: string;
   readonly signal: AbortSignal;
+  readonly params?: RouteParams;
   readonly meta?: Readonly<Record<string, unknown>>;
 }
 
@@ -38,7 +48,10 @@ export type RouteGuard = (context: NavigationContext) => boolean | string | Prom
 /** Adapter supplied by a router/framework. Navigo never assumes a global router. */
 export interface NavigationAdapter {
   getCurrentUrl(): string;
-  navigate(url: string, options: { replace: boolean; state?: Readonly<Record<string, unknown>>; signal?: AbortSignal }): void | Promise<void>;
+  navigate(
+    url: string,
+    options: { readonly replace: boolean; readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal },
+  ): void | Promise<void>;
 }
 
 /** Storage interface; implementations must be scoped and best-effort. */
@@ -51,11 +64,12 @@ export interface StoragePort {
 /** Configuration for an isolated NavigationEngine instance. */
 export interface NavigationEngineOptions {
   readonly origin: string;
-  readonly basePath?: string;
   readonly defaultRoute?: string;
   readonly storage?: StoragePort;
   readonly storagePrefix?: string;
   readonly maxHistoryEntries?: number;
+  readonly maxRedirects?: number;
+  readonly guardTimeoutMs?: number;
   readonly adapter?: NavigationAdapter;
 }
 
@@ -64,7 +78,7 @@ export interface NavigateOptions {
   readonly replace?: boolean;
   readonly state?: Readonly<Record<string, unknown>>;
   readonly params?: QueryParams;
-  readonly guard?: boolean | (() => boolean | Promise<boolean>);
+  readonly guard?: boolean | ((context: NavigationContext) => boolean | string | Promise<boolean | string>);
   readonly signal?: AbortSignal;
   readonly meta?: Readonly<Record<string, unknown>>;
 }
@@ -86,4 +100,12 @@ export interface BroadcastMessage<T = unknown> {
   readonly senderId: string;
   readonly timestamp: number;
   readonly data?: T;
+}
+
+/** Read-only state exposed for diagnostics and UI integration. */
+export interface NavigationSnapshot {
+  readonly currentUrl: string;
+  readonly history: readonly string[];
+  readonly canGoBack: boolean;
+  readonly disposed: boolean;
 }
