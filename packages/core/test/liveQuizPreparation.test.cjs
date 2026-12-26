@@ -28,6 +28,8 @@ test("prepares a grouped, deterministic host snapshot without mutating the sourc
   assert.equal(result.snapshot.sourceIndexByQuestionId.a2, 3);
   assert.equal(result.snapshot.displayIndexByQuestionId.a2, 1);
   assert.deepEqual(source, original);
+  result.snapshot.questions[0].text = "Mutated host copy";
+  assert.equal(source.questions[0].text, original.questions[0].text);
 });
 
 test("rejects branched quizzes because a live room needs one shared sequence", () => {
