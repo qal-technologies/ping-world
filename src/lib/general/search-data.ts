@@ -44,7 +44,7 @@ const featureSearchItems: SearchPageItem[] = [
     description: "Convert between supported PDF, Word, Excel, text and image formats.",
     keywords: ["convert", "conversion", "word to pdf", "pdf to word", "excel to pdf", "csv", "sheets"],
     href: "/tools/pdf?tab=conversion",
-    iconName: "file-conversion",
+    iconName: "file-text",
   },
 ];
 
