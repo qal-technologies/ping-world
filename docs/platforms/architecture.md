@@ -216,3 +216,14 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Mapping lookups use `Map` to safely support arbitrary keys. Duplicate stable item keys and invalid key types are rejected. Consumers rebuild mappings after inserts, removals, regrouping or ordering changes; they must not use display indices as durable identity.
 - The engine is exported from `@ping-world/core/index-mapping` and the root core entry point. Quiz-specific grouped question indexing is now an adapter over this generic engine, rather than a separate mapping implementation.
 - Developer usage and API semantics are documented in `docs/developer/index-mapping-engine.md`.
+
+## Live quiz preparation and grouped sequencing
+
+
+## Live quiz preparation and grouped sequencing
+
+- `packages/core/src/liveQuizPreparation.ts` provides a shared host-side preparation engine. It rejects branched quizzes because all participants in a live room must follow one deterministic question sequence.
+- Preparation creates a non-mutating snapshot with stable source/display index maps, contiguous group projections, group boundaries and ordered question IDs. It preserves the source question objects and their answer/evaluation fields for host-side use.
+- The prepared snapshot is privileged data: the complete snapshot must never be returned to participant clients before the relevant answer reveal. Participant snapshots must project only safe question content and omit answer keys, scoring secrets and host controls.
+- Normal Quiz taking now normalizes grouped questions through the same quiz index adapter and restores an in-progress cursor by stable question ID rather than a stale numeric index. Branch targets and answers remain keyed by question ID.
+- The dedicated Live Room workspace and persistent room APIs remain separate implementation tasks; preparation alone does not create or host a multiplayer session.
