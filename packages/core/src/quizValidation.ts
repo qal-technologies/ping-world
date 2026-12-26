@@ -273,95 +273,17 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
     }
   }
 
-  const branchEdges = new Map<string, Set<string>>();
-  const addDirectEdge = (sourceId: string, target?: string) => {
-    const destination = String(target ?? "").trim();
-    if (!sourceId || !destination || destination === "end" || destination.startsWith("group:") || !ids.has(destination)) return;
-    const edges = branchEdges.get(sourceId) ?? new Set<string>();
-    edges.add(destination);
-    branchEdges.set(sourceId, edges);
-  };
-  const firstQuestionByCategory = new Map<string, string>();
-  for (const question of questions) {
-    const category = String(question.category ?? "").trim();
-    const questionId = String(question.id ?? "").trim();
-    if (category && questionId && !firstQuestionByCategory.has(category)) {
-      firstQuestionByCategory.set(category, questionId);
-    }
-  }
-  const addCategoryEdge = (sourceId: string, targetCategory?: string) => {
-    const category = String(targetCategory ?? "").trim();
-    const destination = firstQuestionByCategory.get(category);
-    if (destination) addDirectEdge(sourceId, destination);
-  };
-  const addRouteEdge = (
-    sourceId: string,
-    targetId?: string,
-    targetCategory?: string,
-  ) => {
-    const target = String(targetId ?? "").trim();
-    if (target.startsWith("group:")) addCategoryEdge(sourceId, target.slice(6));
-    else addDirectEdge(sourceId, target);
-    addCategoryEdge(sourceId, targetCategory);
-  };
-
-  for (let index = 0; index < questions.length; index += 1) {
-    const question = questions[index];
-    const sourceId = String(question.id ?? "").trim();
-    if (!sourceId) continue;
-
-    // The ordinary next question remains possible when no question-level
-    // route overrides the transition.
-    const hasQuestionLevelRoute = Boolean(
-      question.skipTo ||
-      question.skipToCat ||
-      question.elseSkipTo ||
-      question.elseSkipToCat ||
-      (question.logicTrueRoute && question.logicFalseRoute),
-    );
-    if (!hasQuestionLevelRoute && index + 1 < questions.length) {
-      addDirectEdge(sourceId, String(questions[index + 1].id ?? "").trim());
-    }
-
-    addRouteEdge(sourceId, question.skipTo, question.skipToCat);
-    addRouteEdge(sourceId, question.elseSkipTo, question.elseSkipToCat);
-    addRouteEdge(sourceId, question.logicTrueRoute);
-    addRouteEdge(sourceId, question.logicFalseRoute);
-    for (const rule of question.inputBranchRules ?? []) {
-      addRouteEdge(sourceId, rule.skipTo, rule.skipToCat);
-    }
-    for (const option of question.options ?? []) {
-      addRouteEdge(sourceId, option.skipTo, option.skipToCat);
-      addRouteEdge(sourceId, option.elseSkipTo, option.elseSkipToCat);
-    }
-  }
-
-  const inDegree = new Map<string, number>(
-    Array.from(ids, (id) => [id, 0] as const),
-  );
-  for (const destinations of branchEdges.values()) {
-    for (const destination of destinations) {
-      inDegree.set(destination, (inDegree.get(destination) ?? 0) + 1);
-    }
-  }
-  const ready = Array.from(inDegree)
-    .filter(([, degree]) => degree === 0)
-    .map(([id]) => id);
-  let processed = 0;
-  for (let cursor = 0; cursor < ready.length; cursor += 1) {
-    const id = ready[cursor];
-    processed += 1;
-    for (const destination of branchEdges.get(id) ?? []) {
-      const nextDegree = (inDegree.get(destination) ?? 0) - 1;
-      inDegree.set(destination, nextDegree);
-      if (nextDegree === 0) ready.push(destination);
-    }
-  }
-  const cycleFound = processed !== ids.size;
-  if (cycleFound) {
+  const flow = analyzeQuizFlow(questions);
+  if (flow.hasCycle) {
     issues.push({
       code: "branch-cycle",
       message: "The branching rules create a loop. Change the destinations so participants can always progress.",
+    });
+  }
+  if (flow.unreachableQuestionIds.length) {
+    issues.push({
+      code: "unreachable-questions",
+      message: `These questions cannot be reached from the start of the assessment: ${flow.unreachableQuestionIds.join(", ")}.`,
     });
   }
 
@@ -381,4 +303,142 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
   }
 
   return { valid: issues.length === 0, issues };
+}
+
+/**
+ * Build a framework-independent directed flow graph for the quiz editor,
+ * pre-publish checks, preview simulator and future native clients.
+ * Every edge means a transition is possible, not that it is unconditional.
+ */
+export interface QuizFlowEdge {
+  from: string;
+  to: string;
+  kind: "next" | "branch";
+}
+
+export interface QuizFlowAnalysis {
+  entryQuestionId: string | null;
+  edges: QuizFlowEdge[];
+  unreachableQuestionIds: string[];
+  hasCycle: boolean;
+}
+
+export function analyzeQuizFlow(
+  questions: readonly QuizDraftQuestion[] = [],
+): QuizFlowAnalysis {
+  const ids = new Set(
+    questions.map((question) => String(question.id ?? "").trim()).filter(Boolean),
+  );
+  const edges = new Map<string, Map<string, QuizFlowEdge["kind"]>>();
+  const firstQuestionByCategory = new Map<string, string>();
+
+  const addEdge = (
+    from: string,
+    to: string | undefined,
+    kind: QuizFlowEdge["kind"] = "branch",
+  ) => {
+    const target = String(to ?? "").trim();
+    if (!ids.has(from) || !ids.has(target) || from === target) return;
+    const outgoing = edges.get(from) ?? new Map<string, QuizFlowEdge["kind"]>();
+    // Preserve the explicit branch label when a route also matches ordinary
+    // sequence progression; it is the more useful diagnostic in the editor.
+    if (!outgoing.has(target) || kind === "branch") outgoing.set(target, kind);
+    edges.set(from, outgoing);
+  };
+
+  for (const question of questions) {
+    const category = String(question.category ?? "").trim();
+    const id = String(question.id ?? "").trim();
+    if (category && id && !firstQuestionByCategory.has(category)) {
+      firstQuestionByCategory.set(category, id);
+    }
+  }
+
+  const addCategoryEdge = (from: string, category?: string) => {
+    const target = firstQuestionByCategory.get(String(category ?? "").trim());
+    if (target) addEdge(from, target);
+  };
+  const addRoute = (from: string, targetId?: string, targetCategory?: string) => {
+    const target = String(targetId ?? "").trim();
+    if (target.startsWith("group:")) addCategoryEdge(from, target.slice(6));
+    else addEdge(from, target);
+    addCategoryEdge(from, targetCategory);
+  };
+
+  for (let index = 0; index < questions.length; index += 1) {
+    const question = questions[index];
+    const from = String(question.id ?? "").trim();
+    if (!ids.has(from)) continue;
+
+    const hasQuestionLevelRoute = Boolean(
+      question.skipTo ||
+      question.skipToCat ||
+      question.elseSkipTo ||
+      question.elseSkipToCat ||
+      (question.logicTrueRoute && question.logicFalseRoute),
+    );
+    if (!hasQuestionLevelRoute && index + 1 < questions.length) {
+      addEdge(from, String(questions[index + 1].id ?? "").trim(), "next");
+    }
+
+    addRoute(from, question.skipTo, question.skipToCat);
+    addRoute(from, question.elseSkipTo, question.elseSkipToCat);
+    addRoute(from, question.logicTrueRoute);
+    addRoute(from, question.logicFalseRoute);
+    for (const rule of question.inputBranchRules ?? []) {
+      addRoute(from, rule.skipTo, rule.skipToCat);
+    }
+    for (const option of question.options ?? []) {
+      addRoute(from, option.skipTo, option.skipToCat);
+      addRoute(from, option.elseSkipTo, option.elseSkipToCat);
+    }
+  }
+
+  const entryQuestionId = questions
+    .map((question) => String(question.id ?? "").trim())
+    .find((id) => ids.has(id)) ?? null;
+  const reachable = new Set<string>();
+  if (entryQuestionId) {
+    const queue = [entryQuestionId];
+    reachable.add(entryQuestionId);
+    for (let cursor = 0; cursor < queue.length; cursor += 1) {
+      for (const target of edges.get(queue[cursor])?.keys() ?? []) {
+        if (!reachable.has(target)) {
+          reachable.add(target);
+          queue.push(target);
+        }
+      }
+    }
+  }
+
+  const inDegree = new Map<string, number>(
+    Array.from(ids, (id) => [id, 0] as const),
+  );
+  for (const outgoing of edges.values()) {
+    for (const target of outgoing.keys()) {
+      inDegree.set(target, (inDegree.get(target) ?? 0) + 1);
+    }
+  }
+  const ready = Array.from(inDegree)
+    .filter(([, degree]) => degree === 0)
+    .map(([id]) => id);
+  let processed = 0;
+  for (let cursor = 0; cursor < ready.length; cursor += 1) {
+    const current = ready[cursor];
+    processed += 1;
+    for (const target of edges.get(current)?.keys() ?? []) {
+      const nextDegree = (inDegree.get(target) ?? 0) - 1;
+      inDegree.set(target, nextDegree);
+      if (nextDegree === 0) ready.push(target);
+    }
+  }
+
+  return {
+    entryQuestionId,
+    edges: Array.from(edges, ([from, outgoing]) =>
+      Array.from(outgoing, ([to, kind]) => ({ from, to, kind })),
+    ).flat(),
+    unreachableQuestionIds: Array.from(ids).filter((id) => !reachable.has(id)),
+    hasCycle: processed !== ids.size,
+  };
 }
