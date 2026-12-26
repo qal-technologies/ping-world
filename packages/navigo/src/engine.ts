@@ -188,7 +188,10 @@ export class NavigationEngine {
           const result = await this.evaluate(() =>
             typeof options.guard === "boolean" ? options.guard : options.guard!(baseContext as NavigationContext),
           controller.signal);
-          if (result.kind === "timeout") return { ok: false, reason: "timeout", url: destination, redirectChain };
+          if (result.kind === "timeout") {
+            controller.abort("Navigation policy timed out.");
+            return { ok: false, reason: "timeout", url: destination, redirectChain };
+          }
           if (result.kind === "cancelled") return { ok: false, reason: "cancelled", url: destination, redirectChain };
           if (result.kind === "error") return { ok: false, reason: "blocked", url: destination, error: result.error, redirectChain };
           if (typeof result.value === "string") redirect = result.value;
@@ -202,7 +205,10 @@ export class NavigationEngine {
             if (!match.matches) continue;
             const context: NavigationContext = { ...baseContext, params: match.params };
             const result = await this.evaluate(() => rule.guard(context), controller.signal);
-            if (result.kind === "timeout") return { ok: false, reason: "timeout", url: destination, redirectChain };
+            if (result.kind === "timeout") {
+            controller.abort("Navigation policy timed out.");
+            return { ok: false, reason: "timeout", url: destination, redirectChain };
+          }
             if (result.kind === "cancelled") return { ok: false, reason: "cancelled", url: destination, redirectChain };
             if (result.kind === "error") return { ok: false, reason: "blocked", url: destination, error: result.error, redirectChain };
             if (result.value !== true) {
@@ -229,7 +235,10 @@ export class NavigationEngine {
         const context: NavigationContext = { ...baseContext };
         for (const hook of this.beforeHooks) {
           const result = await this.evaluate(() => hook(context), controller.signal);
-          if (result.kind === "timeout") return { ok: false, reason: "timeout", url: destination, redirectChain };
+          if (result.kind === "timeout") {
+            controller.abort("Navigation policy timed out.");
+            return { ok: false, reason: "timeout", url: destination, redirectChain };
+          }
           if (result.kind === "cancelled") return { ok: false, reason: "cancelled", url: destination, redirectChain };
           if (result.kind === "error") return { ok: false, reason: "blocked", url: destination, error: result.error, redirectChain };
           if (result.value === false) return { ok: false, reason: "blocked", url: destination, redirectChain };
@@ -248,7 +257,12 @@ export class NavigationEngine {
           return { ok: false, reason: "adapter-error", url: destination, error: committed.error, redirectChain };
         }
         for (const hook of this.afterHooks) {
-          try { await hook(context); } catch { /* Observer errors cannot undo navigation. */ }
+          const observed = await this.evaluate(() => hook(context), controller.signal);
+          if (observed.kind === "timeout") {
+            controller.abort("Post-navigation observer timed out.");
+            break;
+          }
+          // Cancellation or observer errors never undo a completed navigation.
         }
         this.emitChange();
         return { ok: true, url: destination, ...(redirectChain.length ? { redirectedFrom: [...redirectChain] } : {}) };
