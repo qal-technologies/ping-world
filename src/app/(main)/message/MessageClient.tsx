@@ -260,7 +260,7 @@ export default function MessageLandingPage() {
         throw new Error('Custom link IDs must be 3–40 characters using lowercase letters, numbers, hyphens or underscores.');
       }
 
-      await messageApiRequest('/api/anonlink/settings', {
+      const savedSettings = await messageApiRequest('/api/anonlink/settings', {
         method: 'PATCH',
         body: JSON.stringify({
           customQuestion: safeQuestion,
@@ -270,6 +270,11 @@ export default function MessageLandingPage() {
           blockedWords,
         }),
       });
+      if (Array.isArray(savedSettings.blockedWords)) {
+        setBlockedWords(savedSettings.blockedWords.filter(
+          (word): word is string => typeof word === 'string',
+        ));
+      }
 
       setExpiryDays(safeExpiryDays);
       setMessageTitle(safeQuestion);
