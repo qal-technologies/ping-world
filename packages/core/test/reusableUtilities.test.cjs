@@ -867,3 +867,19 @@ test("quiz category routes are case-insensitive across validation and flow analy
   const flow = quizValidation.analyzeQuizFlow(questions);
   assert.ok(flow.edges.some((edge) => edge.from === "q1" && edge.to === "q2"));
 });
+
+test("quiz end and group route keywords are case-insensitive", () => {
+  const quizValidation = require("../../../.pw-core-tests/core/src/quizValidation.js");
+  const questions = [
+    { id: "q1", type: "multiple_choice", text: "Continue?", category: "Start", options: [{ id: "yes", text: "Yes" }, { id: "no", text: "No" }], correctIndex: "yes", skipTo: "END" },
+    { id: "q2", type: "input", text: "Details", category: "Details", options: [], skipTo: "GROUP:start" },
+  ];
+  const result = quizValidation.validateQuizDraft({
+    title: "Case-insensitive route keywords",
+    type: "quiz",
+    questions,
+  });
+  assert.equal(result.issues.some((issue) => issue.code === "unknown-branch-target"), false);
+  assert.equal(result.issues.some((issue) => issue.code === "unknown-branch-category"), false);
+  assert.equal(result.issues.some((issue) => issue.code === "unreachable-questions"), false);
+});
