@@ -356,6 +356,12 @@ export class NavigationEngine {
     });
   }
 
+  /** Reconciles a host-router location change into bounded internal history. */
+  syncLocation(url: string): void {
+    this.assertActive();
+    this.recordExternalLocation(url);
+  }
+
   /** Subscribes to successful Navigo or adapter-originated location changes. */
   subscribe(listener: () => void): () => void {
     this.assertActive();
