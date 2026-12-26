@@ -11,7 +11,8 @@
     "./preferences": "./src/preferences.ts",
     "./dom-capture": "./src/domCapture.ts",
     "./media-limits": "./src/mediaLimits.ts",
-    "./image-editor-engine": "./src/imageEditorEngine.ts"
+    "./image-editor-engine": "./src/imageEditorEngine.ts",
+    "./haptics": "./src/haptics.ts"
   },
   "dependencies": {
     "html2canvas-pro": "2.7.0"
