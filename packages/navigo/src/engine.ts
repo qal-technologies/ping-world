@@ -62,7 +62,7 @@ export class NavigationEngine {
     const defaultRoute = this.resolve(options.defaultRoute ?? "/");
     if (!defaultRoute) throw new TypeError("Navigo defaultRoute must be a safe same-origin path.");
     this.defaultRoute = defaultRoute;
-    this.lastKnownUrl = defaultRoute;
+    this.lastKnownUrl = this.sanitizeStoredUrl(defaultRoute) ?? defaultRoute;
     this.restoreHistory();
     this.setAdapter(options.adapter);
   }
@@ -501,7 +501,9 @@ export class NavigationEngine {
     return task;
   }
 
-  private pushHistory(url: string, replace: boolean): void {
+  private pushHistory(rawUrl: string, replace: boolean): void {
+    const url = this.sanitizeStoredUrl(rawUrl);
+    if (!url) return;
     this.lastKnownUrl = url;
     if (replace && this.history.length) this.history[this.history.length - 1] = url;
     else if (this.history.at(-1) !== url) this.history.push(url);
@@ -510,8 +512,8 @@ export class NavigationEngine {
 
   private recordExternalLocation(rawUrl: string): void {
     if (this.disposed || !rawUrl) return;
-    const url = this.resolve(rawUrl);
-    if (!url || this.pendingInternalUrls.has(url)) return;
+    const url = this.sanitizeStoredUrl(rawUrl);
+    if (!url || this.pendingInternalUrls.has(rawUrl) || this.pendingInternalUrls.has(url)) return;
     this.lastKnownUrl = url;
     const previousIndex = this.history.lastIndexOf(url);
     if (previousIndex >= 0) this.history.splice(previousIndex + 1);
@@ -536,7 +538,7 @@ export class NavigationEngine {
       if (!Array.isArray(parsed)) return;
       const safe = parsed.slice(-this.maxHistoryEntries)
         .filter((entry): entry is string => typeof entry === "string")
-        .map(entry => this.resolve(entry))
+        .map(entry => this.sanitizeStoredUrl(entry))
         .filter((entry): entry is string => entry !== null);
       this.history.push(...safe);
     } catch {
