@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getClientIp, isRateLimited } from "@/lib/rate-limiter";
+import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { normalizeAnonymousMessagePayload } from "@ping-world/core";
 import {
@@ -12,9 +12,10 @@ const MAX_BODY_BYTES = 8 * 1024;
 
 
 export async function POST(request: NextRequest) {
-  const ip = getClientIp(request);
-  const minuteLimit = isRateLimited(ip, "api:anonymous-message", 8, 60_000);
-  const dailyLimit = isRateLimited(ip, "api:anonymous-message-daily", 50, 24 * 60 * 60_000);
+  const [minuteLimit, dailyLimit] = await Promise.all([
+    checkSharedRateLimit(request, "api:anonymous-message", 8, 60_000),
+    checkSharedRateLimit(request, "api:anonymous-message-daily", 50, 24 * 60 * 60_000),
+  ]);
   const blockedBy = minuteLimit.limited ? minuteLimit : dailyLimit.limited ? dailyLimit : null;
   if (blockedBy) {
     const retryAfter = Math.max(1, Math.ceil((blockedBy.reset - Date.now()) / 1000));
