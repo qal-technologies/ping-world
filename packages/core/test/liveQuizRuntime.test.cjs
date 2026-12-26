@@ -57,3 +57,27 @@ test("rejects invalid durations and illegal lifecycle transitions", () => {
   assert.throws(() => startLiveQuizQuestion(createLiveQuizRuntime(), { questionCount: 2, questionDurationMs: 1_000 }, 0), /between 5 seconds/i);
   assert.throws(() => advanceLiveQuizQuestion(createLiveQuizRuntime(), config, 0), /reveal the current answer/i);
 });
+
+test("uses individual question timer overrides across the room", () => {
+  const varied = {
+    questionCount: 2,
+    questionDurationMs: 30_000,
+    questionDurationsMs: [10_000, 45_000],
+  };
+  let state = startLiveQuizQuestion(createLiveQuizRuntime(), varied, 0);
+  assert.equal(state.questionEndsAt, 10_000);
+  state = revealLiveQuizAnswer(state, 10_000);
+  state = advanceLiveQuizQuestion(state, varied, 12_000);
+  assert.equal(state.questionEndsAt, 57_000);
+});
+
+test("rejects a per-question timer list that does not match the question count", () => {
+  assert.throws(
+    () => startLiveQuizQuestion(createLiveQuizRuntime(), {
+      questionCount: 2,
+      questionDurationMs: 30_000,
+      questionDurationsMs: [10_000],
+    }, 0),
+    /match the question count/i,
+  );
+});
