@@ -389,3 +389,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Preview the common grouped question sequence and initial timer/reveal/advance settings.
 - [ ] Persist room configuration and create room IDs through an authenticated server API; the Create live room action remains intentionally disabled until that secure backend is ready.
 - [ ] Implement `/quiz/live/[roomId]` with distinct host and participant interfaces.
+
+- [x] Extract the generic index mapping engine into its own `packages/index-mapping` package with independent metadata, README and TypeScript declaration build configuration.
+- [x] Keep `@ping-world/core/index-mapping` as a compatibility facade and add the monorepo TypeScript path for `@ping-world/index-mapping`.
+- [ ] Complete standalone package build, API/license review and npm release preparation before making it public.
