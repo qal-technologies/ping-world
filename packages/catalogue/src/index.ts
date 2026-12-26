@@ -18,13 +18,19 @@ export interface ToolExecutionDefinition {
   outputFormats?: readonly string[];
 }
 
+export interface ToolAccessDefinition {
+  minimumTier: ToolPlan;
+  flexibleFeatureId?: string;
+  proFeatureIds?: readonly string[];
+}
+
 export interface ToolDefinition {
   id: string;
   title: string;
   /** Backwards-compatible short description used by older web surfaces. */
   description: string;
   detailedDescription: string;
-  access?: { minimumTier: ToolPlan; flexibleFeatureId?: string; proFeatureIds?: readonly string[] };
+  access?: ToolAccessDefinition;
   execution?: ToolExecutionDefinition;
   href: string;
   category: ToolCategory;
