@@ -45,6 +45,7 @@ const quizResponseMedia = require("../../../.pw-core-tests/core/src/quizResponse
 const quizPiping = require("../../../.pw-core-tests/core/src/quizPiping.js");
 const quizRouting = require("../../../.pw-core-tests/core/src/quizRouting.js");
 const anonymousFilters = require("../../../.pw-core-tests/core/src/anonymousMessageFilters.js");
+const quizAnalytics = require("../../../.pw-core-tests/core/src/quizAnalytics.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -771,4 +772,81 @@ test("anonymous inbox word filters normalize and match whole words or phrases", 
     anonymousFilters.matchesAnonymousMessageFilter("Please avoid the bad phrase here.", filters),
     true,
   );
+});
+
+test("shared quiz analytics calculate pass rates, question insights and survey votes", () => {
+  const analytics = quizAnalytics.calculateQuizAnalytics({
+    type: "quiz",
+    questions: [
+      {
+        id: "choice",
+        text: "Pick one",
+        type: "multiple_choice",
+        options: [{ id: "a", text: "Alpha" }, { id: "b", text: "Beta" }],
+      },
+      { id: "feedback", text: "Tell us", type: "input", options: [] },
+    ],
+    responses: [
+      {
+        takerNumber: 2,
+        userData: { name: "Ada" },
+        score: 2,
+        scorePossible: 2,
+        submissionReason: "completion",
+        country: "NG",
+        continent: "Africa",
+        categoryScores: { Core: { total: 2, correct: 2 } },
+        answers: [
+          { questionId: "choice", answer: "b", correct: true },
+          { questionId: "feedback", answer: "Useful feedback", passed: false },
+        ],
+      },
+      {
+        takerNumber: 1,
+        userData: { name: "Bo" },
+        score: 0,
+        scorePossible: 2,
+        submissionReason: "timeout",
+        country: "GB",
+        continent: "Europe",
+        categoryScores: { Core: { total: 2, correct: 0 } },
+        answers: [
+          { questionId: "choice", answer: 0, correct: false },
+          { questionId: "feedback", answer: "", passed: false },
+        ],
+      },
+    ],
+    responsesTotalCount: 2,
+    isProTier: true,
+  });
+
+  assert.equal(analytics.totalParticipants, 2);
+  assert.equal(analytics.totalPass, 1);
+  assert.equal(analytics.totalFail, 1);
+  assert.equal(analytics.passPct, 50);
+  assert.equal(analytics.timeouts, 1);
+  assert.equal(analytics.completions, 1);
+  assert.equal(analytics.bestTaker.name, "Ada");
+  assert.equal(analytics.worstTaker.name, "Bo");
+  assert.equal(analytics.categoryStats.Core.pass, 2);
+  assert.equal(analytics.categoryStats.Core.fail, 2);
+  assert.equal(analytics.questionStats.choice.incorrect, 1);
+  assert.equal(analytics.topFailedQuestion.text, "Pick one");
+  assert.equal(analytics.surveyStats.feedback.attempts, 2);
+  assert.equal(analytics.surveyStats.feedback.votes["Useful feedback"], 1);
+  assert.deepEqual(analytics.countriesCount, { NG: 1, GB: 1 });
+});
+
+test("shared quiz answer text resolves legacy option indexes and booleans", () => {
+  const questions = [{
+    id: "choice",
+    type: "multiple_choice",
+    options: [
+      { id: "true", text: "Yes" },
+      { id: "false", text: "No" },
+    ],
+  }];
+  assert.equal(quizAnalytics.resolveQuizAnswerToText(questions, "choice", 0), "Yes");
+  assert.equal(quizAnalytics.resolveQuizAnswerToText(questions, "choice", "false"), "No");
+  assert.equal(quizAnalytics.resolveQuizAnswerToText(questions, "choice", "legacy"), "legacy");
 });
