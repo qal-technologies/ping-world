@@ -588,9 +588,23 @@ async function listQuizResponses(
           Array.isArray(snapshot.__branchHistory) ?
             snapshot.__branchHistory
           : [];
-        const currentQuestionIndex = Math.max(0, Math.min(Number(attempt.current_question_index) || 0, Math.max(0, questionOrder.length - 1)));
-        const currentQuestionId = questionOrder[currentQuestionIndex];
-        const currentQuestion = currentQuestionId ? attemptQuestionMap.get(currentQuestionId) : null;
+        const storedQuestionIndex = Math.max(
+          0,
+          Math.min(
+            Number(attempt.current_question_index) || 0,
+            Math.max(0, questionOrder.length - 1),
+          ),
+        );
+        const currentQuestionId = questionOrder
+          .slice(0, storedQuestionIndex + 1)
+          .reverse()
+          .find((questionId: string) => currentPathQuestionIds.includes(questionId));
+        const currentQuestion = currentQuestionId
+          ? attemptQuestionMap.get(currentQuestionId)
+          : null;
+        const currentPathQuestionIndex = currentQuestionId
+          ? currentPathQuestionIds.indexOf(currentQuestionId)
+          : -1;
         const answerOrder = new Map(
           questionOrder.map((questionId: string, index: number) => [
             questionId,
@@ -697,7 +711,7 @@ async function listQuizResponses(
             })
             .filter(Boolean),
           answeredQuestions: answers.filter(isAttemptedAnswer).length,
-          currentQuestion: currentQuestion && typeof currentQuestion === 'object' ? { id: currentQuestionId, text: String((currentQuestion as any).text ?? ''), type: String((currentQuestion as any).type ?? ''), category: (currentQuestion as any).category, index: currentQuestionIndex + 1, total: questionOrder.length } : null,
+          currentQuestion: currentQuestion && typeof currentQuestion === 'object' ? { id: currentQuestionId, text: String((currentQuestion as any).text ?? ''), type: String((currentQuestion as any).type ?? ''), category: (currentQuestion as any).category, index: currentPathQuestionIndex + 1, total: currentPathQuestionIds.length } : null,
           durationSeconds: Math.max(
             0,
             Math.floor(
