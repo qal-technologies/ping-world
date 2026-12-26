@@ -15,6 +15,8 @@ import {
   Inbox,
   CornerDownRight,
   LockIcon,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -23,10 +25,26 @@ import { toast } from 'sonner';
 import { HybridStorage } from '@/lib/storage-utils';
 import { supabase } from '@/lib/supabase';
 
+interface MessageStorageRecord {
+  id: string;
+  content?: string | null;
+  is_seen?: boolean;
+  isSeen?: boolean;
+  is_approved?: boolean;
+  isApproved?: boolean;
+  timestamp?: string;
+  created_at?: string;
+  expires_at?: string | null;
+  recipient_id?: string;
+  sender_tag?: string | null;
+  pre_reply?: string | null;
+}
+
 interface MessageRow {
   id: string;
   content: string;
   isSeen: boolean;
+  isApproved: boolean;
   timestamp: string;
   expires_at?: string;
   recipient_id?: string;
@@ -107,17 +125,18 @@ export default function MessageLandingPage() {
           return;
         }
 
-        const formatMsgs = (list: any[]): MessageRow[] =>
-          (list || [])
-            .filter((message: any) => {
+        const formatMsgs = (list: MessageStorageRecord[] | null | undefined): MessageRow[] =>
+          (list ?? [])
+            .filter((message) => {
               if (!message.expires_at) return true;
               const expiry = Date.parse(message.expires_at);
               return !Number.isFinite(expiry) || expiry > Date.now();
             })
-            .map((m: any) => ({
+            .map((m) => ({
               id: m.id,
               content: m.content || '',
               isSeen: !!(m.is_seen || m.isSeen),
+              isApproved: !!(m.is_approved || m.isApproved),
               timestamp: m.created_at || m.timestamp || new Date().toISOString(),
               expires_at: m.expires_at,
               pre_reply: m.sender_tag || m.pre_reply || undefined,
@@ -274,6 +293,44 @@ export default function MessageLandingPage() {
     }
   };
 
+  const toggleMessageApproval = async (id: string, approved: boolean) => {
+    if (!user?.id) {
+      toast.error('Sign in to manage public board visibility.');
+      return;
+    }
+    if (!isPremium) {
+      toast.error('Public board moderation requires an unlocked AnonLink plan.');
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .update({ is_approved: approved })
+        .eq('id', id)
+        .eq('recipient_id', user.id)
+        .select('id, is_approved')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('This message is no longer available.');
+
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === id
+            ? { ...message, isApproved: data.is_approved === true }
+            : message,
+        ),
+      );
+      toast.success(
+        approved
+          ? 'Message approved for your public board.'
+          : 'Message hidden from your public board.',
+      );
+    } catch {
+      toast.error('Could not update public board visibility. Please try again.');
+    }
+  };
+
   const handleStaticTogglePremium = () => {
     if (!isPremium) {
       toast.info(
@@ -395,13 +452,32 @@ export default function MessageLandingPage() {
                                 NEW
                               </span>
                             )}
+                            {msg.isApproved && (
+                              <span className='inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-pw-success bg-pw-success/10 font-bold'>
+                                <Eye className='h-3 w-3' />
+                                PUBLIC
+                              </span>
+                            )}
                           </div>
 
                           <div className='flex items-center gap-2'>
+                            {isPremium && (
+                              <button
+                                onClick={() => toggleMessageApproval(msg.id, !msg.isApproved)}
+                                className='text-pw-primary hover:text-pw-primary/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1 flex items-center gap-1'
+                                title={msg.isApproved ? 'Hide from public board' : 'Publish to public board'}
+                                aria-label={msg.isApproved ? 'Hide message from public board' : 'Publish message to public board'}
+                              >
+                                {msg.isApproved ? <EyeOff className='h-4 w-4' /> : <Eye className='h-4 w-4' />}
+                                <span className='font-bold uppercase text-[9px] hidden sm:inline'>
+                                  {msg.isApproved ? 'Hide' : 'Publish'}
+                                </span>
+                              </button>
+                            )}
                             {!msg.isSeen && (
                               <button
                                 onClick={() => markAsRead(msg.id)}
-                                className='text-pw-success hover:text-pw-success/80 opacity-0 group-hover:opacity-100 transition-opacity p-1 flex items-center gap-1'
+                                className='text-pw-success hover:text-pw-success/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1 flex items-center gap-1'
                                 title='Mark as read'>
                                 <Check className='h-3 w-3' />
                                 <span className='font-bold uppercase text-[9px]'>
@@ -411,7 +487,7 @@ export default function MessageLandingPage() {
                             )}
                             <button
                               onClick={() => deleteMessage(msg.id)}
-                              className='text-pw-danger hover:text-pw-danger/80 opacity-0 group-hover:opacity-100 transition-opacity p-1'
+                              className='text-pw-danger hover:text-pw-danger/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1'
                               title='Delete secret message'>
                               <Trash2 className='h-4 w-4' />
                             </button>
