@@ -335,3 +335,74 @@ test("post-navigation observers cannot hang a completed navigation", async () =>
   assert.deepEqual(engine.getHistory(), ["/", "/committed"]);
   engine.dispose();
 });
+
+
+test("adapter timeouts release the commit queue for subsequent navigation", async () => {
+  let current = "/";
+  const adapter = {
+    getCurrentUrl: () => current,
+    navigate: async url => {
+      if (url === "/hang") return new Promise(() => {});
+      current = url;
+    },
+  };
+  const engine = new NavigationEngine({
+    origin: "https://example.com",
+    adapter,
+    navigationTimeoutMs: 15,
+  });
+  assert.equal((await engine.navigate("/hang")).reason, "timeout");
+  assert.equal((await engine.navigate("/after-timeout")).ok, true);
+  assert.equal(current, "/after-timeout");
+  engine.dispose();
+});
+
+test("superseding an adapter that ignores AbortSignal does not block the next commit", async () => {
+  let current = "/";
+  let started;
+  const hasStarted = new Promise(resolve => { started = resolve; });
+  const adapter = {
+    getCurrentUrl: () => current,
+    navigate: async url => {
+      if (url === "/never-finishes") {
+        started();
+        return new Promise(() => {});
+      }
+      current = url;
+    },
+  };
+  const engine = new NavigationEngine({
+    origin: "https://example.com",
+    adapter,
+    navigationTimeoutMs: 1000,
+  });
+  const first = engine.navigate("/never-finishes");
+  await hasStarted;
+  const second = engine.navigate("/latest");
+  assert.equal((await first).reason, "cancelled");
+  assert.equal((await second).ok, true);
+  assert.equal(current, "/latest");
+  engine.dispose();
+});
+
+test("ad-hoc guards must explicitly return true or a redirect", async () => {
+  const engine = new NavigationEngine({
+    origin: "https://example.com",
+    adapter: makeAdapter(),
+  });
+  const unsafeGuard = (() => undefined);
+  assert.equal((await engine.navigate("/guarded", { guard: unsafeGuard })).reason, "blocked");
+  engine.dispose();
+});
+
+test("dispose tolerates adapter unsubscribe failures", () => {
+  const engine = new NavigationEngine({
+    origin: "https://example.com",
+    adapter: {
+      getCurrentUrl: () => "/",
+      navigate: () => {},
+      subscribe: () => () => { throw new Error("cleanup failed"); },
+    },
+  });
+  assert.doesNotThrow(() => engine.dispose());
+});
