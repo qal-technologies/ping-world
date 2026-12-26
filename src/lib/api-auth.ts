@@ -10,9 +10,12 @@ const getSupabaseAuthConfig = () => ({
 });
 
 /** Validate a Supabase access token. Never trust a caller-supplied user id. */
-export async function getRequestUserFromToken(token: string | undefined) {
+export async function getRequestUserFromToken(
+  token: string | undefined,
+  maxTokenLength = 16 * 1024,
+) {
   const { url, key } = getSupabaseAuthConfig();
-  if (!token || token.length > 16 * 1024 || !url || !key) return null;
+  if (!token || token.length > maxTokenLength || !url || !key) return null;
 
   try {
     const client = createClient(url, key, {
@@ -40,7 +43,7 @@ export async function getRequestUserFromToken(token: string | undefined) {
 /** Validate a bearer session with Supabase Auth; never trust a caller-supplied user id. */
 export async function getRequestUser(request: Request) {
   const authorization = request.headers.get('authorization');
-  const token = authorization?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = extractBearerToken(authorization) || undefined;
   return getRequestUserFromToken(token);
 }
 
