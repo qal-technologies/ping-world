@@ -157,7 +157,7 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - DOM capture uses html2canvas-pro 2.7.0 for CSS Color 4 support. Before increasing export scale, enforce the pixel budget; image/font readiness waits must be bounded and cancellable.
 - Browser video capture is resource-limited and cannot be treated as the full native desktop editing engine. Keep browser duration/output limits conservative and plan a native desktop adapter behind the same media contracts.
 - Quiz flow validation and runtime route resolution must use matching normalization rules. The end and group route tokens and category names are case-insensitive; tests must cover validation and runtime parity.
-- Keep pricing, entitlement rules and Pro appearance choices in packages/config/product.json. Keep tool metadata in the typed catalogue; do not copy limits or prices into individual pages.
+- Keep pricing and entitlement rules in packages/config/data/billing.json, Pro appearance in packages/config/data/appearance.json, product metadata in product.json and platform identifiers in identity.json. Keep tool metadata in the typed catalogue; do not copy limits or prices into individual pages.
 - Use authenticated APIs for recurring database reads, writes, moderation and quota enforcement. Local-first storage may return cached data immediately, but server routes own authorization, plan checks and database writes.
 ## Configuration domain boundaries
 
