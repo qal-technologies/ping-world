@@ -1,4 +1,4 @@
-import { rankItems } from "./ranking";
+import { rankItems, type RankingTieMode } from "./ranking";
 
 export type LiveQuizRankingTieBreak = "score_only" | "score_then_time";
 
@@ -9,6 +9,7 @@ export interface LiveQuizScoreRecord {
   scorePossible: number;
   answeredCount: number;
   totalQuestions: number;
+  /** Total active attempt duration in milliseconds; used only as an optional tie-break. */
   durationMs?: number | null;
 }
 
@@ -16,39 +17,42 @@ export interface LiveQuizLeaderboardEntry {
   participantId: string;
   displayName: string;
   rank: number;
+  /** Physical 1-based row, not the displayed rank. */
   position: number;
-  tied: boolean;
+  tiePosition: number;
   tieCount: number;
-  percentile: number;
   score: number;
   scorePossible: number;
   accuracyPercent: number;
   answeredCount: number;
   totalQuestions: number;
-  group?: string | number | null;
 }
 
 export interface LiveQuizLeaderboardOptions {
   tieBreak?: LiveQuizRankingTieBreak;
-  rankingMethod?: "dense" | "competition" | "ordinal";
+  rankingMode?: RankingTieMode;
   limit?: number;
-  offset?: number;
-  groupBy?: (record: LiveQuizScoreRecord) => string | number | null | undefined;
 }
 
 function safeDisplayName(value: string): string {
-  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
+  const cleaned = value.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim().slice(0, 60);
   return cleaned || "Participant";
 }
 
 /**
- * Privacy-safe Quiz projection over the reusable ranking engine.
- * Enforce room visibility and participant authorization before passing records.
+ * Quiz-specific, privacy-safe projection built on the generic ranking library.
+ * Only public scoring fields are accepted; raw answers and contact details are
+ * deliberately excluded from this input contract.
  */
 export function buildLiveQuizLeaderboard(
   records: readonly LiveQuizScoreRecord[],
   options: LiveQuizLeaderboardOptions = {},
 ): LiveQuizLeaderboardEntry[] {
+  const limit = options.limit ?? 100;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+    throw new RangeError("Leaderboard limit must be between 1 and 500.");
+  }
+
   const seen = new Set<string>();
   const normalized = records.map((record) => {
     if (!record.participantId || seen.has(record.participantId)) {
@@ -67,42 +71,49 @@ export function buildLiveQuizLeaderboard(
     ) {
       throw new RangeError("Leaderboard score and progress values are invalid.");
     }
-    if (record.durationMs != null && (!Number.isFinite(record.durationMs) || record.durationMs < 0)) {
+    const durationMs = record.durationMs;
+    if (durationMs != null && (!Number.isFinite(durationMs) || durationMs < 0)) {
       throw new RangeError("Leaderboard duration must be a non-negative number.");
     }
     return {
-      ...record,
+      participantId: record.participantId,
       displayName: safeDisplayName(record.displayName),
-      _rankDuration: record.durationMs ?? null as number | null,
+      score: record.score,
+      scorePossible: record.scorePossible,
+      answeredCount: record.answeredCount,
+      totalQuestions: record.totalQuestions,
+      durationMs: durationMs ?? null,
     };
   });
 
-  if (options.tieBreak === "score_then_time") {
-    const groups = new Map<number, { count: number; timed: number }>();
-    for (const record of normalized) {
-      const group = groups.get(record.score) ?? { count: 0, timed: 0 };
-      group.count += 1;
-      if (record.durationMs != null) group.timed += 1;
-      groups.set(record.score, group);
-    }
-    for (const record of normalized) {
-      const group = groups.get(record.score)!;
-      if (group.count !== group.timed) record._rankDuration = null;
-    }
+  const tieBreak = options.tieBreak ?? "score_only";
+  // A partial timing dataset must not let the known durations reorder only
+  // some people in an otherwise tied score group.
+  const completeDurationByScore = new Map<number, boolean>();
+  for (const record of normalized) {
+    const previous = completeDurationByScore.get(record.score) ?? true;
+    completeDurationByScore.set(record.score, previous && record.durationMs !== null);
   }
+  const rankedInput = normalized.map((record) => ({
+    ...record,
+    rankingDuration: tieBreak === "score_then_time" &&
+      completeDurationByScore.get(record.score)
+      ? record.durationMs
+      : null,
+  }));
 
   const criteria = [
-    { id: "score", select: (record: typeof normalized[number]) => record.score, direction: "desc" as const },
-    ...(options.tieBreak === "score_then_time"
-      ? [{ id: "duration", select: (record: typeof normalized[number]) => record._rankDuration, direction: "asc" as const, nulls: "last" as const }]
+    { id: "score", select: (record: typeof rankedInput[number]) => record.score, direction: "desc" as const },
+    ...(tieBreak === "score_then_time"
+      ? [{ id: "duration", select: (record: typeof rankedInput[number]) => record.rankingDuration, direction: "asc" as const }]
       : []),
   ];
-  const ranked = rankItems(normalized, {
+  const ranked = rankItems(rankedInput, {
     criteria,
-    tieMode: options.rankingMethod ?? "dense",
+    tieMode: options.rankingMode ?? "dense",
     stableKey: (record) => record.participantId,
-    offset: options.offset ?? 0,
-    limit: options.limit ?? 100,
+    limit,
+    maxResults: 500,
   });
 
   return ranked.map(({ item, rank, position, tiePosition, tieCount }) => ({
@@ -110,11 +121,8 @@ export function buildLiveQuizLeaderboard(
     displayName: item.displayName,
     rank,
     position,
-    tied: tieCount > 1,
+    tiePosition,
     tieCount,
-    percentile: normalized.length <= 1
-      ? 100
-      : Math.round(((normalized.length - position) / (normalized.length - 1)) * 10_000) / 100,
     score: item.score,
     scorePossible: item.scorePossible,
     accuracyPercent: item.scorePossible > 0
@@ -122,6 +130,5 @@ export function buildLiveQuizLeaderboard(
       : 0,
     answeredCount: item.answeredCount,
     totalQuestions: item.totalQuestions,
-    ...(options.groupBy ? { group: options.groupBy(item) ?? null } : {}),
   }));
 }
