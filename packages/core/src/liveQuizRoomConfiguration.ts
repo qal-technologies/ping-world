@@ -12,6 +12,8 @@ export interface LiveQuizRoomConfigurationInput {
   leaderboardVisibility?: LiveQuizLeaderboardVisibility;
   allowReactions?: boolean;
   rankBySpeedOnTie?: boolean;
+  features?: Partial<{ leaderboard: boolean; chat: boolean; reactions: boolean; audio: boolean; participantRequests: boolean }>;
+  chatSettings?: { enabled?: boolean; audience?: 'participants' | 'everyone'; slowModeSeconds?: number; maxMessageLength?: number };
 }
 
 export interface ResolvedLiveQuizRoomConfiguration {
@@ -23,6 +25,8 @@ export interface ResolvedLiveQuizRoomConfiguration {
   leaderboardVisibility: LiveQuizLeaderboardVisibility;
   allowReactions: boolean;
   rankBySpeedOnTie: boolean;
+  features: { leaderboard: boolean; chat: boolean; reactions: boolean; audio: boolean; participantRequests: boolean };
+  chatSettings: { enabled: boolean; audience: 'participants' | 'everyone'; slowModeSeconds: number; maxMessageLength: number };
 }
 
 /**
@@ -79,5 +83,18 @@ export function resolveLiveQuizRoomConfiguration(
     leaderboardVisibility,
     allowReactions: input.allowReactions ?? purpose !== "examination",
     rankBySpeedOnTie: input.rankBySpeedOnTie ?? false,
+    features: {
+      leaderboard: input.features?.leaderboard ?? leaderboardVisibility !== "hidden",
+      chat: input.features?.chat ?? input.chatSettings?.enabled ?? false,
+      reactions: input.features?.reactions ?? (input.allowReactions ?? purpose !== "examination"),
+      audio: input.features?.audio ?? false,
+      participantRequests: input.features?.participantRequests ?? purpose !== "examination",
+    },
+    chatSettings: {
+      enabled: input.chatSettings?.enabled ?? input.features?.chat ?? false,
+      audience: input.chatSettings?.audience ?? "participants",
+      slowModeSeconds: Math.max(0, Math.min(60, Math.floor(input.chatSettings?.slowModeSeconds ?? 3))),
+      maxMessageLength: Math.max(1, Math.min(2_000, Math.floor(input.chatSettings?.maxMessageLength ?? 1_000))),
+    },
   };
 }
