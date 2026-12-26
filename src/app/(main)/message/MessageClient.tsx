@@ -121,6 +121,11 @@ export default function MessageLandingPage() {
     : 0;
 
   const [loading, setLoading] = useState(false);
+  const [origin, setOrigin] = useState('');
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
   // Load username & messages
   useEffect(() => {
@@ -598,7 +603,7 @@ export default function MessageLandingPage() {
                         </span>
                       </div>
                       <ShareCopyButton
-                        value={`${window.location.origin}/u/${encodeURIComponent(linkId.trim() || username || '')}`}
+                        value={origin ? `${origin}/u/${encodeURIComponent(linkId.trim() || username || '')}` : ''}
                         label='Share inbox link'
                         iconOnly
                         showQrCode
@@ -626,7 +631,7 @@ export default function MessageLandingPage() {
                           </span>
                         </div>
                         <ShareCopyButton
-                          value={`${window.location.origin}/u/${encodeURIComponent(linkId.trim() || username || '')}/messages`}
+                          value={origin ? `${origin}/u/${encodeURIComponent(linkId.trim() || username || '')}/messages` : ''}
                           label='Share public board link'
                           iconOnly
                           showQrCode
