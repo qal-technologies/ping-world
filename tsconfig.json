@@ -79,6 +79,12 @@
       ],
       "@ping-world/index-mapping": [
         "./packages/index-mapping/src/index.ts"
+      ],
+      "@ping-world/navigo": [
+        "./packages/navigo/src/index.ts"
+      ],
+      "@ping-world/navigo/*": [
+        "./packages/navigo/src/*"
       ]
     }
   },
