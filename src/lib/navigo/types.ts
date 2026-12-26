@@ -338,9 +338,6 @@ export interface NavigoConfig {
    */
   defaultHomeRoute?: string;
 
-  /** Optional application mount path used by the standalone navigation engine. */
-  basePath?: string;
-
   /**
    * Array of route patterns that should never be saved as return origins.
    * @default ['/login', '/register', '/reset-password']
@@ -348,7 +345,7 @@ export interface NavigoConfig {
   authRoutes?: string[];
 
   /**
-   * Storage key prefix for localStorage / sessionStorage / cookies.
+   * Storage key prefix for tab-scoped session storage and memory fallback.
    * @default 'navigo_'
    */
   storagePrefix?: string;
@@ -366,7 +363,7 @@ export interface NavigoConfig {
   enableCrossTabSync?: boolean;
 
   /**
-   * Enable or disable modern Speculation Rules API for instant 0ms loads.
+   * Enable or disable browser Speculation Rules API prefetching.
    * @default true
    */
   enableSpeculationRules?: boolean;
