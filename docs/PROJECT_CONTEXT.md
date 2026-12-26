@@ -134,3 +134,6 @@ Ping World's tools are not considered complete merely because their pages exist.
 
 - Search discovery derives primary tool entries from the canonical catalogue. Avoid maintaining separate title/description/keyword lists for the same tool; represent only distinct sub-workflows as separate search features.
 - Media upload and export budgets live in the shared platform-web limits module. Tool metadata references that module instead of repeating file-size numbers.
+
+- AnonLink public boards must never return unapproved messages. The recipient explicitly approves each message, and the public-board setting is a separate visibility gate.
+- Browser audio/video engines include bounded normalization, speed and mute operations; always preserve combined output-size and adjusted-duration limits.
