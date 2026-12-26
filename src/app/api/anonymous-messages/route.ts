@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { normalizeAnonymousMessagePayload } from "@ping-world/core";
+import { normalizeAnonymousMessagePayload, matchesAnonymousMessageFilter } from "@ping-world/core";
 import { getRequestUser } from "@/lib/api-auth";
 import {
   activeFlexibleEntitlements,
@@ -141,6 +141,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: "This inbox is no longer available." },
         { status: 404 },
+      );
+    }
+    const blockedWords = recipientAuth.user.user_metadata?.blocked_words;
+    if (matchesAnonymousMessageFilter(content, blockedWords)) {
+      // Do not disclose the recipient's private filter terms to the sender.
+      return NextResponse.json(
+        { success: true },
+        { status: 201, headers: { "Cache-Control": "no-store" } },
       );
     }
     const hasFlexibleAnonLink = activeFlexibleEntitlements(
