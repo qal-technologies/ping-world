@@ -123,7 +123,7 @@ export function resolveImageEditorTransform(
 }
 
 function scaleCssFilterBlur(filter: string, scale: number): string {
-  return filter.replace(/blur\\(\\s*(-?[0-9]*\\.?[0-9]+)px\\s*\\)/gi, (_match, amount: string) =>
+  return filter.replace(/blur\(\s*(-?[0-9]*\.?[0-9]+)px\s*\)/gi, (_match, amount: string) =>
     `blur(${Math.max(0, Number(amount) * scale)}px)`,
   );
 }
