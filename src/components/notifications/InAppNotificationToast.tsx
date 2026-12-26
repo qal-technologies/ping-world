@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { useAppContext } from '@/context/AppContext';
 import { playInAppNotificationTone } from '@/lib/quiz/quiz-audio';
-import { quizHaptic } from '@/app/(main)/quiz';
+import { vibrate as quizHaptic } from '@ping-world/platform-web';
 
 type Item = {
   id: string;
