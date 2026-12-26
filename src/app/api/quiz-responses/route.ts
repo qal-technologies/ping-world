@@ -343,8 +343,8 @@ export async function POST(request: NextRequest) {
       attempt.answers && typeof attempt.answers === 'object'
         ? attempt.answers
         : {};
-    const storedVisitedIds = Array.isArray(attemptState.__visitedQuestionIds)
-      ? attemptState.__visitedQuestionIds.map(String)
+    const storedVisitedIds: string[] = Array.isArray(attemptState.__visitedQuestionIds)
+      ? attemptState.__visitedQuestionIds.map((id: unknown) => String(id))
       : [];
     const calculateAllBranches = attemptState.__calculateAllBranches === true;
     const allQuestionsInPath =
@@ -382,7 +382,7 @@ export async function POST(request: NextRequest) {
         },
       });
       const replayedSet = new Set(replayedPath);
-      const claimedOutOfPath = storedVisitedIds.some((id) => !replayedSet.has(id));
+      const claimedOutOfPath = storedVisitedIds.some((id: string) => !replayedSet.has(id));
       if (claimedOutOfPath) {
         console.warn('[api/quiz-responses] Ignoring visited IDs outside the replayed branch path.');
       }
