@@ -18,6 +18,8 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
   const [duration, setDuration] = useState(0);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [muteAudio, setMuteAudio] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -40,6 +42,8 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
     setDuration(0);
     setTrimStart(0);
     setTrimEnd(0);
+    setPlaybackRate(1);
+    setMuteAudio(false);
     setProgress(0);
     setFile(nextFile);
   }, []);
@@ -106,6 +110,8 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       const output = await engineRef.current.trimVideo(video, {
         startTime: trimStart,
         endTime: trimEnd,
+        playbackRate,
+        muteAudio,
         maxOutputBytes: MAX_VIDEO_EXPORT_BYTES,
         signal: controller.signal,
         onProgress: (value) => {
@@ -137,7 +143,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
           <Video className="h-5 w-5 text-pw-primary" />
           <div>
             <h2 className="font-bold">Video trim studio</h2>
-            <p className="text-xs text-pw-muted">Local preview and bounded WebM trim export</p>
+            <p className="text-xs text-pw-muted">Local trim, speed and audio controls with bounded WebM export</p>
           </div>
         </div>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/5">
@@ -173,6 +179,34 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
               <input type="range" min={0} max={Math.max(0, duration)} step={0.05} value={Math.min(trimEnd, duration)} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 0.05))} className="w-full accent-pw-primary" disabled={!duration || exporting} />
             </label>
           </div>
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-black/10 p-3 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs">
+              <span className="font-semibold text-white/80">Export playback speed</span>
+              <select
+                value={playbackRate}
+                onChange={(event) => setPlaybackRate(Number(event.target.value))}
+                disabled={exporting}
+                className="w-full rounded-lg border border-white/10 bg-pw-surface px-3 py-2 text-xs text-white"
+              >
+                <option value={0.5}>0.5× slow</option>
+                <option value={0.75}>0.75×</option>
+                <option value={1}>1× original</option>
+                <option value={1.25}>1.25×</option>
+                <option value={1.5}>1.5×</option>
+                <option value={2}>2× fast</option>
+              </select>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 self-end rounded-lg border border-white/10 px-3 py-2 text-xs">
+              <input
+                type="checkbox"
+                checked={muteAudio}
+                onChange={(event) => setMuteAudio(event.target.checked)}
+                disabled={exporting}
+                className="accent-pw-primary"
+              />
+              Mute audio in exported video
+            </label>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-pw-muted">
               {duration ? `${(trimEnd - trimStart).toFixed(2)}s selected · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : 'Reading video metadata…'}
@@ -194,7 +228,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
             </div>
           )}
           <p className="text-[11px] leading-relaxed text-pw-muted">
-            Export records the selected playback range in real time. Output is WebM, with a maximum {Math.round(MAX_VIDEO_TRIM_DURATION_SECONDS / 60)}-minute export segment. Browser support for local video capture varies by device.
+            Export records the selected playback range in real time, applying the selected playback speed and audio setting. Output is WebM, with a maximum {Math.round(MAX_VIDEO_TRIM_DURATION_SECONDS / 60)}-minute export segment. Browser support for local video capture varies by device.
           </p>
         </>
       )}
