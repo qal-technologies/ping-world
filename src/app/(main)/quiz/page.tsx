@@ -74,32 +74,11 @@ import NextImage from 'next/image';
 import QuizBuilder from '@/components/quiz/Builder';
 import { QuizAnalyticsPanel } from '@/components/quiz/QuizAnalyticsPanel';
 import { capFirst, cn } from '@/lib/utils';
-import { countQuestions, seedTemplateStorageKey } from '@/components/quiz/func';
+import { countQuestions, seedTemplateStorageKey, computeQuizExpiry, quizExpiryCountdown } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
 import { calculateQuizAnalytics, quizHasBranching, resolveQuizAnswerToText, validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { generateQuizId, isQuizExpired as isExpired, normalizeQuizExpiryDate } from '@/lib/quiz/quiz-utils';
-
-// Helper: compute a capped expiry date max 3 days out
-export function computeQuizExpiry(daysUntilExpiry: number): string {
-  return normalizeQuizExpiryDate(daysUntilExpiry, 3);
-}
-
-// Helper: human-readable countdown from now to expiry
-export function quizExpiryCountdown(expires_at: string): {
-  label: string;
-  urgent: boolean;
-} {
-  const diff = new Date(expires_at).getTime() - Date.now();
-  if (diff <= 0) return { label: 'Expired', urgent: true };
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const days = Math.floor(hours / 24);
-  const remHours = hours % 24;
-  if (days >= 1)
-    return { label: `${days}d ${remHours}h left`, urgent: days === 0 };
-  return { label: `${hours}h left`, urgent: hours < 6 };
-}
-
 
 const normalizeQuizRecord = (quiz: any): Quiz => ({
   ...quiz,
