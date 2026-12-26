@@ -174,7 +174,7 @@ test("moving between groups resolves stable question IDs rather than reusing sta
   assert.equal(before.displayIndexByQuestionId[selectedQuestionId], 4);
   assert.equal(after.displayIndexByQuestionId[selectedQuestionId], 1);
   assert.equal(after.entries[1].questionId, selectedQuestionId);
-  assert.equal(after.sourceIndexByQuestionId[selectedQuestionId], 4);
+  assert.equal(after.sourceIndexByQuestionId[selectedQuestionId], 2);
 });
 
 test("explicit group order survives deletion of a group's first question without moving standalone slots", () => {
