@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
+import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import {
   getRequestUser,
   getRequestUserFromToken,
@@ -162,14 +162,23 @@ async function clearAttemptMedia(
 }
 
 export async function POST(request: NextRequest) {
-  const ip = getClientIp(request);
   // Progress snapshots may be sent every few hundred milliseconds while a
-  // taker edits answers. Keep abuse protection, but do not rate-limit normal
-  // live autosave below the client's legitimate update cadence.
-  if (isRateLimited(ip, 'api:quiz-attempt', 300, 60_000).limited) {
+  // taker edits answers. Use the shared atomic limiter in production so
+  // autosave protection is consistent across serverless instances.
+  const rateLimit = await checkSharedRateLimit(
+    request,
+    'api:quiz-attempt',
+    300,
+    60_000,
+  );
+  if (rateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((rateLimit.reset - Date.now()) / 1000));
     return NextResponse.json(
-      { error: 'Too many attempt saves. Try again shortly.' },
-      { status: 429 },
+      { error: 'Too many attempt saves. Try again shortly.', retryAfter },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' },
+      },
     );
   }
 
