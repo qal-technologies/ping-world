@@ -40,6 +40,8 @@ export interface NavigationContext {
   readonly signal: AbortSignal;
   readonly params?: RouteParams;
   readonly meta?: Readonly<Record<string, unknown>>;
+  /** Parameters extracted from the first matching registered route rule. */
+  readonly params?: RouteParams;
 }
 
 /** A route guard returns true to allow, false to deny, or a same-origin path to redirect. */
@@ -68,6 +70,8 @@ export interface NavigationEngineOptions {
   readonly storage?: StoragePort;
   readonly storagePrefix?: string;
   readonly maxHistoryEntries?: number;
+  /** Maximum number of characters allowed in a navigable URL. Defaults to 8192. */
+  readonly maxUrlLength?: number;
   readonly maxRedirects?: number;
   readonly guardTimeoutMs?: number;
   readonly adapter?: NavigationAdapter;
