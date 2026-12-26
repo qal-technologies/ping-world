@@ -92,10 +92,6 @@ export interface NavigateOptions {
   readonly scroll?: boolean | ScrollBehavior;
   readonly guard?: boolean | ((context: NavigationContext) => boolean | string | Promise<boolean | string>);
   readonly signal?: AbortSignal;
-  /** Whether the host should preserve scroll position. */
-  readonly scroll?: boolean | ScrollBehavior;
-  /** Request a full-document navigation when the adapter supports it. */
-  readonly hard?: boolean;
   readonly meta?: Readonly<Record<string, unknown>>;
 }
 
