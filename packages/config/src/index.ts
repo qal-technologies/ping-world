@@ -15,3 +15,9 @@ export type BillingConfig = typeof BILLING;
 
 /** Supported Pro appearance identifiers shared by web, desktop and mobile. */
 export type ProInterfaceStyle = "classic" | "violet" | "cyan" | "amber" | "compact";
+
+/** Canonical subscription tier identifiers shared across platforms. */
+export type PremiumTier = "free" | "flexible" | "standard" | "pro";
+
+/** Canonical individually purchasable tool entitlements. */
+export type FlexibleToolId = "composer" | "quiz" | "pdf" | "anonlink" | "text-editor" | "images";
