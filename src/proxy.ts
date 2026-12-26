@@ -5,13 +5,15 @@ import { NavigoServer } from '@/lib/navigo/server';
  * (Replaces deprecated middleware.ts file convention)
  *
  * Capabilities:
- * - Defends against aggressive malicious scanners and unauthorized scrapers
+ * - Applies platform security and indexing headers; bot labels are advisory only
  * - Applies noindex & no-cache headers to private/dashboard/api areas
  * - Injects enterprise security headers (COOP, HSTS, XFO, nosniff, Referrer-Policy)
- * - Allows certified search engines and authorized AI search crawlers to index public pages
+ * - Never treats a User-Agent string as verified identity or authorization
  */
 export const proxy = NavigoServer.createProxy({
-  blockScrapers: true,
+  // User-Agent strings are spoofable and missing/custom values are common in legitimate clients.
+  // Keep heuristic classification in observe-only mode; enforce access in authenticated handlers.
+  blockScrapers: false,
   noIndexPaths: [
     '/settings',
     '/composer/history',
