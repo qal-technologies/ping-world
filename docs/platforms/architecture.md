@@ -138,3 +138,6 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Tool discovery/search is derived from the canonical catalogue. Keep sub-feature search entries only for real workflows that are not separate tools; do not copy a second list of tool titles, descriptions or keywords.
 - Tool execution metadata references engine-owned constraints with `limitsSource`; the UI must not duplicate processing budgets in each tool's metadata.
 - Pro appearance preferences are shared product configuration, gated by the Pro entitlement and applied through root-level design tokens and layout/density attributes.
+
+- Public AnonLink board reads must filter on `is_approved = true` and retain only non-expiring or future-expiry messages. Recipient approval is an explicit moderation boundary; the public-board toggle is a separate account-level gate.
+- Audio batch processing enforces a combined output-byte budget before allocating each additional WAV blob. Video speed changes must validate the adjusted output duration, not only the selected source range.
