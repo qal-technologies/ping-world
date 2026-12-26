@@ -1,0 +1,97 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  createIndexMapping,
+  resolveDisplayIndex,
+  resolveSourceIndex,
+  resolveItemKey,
+  moveIndexGroup,
+} = require("../../../.pw-core-tests/core/src/indexMapping.js");
+
+test("maps grouped items contiguously and keeps source/display indices bidirectional", () => {
+  const items = [
+    { id: "a1", group: "A" },
+    { id: "loose" },
+    { id: "b1", group: "B" },
+    { id: "a2", group: "A" },
+    { id: "b2", group: "B" },
+  ];
+  const mapping = createIndexMapping(items, {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+  });
+
+  assert.deepEqual(mapping.entries.map((entry) => entry.item.id), [
+    "a1", "a2", "loose", "b1", "b2",
+  ]);
+  assert.deepEqual(mapping.sourceIndexByDisplayIndex, [0, 3, 1, 2, 4]);
+  assert.deepEqual(mapping.displayIndexBySourceIndex, [0, 2, 3, 1, 4]);
+  assert.equal(mapping.displayIndexByItemKey.get("a2"), 1);
+  assert.equal(mapping.sourceIndexByItemKey.get("a2"), 3);
+  assert.equal(mapping.groupIndexByKey.get("B"), 1);
+  assert.equal(mapping.groupStartIndexByKey.get("A"), 0);
+  assert.equal(mapping.groupEndIndexByKey.get("A"), 1);
+  assert.equal(mapping.groupSizeByKey.get("A"), 2);
+});
+
+test("resolves display positions, source positions and stable keys safely", () => {
+  const mapping = createIndexMapping([{ id: "one" }, { id: "two" }], {
+    getItemKey: (item) => item.id,
+  });
+  assert.equal(resolveDisplayIndex(mapping, 1).itemKey, "two");
+  assert.equal(resolveSourceIndex(mapping, 0).itemKey, "one");
+  assert.equal(resolveItemKey(mapping, "two").sourceIndex, 1);
+  assert.equal(resolveDisplayIndex(mapping, -1), null);
+  assert.equal(resolveDisplayIndex(mapping, 1.25), null);
+  assert.equal(resolveSourceIndex(mapping, 8), null);
+  assert.equal(resolveItemKey(mapping, "missing"), null);
+});
+
+test("uses safe Map keys and rejects duplicate stable item identities", () => {
+  const mapping = createIndexMapping([{ id: "__proto__" }, { id: "constructor" }], {
+    getItemKey: (item) => item.id,
+  });
+  assert.equal(mapping.sourceIndexByItemKey.get("__proto__"), 0);
+  assert.throws(() => createIndexMapping([{ id: "same" }, { id: "same" }], {
+    getItemKey: (item) => item.id,
+  }), /duplicate item key/i);
+});
+
+test("supports explicit group ordering without changing order within groups", () => {
+  const items = [
+    { id: "b1", group: "B" },
+    { id: "a1", group: "A" },
+    { id: "b2", group: "B" },
+    { id: "c1", group: "C" },
+  ];
+  const mapping = createIndexMapping(items, {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+    groupOrder: ["C", "B"],
+  });
+  assert.deepEqual(mapping.entries.map((entry) => entry.item.id), ["c1", "b1", "b2", "a1"]);
+});
+
+test("supports custom group comparison", () => {
+  const mapping = createIndexMapping([{ group: 10 }, { group: 2 }, { group: 1 }], {
+    getGroupKey: (item) => item.group,
+    compareGroups: (a, b) => a - b,
+  });
+  assert.deepEqual(mapping.entries.map((entry) => entry.groupKey), [1, 2, 10]);
+});
+
+test("moves a complete group as one unit and retains member order", () => {
+  const items = [
+    { id: "a1", group: "A" },
+    { id: "standalone" },
+    { id: "b1", group: "B" },
+    { id: "a2", group: "A" },
+    { id: "b2", group: "B" },
+  ];
+  const moved = moveIndexGroup(items, "B", "up", (item) => item.group);
+  assert.deepEqual(moved.map((item) => item.id), [
+    "b1", "b2", "a1", "a2", "standalone",
+  ]);
+  assert.equal(moveIndexGroup(items, "A", "up", (item) => item.group), null);
+  assert.equal(moveIndexGroup(items, "missing", "up", (item) => item.group), null);
+});
