@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
 import type { UserPreferences, ProInterfaceStyle } from '@ping-world/core';
 import { BILLING } from '@ping-world/config';
-import { tierAtLeast } from '@/lib/config/premium';
+import { resolveTier, tierAtLeast } from '@/lib/config/premium';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '@/components/ui/AppModalProvider';
@@ -40,7 +40,7 @@ import {
 
 function SettingsContent() {
   const { user, username, refresh, premiumTier } = useAppContext();
-  const hasProAppearance = tierAtLeast(premiumTier, BILLING.proExperience.minimumTier);
+  const hasProAppearance = tierAtLeast(premiumTier, resolveTier(BILLING.proExperience.minimumTier));
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showConfirm, showPrompt } = useAppModal();
