@@ -181,3 +181,26 @@ The latest completed platform workflow (run `51867277308`, before the newest fix
 - Root web build: failed in Turbopack while resolving Next.js internal Google-font modules. The root production build now explicitly uses the supported `next build --webpack` path; development remains on Turbopack.
 
 These fixes are on the current branch head but have not yet been covered by a fresh workflow run. The current Vercel check remains blocked by the build-rate limit. Do not mark the latest web build or platform tests as passing until a new run confirms them.
+ 
+
+## 2026-12-26 — Tool quality and shared-engine hardening
+
+### Completed in this pass
+- Replaced the separate Media Editor / Audio / Video navigation modes with one Editor workspace. The selected file is classified and the matching image, audio or video editor is conditionally rendered.
+- Added a framework-independent image export renderer in `packages/platform-web/src/imageEditorEngine.ts`. It validates dimensions and pixel budgets, applies rotation/flips and image filters, draws text/shape overlays, exports the requested PNG/JPEG/WebP format, and releases the canvas backing store.
+- Moved the media canvas element contract out of the route page and into a dedicated media type module.
+- Replaced the legacy `html2canvas` 1.4.1 dependency with `html2canvas-pro` 2.6.9 for DOM exports. Profile-picture and business-card exports now use the shared DOM capture path; modern CSS colour syntax is supported.
+- Centralised image upload limits across Image Editor, Profile Picture Maker and Business Card Maker. Business-card QR targets now prefer a validated public website URL, then a valid `mailto:` address.
+- Added browser audio file/duration/sample limits, chunked WAV encoding, progress reporting, cancellation, metadata preflight cleanup and Web Audio context disposal.
+- Centralised video upload/export limits and retained the bounded, cancellable WebM trim path. The web editor is not yet a multi-track or full desktop-class video editor.
+- Quiz builder and page now use the same flexible entitlement tier; saved assessment limits are visible and checked before creation/save. Database-side count enforcement serializes per-user inserts and excludes template records.
+- Quiz validation rejects unsupported question types and empty input-branch keywords. Shared evaluation, weighted checkbox scoring, answer deduplication and piping remain in `packages/core`.
+- AnonLink custom IDs now have a database-backed profile field, collision validation, public inbox/board route resolution and migration backfill. Message delivery uses an atomic active-inbox capacity RPC with a fallback path for deployments that have not applied the migration.
+- Replaced absolute anonymity claims with accurate sender-identity and abuse-prevention wording.
+- Pricing tiers, limits, comparison rows and Pro appearance options are now derived from the shared product configuration; the tool catalogue has short/detailed descriptions, keywords, related tools, access and execution metadata.
+
+### Deployment and validation notes
+- Apply `supabase/migrations/20261226093000_anonlink_and_quiz_limits.sql` before enabling custom AnonLink URLs or relying on database-enforced quiz/inbox limits.
+- The web audio/video limits are intentionally conservative. Desktop-grade media processing and a native multi-track timeline remain future work.
+- Do not mark Quiz, Media or AnonLink as fully mature based on the presence of their interfaces. They remain under functional parity and end-to-end validation.
+- CI must confirm the current branch after these changes. No build or test result is claimed by this documentation update.
