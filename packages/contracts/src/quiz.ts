@@ -147,6 +147,14 @@ export interface LiveQuizChatSettings {
   maxMessageLength: number;
 }
 
+export interface LiveQuizRoomHostControls {
+  liveEditingEnabled: boolean;
+  questionAdditionEnabled: boolean;
+  questionRemovalEnabled: boolean;
+  settingsEditingEnabled: boolean;
+  participantFeatureRequestsEnabled: boolean;
+}
+
 export interface QuizLiveRoomSettings {
   enabled: boolean;
   mode: "hosted" | "timed_reveal";
@@ -164,6 +172,7 @@ export interface QuizLiveRoomSettings {
   features?: Partial<LiveQuizRoomFeatureSettings>;
   /** Future chat configuration; no chat transport is implied by this setting. */
   chatSettings?: LiveQuizChatSettings;
+  hostControls?: Partial<LiveQuizRoomHostControls>;
 }
 
 export type LiveQuizRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
@@ -253,6 +262,8 @@ export type LiveQuizParticipantFeatureRequest = LiveQuizParticipantRequest;
 
 export interface LiveQuizHostCapabilities {
   editQuestions: true;
+  addQuestions: true;
+  removeQuestions: true;
   editSettings: true;
   manageFeatures: true;
   manageParticipants: true;
