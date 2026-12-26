@@ -2,7 +2,8 @@
 
 The Ping World core index-mapping engine is a framework-independent utility for collections whose canonical storage order differs from their display, navigation or grouped order.
 
-Source: `packages/core/src/indexMapping.ts`
+Engine source: `packages/index-mapping/src/index.ts`  
+Core compatibility facade: `packages/core/src/indexMapping.ts`
 
 Import from the core package:
 
