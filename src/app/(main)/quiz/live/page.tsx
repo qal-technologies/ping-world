@@ -13,6 +13,7 @@ import type { Quiz } from '@ping-world/contracts';
 
 type SetupState =
   | { status: 'loading' }
+  | { status: 'empty' }
   | { status: 'error'; message: string }
   | { status: 'ready'; quiz: Quiz; snapshot: PreparedLiveQuizSnapshot };
 
@@ -29,6 +30,7 @@ export default function QuizLiveWorkspacePage() {
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('quizId') || '';
     setQuizId(id);
+    if (!id) setSetup({ status: 'empty' });
   }, []);
 
   useEffect(() => {
@@ -115,6 +117,24 @@ export default function QuizLiveWorkspacePage() {
 
       {setup.status === 'loading' && (
         <Card className='border-white/10 bg-pw-surface/60 p-6 text-sm text-pw-muted'>Loading quiz and preparing its shared question sequence…</Card>
+      )}
+
+      {setup.status === 'empty' && (
+        <Card className='border-white/10 bg-pw-surface/60 p-6 sm:p-7'>
+          <div className='flex items-start gap-3'>
+            <Radio className='mt-0.5 h-5 w-5 shrink-0 text-pw-primary' />
+            <div className='min-w-0'>
+              <h2 className='font-semibold'>Choose an assessment to host</h2>
+              <p className='mt-1 max-w-2xl text-sm leading-6 text-pw-muted'>
+                Open Quiz, choose a synchronized assessment without branching, and use its Go Live action to prepare a shared session here. Saved quizzes remain unchanged.
+              </p>
+              <Button onClick={() => router.push('/quiz')} className='mt-4'>Browse quizzes</Button>
+              <p className='mt-4 text-xs leading-5 text-pw-muted'>
+                Room history and active-room management will appear here after persistent room storage and secure realtime access are connected.
+              </p>
+            </div>
+          </div>
+        </Card>
       )}
 
       {setup.status === 'error' && (
