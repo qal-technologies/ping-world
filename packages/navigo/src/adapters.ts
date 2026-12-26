@@ -1,0 +1,40 @@
+import type { NavigationAdapter } from "./types.js";
+
+/** Framework-neutral router callbacks suitable for Next.js, React Router, Vue, React Native or custom shells. */
+export interface RouterAdapterPort {
+  getCurrentUrl(): string;
+  push(url: string, options: { readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal }): void | Promise<void>;
+  replace(url: string, options: { readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal }): void | Promise<void>;
+  subscribe?(listener: (url: string) => void): () => void;
+}
+
+/**
+ * Adapts router callbacks to Navigo without importing a framework package.
+ * The host remains responsible for observing its own route changes.
+ */
+export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapter {
+  if (
+    !router ||
+    typeof router.getCurrentUrl !== "function" ||
+    typeof router.push !== "function" ||
+    typeof router.replace !== "function" ||
+    (router.subscribe !== undefined && typeof router.subscribe !== "function")
+  ) {
+    throw new TypeError("Navigo router adapter requires getCurrentUrl, push and replace callbacks.");
+  }
+
+  return {
+    getCurrentUrl: () => router.getCurrentUrl(),
+    async navigate(url, options) {
+      if (options.signal?.aborted) {
+        throw new DOMException("Navigation aborted before router dispatch.", "AbortError");
+      }
+      if (options.replace) {
+        await router.replace(url, { state: options.state, signal: options.signal });
+      } else {
+        await router.push(url, { state: options.state, signal: options.signal });
+      }
+    },
+    subscribe: router.subscribe ? listener => router.subscribe!(listener) : undefined,
+  };
+}
