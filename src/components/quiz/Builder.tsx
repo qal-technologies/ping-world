@@ -5160,7 +5160,7 @@ export default function QuizBuilder({
           });
           setShowQuestionExplanation(false);
         }}
-      />>
+      />
     </div>
   );
 }
