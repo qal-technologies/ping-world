@@ -232,8 +232,11 @@ export function disbandQuizCategory<T extends QuizBuilderItem>(
   questions: readonly T[],
   category: string,
 ): T[] {
+  const targetCategory = String(category ?? "").trim();
   return questions.map((question) =>
-    question.category === category ? { ...question, category: undefined } : question,
+    String(question.category ?? "").trim() === targetCategory
+      ? { ...question, category: undefined }
+      : question,
   );
 }
 
