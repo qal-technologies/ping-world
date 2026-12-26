@@ -282,3 +282,40 @@ test("adapter and navigation limits reject malformed runtime options", () => {
   assert.throws(() => engine.setAdapter({ getCurrentUrl: () => "/" }), /adapter/i);
   engine.dispose();
 });
+
+
+test("adapter replacement is transactional when subscription setup fails", async () => {
+  const original = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: original });
+  assert.throws(() => engine.setAdapter({
+    getCurrentUrl: () => "/broken",
+    navigate: () => {},
+    subscribe: () => { throw new Error("subscription failed"); },
+  }), /subscription failed/);
+  assert.equal((await engine.navigate("/still-original")).ok, true);
+  assert.equal(original.getCurrentUrl(), "/still-original");
+  assert.throws(() => engine.setAdapter({
+    getCurrentUrl: () => "/broken",
+    navigate: () => {},
+    subscribe: () => "not-a-cleanup",
+  }), /cleanup function/);
+  engine.dispose();
+});
+
+test("replacing an adapter cancels its pending navigation and uses the new adapter", async () => {
+  let started;
+  const hasStarted = new Promise(resolve => { started = resolve; });
+  const oldAdapter = {
+    getCurrentUrl: () => "/",
+    navigate: async () => { started(); return new Promise(() => {}); },
+  };
+  const newAdapter = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: oldAdapter, navigationTimeoutMs: 1000 });
+  const pending = engine.navigate("/old-adapter");
+  await hasStarted;
+  engine.setAdapter(newAdapter);
+  assert.equal((await pending).reason, "cancelled");
+  assert.equal((await engine.navigate("/new-adapter")).ok, true);
+  assert.equal(newAdapter.getCurrentUrl(), "/new-adapter");
+  engine.dispose();
+});
