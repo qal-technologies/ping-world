@@ -430,7 +430,7 @@ async function listQuizResponses(
       };
     });
 
-    const questionMap = new Map(
+    const questionMap = new Map<string, StoredQuizQuestion>(
       (Array.isArray(quiz.questions) ? quiz.questions : []).map((q: any) => [
         String(q.id),
         q,
@@ -442,7 +442,7 @@ async function listQuizResponses(
           attempt.answers && typeof attempt.answers === 'object' ?
             attempt.answers
           : {};
-        const attemptQuestionMap = new Map(questionMap);
+        const attemptQuestionMap = new Map<string, StoredQuizQuestion>(questionMap);
         const questionSnapshots =
           (
             snapshot.__questionSnapshots &&
@@ -454,7 +454,7 @@ async function listQuizResponses(
           questionSnapshots,
         )) {
           if (savedQuestion && typeof savedQuestion === 'object')
-            attemptQuestionMap.set(String(questionId), savedQuestion);
+            attemptQuestionMap.set(String(questionId), savedQuestion as StoredQuizQuestion);
         }
         const attemptUserData = { ...(attempt.user_data || {}) };
         for (const key of [
