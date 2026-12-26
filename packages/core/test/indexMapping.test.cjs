@@ -125,3 +125,41 @@ test("resolves group navigation and boundaries without changing item mappings", 
   assert.equal(resolveAdjacentGroup(mapping, 1, "next"), null);
   assert.deepEqual(mapping.sourceIndexByDisplayIndex, [0, 3, 1, 2]);
 });
+
+test("rebuilding after insertions and removals recalculates all affected group indices", () => {
+  const before = [
+    { id: "a1", group: "A" },
+    { id: "b1", group: "B" },
+    { id: "a2", group: "A" },
+  ];
+  const first = createIndexMapping(before, {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+  });
+  assert.deepEqual(first.sourceIndexByDisplayIndex, [0, 2, 1]);
+
+  const after = [
+    ...before,
+    { id: "a3", group: "A" },
+    { id: "loose" },
+  ];
+  const expanded = createIndexMapping(after, {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+  });
+  assert.deepEqual(expanded.entries.map((entry) => entry.item.id), [
+    "a1", "a2", "a3", "b1", "loose",
+  ]);
+  assert.equal(expanded.groupSizeByKey.get("A"), 3);
+  assert.equal(expanded.groupStartIndexByKey.get("B"), 3);
+
+  const reduced = createIndexMapping(after.filter((item) => item.id !== "a2"), {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+  });
+  assert.deepEqual(reduced.entries.map((entry) => entry.item.id), [
+    "a1", "a3", "b1", "loose",
+  ]);
+  assert.equal(reduced.groupSizeByKey.get("A"), 2);
+  assert.equal(reduced.groupStartIndexByKey.get("B"), 2);
+});
