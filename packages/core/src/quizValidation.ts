@@ -357,7 +357,7 @@ export function analyzeQuizFlow(
     kind: QuizFlowEdge["kind"] = "branch",
   ) => {
     const target = String(to ?? "").trim();
-    if (!ids.has(from) || !ids.has(target) || from === target) return;
+    if (!ids.has(from) || !ids.has(target)) return;
     const outgoing = edges.get(from) ?? new Map<string, QuizFlowEdge["kind"]>();
     // Preserve the explicit branch label when a route also matches ordinary
     // sequence progression; it is the more useful diagnostic in the editor.
