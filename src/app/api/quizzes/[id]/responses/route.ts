@@ -7,7 +7,7 @@ import {
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
-import { calculateQuizScore, evaluateQuizAnswer } from '@ping-world/core';
+import { calculateQuizScore, evaluateQuizAnswer, replayQuizBranchPath } from '@ping-world/core';
 
 type StoredQuizQuestion = Record<string, any> & {
   id?: string;
@@ -554,39 +554,39 @@ async function listQuizResponses(
             },
           ),
         );
-        const storedPathIds =
-          Array.isArray(snapshot.__visitedQuestionIds) ?
-            snapshot.__visitedQuestionIds.map(String)
+        const questionOrder =
+          Array.isArray(attempt.question_order) ?
+            attempt.question_order.map(String)
+          : Array.isArray(quiz.questions) ?
+            quiz.questions.map((question: any) => String(question.id))
           : [];
         const allQuestionsInPath =
           snapshot.__calculateAllBranches === true ||
           (Boolean(snapshot.__attemptSettings?.quizScroll) &&
             snapshot.__attemptSettings?.quizLayout !== 'scroll_show');
+        const replayedPathIds = replayQuizBranchPath({
+          questions: Array.from(attemptQuestionMap.values()) as any[],
+          questionOrder,
+          answers: answers.map((answer: any) => ({
+            questionId: String(answer?.questionId || ''),
+            answer: answer?.answer,
+            passed: answer?.passed === true,
+          })).filter((answer: any) => Boolean(answer.questionId)),
+          context: { userData: attemptUserData },
+        });
         const currentPathQuestionIds = (
           allQuestionsInPath ?
             (Array.isArray(quiz.questions) ? quiz.questions : []).map(
               (question: any) => String(question.id),
             )
-          : Array.from(
-              new Set([
-                ...storedPathIds,
-                ...answers
-                  .map((answer: any) => String(answer?.questionId || ''))
-                  .filter(Boolean),
-              ]),
-            )).filter(
+          : replayedPathIds
+        ).filter(
           (questionId: string) =>
             (attemptQuestionMap.get(questionId) as any)?.type !== 'logic',
         );
         const branchHistory =
           Array.isArray(snapshot.__branchHistory) ?
             snapshot.__branchHistory
-          : [];
-        const questionOrder =
-          Array.isArray(attempt.question_order) ?
-            attempt.question_order.map(String)
-          : Array.isArray(quiz.questions) ?
-            quiz.questions.map((question: any) => String(question.id))
           : [];
         const currentQuestionIndex = Math.max(0, Math.min(Number(attempt.current_question_index) || 0, Math.max(0, questionOrder.length - 1)));
         const currentQuestionId = questionOrder[currentQuestionIndex];
