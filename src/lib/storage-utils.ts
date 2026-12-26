@@ -2095,9 +2095,10 @@ export const HybridStorage = {
           const response = await fetch(
             `/api/quizzes?count=1${id ? `&id=${encodeURIComponent(id)}` : ''}`,
             {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-            cache: 'no-store',
-          });
+              headers: { Authorization: `Bearer ${session.access_token}` },
+              cache: 'no-store',
+            },
+          );
           if (response.ok) {
             const payload = await response.json() as { totalCount?: unknown };
             if (typeof payload.totalCount === 'number') {
