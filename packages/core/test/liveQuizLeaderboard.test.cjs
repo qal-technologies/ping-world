@@ -91,3 +91,21 @@ test("supports grouped leaderboards and includes ties across page boundaries", (
   assert.deepEqual(result.map((row) => row.rank), [1, 1]);
   assert.deepEqual(result.map((row) => row.groupKey), ["east", "east"]);
 });
+
+test("keeps speed tie-break completeness independent between groups", () => {
+  const grouped = [
+    { ...records[0], participantId: "east-fast-known", score: 9, durationMs: 20_000 },
+    { ...records[1], participantId: "east-missing", score: 9, durationMs: null },
+    { ...records[0], participantId: "west-fast", score: 9, durationMs: 10_000 },
+    { ...records[1], participantId: "west-slow", score: 9, durationMs: 20_000 },
+  ];
+  const result = buildLiveQuizLeaderboard(grouped, {
+    tieBreak: "score_then_time",
+    groupBy: (record) => record.participantId.startsWith("east") ? "east" : "west",
+  });
+  const byId = Object.fromEntries(result.map((row) => [row.participantId, row.rank]));
+  assert.equal(byId["east-fast-known"], 1);
+  assert.equal(byId["east-missing"], 1);
+  assert.equal(byId["west-fast"], 1);
+  assert.equal(byId["west-slow"], 2);
+});
