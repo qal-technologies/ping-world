@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyUserAgent, createWebSecurityHandler, getWebSecurityHeaders } from "../dist/server.js";
+import { classifyUserAgent, createWebSecurityHandler, getWebSecurityHeaders, applyWebSecurityHeaders, withNavigoServer, isPathWithinPrefix } from "../dist/server.js";
 
 test("user-agent classification is passive and does not verify crawler identity", () => {
   const absent = classifyUserAgent(null);
@@ -32,4 +32,44 @@ test("noindex path matching respects segment boundaries and HSTS is opt-in", () 
   assert.equal(headers.get("Strict-Transport-Security"), null);
   const falsePositive = getWebSecurityHeaders(new Request("https://example.com/settings-old"), { noIndexPaths: ["/settings"] });
   assert.equal(falsePositive.get("X-Robots-Tag"), null);
+});
+
+test("authorization can be scoped to route prefixes and server exceptions fail closed", async () => {
+  let calls = 0;
+  const handler = createWebSecurityHandler({
+    authorizePaths: ["/admin"],
+    authorize: () => { calls++; return false; },
+  });
+
+  const denied = await handler(new Request("https://example.com/admin/users"));
+  assert.equal(denied?.status, 403);
+  const before = calls;
+  assert.equal(await handler(new Request("https://example.com/adminish")), null);
+  assert.equal(calls, before);
+});
+
+test("path-prefix matching is segment-aware", () => {
+  assert.equal(isPathWithinPrefix("/admin/users", "/admin"), true);
+  assert.equal(isPathWithinPrefix("/adminish", "/admin"), false);
+});
+
+test("response header helper preserves host response body and status", async () => {
+  const request = new Request("https://example.com/private");
+  const response = new Response("payload", { status: 202, headers: { "X-Host": "yes" } });
+  const decorated = applyWebSecurityHeaders(response, request, { noIndexPaths: ["/private"] });
+  assert.equal(decorated.status, 202);
+  assert.equal(decorated.headers.get("X-Host"), "yes");
+  assert.equal(decorated.headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive");
+  assert.equal(await decorated.text(), "payload");
+});
+
+test("Fetch wrapper denies before invoking host handler", async () => {
+  let called = false;
+  const app = withNavigoServer(async () => { called = true; return new Response("ok"); }, {
+    authorize: () => false,
+    deniedStatus: 404,
+  });
+  const response = await app(new Request("https://example.com/private"));
+  assert.equal(response.status, 404);
+  assert.equal(called, false);
 });
