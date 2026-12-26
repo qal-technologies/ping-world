@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
+import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
+import { readJsonWithinLimit } from '@/lib/api-auth';
+import { validateQuizDraft } from '@ping-world/core';
 import { getRequestUser } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
 import {
@@ -191,6 +194,139 @@ export async function GET(
       { error: 'Assessment is temporarily unavailable.' },
       { status: 503 },
     );
+  }
+}
+
+export async function PUT(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const rateLimit = await checkSharedRateLimit(request, 'api:quiz-save', 30, 60_000);
+  if (rateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((rateLimit.reset - Date.now()) / 1000));
+    return NextResponse.json(
+      { error: 'Too many assessment saves. Try again shortly.', retryAfter },
+      { status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' } },
+    );
+  }
+
+  const user = await getRequestUser(request);
+  if (!user) {
+    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+  }
+
+  try {
+    const { id } = await context.params;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      return NextResponse.json({ error: 'Invalid assessment.' }, { status: 400 });
+    }
+
+    const body = await readJsonWithinLimit(request, 5 * 1024 * 1024) as Record<string, unknown>;
+    if (body.id !== id) {
+      return NextResponse.json({ error: 'Assessment identity does not match the request.' }, { status: 400 });
+    }
+
+    const type = body.type === 'survey' ? 'survey' : body.type === 'quiz' ? 'quiz' : null;
+    const questions = Array.isArray(body.questions) ? body.questions : [];
+    if (!type || questions.length > 500) {
+      return NextResponse.json({ error: 'Assessment type or question count is invalid.' }, { status: 422 });
+    }
+
+    const validation = validateQuizDraft({
+      title: typeof body.title === 'string' ? body.title : '',
+      type,
+      questions: questions as never[],
+    });
+    if (!validation.valid) {
+      return NextResponse.json(
+        { error: 'Review the assessment before saving.', issues: validation.issues.slice(0, 40) },
+        { status: 422 },
+      );
+    }
+
+    const customId = typeof body.custom_id === 'string' ? body.custom_id.trim().toLowerCase() : '';
+    if (customId && !/^[a-z0-9_-]{3,40}$/.test(customId)) {
+      return NextResponse.json({ error: 'Custom assessment links must be 3–40 letters, numbers, underscores or hyphens.' }, { status: 422 });
+    }
+
+    const admin = getSupabaseAdmin();
+    const { data: existing, error: existingError } = await admin
+      .from('quizzes')
+      .select('id,settings')
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (existingError) throw existingError;
+
+    const incomingSettings =
+      body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
+        ? { ...(body.settings as Record<string, unknown>) }
+        : {};
+    // Moderation state is owned by the server. A stale offline draft must not
+    // be able to unpause a quiz that was reported and paused for review.
+    if (existing?.settings?.moderationStatus === 'under_review') {
+      incomingSettings.moderationStatus = 'under_review';
+      incomingSettings.moderationPausedAt = existing.settings.moderationPausedAt;
+    } else {
+      delete incomingSettings.moderationStatus;
+      delete incomingSettings.moderationPausedAt;
+    }
+
+    const expiresAt = typeof body.expires_at === 'string' && body.expires_at
+      ? new Date(body.expires_at)
+      : null;
+    if (body.expires_at && (!expiresAt || !Number.isFinite(expiresAt.getTime()))) {
+      return NextResponse.json({ error: 'Assessment expiry must be a valid date.' }, { status: 422 });
+    }
+
+    const payload = {
+      id,
+      user_id: user.id,
+      title: String(body.title).trim().slice(0, 200),
+      description: typeof body.description === 'string' ? body.description.slice(0, 10_000) : '',
+      type,
+      questions,
+      responses: Array.isArray(body.responses) ? body.responses.slice(0, 5000) : [],
+      canGoBack: body.canGoBack !== false,
+      showScore: body.showScore === true,
+      hasTimer: typeof body.hasTimer === 'boolean' ? body.hasTimer : false,
+      correctOption: body.correctOption === true,
+      correctOptionDes: body.correctOptionDes === 'in-question' ? 'in-question' : 'in-result',
+      randomizeOptions: body.randomizeOptions === true,
+      randomizeQuestions: body.randomizeQuestions === true,
+      allowRetry: body.allowRetry === true,
+      enforceSecurity: body.enforceSecurity === true,
+      enforceIdentity: body.enforceIdentity === true,
+      endScreen: body.endScreen && typeof body.endScreen === 'object' && !Array.isArray(body.endScreen)
+        ? body.endScreen
+        : {},
+      expires_at: expiresAt?.toISOString() ?? null,
+      custom_id: customId || null,
+      settings: incomingSettings,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { error: saveError } = await admin.from('quizzes').upsert(payload, { onConflict: 'id' });
+    if (saveError) {
+      if (saveError.code === '23505') {
+        return NextResponse.json({ error: 'That custom assessment link is already in use.' }, { status: 409 });
+      }
+      if (saveError.code === '23514') {
+        return NextResponse.json({ error: 'Your current plan has reached its saved-assessment limit.' }, { status: 403 });
+      }
+      throw saveError;
+    }
+
+    return NextResponse.json(
+      { success: true, id, updatedAt: payload.updated_at },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  } catch (error) {
+    if (error instanceof Error && error.message === 'PAYLOAD_TOO_LARGE') {
+      return NextResponse.json({ error: 'Assessment is too large to save.' }, { status: 413 });
+    }
+    console.error('[api/quizzes] Save failed:', error instanceof Error ? error.message.slice(0, 300) : 'unknown');
+    return NextResponse.json({ error: 'Could not save this assessment.' }, { status: 503 });
   }
 }
 
