@@ -413,3 +413,8 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Add host-triggered early finish and cancellation transitions to the live room runtime, including terminal-state guards and sequence increments.
 - [x] Ensure cancellation never reveals the current answer and clears active timer state.
 - [x] Add lifecycle regression tests for lobby and active-room cancellation plus early finish.
+
+- [x] Reuse the existing shared quiz answer evaluator for live scoring rather than introducing a second grading implementation.
+- [x] Support weighted checkbox scoring and preserve manual-review status for answer types without a usable answer key.
+- [x] Add regression tests for multiple-choice, weighted checkbox and ungraded free-response behavior.
+- [ ] Connect live grading to persisted participant submissions and transactional leaderboard updates.
