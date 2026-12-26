@@ -1,9 +1,10 @@
 import { recommendRelatedTools } from "../../core/src/recommendations";
+import type { PremiumTier } from "../../config/src";
 import type { RecommendationOptions } from "../../core/src/recommendations";
 
 export type ToolCategory = "Engagement" | "Content" | "Media" | "Utility" | "Security";
 
-export type ToolPlan = "free" | "flexible" | "standard" | "pro";
+export type ToolPlan = PremiumTier;
 export type ToolExecutionMode = "local" | "hybrid" | "remote";
 
 export interface ToolExecutionDefinition {
