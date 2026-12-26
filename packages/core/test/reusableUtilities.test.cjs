@@ -43,6 +43,7 @@ const quizValidation = require("../../../.pw-core-tests/core/src/quizValidation.
 const anonymousMessages = require("../../../.pw-core-tests/core/src/anonymousMessages.js");
 const quizResponseMedia = require("../../../.pw-core-tests/core/src/quizResponseMedia.js");
 const quizPiping = require("../../../.pw-core-tests/core/src/quizPiping.js");
+const quizRouting = require("../../../.pw-core-tests/core/src/quizRouting.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -616,5 +617,82 @@ test("preference style defaults and validation derive from shared billing config
   assert.equal(
     preferences.normalizePreferences({ appearance: { proStyle: "unknown-style" } }).appearance.proStyle,
     config.BILLING.proExperience.defaultStyle,
+  );
+});
+
+test("shared quiz routing resolves option, input and logic branches", () => {
+  const questions = [
+    {
+      id: "start",
+      type: "multiple_choice",
+      category: "Start",
+      options: [
+        { id: "yes", text: "Yes", skipTo: "details" },
+        { id: "no", text: "No", skipToCat: "Finish" },
+      ],
+    },
+    { id: "details", type: "input", category: "Details", options: [] },
+    { id: "finish", type: "input", category: "Finish", options: [] },
+    {
+      id: "branch",
+      type: "input",
+      category: "Start",
+      options: [],
+      inputBranchRules: [{ keyword: "Ada", caseSensitive: false, skipTo: "details" }],
+      elseSkipTo: "finish",
+    },
+    {
+      id: "logic",
+      type: "logic",
+      category: "Start",
+      options: [],
+      logicExpression: "@score >= 5",
+      logicTrueRoute: "group:Details",
+      logicFalseRoute: "end",
+    },
+  ];
+  const context = {
+    userData: { name: "Ada" },
+    userAnswers: [],
+    questions,
+    score: 7,
+    scorePossible: 10,
+    totalQuestions: 2,
+  };
+
+  assert.deepEqual(
+    quizRouting.resolveQuizBranch(questions[0], questions[0].options, "yes", "", context),
+    { targetQuestionId: "details" },
+  );
+  assert.deepEqual(
+    quizRouting.resolveQuizBranch(questions[0], questions[0].options, "no", "", context),
+    { category: "Finish" },
+  );
+  assert.deepEqual(
+    quizRouting.resolveQuizBranch(questions[3], [], null, "Ada Lovelace", context),
+    { targetQuestionId: "details" },
+  );
+  assert.deepEqual(
+    quizRouting.resolveQuizBranch(questions[3], [], null, "Grace", context),
+    { targetQuestionId: "finish" },
+  );
+  assert.deepEqual(
+    quizRouting.resolveQuizBranch(questions[4], [], null, "", context),
+    { category: "Details" },
+  );
+});
+
+test("shared quiz routing safely rejects missing branch targets", () => {
+  const question = {
+    id: "q1",
+    type: "multiple_choice",
+    options: [{ id: "go", text: "Go", skipTo: "missing-question" }],
+  };
+  const context = {
+    questions: [{ id: "q1", type: "multiple_choice" }],
+  };
+  assert.deepEqual(
+    quizRouting.resolveQuizBranch(question, question.options, "go", "", context),
+    {},
   );
 });
