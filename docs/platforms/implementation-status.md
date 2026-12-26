@@ -432,3 +432,11 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Wire the existing generic-backed `moveQuizCategory` operation to visible up/down controls in each group header.
 - [x] Disable movement at the first/last group boundaries and preserve the selected question by stable ID after a group move.
 - [ ] Validate the group controls in browser E2E across desktop and mobile widths.
+
+### Stable grouped indices during live edits
+
+- [x] Add a grouped question-order projection to the live-edit reducer using the generic index mapping engine.
+- [x] Track the active question by stable ID and recalculate its display index after additions, removals and category-changing edits.
+- [x] Apply active/completed/future edit restrictions using display order, not raw source-array indices.
+- [x] Add regression coverage for interleaved groups, source/display mappings and cursor stability when question grouping changes.
+- [ ] Wire the live-edit reducer into persistent host edit APIs and ensure the room runtime sequence and current question ID are committed in the same transaction.
