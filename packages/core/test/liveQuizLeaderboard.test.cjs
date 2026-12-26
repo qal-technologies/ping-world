@@ -14,6 +14,8 @@ test("builds a descending leaderboard with dense ranks and safe public fields", 
     ["p1", 1], ["p2", 1], ["p3", 3],
   ]);
   assert.equal(result[0].accuracyPercent, 90);
+  assert.deepEqual(result.map((row) => row.position), [1, 2, 3]);
+  assert.equal(result[0].tieCount, 2);
   assert.equal("answers" in result[0], false);
   assert.equal("email" in result[0], false);
 });
@@ -55,4 +57,15 @@ test("does not use speed to rank a score group when any duration is missing", ()
   ];
   const result = buildLiveQuizLeaderboard(incomplete, { tieBreak: "score_then_time" });
   assert.deepEqual(result.map((row) => row.rank), [1, 1, 2]);
+});
+
+test("allows the room to choose competition or ordinal display ranks", () => {
+  assert.deepEqual(
+    buildLiveQuizLeaderboard(records, { rankingMode: "competition" }).map((row) => row.rank),
+    [1, 1, 3],
+  );
+  assert.deepEqual(
+    buildLiveQuizLeaderboard(records, { rankingMode: "ordinal" }).map((row) => row.rank),
+    [1, 2, 3],
+  );
 });
