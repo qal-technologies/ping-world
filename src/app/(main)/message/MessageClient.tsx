@@ -8,7 +8,6 @@ import {
   Unlock,
   Lock,
   Trash2,
-  Copy,
   Check,
   Settings2,
   Sparkles,
@@ -19,6 +18,7 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import ShareCopyButton from '@/components/shared/ShareCopyButton';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
@@ -110,7 +110,6 @@ export default function MessageLandingPage() {
 
   const [messageTitle, setMessageTitle] = useState('');
   const [messages, setMessages] = useState<MessageRow[]>([]);
-  const [copiedLink, setCopiedLink] = useState<'inbox' | 'public' | null>(null);
 
   const configuredInboxTier = resolveTier(premiumTier);
   const inboxTier =
@@ -201,22 +200,6 @@ export default function MessageLandingPage() {
     return () => { cancelled = true; };
   }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier, isPremium]);
 
-  const handleCopy = async (type: 'inbox' | 'public') => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const publicSlug = linkId.trim() || username;
-    const path =
-      type === 'inbox' ? `/u/${encodeURIComponent(publicSlug)}`
-      : `/u/${encodeURIComponent(publicSlug)}/messages`;
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
-      await navigator.clipboard.writeText(`${origin}${path}`);
-      setCopiedLink(type);
-      toast.success(`${type === 'inbox' ? 'Inbox input' : 'Public board'} link copied!`);
-      window.setTimeout(() => setCopiedLink(null), 2000);
-    } catch {
-      toast.error('Could not copy the link. Check clipboard permissions and try again.');
-    }
-  };
 
   const addBlockedWord = () => {
     const word = newBlockedWord.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -613,15 +596,13 @@ export default function MessageLandingPage() {
                           /u/{linkId || username}
                         </span>
                       </div>
-                      <Button
-                        size='icon'
-                        variant='ghost'
-                        onClick={() => handleCopy('inbox')}
-                        className='h-8 w-8 text-pw-muted hover:text-pw-primary'>
-                        {copiedLink === 'inbox' ?
-                          <Check className='h-4 w-4 text-pw-success' />
-                        : <Copy className='h-4 w-4' />}
-                      </Button>
+                      <ShareCopyButton
+                        value={`${window.location.origin}/u/${encodeURIComponent(linkId.trim() || username || '')}`}
+                        label='Share inbox link'
+                        iconOnly
+                        showQrCode
+                        className='h-8 w-8 border-transparent bg-transparent p-1 text-pw-muted hover:bg-white/6 hover:text-pw-primary'
+                      />
                     </div>
 
                     {isPremium && (
@@ -643,19 +624,13 @@ export default function MessageLandingPage() {
                             /u/{linkId || username}/messages
                           </span>
                         </div>
-                        <Button
-                          disabled={!isPremium}
-                          size='icon'
-                          variant='ghost'
-                          onClick={() => {
-                            if (!isPremium) return;
-                            handleCopy('public');
-                          }}
-                          className='h-8 w-8 text-pw-muted hover:text-pw-secondary'>
-                          {copiedLink === 'public' ?
-                            <Check className='h-4 w-4 text-pw-success' />
-                          : <Copy className='h-4 w-4' />}
-                        </Button>
+                        <ShareCopyButton
+                          value={`${window.location.origin}/u/${encodeURIComponent(linkId.trim() || username || '')}/messages`}
+                          label='Share public board link'
+                          iconOnly
+                          showQrCode
+                          className='h-8 w-8 border-transparent bg-transparent p-1 text-pw-muted hover:bg-white/6 hover:text-pw-secondary'
+                        />
                       </div>
                     )}
                   </div>
