@@ -14,6 +14,6 @@
     "./image-editor-engine": "./src/imageEditorEngine.ts"
   },
   "dependencies": {
-    "html2canvas-pro": "2.6.9"
+    "html2canvas-pro": "2.7.0"
   }
 }
