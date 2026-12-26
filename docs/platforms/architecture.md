@@ -182,3 +182,15 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Keep route-level exports as temporary compatibility re-exports during migration. Runtime browser capabilities such as vibration belong in `packages/platform-web`, not inside route modules.
 - Platform-specific consumers should depend on the shared contracts package explicitly and use its `./quiz` subpath when they need only assessment types.
 
+
+
+## Live room architecture
+
+- Live rooms are versioned aggregates. Host commands carry an expected revision and an idempotency key; persistence must enforce a unique (room_id, idempotency_key) constraint and apply the edit, room revision and event sequence atomically.
+- The host workspace is a privileged projection containing room settings, feature controls and pending participant requests. Participant workspaces receive a separate allowlisted projection containing only participant-safe question data and enabled capabilities.
+- Hosts can correct questions, append new questions and change settings/features while a room is active. Appended questions are added after the existing sequence so participant progress is not silently reordered. Removing active or revealed questions is disallowed.
+- Editing an active or revealed question requires an explicit impact policy: reopen and clear affected answers, regrade saved answers, or preserve existing answers. The persistence/scoring layer must complete any requested reset/regrade before publishing a new leaderboard.
+- Chat is represented by a vendor-neutral LiveQuizChatPort and sanitized message contract. It remains disabled until a separately secured chat transport, moderation, rate limits and retention policy are implemented.
+- Audio is a separate optional room capability. Future implementation should use WebRTC with a managed SFU or self-hosted SFU; never route audio payloads through database rows or Realtime Broadcast.
+- Feature requests are participant-originated records. Only the host can approve/deny; participants can withdraw only their own pending requests. The host's feature toggle is the authority.
+- The shared ranking library is domain-neutral and supports multiple criteria, stable ordering, numeric tolerance buckets, null placement, pagination and dense/competition/ordinal tie policies. Dense ranking is the default (1, 1, 2); Quiz uses it unless a room explicitly selects another policy.
