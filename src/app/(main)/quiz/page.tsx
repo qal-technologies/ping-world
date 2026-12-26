@@ -73,7 +73,7 @@ import QuizBuilder from '@/components/quiz/Builder';
 import { capFirst, cn } from '@/lib/utils';
 import { countQuestions, seedTemplateStorageKey } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
-import { validateQuizDraft } from '@ping-world/core';
+import { calculateQuizAnalytics, resolveQuizAnswerToText, validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { generateQuizId, isQuizExpired as isExpired, normalizeQuizExpiryDate } from '@/lib/quiz/quiz-utils';
 
@@ -180,6 +180,17 @@ export default function QuizPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
   const [viewingResponses, setViewingResponses] = useState<Quiz | null>(null);
+  const viewingAnalytics = useMemo(() => {
+    if (!viewingResponses) return null;
+    return calculateQuizAnalytics({
+      type: viewingResponses.type,
+      surveyType: viewingResponses.surveyType,
+      questions: viewingResponses.questions || [],
+      responses: viewingResponses.responses || [],
+      responsesTotalCount: viewingResponses.responsesTotalCount,
+      isProTier: quizUnlocked,
+    });
+  }, [viewingResponses, quizUnlocked]);
   const feedbackScrollRef = useRef<HTMLDivElement | null>(null);
   const feedbackLoadMoreRef = useRef<HTMLDivElement | null>(null);
   const loadingResponseOffsetRef = useRef<string | null>(null);
@@ -804,43 +815,8 @@ export default function QuizPage() {
     return decodeStoredCorrectAnswer(str);
   };
 
-  const resolveAnswerToText = (quiz: Quiz, questionId: string, val: any) => {
-    const question = quiz.questions?.find((q) => q.id === questionId);
-    if (!question) return String(val !== undefined && val !== null ? val : '');
-    if (question.type === 'input')
-      return String(val !== undefined && val !== null ? val : '');
-
-    const options = question.options || [];
-    const findText = (id: any) => {
-      if (id === undefined || id === null) return '';
-      const idStr = String(id);
-
-      const foundById = options.find((o) => o && o.id === idStr);
-      if (foundById) return foundById.text;
-
-      // Some older/imported submissions store option positions instead of IDs.
-      if (/^(0|[1-9]\d*)$/.test(idStr)) {
-        const indexed = options[Number(idStr)];
-        if (indexed && typeof indexed === 'object') return indexed.text;
-      }
-
-      // Special Boolean/True/False check
-      if (idStr === 'true' || idStr === 'false') {
-        const foundTF = options.find(
-          (o) => typeof o !== 'string' && o && o.id.toLowerCase() === idStr,
-        );
-        if (foundTF && typeof foundTF !== 'string') return foundTF.text;
-        return idStr === 'true' ? 'True' : 'False';
-      }
-
-      return idStr;
-    };
-
-    if (Array.isArray(val)) {
-      return val.map((v) => findText(v)).join(', ');
-    }
-    return findText(val);
-  };
+  const resolveAnswerToText = (quiz: Quiz, questionId: string, value: unknown) =>
+    resolveQuizAnswerToText(quiz.questions || [], questionId, value);
 
   const resolveCorrectText = (quiz: Quiz, questionId: string) => {
     const question = quiz.questions?.find((q) => q.id === questionId);
@@ -2316,42 +2292,32 @@ export default function QuizPage() {
                 {/* Comprehensive Collapsible Admin Analytics Overview for Feedback Responses */}
                 {viewingResponses.responses &&
                   viewingResponses.responses.length > 0 &&
+                  viewingAnalytics &&
                   (() => {
-                    const responses = viewingResponses.responses;
-                    const totalParticipants = responses.length;
-                    let totalPass = 0;
-                    let totalFail = 0;
-                    let timeouts = 0;
-                    let violations = 0;
-                    let completions = 0;
-                    let selfSubmits = 0;
-                    let quits = 0;
+                    const {
+                      totalParticipants,
+                      totalPass,
+                      totalFail,
+                      timeouts,
+                      violations,
+                      completions,
+                      selfSubmits,
+                      quits,
+                      categoryStats,
+                      questionStats,
+                      countriesCount,
+                      bestTaker,
+                      worstTaker,
+                      surveyStats,
+                      passPct,
+                      topFailedQuestion,
+                      mostAttemptedSurveyQ,
+                      mostSkippedSurveyQ,
+                      isQuizType,
+                      isPollType,
+                    } = viewingAnalytics!;
 
-                    const categoryStats: Record<
-                      string,
-                      { attempts: number; pass: number; fail: number }
-                    > = {};
-                    const questionStats: Record<
-                      string,
-                      {
-                        text: string;
-                        correct: number;
-                        incorrect: number;
-                        wrongChoices: Record<string, number>;
-                      }
-                    > = {};
-                    const countriesCount: Record<string, number> = {};
-                    const isProTier = quizUnlocked;
-
-                    const getTakerIdentifier = (
-                      resp: any,
-                      fallbackIdx: number,
-                    ) => {
-                      const takerLabel = `Taker #${Math.max(1, Number(resp.takerNumber) || (viewingResponses.responsesTotalCount ?? responses.length) - fallbackIdx)}`;
-                      const ud = resp.userData;
-                      if (!ud) return takerLabel;
-                      if (typeof ud === 'object') {
-                        return (
+                    return (
                           ud.name ||
                           ud.fullName ||
                           ud.pingAuthName ||
