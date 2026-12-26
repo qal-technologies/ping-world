@@ -230,11 +230,13 @@ export function calculateQuizScore(
     if (!question || question.type === "logic") continue;
 
     const answer = latestAnswers.get(questionId);
+    // A skipped answer may retain a previous value for review, but must never
+    // receive marks. It still contributes to the possible score denominator.
+    const answerValue = answer?.passed ? undefined : answer?.answer;
+    const answerFileUrl = answer?.passed ? undefined : answer?.fileUrl;
     if (question.type === "upload") {
       possible += 1;
-      if (answer && hasQuizAnswerValue(answer.fileUrl) && !answer.passed) {
-        earned += 1;
-      }
+      if (hasQuizAnswerValue(answerFileUrl)) earned += 1;
       continue;
     }
 
@@ -249,7 +251,7 @@ export function calculateQuizScore(
     if (question.type === "checkbox") {
       const weighted = calculateWeightedCheckboxScore(
         question,
-        answer?.answer,
+        answerValue,
         correctAnswer,
       );
       possible += weighted.possible;
