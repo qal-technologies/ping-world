@@ -51,7 +51,10 @@ export function validateQuizAttemptQuestionOrder<
   questions: readonly T[],
   options: QuizAttemptOrderValidationOptions = {},
 ): QuizAttemptOrderValidation {
-  const sourceIds = questions.map((question) => String(question.id));
+  const sourceIds = questions.map((question) => {
+    const rawId = String(question.id ?? "");
+    return rawId.trim() === rawId ? rawId : "";
+  });
   const sourceIdSet = new Set(sourceIds);
   const submittedIdSet = new Set(questionOrder.map(String));
   if (
@@ -59,7 +62,9 @@ export function validateQuizAttemptQuestionOrder<
     sourceIdSet.size !== sourceIds.length ||
     questionOrder.length !== sourceIds.length ||
     submittedIdSet.size !== questionOrder.length ||
-    questionOrder.some((id) => !sourceIdSet.has(String(id)))
+    questionOrder.some(
+      (id) => typeof id !== "string" || !sourceIdSet.has(id),
+    )
   ) {
     return { valid: false, reason: "invalid_question_set" };
   }
