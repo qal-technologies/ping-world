@@ -3,7 +3,7 @@ import type { NavigationAdapter } from "./types.js";
 /** Framework-neutral router callbacks suitable for Next.js, React Router, Vue, React Native or custom shells. */
 export interface RouterAdapterPort {
   getCurrentUrl(): string;
-  push(url: string, options: { readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal }): void | Promise<void>;
+  push(url: string, options: { readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal; readonly scroll?: boolean | ScrollBehavior; readonly hard?: boolean }): void | Promise<void>;
   replace(url: string, options: { readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal }): void | Promise<void>;
   subscribe?(listener: (url: string) => void): () => void;
 }
@@ -32,9 +32,9 @@ export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapte
         throw error;
       }
       if (options.replace) {
-        await router.replace(url, { state: options.state, signal: options.signal });
+        await router.replace(url, { state: options.state, signal: options.signal, scroll: options.scroll, hard: options.hard });
       } else {
-        await router.push(url, { state: options.state, signal: options.signal });
+        await router.push(url, { state: options.state, signal: options.signal, scroll: options.scroll, hard: options.hard });
       }
     },
     subscribe: router.subscribe ? listener => router.subscribe!(listener) : undefined,
