@@ -70,7 +70,7 @@ const reorderedSource = moveIndexGroup(
 
 Rebuild the mapping after insertions, removals, regrouping or reordering. Never persist a display index as an item's identity.
 
-See `docs/developer/index-mapping-engine.md` in the monorepo for the full API guide and semantics.
+See the [full API guide](https://github.com/qal-technologies/ping-world/blob/platforms-integration/docs/developer/index-mapping-engine.md) for detailed semantics and examples.
 
 - Optional explicit group order preserves a user's logical group sequence even when membership changes; group movement can receive that order as its fifth argument.
 
