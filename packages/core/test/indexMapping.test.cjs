@@ -6,6 +6,10 @@ const {
   resolveSourceIndex,
   resolveItemKey,
   moveIndexGroup,
+  resolveGroupByKey,
+  resolveGroupIndex,
+  resolveGroupAtDisplayIndex,
+  resolveAdjacentGroup,
 } = require("../../../.pw-core-tests/core/src/indexMapping.js");
 
 test("maps grouped items contiguously and keeps source/display indices bidirectional", () => {
@@ -94,4 +98,30 @@ test("moves a complete group as one unit and retains member order", () => {
   ]);
   assert.equal(moveIndexGroup(items, "A", "up", (item) => item.group), null);
   assert.equal(moveIndexGroup(items, "missing", "up", (item) => item.group), null);
+});
+
+
+test("resolves group navigation and boundaries without changing item mappings", () => {
+  const mapping = createIndexMapping([
+    { id: "a1", group: "A" },
+    { id: "standalone" },
+    { id: "b1", group: "B" },
+    { id: "a2", group: "A" },
+  ], {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+  });
+
+  assert.deepEqual(mapping.groups, [
+    { key: "A", index: 0, startIndex: 0, endIndex: 1, size: 2 },
+    { key: "B", index: 1, startIndex: 3, endIndex: 3, size: 1 },
+  ]);
+  assert.equal(resolveGroupByKey(mapping, "B").startIndex, 3);
+  assert.equal(resolveGroupIndex(mapping, 0).key, "A");
+  assert.equal(resolveGroupAtDisplayIndex(mapping, 1).key, "A");
+  assert.equal(resolveGroupAtDisplayIndex(mapping, 2), null);
+  assert.equal(resolveAdjacentGroup(mapping, 0, "next").key, "B");
+  assert.equal(resolveAdjacentGroup(mapping, 0, "previous"), null);
+  assert.equal(resolveAdjacentGroup(mapping, 1, "next"), null);
+  assert.deepEqual(mapping.sourceIndexByDisplayIndex, [0, 3, 1, 2]);
 });
