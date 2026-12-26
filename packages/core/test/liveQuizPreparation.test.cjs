@@ -9,10 +9,10 @@ test("prepares a grouped, deterministic host snapshot without mutating the sourc
     description: "Class quiz",
     type: "quiz",
     questions: [
-      { id: "a1", category: "A", type: "multiple_choice", correctIndex: "a" },
-      { id: "standalone", type: "input" },
-      { id: "b1", category: "B", type: "true_false", correctIndex: "true" },
-      { id: "a2", category: "A", type: "multiple_choice", correctIndex: "b" },
+      { id: "a1", category: "A", type: "multiple_choice", text: "A1", correctIndex: "a" },
+      { id: "standalone", type: "input", text: "Standalone" },
+      { id: "b1", category: "B", type: "true_false", text: "B1", correctIndex: "true" },
+      { id: "a2", category: "A", type: "multiple_choice", text: "A2", correctIndex: "b" },
     ],
   };
   const original = structuredClone(source);
@@ -47,11 +47,11 @@ test("rejects missing or duplicate question identities", () => {
     { ok: false, reason: "no_questions" },
   );
   assert.deepEqual(
-    prepareQuizForLiveRoom({ id: "q", title: "Missing ID", questions: [{ type: "input" }] }),
+    prepareQuizForLiveRoom({ id: "q", title: "Missing ID", questions: [{ type: "input", text: "Missing ID" }] }),
     { ok: false, reason: "invalid_question_id" },
   );
   assert.deepEqual(
-    prepareQuizForLiveRoom({ id: "q", title: "Duplicate", questions: [{ id: "same" }, { id: "same" }] }),
+    prepareQuizForLiveRoom({ id: "q", title: "Duplicate", questions: [{ id: "same", type: "input", text: "One" }, { id: "same", type: "input", text: "Two" }] }),
     { ok: false, reason: "duplicate_question_id" },
   );
 });
