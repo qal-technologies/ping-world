@@ -258,6 +258,21 @@ export interface LiveQuizHostSnapshot {
   capabilities: LiveQuizHostCapabilities;
 }
 
+export interface LiveQuizLeaderboardEntry {
+  participantId: string;
+  displayName: string;
+  rank: number;
+  position: number;
+  tiePosition: number;
+  tieCount: number;
+  score: number;
+  scorePossible: number;
+  accuracyPercent: number;
+  answeredCount: number;
+  totalQuestions: number;
+  groupKey?: string | number | null;
+}
+
 export interface LiveQuizParticipantSnapshot {
   room: LiveQuizRoomSnapshot;
   /** Only the current visible question; never includes answer keys or branch logic. */
