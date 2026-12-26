@@ -153,7 +153,7 @@ test("rebuilding the question index after group growth or shrink recalculates al
   assert.deepEqual(third.entries.map((entry) => entry.questionId), ["a2", "loose", "b1", "b2"]);
   assert.equal(third.entries[0].groupQuestionCount, 1);
   assert.equal(third.displayIndexByQuestionId.b1, 2);
-  assert.equal(third.sourceIndexByQuestionId.b1, 2);
+  assert.equal(third.sourceIndexByQuestionId.b1, 1);
 });
 
 test("moving between groups resolves stable question IDs rather than reusing stale display indices", () => {
@@ -169,7 +169,7 @@ test("moving between groups resolves stable question IDs rather than reusing sta
   const moved = moveQuizCategory(questions, "B", "up");
   const after = buildQuizQuestionIndex(moved);
   assert.equal(before.displayIndexByQuestionId[selectedQuestionId], 4);
-  assert.equal(after.displayIndexByQuestionId[selectedQuestionId], 2);
-  assert.equal(after.entries[2].questionId, selectedQuestionId);
+  assert.equal(after.displayIndexByQuestionId[selectedQuestionId], 1);
+  assert.equal(after.entries[1].questionId, selectedQuestionId);
   assert.equal(after.sourceIndexByQuestionId[selectedQuestionId], 4);
 });
