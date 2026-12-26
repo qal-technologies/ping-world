@@ -109,9 +109,11 @@ export async function exportEditedImage(
     throw new RangeError("Image export quality must be between 0 and 1.");
   }
 
+  const sourceWidth = Math.round(options.width);
+  const sourceHeight = Math.round(options.height);
   const dimensions = resolveImageEditorExportDimensions(
-    options.width,
-    options.height,
+    sourceWidth,
+    sourceHeight,
     rotation,
     maxPixels,
   );
@@ -141,10 +143,10 @@ export async function exportEditedImage(
       context.filter = filter;
       context.drawImage(
         source,
-        -options.width / 2,
-        -options.height / 2,
-        options.width,
-        options.height,
+        -sourceWidth / 2,
+        -sourceHeight / 2,
+        sourceWidth,
+        sourceHeight,
       );
 
       // Effects belong to the photo layer; text and shape overlays stay crisp.
@@ -158,37 +160,37 @@ export async function exportEditedImage(
           continue;
         }
 
-        const x = (Math.max(0, Math.min(100, overlay.x)) / 100) * options.width -
-          options.width / 2;
-        const y = (Math.max(0, Math.min(100, overlay.y)) / 100) * options.height -
-          options.height / 2;
+        const x = (Math.max(0, Math.min(100, overlay.x)) / 100) * sourceWidth -
+          sourceWidth / 2;
+        const y = (Math.max(0, Math.min(100, overlay.y)) / 100) * sourceHeight -
+          sourceHeight / 2;
         context.fillStyle = overlay.color;
 
         if (overlay.type === "rectangle") {
           context.fillRect(
-            x - options.width * 0.08,
-            y - options.height * 0.06,
-            options.width * 0.16,
-            options.height * 0.12,
+            x - sourceWidth * 0.08,
+            y - sourceHeight * 0.06,
+            sourceWidth * 0.16,
+            sourceHeight * 0.12,
           );
         } else if (overlay.type === "circle") {
           context.beginPath();
           context.arc(
             x,
             y,
-            Math.min(options.width, options.height) * 0.07,
+            Math.min(sourceWidth, sourceHeight) * 0.07,
             0,
             Math.PI * 2,
           );
           context.fill();
         } else {
-          context.font = `bold ${Math.max(16, options.width * 0.045)}px sans-serif`;
+          context.font = `bold ${Math.max(16, sourceWidth * 0.045)}px sans-serif`;
           context.textBaseline = "alphabetic";
           context.fillText(
             overlay.text || "Text",
             x,
             y,
-            options.width * 0.8,
+            sourceWidth * 0.8,
           );
         }
       }
