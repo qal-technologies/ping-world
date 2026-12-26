@@ -179,8 +179,8 @@ export function ShareCopyButton({
               type='button'
               onClick={() => handleOpenChange(false)}
               className='btn-primary h-10 gap-2'>
-              <Check className='h-4 w-4' />
-              Done
+              <X className='h-4 w-4' />
+              Cancel
             </Button>
           </DialogFooter>
           <button
