@@ -46,3 +46,9 @@ test("fallback storage exceptions are contained", () => {
   assert.equal(storage.setItem("x", "y"), false);
   assert.doesNotThrow(() => storage.removeItem("x"));
 });
+
+
+test("memory storage rejects unreasonable capacity configuration", () => {
+  assert.throws(() => new MemoryStorage(10001, 64), /maxEntries/i);
+  assert.throws(() => new MemoryStorage(10, 1000001), /maxValueLength/i);
+});
