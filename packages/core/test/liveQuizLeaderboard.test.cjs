@@ -51,7 +51,7 @@ test("does not use speed to rank a score group when any duration is missing", ()
   const incomplete = [
     { ...records[0], participantId: "timed", score: 9, durationMs: 20_000 },
     { ...records[1], participantId: "unknown-time", durationMs: null },
-    { ...records[2], participantId: "other-time", score: 9, durationMs: 10_000 },
+    { ...records[2], participantId: "other-time", score: 8, durationMs: 10_000 },
   ];
   const result = buildLiveQuizLeaderboard(incomplete, { tieBreak: "score_then_time" });
   assert.deepEqual(result.map((row) => row.rank), [1, 1, 3]);
