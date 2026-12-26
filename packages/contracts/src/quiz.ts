@@ -186,6 +186,95 @@ export interface LiveQuizRoomCreationResult {
   joinCode: string;
 }
 
+
+/** Host-controlled optional capabilities; these can be toggled while a room is running. */
+export interface LiveQuizRoomFeatureFlags {
+  leaderboard: boolean;
+  chat: boolean;
+  reactions: boolean;
+  participantRequests: boolean;
+  /** Reserved for a future WebRTC/SFU audio integration. */
+  audio: boolean;
+}
+
+export type LiveQuizFeatureName = keyof LiveQuizRoomFeatureFlags;
+export type LiveQuizFeatureRequestStatus = "pending" | "approved" | "denied" | "withdrawn";
+
+export interface LiveQuizParticipantFeatureRequest {
+  id: string;
+  participantId: string;
+  feature: LiveQuizFeatureName;
+  status: LiveQuizFeatureRequestStatus;
+  requestedAt: string;
+  resolvedAt?: string;
+}
+
+export interface LiveQuizRoomContentRevision {
+  revision: number;
+  questionId: string;
+  changedAt: string;
+  /** Question data is host-only; never broadcast answer keys to participants. */
+  question: Question;
+  impactPolicy: "reopen" | "regrade" | "preserve_existing_answers";
+}
+
+export type LiveQuizRoomEditOperation =
+  | { type: "question.add"; question: Question }
+  | { type: "question.update"; question: Question; impactPolicy: "reopen" | "regrade" | "preserve_existing_answers" }
+  | { type: "question.remove"; questionId: string }
+  | { type: "settings.update"; patch: Partial<QuizLiveRoomSettings> }
+  | { type: "feature.set"; feature: LiveQuizFeatureName; enabled: boolean };
+
+export interface LiveQuizRoomEditCommand {
+  /** Optimistic concurrency guard; server rejects stale host edits. */
+  expectedRevision: number;
+  /** Unique per host action; server persists to prevent duplicate additions/edits. */
+  idempotencyKey: string;
+  operation: LiveQuizRoomEditOperation;
+}
+
+/** A future chat contract; no chat message storage or transport is implied yet. */
+export interface LiveQuizRoomChatSettings {
+  enabled: boolean;
+  participantPosting: boolean;
+  hostOnly: boolean;
+  slowModeSeconds: number;
+  maxMessageLength: number;
+  moderationMode: "host_review" | "open" | "restricted";
+}
+
+export interface LiveQuizRoomChatMessage {
+  id: string;
+  roomId: string;
+  senderParticipantId: string;
+  senderDisplayName: string;
+  body: string;
+  createdAt: string;
+  status: "visible" | "pending" | "removed";
+  replyToMessageId?: string;
+}
+
+/** Host and participant clients receive different capability sets from the server. */
+export interface LiveQuizHostCapabilities {
+  editQuestions: true;
+  editSettings: true;
+  manageFeatures: true;
+  manageParticipants: true;
+  revealAnswers: true;
+  advanceQuestions: true;
+  moderateChat: true;
+  resolveFeatureRequests: true;
+}
+
+export interface LiveQuizParticipantCapabilities {
+  submitAnswers: boolean;
+  acknowledgeReveal: boolean;
+  react: boolean;
+  chat: boolean;
+  requestFeatures: boolean;
+  viewLeaderboard: boolean;
+}
+
 export type LiveQuizRoomEvent =
   | { type: "room.started"; roomId: string; sequence: number; at: string }
   | { type: "participant.joined"; roomId: string; sequence: number; participantId: string; at: string }
@@ -195,6 +284,10 @@ export type LiveQuizRoomEvent =
   | { type: "answer.revealed"; roomId: string; sequence: number; questionId: string; at: string }
   | { type: "reaction.created"; roomId: string; sequence: number; participantId: string; targetParticipantId?: string; reaction: LiveQuizReactionKind; at: string }
   | { type: "leaderboard.changed"; roomId: string; sequence: number; at: string }
+  | { type: "question.added" | "question.updated" | "question.removed"; roomId: string; sequence: number; revision: number; questionId: string; at: string }
+  | { type: "room.settings.updated" | "room.feature.updated"; roomId: string; sequence: number; revision: number; at: string }
+  | { type: "participant.feature_requested"; roomId: string; sequence: number; requestId: string; feature: LiveQuizFeatureName; at: string }
+  | { type: "chat.message.created"; roomId: string; sequence: number; messageId: string; at: string }
   | { type: "room.paused" | "room.resumed" | "room.finished" | "room.cancelled"; roomId: string; sequence: number; at: string };
 
 export interface Quiz {
