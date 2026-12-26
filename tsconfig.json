@@ -67,6 +67,9 @@
       ],
       "@ping-world/platform-web/image-editor-engine": [
         "./packages/platform-web/src/imageEditorEngine.ts"
+      ],
+      "@ping-world/config/*": [
+        "./packages/config/src/*"
       ]
     }
   },
