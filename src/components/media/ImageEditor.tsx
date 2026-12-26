@@ -48,7 +48,8 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { classifyMediaFile } from '@ping-world/core';
-import { canvasToBlob, cropImageToCanvas, detectBrowserRuntime, removeColorBackground, trimTransparentCanvas } from '@ping-world/platform-web';
+import { cropImageToCanvas, detectBrowserRuntime, removeColorBackground, trimTransparentCanvas } from '@ping-world/platform-web';
+import { exportEditedImage } from '@ping-world/platform-web/image-editor-engine';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { ThemedSlider } from '../ui/themed-slider';
@@ -277,7 +278,7 @@ export default function ImageEditor ({
   } | null>(null);
 
   const [fileName, setFileName] = useState<string>('');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   // Format states
@@ -441,18 +442,13 @@ export default function ImageEditor ({
       `;
 
   const handleDownload = async () => {
-    if(!image || !canvasRef.current || !imgRef.current) return;
-
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    if(!ctx) return;
-
     const img = imgRef.current;
+    if (!image || !img || isExporting) return;
     if (!img.complete || !img.naturalWidth || !img.naturalHeight) {
       toast.error('Wait for the image to finish loading before exporting.');
       return;
     }
-    // Swap output dimensions for quarter-turn rotations so the image stays inside the canvas.
+
     const sourceWidth = Math.max(
       1,
       Math.min(8192, Math.round(resizeWidth || img.naturalWidth)),
@@ -461,81 +457,42 @@ export default function ImageEditor ({
       1,
       Math.min(8192, Math.round(resizeHeight || img.naturalHeight)),
     );
-    if(sourceWidth * sourceHeight > getMaxImagePixels()) {
-      toast.error(
-        'Requested export exceeds the safe pixel limit for this device. Reduce the dimensions first.',
-      );
-      return;
-    }
-    const quarterTurn = Math.abs(rotation % 180) === 90;
-    canvas.width = quarterTurn ? sourceHeight : sourceWidth;
-    canvas.height = quarterTurn ? sourceWidth : sourceHeight;
 
+    setIsExporting(true);
     const formatLabel = exportFormat.split('/')[1] || 'png';
     try {
-      if (exportFormat === 'image/jpeg') {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      ctx.save();
-      try {
-        // Setup transformation matrix inside canvas.
-        ctx.translate(canvas.width / 2, canvas.height / 2);
-        ctx.rotate((rotation * Math.PI) / 180);
-        if (flipH) ctx.scale(-1, 1);
-        if (flipV) ctx.scale(1, -1);
-        ctx.filter = filterString;
-        ctx.drawImage(
-          img,
-          -sourceWidth / 2,
-          -sourceHeight / 2,
-          sourceWidth,
-          sourceHeight,
-        );
-        // Filters apply to the source photo only; overlays remain crisp and true-colour.
-        ctx.filter = 'none';
-        canvasElements.forEach((element) => {
-          const x = (element.x / 100) * sourceWidth - sourceWidth / 2;
-          const y = (element.y / 100) * sourceHeight - sourceHeight / 2;
-          ctx.fillStyle = element.color;
-          if (element.type === 'rectangle') {
-            ctx.fillRect(
-              x - sourceWidth * 0.08,
-              y - sourceHeight * 0.06,
-              sourceWidth * 0.16,
-              sourceHeight * 0.12,
-            );
-          } else if (element.type === 'circle') {
-            ctx.beginPath();
-            ctx.arc(
-              x,
-              y,
-              Math.min(sourceWidth, sourceHeight) * 0.07,
-              0,
-              Math.PI * 2,
-            );
-            ctx.fill();
-          } else {
-            ctx.font = `bold ${Math.max(16, sourceWidth * 0.045)}px sans-serif`;
-            ctx.fillText(element.text || 'Text', x, y, sourceWidth * 0.8);
-          }
-        });
-      } finally {
-        ctx.restore();
-      }
-
-      const blob = await canvasToBlob(canvas, exportFormat, 0.92);
+      const blob = await exportEditedImage({
+        source: img,
+        width: sourceWidth,
+        height: sourceHeight,
+        rotation,
+        flipHorizontal: flipH,
+        flipVertical: flipV,
+        filter: filterString.trim().replace(/\\s+/g, ' '),
+        overlays: canvasElements,
+        format: exportFormat,
+        quality: 0.92,
+        maxPixels: getMaxImagePixels(),
+      });
       const attributedBlob = await tagImageBlob(blob);
       if (attributedBlob.type !== exportFormat) {
         throw new Error('The image metadata step changed the selected export format.');
       }
+
+      const baseName = fileName.replace(/\\.[^/.]+$/, '') || 'img';
       downloadBlob(
         attributedBlob,
-        `pingworld-${fileName.replace(/\\.[^/.]+$/, '') || 'img'}-${Date.now()}.${formatLabel}`,
+        `pingworld-${baseName}-${Date.now()}.${formatLabel}`,
       );
       toast.success(`Image exported as ${formatLabel.toUpperCase()} successfully!`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The browser could not prepare this image for download.');
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'The browser could not prepare this image for download.',
+      );
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -689,6 +646,7 @@ export default function ImageEditor ({
               <Button
                 variant='ghost'
                 onClick={handleDownload}
+              disabled={isExporting}
                 className='rounded-full'>
                 <Download className='h-4 w-4' />
               </Button>
@@ -1103,10 +1061,6 @@ export default function ImageEditor ({
                 </div>
               )}
 
-              <canvas
-                ref={canvasRef}
-                className='hidden'
-              />
             </div>
           </Card>
         </div>
