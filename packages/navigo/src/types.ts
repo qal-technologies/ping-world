@@ -40,8 +40,6 @@ export interface NavigationContext {
   readonly signal: AbortSignal;
   readonly params?: RouteParams;
   readonly meta?: Readonly<Record<string, unknown>>;
-  /** Parameters extracted from the first matching registered route rule. */
-  readonly params?: RouteParams;
 }
 
 /** A route guard returns true to allow, false to deny, or a same-origin path to redirect. */
