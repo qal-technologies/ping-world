@@ -3,6 +3,7 @@ import { after, NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import {
   calculateDobAgeYears,
+  calculateQuizScore,
   calculateWeightedCheckboxScore,
   dedupeQuizAnswers,
   evaluateQuizAnswer as evaluateSharedQuizAnswer,
@@ -914,170 +915,38 @@ export async function POST(request: NextRequest) {
           },
         ];
       });
-    let scorePossible =
-      quiz.type === 'quiz' ?
-        answers.reduce(
-          (sum, answer: any) =>
-            sum +
-            (answer.passed ? 0 : (
-              Math.max(
-                0,
-                answer.pointsPossible !== undefined ?
-                  Number(answer.pointsPossible) || 0
-                : typeof answer.correct === 'boolean' ? 1
-                : 0,
-              )
-            )),
-          0,
-        )
-      : 0;
     const pathQuestions = Array.from(new Set(currentPathQuestionIds.map(String)))
       .map((id: string) => questionMap.get(id))
       .filter(Boolean) as any[];
-    if (quiz.type === 'quiz' && allQuestionsInPath) {
-      const answeredIds = new Set(
-        answers
-          .filter((answer: any) =>
-            !answer.passed &&
-            (hasQuizAnswerValue(answer.answer) || hasQuizAnswerValue(answer.fileUrl)),
-          )
-          .map((answer: any) => String(answer.questionId)),
-      );
-      for (const question of pathQuestions) {
-        if (answeredIds.has(String(question.id))) continue;
-        const key = decodeStoredCorrectAnswer(question.correctIndex);
-        if (question.type === 'upload') {
-          scorePossible += 1;
-          continue;
-        }
-        if (
-          key === null ||
-          key === undefined ||
-          key === '' ||
-          (Array.isArray(key) && key.length === 0)
-        ) {
-          // Open-response questions without an answer key are manually reviewed
-          // and do not inflate the automatic score denominator.
-          continue;
-        }
-        if (question.type === 'input') {
-          scorePossible += 1;
-          continue;
-        }
-        const options = Array.isArray(question.options) ? question.options : [];
-        const normalizedKey =
-          typeof key === 'number' && options[key] ?
-            (options[key]?.id ?? key)
-          : key;
-        const keys = (
-          Array.isArray(normalizedKey) ? normalizedKey : [normalizedKey]).map(
-          String,
-        );
-        const custom = options.some(
-          (option: any) =>
-            option?.scoreWeight !== undefined &&
-            option?.scoreWeight !== null &&
-            option?.scoreWeight !== '' &&
-            Number.isFinite(Number(option.scoreWeight)) &&
-            Number(option.scoreWeight) >= 0,
-        );
-        if (!custom) {
-          scorePossible += 1;
-          continue;
-        }
-        scorePossible += keys.reduce((sum: number, id: string) => {
-          const optionIndex = options.findIndex(
-            (option: any, index: number) =>
-              String(option?.id ?? index) === id || String(index) === id,
-          );
-          const weight = Number(options[optionIndex]?.scoreWeight);
-          return sum + (Number.isFinite(weight) && weight >= 0 ? weight : 1);
-        }, 0);
-      }
-    } else if (quiz.type === 'quiz') {
-      const reachedIds = new Set(
-        answers
-          .filter((answer: any) =>
-            !answer.passed &&
-            (hasQuizAnswerValue(answer.answer) || hasQuizAnswerValue(answer.fileUrl)),
-          )
-          .map((answer: any) => String(answer.questionId)),
-      );
-      const reachedQuestionIds = new Set(currentPathQuestionIds.map(String));
-      for (const question of pathQuestions) {
-        if (
-          !reachedQuestionIds.has(String(question.id)) ||
-          reachedIds.has(String(question.id))
-        )
-          continue;
-        const key = decodeStoredCorrectAnswer(question.correctIndex);
-        if (question.type === 'upload') {
-          scorePossible += 1;
-          continue;
-        }
-        if (
-          key === null ||
-          key === undefined ||
-          key === '' ||
-          (Array.isArray(key) && key.length === 0)
-        ) {
-          // Open-response questions without an answer key are manually reviewed
-          // and do not inflate the automatic score denominator.
-          continue;
-        }
-        if (question.type === 'input') {
-          scorePossible += 1;
-          continue;
-        }
-        const options = Array.isArray(question.options) ? question.options : [];
-        const normalizedKey =
-          typeof key === 'number' && options[key] ?
-            (options[key]?.id ?? key)
-          : key;
-        const keys = (
-          Array.isArray(normalizedKey) ? normalizedKey : [normalizedKey]).map(
-          String,
-        );
-        const custom = options.some(
-          (option: any) =>
-            option?.scoreWeight !== undefined &&
-            option?.scoreWeight !== null &&
-            option?.scoreWeight !== '' &&
-            Number.isFinite(Number(option.scoreWeight)) &&
-            Number(option.scoreWeight) >= 0,
-        );
-        if (!custom) {
-          scorePossible += 1;
-          continue;
-        }
-        scorePossible += keys.reduce((sum: number, id: string) => {
-          const optionIndex = options.findIndex(
-            (option: any, index: number) =>
-              String(option?.id ?? index) === id || String(index) === id,
-          );
-          const weight = Number(options[optionIndex]?.scoreWeight);
-          return sum + (Number.isFinite(weight) && weight >= 0 ? weight : 1);
-        }, 0);
-      }
-    }
+    const correctAnswers = Object.fromEntries(
+      pathQuestions.map((question: any) => [
+        String(question.id),
+        decodeStoredCorrectAnswer(question.correctIndex),
+      ]),
+    );
+    const scoreResult = calculateQuizScore(
+      pathQuestions,
+      answers,
+      correctAnswers,
+      currentPathQuestionIds,
+      {
+        isSurvey: quiz.type !== 'quiz',
+        resolveExpectedText: (rawExpected) =>
+          resolvePipedText(
+            rawExpected,
+            {
+              userData: attempt?.user_data || submitted.userData || {},
+              userAnswers: rawAnswers as any[],
+              questions,
+            },
+            false,
+            rawExpected,
+          ).trim(),
+      },
+    );
+    const scorePossible = scoreResult.possible;
     userData.scorePossible = scorePossible;
-    const score =
-      quiz.type === 'quiz' ?
-        answers.reduce(
-          (sum, answer: any) =>
-            sum +
-            (answer.passed ? 0 : (
-              Math.max(
-                0,
-                answer.pointsEarned !== undefined ?
-                  Number(answer.pointsEarned) || 0
-                : answer.correct ? 1
-                : 0,
-              )
-            )),
-          0,
-        )
-      : 0;
+    const score = scoreResult.earned;
     const geoCode = (
       request.headers.get('x-vercel-ip-country') ||
       request.headers.get('cf-ipcountry') ||
