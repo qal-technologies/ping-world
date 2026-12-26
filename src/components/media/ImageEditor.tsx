@@ -1,6 +1,7 @@
 'use client';
 
 import {
+import { MAX_IMAGE_UPLOAD_BYTES } from '@ping-world/platform-web/media-limits';
   ChevronDown,
   Circle,
   Coffee,
@@ -544,8 +545,8 @@ export default function ImageEditor ({
       toast.error('SVG files are not supported by this pixel editor yet. Export the SVG as PNG or WebP first.');
       return;
     }
-    if (file.size > 25 * 1024 * 1024) {
-      toast.error('Choose an image under 25 MB for in-browser editing.');
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      toast.error('Choose an image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB for in-browser editing.');
       return;
     }
 
@@ -561,10 +562,10 @@ export default function ImageEditor ({
         if (
           !probe.naturalWidth ||
           !probe.naturalHeight ||
-          probe.naturalWidth * probe.naturalHeight > 40_000_000
+          probe.naturalWidth * probe.naturalHeight > getMaxImagePixels()
         ) {
           setImage(null);
-          toast.error('This image exceeds the 40-megapixel editing limit.');
+          toast.error('This image exceeds the safe editing pixel limit for this device.');
           return;
         }
         setFileName(file.name);
