@@ -75,6 +75,7 @@ import QuizSettingItem from './quiz-setting-item';
 import {
   computeExpiry,
   PREMIUM_TIERS,
+  resolveTier,
   tierAtLeast,
 } from '@/lib/config/premium';
 import { ThemedSlider } from '../ui/themed-slider';
@@ -106,7 +107,12 @@ export default function QuizBuilder({
 }) {
   const { premiumTier, isFeatureUnlocked, user } = useAppContext();
   const quizUnlocked = isFeatureUnlocked('quiz');
-  const assessmentTier = quizUnlocked ? premiumTier : 'free';
+  const configuredTier = resolveTier(premiumTier);
+  const assessmentTier = !quizUnlocked
+    ? 'free'
+    : configuredTier === 'free'
+      ? 'flexible'
+      : configuredTier;
   const { setHideNavbar, setHideFooter, setPaddingTop } = usePageLayout();
   useEffect(() => {
     setHideNavbar(true);
@@ -4389,7 +4395,7 @@ export default function QuizBuilder({
                                   parseFloat(e.target.value) || 5;
                                 if (requested > maxAllowed) {
                                   toast.error(
-                                    `Max file size for ${PREMIUM_TIERS[premiumTier].label} plan is ${maxAllowed}MB`,
+                                    `Max file size for ${PREMIUM_TIERS[assessmentTier].label} plan is ${maxAllowed}MB`,
                                   );
                                 }
                                 updateQuestion(currentStep, {
