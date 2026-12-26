@@ -95,6 +95,8 @@ export default function MessageLandingPage() {
   const [linkId, setLinkId] = useState('');
   const [expiryDays, setExpiryDays] = useState<number>(1);
   const [isPublicInbox, setIsPublicInbox] = useState(false);
+  const [blockedWords, setBlockedWords] = useState<string[]>([]);
+  const [newBlockedWord, setNewBlockedWord] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
 
   // const [selectedReplies, setSelectedReplies] = useState<string[]>([
@@ -137,6 +139,11 @@ export default function MessageLandingPage() {
               : '',
           );
           setIsPublicInbox(metadata.is_public_inbox === true);
+          setBlockedWords(
+            Array.isArray(metadata.blocked_words)
+              ? metadata.blocked_words.filter((word: unknown): word is string => typeof word === 'string').slice(0, 40)
+              : [],
+          );
           setMessageTitle(
             typeof metadata.custom_question === 'string'
               ? metadata.custom_question.slice(0, 160)
@@ -211,6 +218,25 @@ export default function MessageLandingPage() {
     }
   };
 
+  const addBlockedWord = () => {
+    const word = newBlockedWord.normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase();
+    if (!word) return;
+    if (word.length > 48) {
+      toast.error('Each filter can be up to 48 characters.');
+      return;
+    }
+    if (blockedWords.includes(word)) {
+      setNewBlockedWord('');
+      return;
+    }
+    if (blockedWords.length >= 40) {
+      toast.error('You can add up to 40 custom filters.');
+      return;
+    }
+    setBlockedWords((current) => [...current, word]);
+    setNewBlockedWord('');
+  };
+
   const saveInboxSettings = async () => {
     if (!username) {
       toast.error('You must be logged in to configure your inbox.');
@@ -241,6 +267,7 @@ export default function MessageLandingPage() {
           messageExpiryDays: safeExpiryDays,
           isPublicInbox,
           customLinkId: safeLinkId,
+          blockedWords,
         }),
       });
 
@@ -751,6 +778,46 @@ export default function MessageLandingPage() {
                         }
                       />
                     </div>
+                  </div>
+
+                  <div className='mt-4 rounded-xl border border-white/10 bg-white/[0.025] p-3 space-y-3'>
+                    <div>
+                      <h4 className='text-xs font-bold text-pw-text'>Custom word filters</h4>
+                      <p className='mt-1 text-[10px] leading-relaxed text-pw-muted'>
+                        Matching messages are quietly filtered before they reach your inbox. Words are private to you and are not shown to senders.
+                      </p>
+                    </div>
+                    <div className='flex gap-2'>
+                      <Input
+                        value={newBlockedWord}
+                        onChange={(event) => setNewBlockedWord(event.target.value)}
+                        onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), addBlockedWord())}
+                        maxLength={48}
+                        placeholder='Add a word or phrase'
+                        aria-label='Custom message filter'
+                        className='h-9 text-xs bg-white/5 border-white/10'
+                      />
+                      <Button type='button' variant='outline' onClick={addBlockedWord} className='h-9 px-3 text-xs'>
+                        Add
+                      </Button>
+                    </div>
+                    {blockedWords.length > 0 && (
+                      <div className='flex flex-wrap gap-2'>
+                        {blockedWords.map((word) => (
+                          <span key={word} className='inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-pw-text'>
+                            {word}
+                            <button
+                              type='button'
+                              aria-label={`Remove filter ${word}`}
+                              onClick={() => setBlockedWords((current) => current.filter((item) => item !== word))}
+                              className='rounded-full p-0.5 text-pw-muted hover:text-pw-danger'>
+                              <X className='h-3 w-3' />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className='text-[10px] text-pw-muted'>{blockedWords.length} / 40 filters</p>
                   </div>
 
                   <div className='pt-4 flex justify-end'>
