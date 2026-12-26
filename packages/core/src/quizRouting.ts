@@ -47,7 +47,7 @@ export interface QuizBranchResolution {
  */
 export function resolveQuizBranch(
   question: QuizRoutingQuestion,
-  options: readonly QuizRoutingOption[],
+  options: readonly (QuizRoutingOption | string | null | undefined)[],
   selectedOptionValue: unknown,
   inputValue: string,
   context: PipingContext,
@@ -81,7 +81,7 @@ export function resolveQuizBranch(
       if (!resolvedKeyword) return false;
       return rule.caseSensitive
         ? inputValue.includes(resolvedKeyword)
-        : inputValue.toLocaleLowerCase().includes(resolvedKeyword.toLocaleLowerCase());
+        : inputValue.toLowerCase().includes(resolvedKeyword.toLowerCase());
     });
 
     if (matchedRule) {
@@ -96,13 +96,18 @@ export function resolveQuizBranch(
     selectedOptionValue !== undefined
   ) {
     const selected = String(selectedOptionValue);
-    const selectedOption = options.find((option, index) =>
-      String(option.id ?? "") === selected ||
-      String(index) === selected ||
-      String(option.text ?? "") === selected,
-    );
+    const selectedOption = options.find((option, index) => {
+      if (option && typeof option === "object") {
+        return (
+          String(option.id ?? "") === selected ||
+          String(index) === selected ||
+          String(option.text ?? "") === selected
+        );
+      }
+      return String(index) === selected || String(option ?? "") === selected;
+    });
 
-    if (selectedOption) {
+    if (selectedOption && typeof selectedOption === "object") {
       const condition = String(selectedOption.branchCondition ?? "").trim();
       const conditionPassed = !condition || evaluateQuizCondition(condition, context);
       suppressQuestionFallback = Boolean(condition);
