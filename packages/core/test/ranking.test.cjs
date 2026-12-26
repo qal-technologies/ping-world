@@ -44,7 +44,7 @@ test("supports null placement and numeric tolerance", () => {
   const result = rankItems(values, {
     criteria: [{ id: "value", select: (item) => item.value, direction: "asc", nulls: "last", tolerance: 0.001 }],
   });
-  assert.deepEqual(result.map((row) => row.rank), [1, 2, 1]);
+  assert.deepEqual(result.map((row) => row.rank), [1, 1, 2]);
   assert.equal(result[2].item.value, null);
 });
 
