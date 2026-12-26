@@ -1,10 +1,21 @@
 import type { NavigationAdapter } from "./types.js";
 
-/** Framework-neutral router callbacks suitable for Next.js, React Router, Vue, React Native or custom shells. */
+export interface RouterDispatchOptions {
+  readonly state?: Readonly<Record<string, unknown>>;
+  readonly signal?: AbortSignal;
+  readonly scroll?: boolean | ScrollBehavior;
+}
+
+/** Framework-neutral router callbacks for Next.js, other SPAs and native shells. */
 export interface RouterAdapterPort {
   getCurrentUrl(): string;
-  push(url: string, options: { readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal; readonly scroll?: boolean | ScrollBehavior; readonly hard?: boolean }): void | Promise<void>;
-  replace(url: string, options: { readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal }): void | Promise<void>;
+  push(url: string, options: RouterDispatchOptions): void | Promise<void>;
+  replace(url: string, options: RouterDispatchOptions): void | Promise<void>;
+  /** Optional implementation for requests that must leave the SPA router. */
+  hardNavigate?(
+    url: string,
+    options: { readonly replace: boolean; readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal },
+  ): void | Promise<void>;
   subscribe?(listener: (url: string) => void): () => void;
 }
 
@@ -32,11 +43,22 @@ export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapte
         error.name = "AbortError";
         throw error;
       }
-      if (options.replace) {
-        await router.replace(url, { state: options.state, signal: options.signal, scroll: options.scroll, hard: options.hard });
-      } else {
-        await router.push(url, { state: options.state, signal: options.signal, scroll: options.scroll, hard: options.hard });
+      if (options.hard) {
+        if (!router.hardNavigate) throw new Error("This router adapter does not support hard navigation.");
+        await router.hardNavigate(url, {
+          replace: options.replace,
+          state: options.state,
+          signal: options.signal,
+        });
+        return;
       }
+      const dispatchOptions: RouterDispatchOptions = {
+        state: options.state,
+        signal: options.signal,
+        scroll: options.scroll,
+      };
+      if (options.replace) await router.replace(url, dispatchOptions);
+      else await router.push(url, dispatchOptions);
     },
     subscribe: router.subscribe ? listener => router.subscribe!(listener) : undefined,
   };
