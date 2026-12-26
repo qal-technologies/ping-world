@@ -36,7 +36,7 @@ test("accepts an answer using server time and computes progress from active memb
   assert.equal(result.answer.submittedAt, 5_000);
   assert.equal(result.answeredCount, 1);
   assert.equal(result.participantCount, 2);
-  assert.equal(getLiveQuizQuestionProgress(result.state), {
+  assert.deepEqual(getLiveQuizQuestionProgress(result.state), {
     participantCount: 2,
     answeredCount: 1,
     seenCount: 0,
