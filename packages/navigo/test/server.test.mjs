@@ -143,3 +143,28 @@ test("HSTS preload is rejected unless its required directives are present", () =
     "max-age=31536000; includeSubDomains; preload",
   );
 });
+
+test("empty authorization scope protects no routes and invalid noindex paths fail fast", async () => {
+  let calls = 0;
+  const handler = createWebSecurityHandler({
+    authorizePaths: [],
+    authorize: () => { calls++; return false; },
+  });
+  assert.equal(await handler(new Request("https://example.com/private")), null);
+  assert.equal(calls, 0);
+  assert.throws(
+    () => createWebSecurityHandler({ noIndexPaths: ["settings"] }),
+    /noIndexPaths/i,
+  );
+});
+
+test("authorization response short-circuits are never publicly cacheable", async () => {
+  const handler = createWebSecurityHandler({
+    authorize: () => new Response("private response", {
+      status: 200,
+      headers: { "Cache-Control": "public, max-age=3600" },
+    }),
+  });
+  const response = await handler(new Request("https://example.com/private"));
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store, max-age=0");
+});
