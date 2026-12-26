@@ -95,13 +95,15 @@ function addBranchTargetIssue(
   targetCategory?: string,
 ) {
   const questionId = String(question.id || "");
-  if (targetId && targetId !== 'end') {
-    if (targetId.startsWith('group:')) {
-      const category = targetId.slice(6).trim();
+  const normalizedTarget = String(targetId ?? "").trim();
+  const normalizedTargetLower = normalizedTarget.toLowerCase();
+  if (normalizedTarget && normalizedTargetLower !== "end") {
+    if (normalizedTargetLower.startsWith("group:")) {
+      const category = normalizedTarget.slice(6).trim();
       if (category && !categories.has(category.toLowerCase())) {
-        issues.push({ code: 'unknown-branch-category', message: `A branch points to an unknown category: ${category}.`, questionId });
+        issues.push({ code: "unknown-branch-category", message: `A branch points to an unknown category: ${category}.`, questionId });
       }
-    } else if (!ids.has(targetId)) {
+    } else if (!ids.has(normalizedTarget)) {
       issues.push({
         code: "unknown-branch-target",
         message: `A branch points to a question that no longer exists: ${targetId}.`,
@@ -363,7 +365,7 @@ export function analyzeQuizFlow(
   };
   const addRoute = (from: string, targetId?: string, targetCategory?: string) => {
     const target = String(targetId ?? "").trim();
-    if (target.startsWith("group:")) addCategoryEdge(from, target.slice(6));
+    if (target.toLowerCase().startsWith("group:")) addCategoryEdge(from, target.slice(6));
     else addEdge(from, target);
     addCategoryEdge(from, targetCategory);
   };
