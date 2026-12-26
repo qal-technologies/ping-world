@@ -80,16 +80,22 @@ export class NavigationEngine {
       typeof adapter.navigate !== "function" ||
       (adapter.subscribe !== undefined && typeof adapter.subscribe !== "function")
     )) throw new TypeError("Navigo adapter must provide getCurrentUrl and navigate functions.");
-    try { this.adapterUnsubscribe?.(); } catch { /* adapter cleanup is best-effort */ }
-    this.adapterUnsubscribe = undefined;
-    this.adapter = adapter;
+
+    // Prepare the new subscription before disturbing the active adapter. A
+    // broken subscribe implementation must not leave the engine half-switched.
+    let nextUnsubscribe: (() => void) | undefined;
     if (adapter?.subscribe) {
-      try {
-        this.adapterUnsubscribe = adapter.subscribe((url) => this.recordExternalLocation(url));
-      } catch {
-        this.adapterUnsubscribe = undefined;
+      const cleanup = adapter.subscribe((url) => this.recordExternalLocation(url));
+      if (cleanup !== undefined && typeof cleanup !== "function") {
+        throw new TypeError("Navigo adapter subscribe must return a cleanup function.");
       }
+      nextUnsubscribe = cleanup;
     }
+
+    this.activeNavigation?.abort("Navigation adapter was replaced.");
+    try { this.adapterUnsubscribe?.(); } catch { /* adapter cleanup is best-effort */ }
+    this.adapter = adapter;
+    this.adapterUnsubscribe = nextUnsubscribe;
     if (adapter) this.recordExternalLocation(this.safeCurrentUrl());
   }
 
