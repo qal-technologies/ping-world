@@ -159,4 +159,12 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Quiz flow validation and runtime route resolution must use matching normalization rules. The end and group route tokens and category names are case-insensitive; tests must cover validation and runtime parity.
 - Keep pricing, entitlement rules and Pro appearance choices in packages/config/product.json. Keep tool metadata in the typed catalogue; do not copy limits or prices into individual pages.
 - Use authenticated APIs for recurring database reads, writes, moderation and quota enforcement. Local-first storage may return cached data immediately, but server routes own authorization, plan checks and database writes.
+## Configuration domain boundaries
+
+- Keep product metadata, platform identity, billing and Pro appearance in separate JSON files under `packages/config/data`.
+- Expose typed domain modules under `packages/config/src`; aggregate them through `@ping-world/config` and offer explicit subpath exports for clients that only need one domain.
+- Billing owns prices, limits, entitlements, comparison data and reusable feature benefit copy. Appearance owns Pro style/navigation/effect presets and its minimum entitlement tier.
+- The tool catalogue remains the canonical source for tool titles, descriptions, keywords, icons, accents, access and execution metadata. Do not duplicate tool metadata into product or billing configuration.
+- Presentation-only icon components and CSS classes stay in the renderer; content and pricing facts remain in shared config.
+- Quiz builder grouping and ordering rules belong in `packages/core/src/quizBuilder.ts`; React components own state transitions and presentation only.
 
