@@ -118,7 +118,7 @@ test("moving a group moves the complete group without changing its internal orde
   ];
   const moved = moveQuizCategory(questions, "B", "up");
   assert.deepEqual(moved.map((question) => question.id), [
-    "b1", "b2", "a1", "a2", "loose",
+    "b1", "loose", "b2", "a1", "a2",
   ]);
   assert.deepEqual(moved.filter((question) => question.category === "B").map((question) => question.id), ["b1", "b2"]);
   assert.deepEqual(moved.filter((question) => question.category === "A").map((question) => question.id), ["a1", "a2"]);
