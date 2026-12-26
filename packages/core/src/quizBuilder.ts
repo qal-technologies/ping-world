@@ -1,3 +1,5 @@
+import { createIndexMapping, moveIndexGroup, resolveDisplayIndex } from "./indexMapping";
+
 /**
  * Framework-independent question/category operations for the Quiz builder.
  * UI components own state and feedback; ordering and grouping rules live here
@@ -107,9 +109,7 @@ export function moveQuizQuestionToEdge<T extends QuizBuilderItem>(
 export interface QuizQuestionIndexEntry<T extends QuizBuilderItem> {
   question: T;
   questionId: string;
-  /** Position in the canonical persisted array. */
   sourceIndex: number;
-  /** Position in the contiguous display/taking order. */
   displayIndex: number;
   groupId: string | null;
   groupIndex: number | null;
@@ -121,83 +121,47 @@ export interface QuizQuestionIndexEntry<T extends QuizBuilderItem> {
 
 export interface QuizQuestionIndex<T extends QuizBuilderItem> {
   entries: QuizQuestionIndexEntry<T>[];
-  /** Stable question ID -> canonical array index. */
   sourceIndexByQuestionId: Record<string, number>;
-  /** Stable question ID -> display/taking index. */
   displayIndexByQuestionId: Record<string, number>;
-  /** Display index -> canonical array index. */
   sourceIndexByDisplayIndex: number[];
-  /** Stable group ID -> display index. Ungrouped questions have no group ID. */
   groupIndexById: Record<string, number>;
 }
 
-/**
- * Builds a stable index for grouped quiz questions.
- *
- * Groups are treated as ordered units: questions retain their original order
- * inside each group, while every group is rendered contiguously. Ungrouped
- * questions remain individual units in their original relative positions.
- * The returned maps keep UI display positions separate from persisted indices.
- */
+/** Quiz adapter over the reusable, framework-independent index mapping engine. */
 export function buildQuizQuestionIndex<T extends QuizBuilderItem>(
   questions: readonly T[],
 ): QuizQuestionIndex<T> {
-  type Unit = { groupId: string | null; items: Array<{ question: T; sourceIndex: number }> };
-  const units: Unit[] = [];
-  const groupUnits = new Map<string, Unit>();
-
-  questions.forEach((question, sourceIndex) => {
-    const groupId = String(question.category ?? "").trim() || null;
-    if (!groupId) {
-      units.push({ groupId: null, items: [{ question, sourceIndex }] });
-      return;
-    }
-    let unit = groupUnits.get(groupId);
-    if (!unit) {
-      unit = { groupId, items: [] };
-      groupUnits.set(groupId, unit);
-      units.push(unit);
-    }
-    unit.items.push({ question, sourceIndex });
+  const mapping = createIndexMapping(questions, {
+    getItemKey: (question, sourceIndex) => String(question.id ?? `index:${sourceIndex}`),
+    getGroupKey: (question) => String(question.category ?? "").trim() || null,
   });
-
-  const entries: QuizQuestionIndexEntry<T>[] = [];
   const sourceIndexByQuestionId: Record<string, number> = Object.create(null);
   const displayIndexByQuestionId: Record<string, number> = Object.create(null);
-  const sourceIndexByDisplayIndex: number[] = [];
   const groupIndexById: Record<string, number> = Object.create(null);
-  let groupIndex = 0;
 
-  for (const unit of units) {
-    const groupStartIndex = entries.length;
-    const currentGroupIndex = unit.groupId === null ? null : groupIndex++;
-    if (unit.groupId !== null) groupIndexById[unit.groupId] = currentGroupIndex!;
-    unit.items.forEach(({ question, sourceIndex }, indexWithinGroup) => {
-      const displayIndex = entries.length;
-      const questionId = String(question.id ?? `index:${sourceIndex}`);
-      entries.push({
-        question,
-        questionId,
-        sourceIndex,
-        displayIndex,
-        groupId: unit.groupId,
-        groupIndex: currentGroupIndex,
-        indexWithinGroup,
-        groupQuestionCount: unit.items.length,
-        groupStartIndex,
-        groupEndIndex: groupStartIndex + unit.items.length - 1,
-      });
-      sourceIndexByQuestionId[questionId] = sourceIndex;
-      displayIndexByQuestionId[questionId] = displayIndex;
-      sourceIndexByDisplayIndex.push(sourceIndex);
-    });
-  }
+  const entries = mapping.entries.map((entry) => {
+    sourceIndexByQuestionId[entry.itemKey] = entry.sourceIndex;
+    displayIndexByQuestionId[entry.itemKey] = entry.displayIndex;
+    if (entry.groupKey !== null) groupIndexById[entry.groupKey] = entry.groupIndex!;
+    return {
+      question: entry.item,
+      questionId: entry.itemKey,
+      sourceIndex: entry.sourceIndex,
+      displayIndex: entry.displayIndex,
+      groupId: entry.groupKey,
+      groupIndex: entry.groupIndex,
+      indexWithinGroup: entry.indexWithinGroup,
+      groupQuestionCount: entry.groupSize,
+      groupStartIndex: entry.groupStartIndex,
+      groupEndIndex: entry.groupEndIndex,
+    };
+  });
 
   return {
     entries,
     sourceIndexByQuestionId,
     displayIndexByQuestionId,
-    sourceIndexByDisplayIndex,
+    sourceIndexByDisplayIndex: mapping.sourceIndexByDisplayIndex,
     groupIndexById,
   };
 }
@@ -211,7 +175,7 @@ export function resolveQuizDisplayIndex<T extends QuizBuilderItem>(
   return index.entries[displayIndex] ?? null;
 }
 
-/** Move an entire group as one ordered unit; question order inside it is stable. */
+/** Move a group as one ordered unit through the generic mapping engine. */
 export function moveQuizCategory<T extends QuizBuilderItem>(
   questions: readonly T[],
   category: string,
@@ -219,31 +183,9 @@ export function moveQuizCategory<T extends QuizBuilderItem>(
 ): T[] | null {
   const groupId = String(category ?? "").trim();
   if (!groupId) return null;
-
-  const units: Array<{ groupId: string | null; items: T[] }> = [];
-  const groupUnits = new Map<string, { groupId: string | null; items: T[] }>();
-  for (const question of questions) {
-    const currentGroup = String(question.category ?? "").trim() || null;
-    if (!currentGroup) {
-      units.push({ groupId: null, items: [question] });
-      continue;
-    }
-    let unit = groupUnits.get(currentGroup);
-    if (!unit) {
-      unit = { groupId: currentGroup, items: [] };
-      groupUnits.set(currentGroup, unit);
-      units.push(unit);
-    }
-    unit.items.push(question);
-  }
-
-  const currentPosition = units.findIndex((unit) => unit.groupId === groupId);
-  const targetPosition = currentPosition + (direction === "up" ? -1 : 1);
-  if (currentPosition < 0 || targetPosition < 0 || targetPosition >= units.length) return null;
-
-  const [current] = units.splice(currentPosition, 1);
-  units.splice(targetPosition, 0, current);
-  return units.flatMap((unit) => unit.items);
+  return moveIndexGroup(questions, groupId, direction, (question) =>
+    String(question.category ?? "").trim() || null,
+  );
 }
 
 export function disbandQuizCategory<T extends QuizBuilderItem>(
