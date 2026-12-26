@@ -68,40 +68,46 @@ function pathMatches(pathname: string, configured: string): boolean {
 }
 
 /**
- * Creates a standard Web Fetch handler. Returns null to continue the host
- * framework's request pipeline, or a Response to terminate it.
+ * Returns headers that a host adapter should merge into its outgoing response.
+ * Navigo does not manufacture an empty 204 response in place of the host page.
+ */
+export function getWebSecurityHeaders(request: Request, options: NavigoServerOptions = {}): Headers {
+  const url = new URL(request.url);
+  const headers = new Headers();
+  if (options.noIndexPaths?.some(path => pathMatches(url.pathname, path))) {
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    headers.set("Cache-Control", "private, no-store, max-age=0");
+  }
+  if (options.securityHeaders !== false) {
+    headers.set("X-Content-Type-Options", "nosniff");
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    headers.set("X-Frame-Options", "SAMEORIGIN");
+    if (options.strictTransportSecurity && url.protocol === "https:") {
+      headers.set("Strict-Transport-Security", options.strictTransportSecurity);
+    }
+  }
+  return headers;
+}
+
+/**
+ * Creates a standard Web Fetch authorization gate. Returns null to continue
+ * the host framework's pipeline, or a Response to terminate it. Security
+ * headers are exposed separately through getWebSecurityHeaders().
  */
 export function createWebSecurityHandler(options: NavigoServerOptions = {}) {
   return async (request: Request): Promise<Response | null> => {
-    const url = new URL(request.url);
     if (options.blockedUserAgentPatterns?.some(pattern => {
       pattern.lastIndex = 0;
       return pattern.test(request.headers.get("user-agent") ?? "");
     })) {
       return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
     }
-
-    if (options.authorize) {
-      let decision: boolean | Response;
-      try { decision = await options.authorize(request); }
-      catch { return new Response("Forbidden", { status: options.deniedStatus ?? 403, headers: { "Cache-Control": "no-store" } }); }
-      if (decision instanceof Response) return decision;
-      if (!decision) return new Response("Not Found", { status: options.deniedStatus ?? 404, headers: { "Cache-Control": "no-store" } });
-    }
-
-    const headers = new Headers();
-    if (options.noIndexPaths?.some(path => pathMatches(url.pathname, path))) {
-      headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-      headers.set("Cache-Control", "private, no-store, max-age=0");
-    }
-    if (options.securityHeaders !== false) {
-      headers.set("X-Content-Type-Options", "nosniff");
-      headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-      headers.set("X-Frame-Options", "SAMEORIGIN");
-      if (options.strictTransportSecurity && url.protocol === "https:") {
-        headers.set("Strict-Transport-Security", options.strictTransportSecurity);
-      }
-    }
-    return headers.size ? new Response(null, { status: 204, headers }) : null;
+    if (!options.authorize) return null;
+    let decision: boolean | Response;
+    try { decision = await options.authorize(request); }
+    catch { return new Response("Forbidden", { status: options.deniedStatus ?? 403, headers: { "Cache-Control": "no-store" } }); }
+    if (decision instanceof Response) return decision;
+    if (!decision) return new Response("Not Found", { status: options.deniedStatus ?? 404, headers: { "Cache-Control": "no-store" } });
+    return null;
   };
 }
