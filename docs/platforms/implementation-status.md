@@ -451,3 +451,6 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Show per-group answered progress and use the shared mapping for group start/end positions.
 - [x] Permit returning only to groups already reached, respect `canGoBack`, and restore the selected question's saved answer state by stable question ID.
 - [ ] Validate group navigation and answer restoration in browser E2E, including mobile widths, legacy interleaved groups and offline draft resume.
+
+- [x] Deep-copy JSON-backed question content into the prepared live snapshot and reject non-serializable question data, keeping the source quiz isolated from live edits.
+- [x] Add a mutation-isolation regression test.
