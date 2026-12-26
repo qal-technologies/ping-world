@@ -1,4 +1,4 @@
-import type { NavigationAdapter, NavigationContext, NavigationEngineOptions, NavigationHook, NavigationResult, NavigateOptions, RouteRule } from "./types.js";
+import type { NavigationAdapter, NavigationContext, NavigationEngineOptions, NavigationHook, NavigationResult, NavigateOptions, RouteRule, StoragePort } from "./types.js";
 import { appendQueryParams, matchRoutePattern, resolveSafeUrl } from "./url.js";
 import { MemoryStorage } from "./storage.js";
 
@@ -11,7 +11,7 @@ export class NavigationEngine {
   private readonly prefix: string;
   private readonly defaultRoute: string;
   private readonly maxHistoryEntries: number;
-  private readonly storage;
+  private readonly storage: StoragePort;
   private adapter: NavigationAdapter | undefined;
   private readonly rules = new Map<string, RouteRule>();
   private readonly beforeHooks = new Set<NavigationHook>();
@@ -32,13 +32,26 @@ export class NavigationEngine {
       ? Math.min(options.maxHistoryEntries!, 500) : 50;
     this.storage = options.storage ?? new MemoryStorage();
     this.adapter = options.adapter;
+    const storedHistory = this.storage.getItem(this.prefix + "history");
+    if (storedHistory) {
+      try {
+        const parsed: unknown = JSON.parse(storedHistory);
+        if (Array.isArray(parsed)) {
+          for (const entry of parsed.slice(-this.maxHistoryEntries)) {
+            if (typeof entry !== "string") continue;
+            const safe = this.resolve(entry);
+            if (safe && this.history.at(-1) !== safe) this.history.push(safe);
+          }
+        }
+      } catch { this.storage.removeItem(this.prefix + "history"); }
+    }
   }
 
   /** Returns the configured origin. */
   getOrigin(): string { return this.origin; }
 
   /** Updates the adapter without replacing the engine or its registered policies. */
-  setAdapter(adapter?: NavigationAdapter): void { this.assertActive(); this.adapter = adapter; }
+  setAdapter(adapter?: NavigationAdapter | null): void { this.assertActive(); this.adapter = adapter ?? undefined; }
 
   /** Registers or replaces a route guard. Invalid patterns are rejected early. */
   registerRule(rule: RouteRule): void {
@@ -88,7 +101,9 @@ export class NavigationEngine {
     try {
       if (controller.signal.aborted) return { ok: false, reason: "blocked", url: destination };
       if (options.guard !== undefined) {
-        const allowed = typeof options.guard === "boolean" ? options.guard : await options.guard();
+        let allowed = false;
+        try { allowed = typeof options.guard === "boolean" ? options.guard : await options.guard(); }
+        catch { return { ok: false, reason: "blocked", url: destination }; }
         if (!allowed) return { ok: false, reason: "blocked", url: destination };
       }
 
@@ -156,7 +171,7 @@ export class NavigationEngine {
     if (this.history.at(-1) === url) return;
     this.history.push(url);
     if (this.history.length > this.maxHistoryEntries) this.history.splice(0, this.history.length - this.maxHistoryEntries);
-    this.storage.setItem(this.prefix + "history", JSON.stringify(this.history));
+    try { this.storage.setItem(this.prefix + "history", JSON.stringify(this.history)); } catch { /* persistence is optional */ }
   }
 
   private assertActive(): void { if (this.disposed) throw new Error("Navigo engine has been disposed."); }
