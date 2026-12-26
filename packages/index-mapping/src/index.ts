@@ -278,11 +278,26 @@ export function moveIndexGroup<
   direction: "up" | "down",
   getGroupKey: (item: T, sourceIndex: number) => TGroupKey | null | undefined,
 ): T[] | null {
+  if (direction !== "up" && direction !== "down") {
+    throw new TypeError("Group movement direction must be up or down.");
+  }
+  if (
+    (typeof groupKey !== "string" && typeof groupKey !== "number") ||
+    (typeof groupKey === "number" && !Number.isFinite(groupKey))
+  ) {
+    throw new TypeError("Group keys must be finite numbers or strings.");
+  }
   const groupKeys: TGroupKey[] = [];
   const groupItems = new Map<TGroupKey, T[]>();
   for (let sourceIndex = 0; sourceIndex < items.length; sourceIndex += 1) {
     const key = getGroupKey(items[sourceIndex], sourceIndex);
     if (key == null) continue;
+    if (
+      (typeof key !== "string" && typeof key !== "number") ||
+      (typeof key === "number" && !Number.isFinite(key))
+    ) {
+      throw new TypeError("Group keys must be finite numbers, strings, null or undefined.");
+    }
     let members = groupItems.get(key);
     if (!members) {
       members = [];
