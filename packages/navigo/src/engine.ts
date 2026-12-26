@@ -40,6 +40,7 @@ export class NavigationEngine {
   private history: string[] = [];
   private disposed = false;
   private activeNavigation: AbortController | null = null;
+  private adapterUnsubscribe: (() => void) | null = null;
   private commitTail: Promise<void> = Promise.resolve();
 
   constructor(options: NavigationEngineOptions) {
@@ -76,6 +77,8 @@ export class NavigationEngine {
     this.storage = options.storage ?? new MemoryStorage();
     this.adapter = options.adapter;
     this.restoreHistory();
+    this.bindAdapter();
+    this.syncCurrentLocation();
   }
 
   /** Returns the configured origin. */
@@ -84,8 +87,11 @@ export class NavigationEngine {
   /** Updates the platform adapter without discarding registered policies or history. */
   setAdapter(adapter?: NavigationAdapter | null): void {
     this.assertActive();
+    this.adapterUnsubscribe?.();
+    this.adapterUnsubscribe = null;
     this.adapter = adapter ?? undefined;
-    if (this.history.length === 0) this.seedCurrentLocation();
+    this.bindAdapter();
+    this.syncCurrentLocation();
   }
 
   /** Registers or replaces a route guard. Invalid patterns are rejected early. */
@@ -235,6 +241,20 @@ export class NavigationEngine {
     }
   }
 
+  /** Synchronizes the internal stack after a host router changes location externally. */
+  syncCurrentLocation(url?: string): void {
+    this.assertActive();
+    const current = this.resolve(url ?? this.adapter?.getCurrentUrl() ?? "");
+    if (!current) return;
+    const previousIndex = this.history.lastIndexOf(current);
+    if (previousIndex >= 0) this.history = this.history.slice(0, previousIndex + 1);
+    else this.history.push(current);
+    if (this.history.length > this.maxHistoryEntries) {
+      this.history.splice(0, this.history.length - this.maxHistoryEntries);
+    }
+    this.persistHistory();
+  }
+
   /** Returns a defensive copy of the bounded navigation history. */
   getHistory(): readonly string[] { return [...this.history]; }
 
@@ -290,6 +310,8 @@ export class NavigationEngine {
     this.disposed = true;
     this.activeNavigation?.abort("Navigation engine disposed.");
     this.activeNavigation = null;
+    this.adapterUnsubscribe?.();
+    this.adapterUnsubscribe = null;
     this.rules.clear();
     this.beforeHooks.clear();
     this.afterHooks.clear();
@@ -436,6 +458,16 @@ export class NavigationEngine {
       const current = this.resolve(this.adapter.getCurrentUrl());
       if (current) this.history = [current];
     } catch { /* adapter may not be mounted yet */ }
+  }
+
+  private bindAdapter(): void {
+    try {
+      this.adapterUnsubscribe = this.adapter?.subscribe?.((url) => {
+        if (!this.disposed) this.syncCurrentLocation(url);
+      }) ?? null;
+    } catch {
+      this.adapterUnsubscribe = null;
+    }
   }
 
   private recordHistory(url: string, replace: boolean): void {
