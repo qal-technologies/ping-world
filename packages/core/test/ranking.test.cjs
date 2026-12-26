@@ -63,3 +63,33 @@ test("validates criteria, selectors, values and bounds", () => {
   assert.throws(() => rankItems(people, { criteria: [{ id: "score", select: (p) => p.score }], limit: 6000 }), /limit/i);
   assert.throws(() => rankItems(people, { criteria: [{ id: "score", select: (p) => p.score }, { id: "score", select: (p) => p.time }] }), /unique/i);
 });
+
+test("supports independent group rankings and tie-preserving page limits", () => {
+  const grouped = rankItems(people, {
+    criteria: [{ id: "score", select: (person) => person.score, direction: "desc" }],
+    stableKey: (person) => person.id,
+    groupBy: (person) => person.id === "d" ? "B" : "A",
+  });
+  assert.deepEqual(grouped.map((row) => [row.groupKey, row.rank]), [
+    ["A", 1], ["A", 1], ["A", 2], ["B", 1],
+  ]);
+
+  const page = rankItems(people, {
+    criteria: [{ id: "score", select: (person) => person.score, direction: "desc" }],
+    stableKey: (person) => person.id,
+    limit: 1,
+    includeTiesAtLimit: true,
+  });
+  assert.equal(page.length, 2);
+  assert.deepEqual(page.map((row) => row.rank), [1, 1]);
+});
+
+test("bounds input size before sorting", () => {
+  assert.throws(
+    () => rankItems(people, {
+      criteria: [{ id: "score", select: (person) => person.score }],
+      maxItems: 2,
+    }),
+    /cannot exceed 2/i,
+  );
+});
