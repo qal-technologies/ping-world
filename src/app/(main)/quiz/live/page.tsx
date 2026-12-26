@@ -68,6 +68,7 @@ export default function QuizLiveWorkspacePage() {
           description: quiz.description,
           type: quiz.type,
           questions: (quiz.questions || []) as Parameters<typeof prepareQuizForLiveRoom>[0]['questions'],
+          questionGroupOrder: quiz.questionGroupOrder,
         });
         if (!prepared.ok) {
           setSetup({
