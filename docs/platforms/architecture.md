@@ -132,3 +132,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - The browser video engine currently provides bounded trim/export, not a full multi-track timeline. Desktop-grade processing should be implemented behind the same engine contract using a native Tauri media adapter when its binary/runtime dependencies are validated.
 - Quiz validation, answer normalization, weighted checkbox scoring, answer deduplication and piping are framework-independent core functions. Builders and server response routes should consume these shared functions rather than copy scoring rules into UI components.
 - AnonLink custom slugs and plan quotas are persisted and enforced at the database boundary. The route layer uses a service-role RPC for atomic inbox-capacity checks; raw IP addresses are not written to message records, while a one-way hash supports shared rate limiting.
+
+- Web and desktop-renderer typography is self-hosted through Fontsource packages. Avoid build-time Google Fonts fetching so CI and deployments do not depend on third-party font response formats.
