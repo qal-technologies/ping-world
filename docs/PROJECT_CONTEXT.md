@@ -117,3 +117,15 @@ GitHub Actions now checks the root Next.js production build, desktop Next.js typ
 - The Media Editor has a single upload surface and conditionally mounts the image, audio or video editor after file classification. Profile picture and business card creation remain separate workspace modes.
 
 Current limitations are tracked in `docs/platforms/implementation-status.md`: server-side quiz branch replay is not yet complete; anonymous rate limiting is still process-local; web audio/video processing is intentionally lightweight and is not a replacement for a native desktop multitrack editor; media export visual regression tests remain outstanding.
+
+
+## Tool quality and cross-platform configuration
+
+Ping World's tools are not considered complete merely because their pages exist. Quiz, Media and AnonLink remain under functional parity and end-to-end validation.
+
+- Tool metadata is centralised in `packages/catalogue/src/index.ts`, including separate short/detailed descriptions, keywords, icon/accent, related tools, access and execution metadata.
+- Pricing, tier limits, flexible add-ons, comparison content and Pro appearance presets live in `packages/config/product.json`. Platform surfaces should derive these values from the shared package.
+- Web media processing is local-first and bounded. Image, audio and video engines live in `packages/platform-web`; UI components should pass data/state to engines rather than own algorithms.
+- The Media Editor uses one Editor workspace and selects image/audio/video editing based on the detected file type. Browser audio/video work is deliberately limited to protect device memory and responsiveness; desktop-native processing remains future work.
+- Quiz scoring/validation/piping logic is shared in `packages/core`. Keep client previews and server-persisted scores aligned by using the same engine functions.
+- AnonLink separates recipient-visible sender identity from technical abuse prevention. Custom URLs require the database migration and must resolve through both the public inbox and public board routes.
