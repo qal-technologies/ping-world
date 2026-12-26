@@ -61,6 +61,12 @@
       ],
       "@ping-world/platform-web/dom-capture": [
         "./packages/platform-web/src/domCapture.ts"
+      ],
+      "@ping-world/platform-web/media-limits": [
+        "./packages/platform-web/src/mediaLimits.ts"
+      ],
+      "@ping-world/platform-web/image-editor-engine": [
+        "./packages/platform-web/src/imageEditorEngine.ts"
       ]
     }
   },
