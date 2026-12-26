@@ -10,6 +10,7 @@ const {
   resolveGroupIndex,
   resolveGroupAtDisplayIndex,
   resolveAdjacentGroup,
+  resolveGroupItem,
 } = require("../../../.pw-core-tests/core/src/indexMapping.js");
 
 test("maps grouped items contiguously and keeps source/display indices bidirectional", () => {
@@ -162,4 +163,19 @@ test("rebuilding after insertions and removals recalculates all affected group i
   ]);
   assert.equal(reduced.groupSizeByKey.get("A"), 2);
   assert.equal(reduced.groupStartIndexByKey.get("B"), 2);
+});
+
+test("resolves positions within a group independently from source indices", () => {
+  const mapping = createIndexMapping([
+    { id: "a1", group: "A" },
+    { id: "b1", group: "B" },
+    { id: "a2", group: "A" },
+  ], {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+  });
+  assert.equal(resolveGroupItem(mapping, "A", 0).itemKey, "a1");
+  assert.equal(resolveGroupItem(mapping, "A", 1).itemKey, "a2");
+  assert.equal(resolveGroupItem(mapping, "A", 2), null);
+  assert.equal(resolveGroupItem(mapping, "missing", 0), null);
 });
