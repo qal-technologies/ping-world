@@ -14,6 +14,7 @@ test("defaults competition rooms to participant rankings and optional untimed ho
     rankBySpeedOnTie: false,
     features: { leaderboard: true, chat: false, reactions: true, audio: false, participantRequests: true },
     chatSettings: { enabled: false, audience: "participants", slowModeSeconds: 3, maxMessageLength: 1000 },
+    hostControls: { liveEditingEnabled: true, questionAdditionEnabled: true, questionRemovalEnabled: true, settingsEditingEnabled: true, participantFeatureRequestsEnabled: true },
   });
 });
 
