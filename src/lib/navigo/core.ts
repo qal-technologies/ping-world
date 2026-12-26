@@ -52,7 +52,7 @@ import type {
  * data-navigo-ignore/data-sensitive for domain-specific private values.
  */
 const SENSITIVE_INPUT_REGEXES: RegExp[] = [
-  /pass(word)?/i,
+  /password|(?:^|[_-])pass(?:$|[_-])/i,
   /secret/i,
   /token/i,
   /api[-_]?key/i,
@@ -60,7 +60,7 @@ const SENSITIVE_INPUT_REGEXES: RegExp[] = [
   /cc[-_]?number/i,
   /cvv|cvc/i,
   /ssn|national[-_]?id/i,
-  /pin/i,
+  /\bpin\b|pin(?:code|number)/i,
   /auth[-_]?code/i,
   /one[-_]?time[-_]?code|otp/i,
 ];
@@ -1197,7 +1197,11 @@ export class NavigoCore {
       ) return;
     }
 
-    const safeUrl = this.sanitizeUrl(url);
+    const safeUrl = resolveNavigoSafeUrl(url, window.location.origin);
+    if (!safeUrl) return;
+    const safeEagerness = eagerness === 'immediate' || eagerness === 'moderate' || eagerness === 'conservative'
+      ? eagerness
+      : 'moderate';
     let normalized: string;
     try {
       const parsed = new URL(safeUrl, window.location.origin);
@@ -1208,7 +1212,19 @@ export class NavigoCore {
       return;
     }
 
-    if (this.prefetchedUrls.has(normalized) || !document.head) return;
+    if (!document.head) return;
+    if (this.prefetchedUrls.has(normalized)) {
+      const existingIndex = this.prefetchedQueue.indexOf(normalized);
+      if (existingIndex >= 0) {
+        this.prefetchedQueue.splice(existingIndex, 1);
+        this.prefetchedQueue.push(normalized);
+      }
+      return;
+    }
+    const sensitiveQuery = /password|secret|token|auth|session|credential|code|api[-_]?key/i;
+    for (const key of new URL(normalized, window.location.origin).searchParams.keys()) {
+      if (sensitiveQuery.test(key)) return;
+    }
 
     while (this.prefetchedQueue.length >= this.config.prefetchMaxEntries) {
       const oldest = this.prefetchedQueue.shift();
@@ -1227,7 +1243,7 @@ export class NavigoCore {
         HTMLScriptElement.supports('speculationrules');
 
       if (supportsSpeculation) {
-        node = this.injectSpeculationRule(normalized, eagerness);
+        node = this.injectSpeculationRule(normalized, safeEagerness);
       } else {
         const link = document.createElement('link');
         link.rel = 'prefetch';
