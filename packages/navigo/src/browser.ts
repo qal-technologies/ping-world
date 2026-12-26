@@ -1,45 +1,104 @@
 import type { NavigationAdapter } from "./types.js";
 import { createSessionStoragePort } from "./storage.js";
 
-/** Creates a tab-scoped browser storage adapter with an in-memory fallback. */
+/** Creates a tab-scoped browser storage adapter with a bounded memory fallback. */
 export function createBrowserStoragePort() {
   return createSessionStoragePort();
 }
 
+export interface HistoryNavigationAdapter extends NavigationAdapter {
+  /** Delegates to the native browser history back operation. */
+  back(): void;
+  /** Subscribes to back/forward changes and Navigo transitions. */
+  listen(listener: (url: string) => void): () => void;
+}
+
 /**
  * Creates a same-document History API adapter for vanilla SPA integrations.
- * It emits a dedicated event after pushState/replaceState; it does not fake
- * popstate, which is reserved for actual browser history traversal.
+ * It emits a dedicated event after pushState/replaceState; popstate remains
+ * reserved for actual browser history traversal.
  */
-export function createHistoryAdapter(
-  win: Window = window,
-): NavigationAdapter {
+export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAdapter {
+  const win = targetWindow ?? (typeof window !== "undefined" ? window : undefined);
+  if (!win) throw new Error("Navigo history adapter requires a browser Window.");
+
+  const current = () => win.location.pathname + win.location.search + win.location.hash;
+  const safePath = (value: string) => {
+    if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
+      throw new TypeError("Navigo browser adapter accepts only absolute-path same-origin URLs.");
+    }
+    const parsed = new URL(value, win.location.origin);
+    if (parsed.origin !== win.location.origin || parsed.username || parsed.password) {
+      throw new TypeError("Navigo browser adapter cannot navigate to another origin.");
+    }
+    return parsed.pathname + parsed.search + parsed.hash;
+  };
+
   return {
-    getCurrentUrl: () => win.location.pathname + win.location.search + win.location.hash,
+    /** Returns the current path, query and fragment. */
+    getCurrentUrl: current,
+
+    /** Pushes or replaces a same-origin browser history entry. */
     navigate(url, options) {
       if (options.signal?.aborted) throw new DOMException("Navigation aborted", "AbortError");
-      if (options.replace) win.history.replaceState(options.state ?? null, "", url);
-      else win.history.pushState(options.state ?? null, "", url);
-      win.dispatchEvent(new CustomEvent("navigo:navigate", { detail: { url, replace: options.replace } }));
+      const destination = safePath(url);
+      if (options.replace) win.history.replaceState(options.state ?? null, "", destination);
+      else win.history.pushState(options.state ?? null, "", destination);
+      win.dispatchEvent(new CustomEvent("navigo:navigate", {
+        detail: { url: destination, replace: options.replace === true },
+      }));
     },
+
+    /** Uses the browser's native back stack. */
+    back() {
+      win.history.back();
+    },
+
+    /** Subscribes to browser traversal and Navigo programmatic transitions. */
     subscribe(listener) {
-      const onPopState = () => listener(win.location.pathname + win.location.search + win.location.hash);
-      win.addEventListener("popstate", onPopState);
-      return () => win.removeEventListener("popstate", onPopState);
+      if (typeof listener !== "function") throw new TypeError("Navigation listener must be a function.");
+      const onChange = (event: Event) => {
+        const detail = (event as CustomEvent<{ url?: unknown }>).detail;
+        listener(typeof detail?.url === "string" ? detail.url : current());
+      };
+      win.addEventListener("popstate", onChange);
+      win.addEventListener("navigo:navigate", onChange);
+      let active = true;
+      return () => {
+        if (!active) return;
+        active = false;
+        win.removeEventListener("popstate", onChange);
+        win.removeEventListener("navigo:navigate", onChange);
+      };
+    },
+
+    /** Independent subscription helper for UI integrations. */
+    listen(listener) {
+      const unsubscribe = this.subscribe!(listener);
+      return unsubscribe;
     },
   };
 }
 
-/** Creates a full-document navigation adapter for static sites and simple pages. */
-export function createLocationAdapter(
-  win: Window = window,
-): NavigationAdapter {
+/**
+ * Creates a full-document navigation adapter for static sites and simple pages.
+ * Use only after a NavigationEngine has validated the destination.
+ */
+export function createLocationAdapter(targetWindow?: Window): NavigationAdapter {
+  const win = targetWindow ?? (typeof window !== "undefined" ? window : undefined);
+  if (!win) throw new Error("Navigo location adapter requires a browser Window.");
   return {
+    /** Returns the current path, query and fragment. */
     getCurrentUrl: () => win.location.pathname + win.location.search + win.location.hash,
+    /** Performs a same-origin full-document navigation. */
     navigate(url, options) {
       if (options.signal?.aborted) throw new DOMException("Navigation aborted", "AbortError");
-      if (options.replace) win.location.replace(url);
-      else win.location.assign(url);
+      const parsed = new URL(url, win.location.origin);
+      if (parsed.origin !== win.location.origin || parsed.username || parsed.password) {
+        throw new TypeError("Navigo location adapter cannot navigate to another origin.");
+      }
+      if (options.replace) win.location.replace(parsed.pathname + parsed.search + parsed.hash);
+      else win.location.assign(parsed.pathname + parsed.search + parsed.hash);
     },
   };
 }
