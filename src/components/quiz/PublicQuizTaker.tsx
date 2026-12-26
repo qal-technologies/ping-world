@@ -2049,9 +2049,9 @@ function Taker() {
           ...(activeQuestions[currentQuestion]?.id ?
             [activeQuestions[currentQuestion].id]
           : []),
-          ...finalAnswers
+          ...(pathOverride ? [] : finalAnswers
             .map((answer: any) => String(answer.questionId || ''))
-            .filter(Boolean),
+            .filter(Boolean)),
         ]),
       )
     ).filter(
