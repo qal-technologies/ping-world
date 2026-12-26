@@ -147,3 +147,6 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Quiz routing decisions should be implemented in packages/core and consumed by each platform through the same contract. API routes should validate ownership and persisted assessment state; do not trust client-provided branch history as authoritative.
 - Repeated inbox reads and moderation mutations should use authenticated API routes. The browser may use local cache data as an offline fallback, but server-side APIs own database access and plan enforcement.
 - Pro appearance options are part of the shared product/preferences contracts. Platform renderers apply navigation placement, visual effects and optional WebP background assets without coupling shared logic to DOM APIs.
+
+- Custom AnonLink word filtering belongs in packages/core and is enforced before message persistence by the API. The UI may edit filter terms, but sender privacy and non-disclosure of private filter terms must remain intact.
+- Quiz library fetches/counts and saves use authenticated APIs. HybridStorage can return local data immediately and refresh from APIs in the background; it should not perform recurring quiz table reads directly from the browser.
