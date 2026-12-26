@@ -65,7 +65,7 @@ test("uses independent settings revisions and host-controlled feature switches",
 
 test("rejects participant edits, stale content revisions and finished rooms", () => {
   const state = initial();
-  const command = { commandId: "cmd-1", expectedRevision: 4, operation: { type: "question.add", question: { id: "q3", type: "input", text: "x" } } };
+  const command = { commandId: "cmd-00000001", expectedRevision: 4, operation: { type: "question.add", question: { id: "q3", type: "input", text: "x" } } };
   assert.equal(applyLiveQuizHostEdit(state, command, { role: "participant", capabilities: host.capabilities }).status, "rejected");
   assert.equal(applyLiveQuizHostEdit(state, { ...command, expectedRevision: 3 }, host).status, "conflict");
   assert.equal(applyLiveQuizHostEdit({ ...state, status: "finished" }, command, host).status, "rejected");
@@ -73,7 +73,7 @@ test("rejects participant edits, stale content revisions and finished rooms", ()
 
 test("makes host commands idempotent", () => {
   const state = initial();
-  const command = { commandId: "same-command", expectedRevision: 4, operation: { type: "question.add", question: { id: "q3", type: "input", text: "Added" } } };
+  const command = { commandId: "same-command-001", expectedRevision: 4, operation: { type: "question.add", question: { id: "q3", type: "input", text: "Added" } } };
   const first = applyLiveQuizHostEdit(state, command, host, "2026-12-26T12:00:00.000Z");
   const second = applyLiveQuizHostEdit(first.state, command, host, "2026-12-26T12:00:01.000Z");
   assert.equal(second.status, "duplicate");
@@ -83,10 +83,36 @@ test("makes host commands idempotent", () => {
 test("honours host capability switches for live additions and settings", () => {
   const state = initial();
   const noAdd = { ...host, capabilities: { ...host.capabilities, addQuestions: false } };
-  const add = { commandId: "no-add", expectedRevision: 4, operation: { type: "question.add", question: { id: "q3", type: "input", text: "x" } } };
+  const add = { commandId: "no-add-command", expectedRevision: 4, operation: { type: "question.add", question: { id: "q3", type: "input", text: "x" } } };
   assert.equal(applyLiveQuizHostEdit(state, add, noAdd).status, "rejected");
 
   const noSettings = { ...host, capabilities: { ...host.capabilities, editSettings: false } };
-  const settings = { commandId: "no-settings", expectedRevision: 4, expectedSettingsRevision: 2, operation: { type: "settings.update", patch: { questionDurationSeconds: 30 } } };
+  const settings = { commandId: "no-settings-command", expectedRevision: 4, expectedSettingsRevision: 2, operation: { type: "settings.update", patch: { questionDurationSeconds: 30 } } };
   assert.equal(applyLiveQuizHostEdit(state, settings, noSettings).status, "rejected");
+});
+
+test("reopening is restricted to the currently active question", () => {
+  const state = initial();
+  const previous = { ...state, currentQuestionIndex: 1 };
+  const result = applyLiveQuizHostEdit(previous, {
+    commandId: "reopen-old-question",
+    expectedRevision: previous.contentRevision,
+    operation: {
+      type: "question.update",
+      question: { id: "q1", type: "multiple_choice", text: "Reopen old" },
+      expectedQuestionRevision: 1,
+      impactPolicy: "reopen",
+    },
+  }, host, "2026-12-26T12:00:00.000Z");
+  assert.equal(result.status, "rejected");
+});
+
+test("does not remove the final remaining question", () => {
+  const state = { ...initial(), questions: [initial().questions[0]] };
+  const result = applyLiveQuizHostEdit(state, {
+    commandId: "remove-last-question",
+    expectedRevision: state.contentRevision,
+    operation: { type: "question.remove", questionId: "q1", expectedQuestionRevision: 1 },
+  }, host, "2026-12-26T12:00:00.000Z");
+  assert.equal(result.status, "rejected");
 });
