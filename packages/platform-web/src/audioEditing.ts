@@ -176,7 +176,70 @@ const NOTE_NAMES = [
 ];
 const A4_FREQ = 440;
 const A4_MIDI = 69;
-const MAX_DECODED_AUDIO_SAMPLES = 60_000_000;
+
+async function assertAudioFileWithinBrowserLimits(file: File): Promise<void> {
+  if (!file.size) throw new Error("The selected audio file is empty.");
+  if (file.size > MAX_AUDIO_UPLOAD_BYTES) {
+    throw new Error(`Audio files must be under ${Math.round(MAX_AUDIO_UPLOAD_BYTES / (1024 * 1024))} MB for local editing.`);
+  }
+  if (typeof document === "undefined") {
+    throw new Error("Audio metadata inspection requires a browser environment.");
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  const audio = document.createElement("audio");
+  audio.preload = "metadata";
+  try {
+    const duration = await new Promise<number>((resolve, reject) => {
+      let settled = false;
+      const timeout = window.setTimeout(() => {
+        finish(new Error("The browser could not read this audio file's duration."));
+      }, 15_000);
+      const cleanup = () => {
+        window.clearTimeout(timeout);
+        audio.removeEventListener("loadedmetadata", onLoaded);
+        audio.removeEventListener("error", onError);
+        audio.removeAttribute("src");
+        audio.load();
+      };
+      const finish = (error?: Error, value?: number) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error);
+        else resolve(value ?? 0);
+      };
+      const onLoaded = () => {
+        const value = audio.duration;
+        if (!Number.isFinite(value) || value <= 0) {
+          finish(new Error("The browser could not determine this audio file's duration."));
+        } else {
+          finish(undefined, value);
+        }
+      };
+      const onError = () => finish(new Error("The selected audio file could not be read."));
+      audio.addEventListener("loadedmetadata", onLoaded, { once: true });
+      audio.addEventListener("error", onError, { once: true });
+      audio.src = objectUrl;
+      audio.load();
+    });
+
+    if (duration > MAX_AUDIO_DURATION_SECONDS) {
+      throw new Error(`Web audio editing is limited to ${Math.round(MAX_AUDIO_DURATION_SECONDS / 60)} minutes per source file to protect device memory.`);
+    }
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+import {
+  MAX_AUDIO_UPLOAD_BYTES,
+  MAX_AUDIO_DURATION_SECONDS,
+  MAX_AUDIO_BATCH_EXPORT_SECONDS,
+  MAX_AUDIO_SEGMENTS,
+  MAX_DECODED_AUDIO_SAMPLES,
+} from "./mediaLimits";
+
+export { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_DURATION_SECONDS, MAX_AUDIO_BATCH_EXPORT_SECONDS, MAX_AUDIO_SEGMENTS };
 
 // Major scale intervals (semitones)
 const SCALE_INTERVALS: Record<string, number[]> = {
@@ -717,10 +780,7 @@ export class AudioEditingEngine {
 
   /** Decode and analyze uploaded audio locally; never return fabricated metadata. */
   public async analyzeUploadedAudio(file: File): Promise<AudioMetadata> {
-    if (file.size === 0) throw new Error("The selected audio file is empty.");
-    if (file.size > 100 * 1024 * 1024) {
-      throw new Error("Audio files must be under 100 MB for local analysis.");
-    }
+    await assertAudioFileWithinBrowserLimits(file);
     if (typeof window === "undefined") {
       throw new Error("Audio decoding requires a browser environment.");
     }
@@ -766,11 +826,16 @@ export class AudioEditingEngine {
     segments: readonly AudioSegmentRange[],
     options: AudioTrimOptions = {},
   ): Promise<Blob[]> {
-    if (file.size > 100 * 1024 * 1024) {
-      throw new Error("Audio files must be under 100 MB for local trimming.");
+    await assertAudioFileWithinBrowserLimits(file);
+    if (!segments.length || segments.length > MAX_AUDIO_SEGMENTS) {
+      throw new RangeError(`Choose between 1 and ${MAX_AUDIO_SEGMENTS} audio segments.`);
     }
-    if (!segments.length || segments.length > 50) {
-      throw new RangeError("Choose between 1 and 50 audio segments.");
+    const totalSelectedSeconds = segments.reduce(
+      (total, segment) => total + Math.max(0, segment.endTime - segment.startTime),
+      0,
+    );
+    if (totalSelectedSeconds > MAX_AUDIO_BATCH_EXPORT_SECONDS) {
+      throw new RangeError("The combined audio export is too long for a browser session. Export fewer or shorter segments.");
     }
     if (typeof window === "undefined") {
       throw new Error("Audio decoding requires a browser environment.");
