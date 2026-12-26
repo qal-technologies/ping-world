@@ -367,3 +367,68 @@ export interface Quiz {
   allowedParticipantUsernames?: string[];
   accessGranted?: boolean;
 }
+
+export type LiveQuizRoomFeatureKey =
+  | "leaderboard"
+  | "chat"
+  | "reactions"
+  | "audio"
+  | "participantRequests";
+
+export interface LiveQuizRoomFeatureSettings {
+  leaderboard: boolean;
+  chat: boolean;
+  reactions: boolean;
+  audio: boolean;
+  participantRequests: boolean;
+}
+
+/** Host-only settings and moderation controls. Never send this object to participants. */
+export interface LiveQuizRoomHostSnapshot {
+  room: LiveQuizRoomSnapshot;
+  settings: QuizLiveRoomSettings;
+  features: LiveQuizRoomFeatureSettings;
+  pendingRequests: LiveQuizParticipantRequest[];
+}
+
+/** Participant-safe room view; no host-only settings, answer keys or pending moderation details. */
+export interface LiveQuizRoomParticipantSnapshot {
+  room: LiveQuizRoomSnapshot;
+  currentQuestion: LiveQuizRoomQuestionView | null;
+  features: Pick<LiveQuizRoomFeatureSettings, "leaderboard" | "chat" | "reactions" | "audio">;
+}
+
+/** A participant can request a capability; only the host can approve or deny it. */
+export interface LiveQuizParticipantRequest {
+  id: string;
+  participantId: string;
+  feature: LiveQuizRoomFeatureKey;
+  status: "pending" | "approved" | "denied" | "withdrawn";
+  createdAt: string;
+  resolvedAt?: string | null;
+}
+
+/** Future chat contract. Chat remains disabled until a separately secured transport is installed. */
+export interface LiveQuizChatSettings {
+  enabled: boolean;
+  audience: "participants" | "everyone";
+  slowModeSeconds: number;
+  maxMessageLength: number;
+}
+
+export interface LiveQuizChatMessage {
+  id: string;
+  roomId: string;
+  participantId: string;
+  displayName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface LiveQuizChatPort {
+  send(message: { roomId: string; text: string; idempotencyKey: string }): Promise<LiveQuizChatMessage>;
+  subscribe(
+    roomId: string,
+    listener: (message: LiveQuizChatMessage) => void,
+  ): () => void;
+}
