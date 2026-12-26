@@ -1157,7 +1157,7 @@ function Taker() {
           // keeps each category contiguous while preserving question IDs and
           // the original order of questions within each category. All answers,
           // branch targets and navigation history remain ID-based.
-          const questionIndex = buildQuizQuestionIndex(questionsToUse);
+          const questionIndex = buildQuizQuestionIndex(questionsToUse, finalQuiz.questionGroupOrder);
           questionsToUse = questionIndex.entries.map((entry) => entry.question);
           const restoredDisplayIndex = restoredCurrentQuestionId
             ? questionIndex.displayIndexByQuestionId[restoredCurrentQuestionId]
