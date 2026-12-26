@@ -44,6 +44,23 @@ export interface RouteOptions extends NavigationOptions {
 const browserCore = typeof window !== 'undefined' ? NavigoCore.getInstance() : null;
 const getCore = () => browserCore ?? NavigoCore.create();
 let activeEngine: NavigationEngine | null = null;
+const registeredRules = new Map<string, SecureRouteRule>();
+const registeredBeforeHooks = new Set<(to: string, from: string, options?: NavigationOptions) => void | boolean | Promise<void | boolean>>();
+const registeredAfterHooks = new Set<(to: string, from: string, options?: NavigationOptions) => void | Promise<void>>();
+
+function registerRuleOnEngine(engine: NavigationEngine, rule: SecureRouteRule & { pattern: string }): void {
+  engine.registerRule({
+    pattern: rule.pattern,
+    guard: context => {
+      const allowed = typeof rule.guard === 'boolean'
+        ? rule.guard
+        : rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
+      if (typeof allowed === 'boolean' && !allowed) rule.onDenied?.(context.to, context.from);
+      return allowed;
+    },
+    fallback: rule.fallback,
+  });
+}
 
 /**
  * Universal Navigation and Routing Engine.
@@ -438,20 +455,11 @@ export const Navigo = {
    */
   registerRule(rule: SecureRouteRule): void {
     getCore().registerRule(rule);
-    if (!activeEngine) return;
     const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
     for (const pattern of patterns) {
-      activeEngine.registerRule({
-        pattern,
-        guard: context => {
-          const allowed = typeof rule.guard === 'boolean'
-            ? rule.guard
-            : rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
-          if (typeof allowed === 'boolean' && !allowed) rule.onDenied?.(context.to, context.from);
-          return allowed;
-        },
-        fallback: rule.fallback,
-      });
+      const expanded = { ...rule, pattern };
+      registeredRules.set(pattern, expanded);
+      if (activeEngine) registerRuleOnEngine(activeEngine, expanded);
     }
   },
 
@@ -467,6 +475,7 @@ export const Navigo = {
    */
   unregisterRule(pattern: string): void {
     getCore().unregisterRule(pattern);
+    registeredRules.delete(pattern);
     activeEngine?.unregisterRule(pattern);
   },
 
@@ -475,6 +484,7 @@ export const Navigo = {
    */
   clearRules(): void {
     getCore().clearRules();
+    registeredRules.clear();
     activeEngine?.clearRules();
   },
 
@@ -586,13 +596,13 @@ export const Navigo = {
     ) => void | boolean | Promise<void | boolean>,
   ): () => void {
     const offLegacy = getCore().beforeEach(hook);
-    const offEngine = activeEngine?.beforeEach(context =>
-      hook(context.to, context.from, {
-        replace: false,
-        params: undefined,
-      })
-    );
-    return () => { offLegacy(); offEngine?.(); };
+    registeredBeforeHooks.add(hook);
+    const offEngine = activeEngine?.beforeEach(context => hook(context.to, context.from));
+    return () => {
+      offLegacy();
+      registeredBeforeHooks.delete(hook);
+      offEngine?.();
+    };
   },
 
   /**
@@ -615,10 +625,13 @@ export const Navigo = {
     ) => void | Promise<void>,
   ): () => void {
     const offLegacy = getCore().afterEach(hook);
-    const offEngine = activeEngine?.afterEach(context =>
-      hook(context.to, context.from, { replace: false })
-    );
-    return () => { offLegacy(); offEngine?.(); };
+    registeredAfterHooks.add(hook);
+    const offEngine = activeEngine?.afterEach(context => hook(context.to, context.from));
+    return () => {
+      offLegacy();
+      registeredAfterHooks.delete(hook);
+      offEngine?.();
+    };
   },
 
   /**
@@ -628,6 +641,17 @@ export const Navigo = {
   setEngine(engine: NavigationEngine | null, expected?: NavigationEngine): void {
     if (expected && activeEngine !== expected) return;
     activeEngine = engine;
+    if (!engine) return;
+    for (const rule of registeredRules.values()) {
+      try { registerRuleOnEngine(engine, rule as SecureRouteRule & { pattern: string }); }
+      catch { /* Invalid legacy rules cannot weaken the new engine. */ }
+    }
+    for (const hook of registeredBeforeHooks) {
+      engine.beforeEach(context => hook(context.to, context.from));
+    }
+    for (const hook of registeredAfterHooks) {
+      engine.afterEach(context => hook(context.to, context.from));
+    }
   },
 
   /** Returns the active isolated engine, if a provider has installed one. */
