@@ -135,3 +135,36 @@ test("WebP background encoder rejects unsupported and empty images before browse
     /between 1 and 4096/,
   );
 });
+
+test("image editor export transform scales preview pan and blur dimensions", () => {
+  const { resolveImageEditorTransform } = require("../../../.pw-platform-tests/platform-web/src/imageEditorEngine.js");
+  assert.deepEqual(
+    resolveImageEditorTransform({
+      width: 4000,
+      height: 2000,
+      previewWidth: 400,
+      previewHeight: 200,
+      zoom: 2,
+      panX: 12,
+      panY: -5,
+    }),
+    {
+      scaleX: 10,
+      scaleY: 10,
+      translateX: 120,
+      translateY: -50,
+      zoom: 2,
+      filterScale: 10,
+    },
+  );
+  assert.throws(
+    () => resolveImageEditorTransform({
+      width: 4000,
+      height: 2000,
+      previewWidth: 400,
+      previewHeight: 200,
+      zoom: 9,
+    }),
+    RangeError,
+  );
+});
