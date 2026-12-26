@@ -245,3 +245,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - The live-edit reducer now treats `currentQuestionId` as the stable cursor identity and `currentQuestionIndex` as its current grouped display position. Every add/update/remove rebuilds the generic index mapping and reconciles the numeric cursor by ID, so changing a question's group or changing group size cannot silently move the host to a different question.
 
 - `createLiveQuizEditableState` initializes revisioned question records and sets the first active question by stable ID in grouped display order. The live edit reducer uses the same mapping when evaluating active/completed/future restrictions and after category changes.
+
+- Live-room preparation deep-copies the JSON-backed question data into its host snapshot so later edits to the live copy cannot mutate the original saved quiz. Non-serializable question data is rejected rather than silently producing a partial snapshot.
