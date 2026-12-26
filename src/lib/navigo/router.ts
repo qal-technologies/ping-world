@@ -18,7 +18,8 @@
  */
 
 import { NavigoCore } from './core';
-import { NavigoServer } from './server';
+import { NavigationEngine } from '@ping-world/navigo/engine';
+import { buildQueryString, matchRoutePattern } from '@ping-world/navigo/url';
 import type {
   BroadcastFilter,
   BroadcastPayload,
@@ -39,6 +40,7 @@ export interface RouteOptions extends NavigationOptions {
 }
 
 const core = NavigoCore.getInstance();
+let activeEngine: NavigationEngine | null = null;
 
 /**
  * Universal Navigation and Routing Engine.
@@ -89,7 +91,30 @@ export const Navigo = {
     route: NavigationTarget,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    return core.navigate(route, options);
+    if (!activeEngine) return core.navigate(route, options);
+
+    if (options.saveOrigin) core.saveOrigin();
+    if (options.preserveForm || core.getConfig().preserveFormInputs) {
+      core.saveFormState();
+    }
+
+    const result = await activeEngine.navigate(route, {
+      replace: options.replace === true,
+      state: options.state,
+      params: options.params,
+      guard: options.guard === undefined
+        ? undefined
+        : typeof options.guard === 'function'
+          ? () => options.guard!()
+          : options.guard,
+      scroll: options.scroll !== false,
+      hard: options.hard === true,
+    });
+
+    if (!result.ok && result.reason === 'blocked' && options.fallback) {
+      await activeEngine.navigate(options.fallback, { replace: true });
+    }
+    return result.ok;
   },
 
   /**
@@ -106,7 +131,7 @@ export const Navigo = {
     route: NavigationTarget,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    return core.navigate(route, { ...options, replace: true });
+    return this.to(route, { ...options, replace: true });
   },
 
   /**
@@ -121,6 +146,7 @@ export const Navigo = {
    * ```
    */
   async back(fallback?: string): Promise<void> {
+    if (activeEngine) { await activeEngine.back(fallback); return; }
     return core.back(fallback);
   },
 
@@ -130,7 +156,7 @@ export const Navigo = {
    * @returns `true` if internal history steps > 1, otherwise `false`.
    */
   canGoBack(): boolean {
-    return core.canGoBack();
+    return activeEngine ? activeEngine.getSnapshot().canGoBack : core.canGoBack();
   },
 
   /**
@@ -139,7 +165,7 @@ export const Navigo = {
    * @param route - Target URL or path string.
    */
   async igno(route: string): Promise<void> {
-    await core.navigate(route, { replace: true, hard: true });
+    await this.to(route, { replace: true, hard: true });
   },
 
   // ── Smart Origin Tracking & Authentication Resume ──────────────────────────
@@ -194,7 +220,9 @@ export const Navigo = {
     fallback?: string,
     options: NavigationOptions = {},
   ): Promise<void> {
-    return core.resume(fallback, options);
+    const target = core.getOrigin(fallback);
+    core.clearOrigin();
+    await this.to(target, { ...options, replace: true });
   },
 
   /**
@@ -225,7 +253,7 @@ export const Navigo = {
       core.saveOrigin(targetOrigin);
     }
 
-    await core.navigate(goTo, {
+    await this.to(goTo, {
       replace: options?.replace ?? false,
       fallback: options?.fallback,
       params: options?.params,
@@ -257,7 +285,7 @@ export const Navigo = {
       core.saveOrigin(targetOrigin);
     }
 
-    await core.navigate(goTo, {
+    await this.to(goTo, {
       replace: options?.replace ?? false,
       fallback: options?.fallback,
       params: options?.params,
@@ -348,7 +376,8 @@ export const Navigo = {
     fallback?: string,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    return core.resumeLastLocation(fallback, options);
+    const target = core.getLastLocation(fallback);
+    return this.to(target, options);
   },
 
   // ── Secure Routing & Route Guards ──────────────────────────────────────────
@@ -372,7 +401,7 @@ export const Navigo = {
     fallback?: string,
     onDenied?: (to: string, from: string) => void,
   ): void {
-    core.registerRule({
+    this.registerRule({
       pattern,
       guard,
       fallback: fallback || core.getConfig().defaultLoginRoute,
@@ -406,13 +435,28 @@ export const Navigo = {
    */
   registerRule(rule: SecureRouteRule): void {
     core.registerRule(rule);
+    if (!activeEngine) return;
+    const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
+    for (const pattern of patterns) {
+      activeEngine.registerRule({
+        pattern,
+        guard: context => {
+          const allowed = typeof rule.guard === 'boolean'
+            ? rule.guard
+            : rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
+          if (typeof allowed === 'boolean' && !allowed) rule.onDenied?.(context.to, context.from);
+          return allowed;
+        },
+        fallback: rule.fallback,
+      });
+    }
   },
 
   /**
    * Bulk registers multiple route security rule objects at once.
    */
   registerRules(rules: SecureRouteRule[]): void {
-    core.registerRules(rules);
+    for (const rule of rules) this.registerRule(rule);
   },
 
   /**
@@ -420,6 +464,7 @@ export const Navigo = {
    */
   unregisterRule(pattern: string): void {
     core.unregisterRule(pattern);
+    activeEngine?.unregisterRule(pattern);
   },
 
   /**
@@ -427,6 +472,7 @@ export const Navigo = {
    */
   clearRules(): void {
     core.clearRules();
+    activeEngine?.clearRules();
   },
 
   // ── Performance & Speculation (Zero-Latency Navigation) ────────────────────
@@ -472,7 +518,7 @@ export const Navigo = {
     pattern: string,
     path: string,
   ): { matches: boolean; params: RouteParams } {
-    return core.matchRoutePattern(pattern, path);
+    return matchRoutePattern(pattern, path);
   },
 
   /**
@@ -488,7 +534,7 @@ export const Navigo = {
    * ```
    */
   buildQuery(params: QueryParams): string {
-    return core.buildQueryString(params);
+    return buildQueryString(params);
   },
 
   /**
@@ -536,7 +582,14 @@ export const Navigo = {
       options?: NavigationOptions,
     ) => void | boolean | Promise<void | boolean>,
   ): () => void {
-    return core.beforeEach(hook);
+    const offLegacy = core.beforeEach(hook);
+    const offEngine = activeEngine?.beforeEach(context =>
+      hook(context.to, context.from, {
+        replace: false,
+        params: undefined,
+      })
+    );
+    return () => { offLegacy(); offEngine?.(); };
   },
 
   /**
@@ -558,7 +611,25 @@ export const Navigo = {
       options?: NavigationOptions,
     ) => void | Promise<void>,
   ): () => void {
-    return core.afterEach(hook);
+    const offLegacy = core.afterEach(hook);
+    const offEngine = activeEngine?.afterEach(context =>
+      hook(context.to, context.from, { replace: false })
+    );
+    return () => { offLegacy(); offEngine?.(); };
+  },
+
+  /**
+   * Installs the isolated package engine used by the compatibility facade.
+   * Provider cleanup must pass the same instance so a newer provider is not cleared.
+   */
+  setEngine(engine: NavigationEngine | null, expected?: NavigationEngine): void {
+    if (expected && activeEngine !== expected) return;
+    activeEngine = engine;
+  },
+
+  /** Returns the active isolated engine, if a provider has installed one. */
+  getEngine(): NavigationEngine | null {
+    return activeEngine;
   },
 
   /**
@@ -632,12 +703,6 @@ export const Navigo = {
     core.cleanupStaleData();
   },
 
-  // ── Server-Side Locks & Bot/Crawler Suite ──────────────────────────────────
-
-  /**
-   * Multi-platform server-side route evaluation for Next.js, Express, and Web Fetch runtimes.
-   */
-  server: NavigoServer,
 };
 
 export default Navigo;
