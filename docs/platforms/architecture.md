@@ -268,3 +268,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Grouped questions must remain contiguous and follow the persisted questionGroupOrder stored inside the quiz settings JSON. When randomization is disabled, the server also verifies the exact canonical sequence generated from source order, group units and standalone positions.
 - The sequence validator lives in packages/core/src/quizAttempts.ts so future assessment clients can reuse the same contract without duplicating route-specific rules.
 - Final branch scoring derives question definitions and logic-question exclusions from the immutable per-attempt snapshots, not a subsequently edited quiz row.
+- Attempt creation is capped at 500 questions and requires a complete, unique server-known sequence. Subsequent recovery/progress saves must match the stored sequence exactly; question order is immutable after start.
+- The generic mapping engine is maintained as the independently buildable @ping-world/index-mapping package. Its package tarball is tested in CI, but it is not published until the license and npm-scope release decisions are made.
