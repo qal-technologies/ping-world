@@ -28,6 +28,7 @@ import type {
   NavigoConfig,
   NavigoRouterAdapter,
   NavigationOptions,
+  NavigationHook,
   NavigationTarget,
   QueryParams,
   RouteGuardHandler,
@@ -44,6 +45,52 @@ export interface RouteOptions extends NavigationOptions {
 const browserCore = typeof window !== 'undefined' ? NavigoCore.getInstance() : null;
 const getCore = () => browserCore ?? NavigoCore.create();
 let activeEngine: NavigationEngine | null = null;
+const engineStack: NavigationEngine[] = [];
+const registeredRules = new Map<string, SecureRouteRule>();
+const beforeHooks = new Set<NavigationHook>();
+const afterHooks = new Set<NavigationHook>();
+const beforeHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
+const afterHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
+
+function installRule(engine: NavigationEngine, rule: SecureRouteRule, pattern: string): void {
+  engine.registerRule({
+    pattern,
+    guard: async context => {
+      const decision = typeof rule.guard === 'boolean'
+        ? rule.guard
+        : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
+      if (decision !== true) rule.onDenied?.(context.to, context.from);
+      return decision;
+    },
+    fallback: rule.fallback,
+  });
+}
+
+function installHooks(engine: NavigationEngine): void {
+  let before = beforeHookUnsubs.get(engine);
+  if (!before) { before = new Map(); beforeHookUnsubs.set(engine, before); }
+  for (const hook of beforeHooks) {
+    if (!before.has(hook)) before.set(hook, engine.beforeEach(context => hook(context.to, context.from, { meta: context.meta })));
+  }
+
+  let after = afterHookUnsubs.get(engine);
+  if (!after) { after = new Map(); afterHookUnsubs.set(engine, after); }
+  for (const hook of afterHooks) {
+    if (!after.has(hook)) after.set(hook, engine.afterEach(context => hook(context.to, context.from, { meta: context.meta })));
+  }
+}
+
+function removeEngineHooks(engine: NavigationEngine): void {
+  for (const unsubscribe of beforeHookUnsubs.get(engine)?.values() ?? []) unsubscribe();
+  for (const unsubscribe of afterHookUnsubs.get(engine)?.values() ?? []) unsubscribe();
+  beforeHookUnsubs.delete(engine);
+  afterHookUnsubs.delete(engine);
+}
+
+function installEngineState(engine: NavigationEngine): void {
+  for (const [pattern, rule] of registeredRules) installRule(engine, rule, pattern);
+  installHooks(engine);
+}
 const registeredRules = new Map<string, SecureRouteRule>();
 const registeredBeforeHooks = new Set<(to: string, from: string, options?: NavigationOptions) => void | boolean | Promise<void | boolean>>();
 const registeredAfterHooks = new Set<(to: string, from: string, options?: NavigationOptions) => void | Promise<void>>();
