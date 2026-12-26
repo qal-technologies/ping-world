@@ -8,6 +8,7 @@ on:
       - "packages/contracts/**"
       - "src/components/quiz/**"
       - "src/components/shared/ShareCopyButton.tsx"
+      - "src/app/(main)/message/**"
       - "src/app/(main)/quiz/**"
       - "src/app/api/quiz-attempts/**"
       - "src/app/api/quizzes/**"
