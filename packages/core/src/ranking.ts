@@ -16,7 +16,7 @@ export interface RankingCriterion<T> {
   nulls?: RankingNullPlacement;
   /** Optional tolerance for numeric equality (e.g. floating-point scores). */
   tolerance?: number;
-  /** Optional criterion-specific comparison. Return negative/zero/positive. */
+  /** Must be deterministic and transitive. Return negative/zero/positive. */
   compare?: (left: RankingValue, right: RankingValue) => number;
 }
 
@@ -107,29 +107,21 @@ function compareItems<T>(
 ): number {
   for (let index = 0; index < criteria.length; index += 1) {
     const criterion = criteria[index];
-    const compared = compareValues(leftValues[index], rightValues[index], criterion);
-    if (compared !== 0) return criterion.direction === "asc" ? compared : -compared;
+    const leftValue = leftValues[index];
+    const rightValue = rightValues[index];
+    const compared = compareValues(leftValue, rightValue, criterion);
+    if (compared !== 0) {
+      const hasNull = leftValue == null || rightValue == null;
+      return hasNull || criterion.direction === "asc" ? compared : -compared;
+    }
   }
   return 0;
 }
 
-function compareStableKeys<T>(
-  left: T,
-  right: T,
-  stableKey?: (item: T) => string | number,
-): number {
-  if (!stableKey) return 0;
-  const a = stableKey(left);
-  const b = stableKey(right);
-  if (typeof a !== typeof b || !["string", "number"].includes(typeof a)) {
-    throw new TypeError("Ranking stable keys must consistently return strings or numbers.");
-  }
-  if (typeof a === "number" && (!Number.isFinite(a) || !Number.isFinite(b as number))) {
-    throw new TypeError("Ranking stable numeric keys must be finite.");
-  }
-  return typeof a === "number"
-    ? a - (b as number)
-    : (a as string).localeCompare(b as string, undefined, { numeric: true });
+function compareStableKeys(left: string | number, right: string | number): number {
+  return typeof left === "number"
+    ? left - (right as number)
+    : left.localeCompare(right as string, undefined, { numeric: true });
 }
 
 /**
@@ -205,7 +197,9 @@ export function rankItems<T>(
   rows.sort((left, right) =>
     compareGroups(left.groupKey, right.groupKey) ||
     compareItems(left.item, right.item, left.values, right.values, criteria) ||
-    compareStableKeys(left.item, right.item, options.stableKey) ||
+    (left.stable === undefined || right.stable === undefined
+      ? 0
+      : compareStableKeys(left.stable, right.stable)) ||
     left.originalIndex - right.originalIndex
   );
 
