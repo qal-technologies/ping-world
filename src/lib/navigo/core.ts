@@ -40,203 +40,82 @@ import type {
 /**
  * Storage tier types supported by SafeStorage.
  */
-type StorageTier = 'session' | 'local' | 'cookie' | 'windowName' | 'memory';
-
 /**
- * Sensitive input field name/id regexes strictly barred from preservation for user security.
- */
-const SENSITIVE_INPUT_REGEXES: RegExp[] = [
-  /pass(word)?/i,
-  /secret/i,
-  /token/i,
-  /credit[-_]?card/i,
-  /cc[-_]?number/i,
-  /cvv/i,
-  /cvc/i,
-  /ssn/i,
-  /pin/i,
-  /auth[-_]?code/i,
-];
-
-/**
- * Leak-free, tiered fallback storage engine.
+ * Session-scoped storage with an in-memory fallback.
+ *
+ * Navigo deliberately does not fall back to localStorage, cookies or window.name:
+ * those stores can expose preserved form values to longer-lived sessions, scripts,
+ * or later navigations. If sessionStorage is unavailable or quota-limited, data
+ * remains in this tab's memory and is lost on reload rather than being persisted
+ * through a less private channel.
  */
 class SafeStorage {
-  private activeTier: StorageTier | null = null;
   private memory = new Map<string, string>();
+  private session: Storage | null | undefined;
 
-  private detectTier(): StorageTier {
-    if (typeof window === 'undefined') return 'memory';
-    if (this.activeTier) return this.activeTier;
+  /**
+   * Resolve sessionStorage once, using a guarded write/remove probe. Browser
+   * privacy settings and sandboxed documents can throw even when the property
+   * exists, so every access remains protected.
+   */
+  private getSessionStorage(): Storage | null {
+    if (this.session !== undefined) return this.session;
+    if (typeof window === 'undefined') {
+      this.session = null;
+      return null;
+    }
 
-    // Tier 1: sessionStorage (tab-bound, survives page reloads)
     try {
-      const testKey = '__nav_test_s__';
-      window.sessionStorage.setItem(testKey, '1');
-      window.sessionStorage.removeItem(testKey);
-      this.activeTier = 'session';
-      return 'session';
-    } catch {}
-
-    // Tier 2: localStorage (persists across reloads & tabs)
-    try {
-      const testKey = '__nav_test_l__';
-      window.localStorage.setItem(testKey, '1');
-      window.localStorage.removeItem(testKey);
-      this.activeTier = 'local';
-      return 'local';
-    } catch {}
-
-    // Tier 3: document.cookie (survives hard navigations even when web storage is disabled)
-    try {
-      if (typeof document !== 'undefined' && typeof document.cookie === 'string') {
-        const testKey = '__nav_test_c__';
-        document.cookie = `${testKey}=1; SameSite=Lax; path=/`;
-        if (document.cookie.indexOf(testKey) !== -1) {
-          document.cookie = `${testKey}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
-          this.activeTier = 'cookie';
-          return 'cookie';
-        }
-      }
-    } catch {}
-
-    // Tier 4: window.name (DOM property surviving navigation in the same tab)
-    try {
-      if (typeof window.name === 'string') {
-        this.activeTier = 'windowName';
-        return 'windowName';
-      }
-    } catch {}
-
-    // Tier 5: in-memory Map fallback
-    this.activeTier = 'memory';
-    return 'memory';
+      const storage = window.sessionStorage;
+      const probe = '__navigo_storage_probe__';
+      storage.setItem(probe, '1');
+      storage.removeItem(probe);
+      this.session = storage;
+    } catch {
+      this.session = null;
+    }
+    return this.session;
   }
 
-  private getCookie(name: string): string | null {
-    if (typeof document === 'undefined') return null;
-    const match = document.cookie.match(new RegExp('(?:^|; )' + encodeURIComponent(name) + '=([^;]*)'));
-    return match ? decodeURIComponent(match[1]) : null;
-  }
-
-  private setCookie(name: string, value: string): void {
-    if (typeof document === 'undefined') return;
-    document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; max-age=86400; SameSite=Lax; path=/`;
-  }
-
-  private removeCookie(name: string): void {
-    if (typeof document === 'undefined') return;
-    document.cookie = `${encodeURIComponent(name)}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
-  }
-
-  private getWindowNameStore(): Record<string, string> {
-    try {
-      if (window.name && window.name.startsWith('{') && window.name.endsWith('}')) {
-        return JSON.parse(window.name);
-      }
-    } catch {}
-    return {};
-  }
-
-  private setWindowNameStore(store: Record<string, string>): void {
-    try {
-      window.name = JSON.stringify(store);
-    } catch {}
-  }
-
+  /** Read from session storage, falling back to memory after any storage failure. */
   public getItem(key: string): string | null {
-    const tier = this.detectTier();
-    switch (tier) {
-      case 'session':
-        try {
-          return window.sessionStorage.getItem(key);
-        } catch {
-          this.activeTier = null;
-          return this.getItem(key);
-        }
-      case 'local':
-        try {
-          return window.localStorage.getItem(key);
-        } catch {
-          this.activeTier = null;
-          return this.getItem(key);
-        }
-      case 'cookie':
-        return this.getCookie(key);
-      case 'windowName':
-        return this.getWindowNameStore()[key] ?? null;
-      case 'memory':
-      default:
-        return this.memory.get(key) ?? null;
+    const storage = this.getSessionStorage();
+    if (storage) {
+      try {
+        return storage.getItem(key);
+      } catch {
+        this.session = null;
+      }
     }
+    return this.memory.get(key) ?? null;
   }
 
+  /** Write once to session storage, or to memory if the browser rejects the write. */
   public setItem(key: string, value: string): void {
-    const tier = this.detectTier();
-    switch (tier) {
-      case 'session':
-        try {
-          window.sessionStorage.setItem(key, value);
-          return;
-        } catch {
-          this.activeTier = null;
-          this.setItem(key, value);
-          return;
-        }
-      case 'local':
-        try {
-          window.localStorage.setItem(key, value);
-          return;
-        } catch {
-          this.activeTier = null;
-          this.setItem(key, value);
-          return;
-        }
-      case 'cookie':
-        this.setCookie(key, value);
-        return;
-      case 'windowName': {
-        const store = this.getWindowNameStore();
-        store[key] = value;
-        this.setWindowNameStore(store);
-        return;
-      }
-      case 'memory':
-      default:
-        this.memory.set(key, value);
-        return;
-    }
-  }
-
-  public removeItem(key: string): void {
-    const tier = this.detectTier();
-    switch (tier) {
-      case 'session':
-        try {
-          window.sessionStorage.removeItem(key);
-          return;
-        } catch {}
-        break;
-      case 'local':
-        try {
-          window.localStorage.removeItem(key);
-          return;
-        } catch {}
-        break;
-      case 'cookie':
-        this.removeCookie(key);
-        return;
-      case 'windowName': {
-        const store = this.getWindowNameStore();
-        delete store[key];
-        this.setWindowNameStore(store);
-        return;
-      }
-      case 'memory':
-      default:
+    const storage = this.getSessionStorage();
+    if (storage) {
+      try {
+        storage.setItem(key, value);
         this.memory.delete(key);
         return;
+      } catch {
+        this.session = null;
+      }
     }
+    this.memory.set(key, value);
+  }
+
+  /** Remove from both possible locations so a prior fallback value cannot reappear. */
+  public removeItem(key: string): void {
+    const storage = this.getSessionStorage();
+    if (storage) {
+      try {
+        storage.removeItem(key);
+      } catch {
+        this.session = null;
+      }
+    }
+    this.memory.delete(key);
   }
 }
 
