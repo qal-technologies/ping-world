@@ -2,7 +2,7 @@ import type {
   NavigationAdapter, NavigationContext, NavigationEngineOptions,
   NavigationHook, NavigationResult, NavigateOptions, RouteRule, StoragePort,
 } from "./types.js";
-import { matchRoutePattern, resolveSafeUrl } from "./url.js";
+import { appendQueryParams, matchRoutePattern, resolveSafeUrl } from "./url.js";
 import { MemoryStorage } from "./storage.js";
 
 /**
@@ -31,7 +31,8 @@ export class NavigationEngine {
   private readonly listeners = new Set<() => void>();
   private disposed = false;
   private activeNavigation: AbortController | null = null;
-  private pendingInternalUrl: string | null = null;
+  private readonly pendingInternalUrls = new Set<string>();
+  private commitTail: Promise<void> = Promise.resolve();
 
   constructor(options: NavigationEngineOptions) {
     if (!options || typeof options.origin !== "string") {
@@ -147,22 +148,13 @@ export class NavigationEngine {
     let initial = this.resolve(target);
     if (!initial) return { ok: false, reason: "invalid-target" };
     try {
-      if (options.params) {
-        const url = new URL(initial, this.origin);
-        const entries = Object.entries(options.params);
-        if (entries.length > 100) return { ok: false, reason: "invalid-target" };
-        for (const [key, value] of entries) {
-          if (value == null) continue;
-          if (!key || key.length > 256) return { ok: false, reason: "invalid-target" };
-          if (Array.isArray(value)) {
-            if (value.length > 100) return { ok: false, reason: "invalid-target" };
-            for (const item of value) url.searchParams.append(key, String(item));
-          } else url.searchParams.set(key, String(value));
-        }
-        initial = url.pathname + url.search + url.hash;
-        if (initial.length > this.maxUrlLength) return { ok: false, reason: "invalid-target" };
-      }
-    } catch { return { ok: false, reason: "invalid-target" }; }
+      if (options.params) initial = appendQueryParams(initial, options.params);
+    } catch {
+      return { ok: false, reason: "invalid-target" };
+    }
+    if (initial.length > this.maxUrlLength || !this.resolve(initial)) {
+      return { ok: false, reason: "invalid-target" };
+    }
 
     const from = this.adapter ? this.safeCurrentUrl() : this.defaultRoute;
     const controller = new AbortController();
@@ -242,21 +234,13 @@ export class NavigationEngine {
 
         if (controller.signal.aborted) return { ok: false, reason: "cancelled", url: destination, redirectChain };
         if (!this.adapter) return { ok: false, reason: "adapter-unavailable", url: destination, redirectChain };
-        try {
-          this.pendingInternalUrl = destination;
-          await this.adapter.navigate(destination, {
-            replace: options.replace === true, state: options.state, signal: controller.signal,
-          });
-        } catch (error) {
-          return controller.signal.aborted
-            ? { ok: false, reason: "cancelled", url: destination, redirectChain }
-            : { ok: false, reason: "adapter-error", url: destination, error, redirectChain };
-        } finally {
-          this.pendingInternalUrl = null;
+        const committed = await this.commitNavigation(destination, options, controller);
+        if (committed.kind === "cancelled") {
+          return { ok: false, reason: "cancelled", url: destination, redirectChain };
         }
-
-        if (controller.signal.aborted) return { ok: false, reason: "cancelled", url: destination, redirectChain };
-        this.pushHistory(destination, options.replace === true);
+        if (committed.kind === "error") {
+          return { ok: false, reason: "adapter-error", url: destination, error: committed.error, redirectChain };
+        }
         for (const hook of this.afterHooks) {
           try { await hook(context); } catch { /* Observer errors cannot undo navigation. */ }
         }
@@ -367,6 +351,41 @@ export class NavigationEngine {
     catch { return this.defaultRoute; }
   }
 
+  private async commitNavigation(
+    destination: string,
+    options: NavigateOptions,
+    controller: AbortController,
+  ): Promise<{ kind: "committed" } | { kind: "cancelled" } | { kind: "error"; error: unknown }> {
+    const adapter = this.adapter;
+    if (!adapter) return { kind: "error", error: new Error("Navigation adapter is unavailable.") };
+
+    const task = this.commitTail.then(async () => {
+      if (controller.signal.aborted || this.disposed || this.adapter !== adapter) {
+        return { kind: "cancelled" as const };
+      }
+      this.pendingInternalUrls.add(destination);
+      try {
+        await adapter.navigate(destination, {
+          replace: options.replace === true,
+          state: options.state,
+          signal: controller.signal,
+        });
+        // A successful adapter resolution is the commit boundary. Do not
+        // report cancellation merely because a newer request started while
+        // this adapter call was in flight.
+        this.pushHistory(destination, options.replace === true);
+        return { kind: "committed" as const };
+      } catch (error) {
+        if (controller.signal.aborted || this.disposed) return { kind: "cancelled" as const };
+        return { kind: "error" as const, error };
+      } finally {
+        this.pendingInternalUrls.delete(destination);
+      }
+    });
+    this.commitTail = task.then(() => undefined, () => undefined);
+    return task;
+  }
+
   private pushHistory(url: string, replace: boolean): void {
     if (replace && this.history.length) this.history[this.history.length - 1] = url;
     else if (this.history.at(-1) !== url) this.history.push(url);
@@ -376,7 +395,7 @@ export class NavigationEngine {
   private recordExternalLocation(rawUrl: string): void {
     if (this.disposed || !rawUrl) return;
     const url = this.resolve(rawUrl);
-    if (!url || url === this.pendingInternalUrl) return;
+    if (!url || this.pendingInternalUrls.has(url)) return;
     const previousIndex = this.history.lastIndexOf(url);
     if (previousIndex >= 0) this.history.splice(previousIndex + 1);
     else if (this.history.at(-1) !== url) this.history.push(url);
