@@ -490,6 +490,25 @@ test("shared quiz conditions support text and numeric comparisons", () => {
   assert.equal(quizPiping.evaluateQuizCondition("@score < 5", context), false);
 });
 
+test("quiz answer normalization rejects NaN and duplicate checkbox selections", () => {
+  const checkbox = {
+    id: "q-checkbox",
+    type: "checkbox",
+    options: [
+      { id: "a", text: "A" },
+      { id: "b", text: "B" },
+    ],
+  };
+
+  assert.equal(quizEvaluation.hasQuizAnswerValue(Number.NaN), false);
+  assert.equal(quizEvaluation.hasQuizAnswerValue(Number.POSITIVE_INFINITY), false);
+  assert.equal(quizEvaluation.hasQuizAnswerValue(0), true);
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(checkbox, ["a", "a", "b"], ["b", "a"]),
+    true,
+  );
+});
+
 test("unkeyed written quiz responses remain ungraded", () => {
   const question = {
     id: "essay-1",
