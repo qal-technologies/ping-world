@@ -131,3 +131,6 @@ Ping World's tools are not considered complete merely because their pages exist.
 - AnonLink separates recipient-visible sender identity from technical abuse prevention. Custom URLs require the database migration and must resolve through both the public inbox and public board routes.
 
 - Brand typefaces (Syne, Space Grotesk and JetBrains Mono) are bundled locally for web/desktop rendering; do not reintroduce build-time `next/font/google` imports.
+
+- Search discovery derives primary tool entries from the canonical catalogue. Avoid maintaining separate title/description/keyword lists for the same tool; represent only distinct sub-workflows as separate search features.
+- Media upload and export budgets live in the shared platform-web limits module. Tool metadata references that module instead of repeating file-size numbers.
