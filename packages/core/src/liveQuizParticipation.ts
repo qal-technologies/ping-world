@@ -1,4 +1,4 @@
-import { calculateWeightedCheckboxScore, evaluateQuizAnswer, type QuizEvaluationQuestion } from "./quizEvaluation";
+import { calculateWeightedCheckboxScore, evaluateQuizAnswer, hasQuizAnswerValue, type QuizEvaluationQuestion } from "./quizEvaluation";
 
 export type LiveQuizParticipantStatus = "active" | "left" | "removed";
 
@@ -222,6 +222,13 @@ export function gradeLiveQuizAnswer(
   answer: unknown,
   decodedCorrectAnswer: unknown,
 ): LiveQuizAnswerGrade {
+  if (
+    question.type !== "upload" &&
+    question.type !== "logic" &&
+    !hasQuizAnswerValue(decodedCorrectAnswer)
+  ) {
+    return { graded: false, correct: null, pointsEarned: 0, pointsPossible: 0 };
+  }
   if (question.type === "checkbox") {
     const weighted = calculateWeightedCheckboxScore(question, answer, decodedCorrectAnswer);
     return {
