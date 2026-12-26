@@ -646,9 +646,11 @@ export default function ImageEditor ({
               <Button
                 variant='ghost'
                 onClick={handleDownload}
-              disabled={isExporting}
+                disabled={isExporting}
+                aria-label={isExporting ? 'Exporting image' : 'Export image'}
+                title={isExporting ? 'Exporting image' : 'Export image'}
                 className='rounded-full'>
-                <Download className='h-4 w-4' />
+                <Download className={cn('h-4 w-4', isExporting && 'animate-pulse')} />
               </Button>
 
               <Button
