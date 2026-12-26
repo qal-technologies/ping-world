@@ -986,6 +986,39 @@ async function externalizeQuizMedia(quiz: any, userId: string) {
   return output;
 }
 
+async function saveQuizPayloadThroughApi(payload: Record<string, any>): Promise<void> {
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) {
+    throw new Error('Sign in again to sync this assessment.');
+  }
+
+  const response = await fetch(
+    `/api/quizzes/${encodeURIComponent(String(payload.id || ''))}`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+    },
+  );
+  const result = await response.json().catch(() => null) as
+    | { error?: unknown }
+    | null;
+  if (!response.ok) {
+    throw new Error(
+      typeof result?.error === 'string'
+        ? result.error
+        : 'The assessment could not be synced.',
+    );
+  }
+}
+
 async function buildSupabasePayload(
   type: StorageItem['type'],
   content: any,
@@ -997,23 +1030,10 @@ async function buildSupabasePayload(
   if (type === 'quiz') {
     const remoteContent = await externalizeQuizMedia(content, userId);
     const settings = { ...remoteContent };
-    // Moderation state is server-owned and survives ordinary quiz edits. Never
-    // let a stale local draft accidentally unpause an assessment under review.
-    try {
-      const { data: existing } = await supabase
-        .from('quizzes')
-        .select('settings')
-        .eq('id', baseId)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (existing?.settings?.moderationStatus === 'under_review') {
-        settings.moderationStatus = 'under_review';
-        settings.moderationPausedAt = existing.settings.moderationPausedAt;
-      }
-    } catch {
-      // If the moderation flag cannot be read, continue with the save; the
-      // normal owner RLS and server report route still control public access.
-    }
+    // Moderation state is server-owned. The quiz persistence API preserves it
+    // atomically so offline drafts cannot unpause an assessment under review.
+    delete settings.moderationStatus;
+    delete settings.moderationPausedAt;
     [
       'id',
       'user_id',
@@ -2690,8 +2710,13 @@ export const HybridStorage = {
             userId,
             timestamp,
           );
-          let { error } = await supabase.from(tableName(type)).upsert(payload);
-          if (error?.code === '23503' && error.message.includes('profiles')) {
+          let error: { code?: string; message?: string } | null = null;
+          if (type === 'quiz') {
+            await saveQuizPayloadThroughApi(payload);
+          } else {
+            ({ error } = await supabase.from(tableName(type)).upsert(payload));
+          }
+          if (error?.code === '23503' && error.message?.includes('profiles')) {
             await supabase.from('profiles').upsert({
               id: userId,
               username: 'user_' + userId.substring(0, 8),
@@ -2778,14 +2803,17 @@ export const HybridStorage = {
               timestamp,
             );
 
-            let { error } = await supabase
-              .from(tableName(type))
-              .upsert(payload);
+            let error: { code?: string; message?: string } | null = null;
+            if (type === 'quiz') {
+              await saveQuizPayloadThroughApi(payload);
+            } else {
+              ({ error } = await supabase.from(tableName(type)).upsert(payload));
+            }
 
             if (activeStorageUserId !== saveOwner) return;
 
             // Auto-heal missing profile if trigger failed
-            if (error?.code === '23503' && error.message.includes('profiles')) {
+            if (error?.code === '23503' && error.message?.includes('profiles')) {
               await supabase.from('profiles').upsert({
                 id: userId,
                 username: 'user_' + userId.substring(0, 8),
