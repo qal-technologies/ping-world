@@ -155,3 +155,48 @@ export function resolveQuizBranch(
     ...(category ? { category } : {}),
   };
 }
+
+export interface QuizBranchPathEntry {
+  fromQuestionId: string;
+  targetQuestionId?: string;
+  category?: string;
+  questionIds: readonly string[];
+  at?: string;
+}
+
+export interface ReconciledQuizBranchPath {
+  visitedQuestionIds: string[];
+  branchHistory: QuizBranchPathEntry[];
+}
+
+/**
+ * Rebuild the active progressive path when a participant navigates backward.
+ * Branch decisions made after the current navigation point are discarded,
+ * preventing stale answers from an abandoned branch from entering scoring.
+ */
+export function reconcileQuizBranchPath(
+  navigationQuestionIds: readonly string[],
+  currentQuestionId: string | undefined,
+  branchHistory: readonly QuizBranchPathEntry[],
+): ReconciledQuizBranchPath {
+  const prefixIds = new Set(
+    navigationQuestionIds.map((id) => String(id)).filter(Boolean),
+  );
+  const retainedHistory = branchHistory.filter((entry) =>
+    prefixIds.has(String(entry.fromQuestionId)),
+  );
+  const visited = new Set<string>(prefixIds);
+  if (currentQuestionId) visited.add(String(currentQuestionId));
+  for (const entry of retainedHistory) {
+    for (const questionId of entry.questionIds) {
+      if (questionId) visited.add(String(questionId));
+    }
+  }
+  return {
+    visitedQuestionIds: Array.from(visited),
+    branchHistory: retainedHistory.map((entry) => ({
+      ...entry,
+      questionIds: Array.from(new Set(entry.questionIds.map(String))),
+    })),
+  };
+}
