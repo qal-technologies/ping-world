@@ -47,6 +47,14 @@ export type LiveQuizPreparationResult =
   | { ok: true; snapshot: PreparedLiveQuizSnapshot }
   | { ok: false; reason: LiveQuizPreparationFailure };
 
+function cloneQuizQuestion<T extends LiveQuizSourceQuestion>(question: T): T {
+  try {
+    return JSON.parse(JSON.stringify(question)) as T;
+  } catch {
+    throw new TypeError("Live quiz questions must contain serializable data.");
+  }
+}
+
 /**
  * Create a host-side live snapshot from a saved quiz.
  *
@@ -83,7 +91,7 @@ export function prepareQuizForLiveRoom(
     getItemKey: (question) => question.id,
     getGroupKey: (question) => String(question.category ?? "").trim() || null,
   });
-  const questions = mapping.entries.map((entry) => entry.item);
+  const questions = mapping.entries.map((entry) => cloneQuizQuestion(entry.item));
   const sourceIndexByQuestionId: Record<string, number> = Object.create(null);
   const displayIndexByQuestionId: Record<string, number> = Object.create(null);
 
