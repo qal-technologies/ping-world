@@ -51,7 +51,7 @@ export function resolveSafeUrl(target: NavigationTarget, origin: string): string
     base.pathname !== "/" || base.search || base.hash
   ) return null;
 
-  const raw = target instanceof URL ? target.href : target;
+  const raw = typeof target === "string" ? target : target && typeof target === "object" && typeof (target as URL).href === "string" ? (target as URL).href : null;
   if (typeof raw !== "string") return null;
   const value = raw.trim();
   if (
@@ -190,6 +190,9 @@ export function matchRoutePattern(pattern: string, pathname: string): { matches:
   const expected = patternPath.split("/").filter(Boolean);
   const actual = actualPath.split("/").filter(Boolean);
   const params: Record<string, string> = {};
+
+  // Validate every actual segment before a catch-all can short-circuit matching.
+  if (actual.some(segment => decodePathSegment(segment) === null)) return empty;
 
   for (let i = 0; i < expected.length; i++) {
     const token = expected[i]!;
