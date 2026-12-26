@@ -81,14 +81,6 @@ import {
 import { ThemedSlider } from '../ui/themed-slider';
 import { optimizeImageForStorage } from '@/lib/media-optimization';
 import QuizLanguageModal from './QuizLanguageModal';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../ui/dialog';
 import NextImage from 'next/image';
 import {
   validateQuizDraft,
@@ -100,6 +92,7 @@ import {
   setQuizQuestionCategory,
 } from '@ping-world/core';
 import QuizFlowAudit from './QuizFlowAudit';
+import QuestionExplanationDialog, { type QuestionExplanationPlacement } from './QuestionExplanationDialog';
 
 export default function QuizBuilder({
   quiz,
@@ -151,7 +144,7 @@ export default function QuizBuilder({
   const [showQuestionExplanation, setShowQuestionExplanation] = useState(false);
   const [questionExplanationDraft, setQuestionExplanationDraft] = useState('');
   const [questionExplanationPlacement, setQuestionExplanationPlacement] =
-    useState<'in-result' | 'in-question' | 'disable'>(
+    useState<QuestionExplanationPlacement>(
       editedQuiz?.correctOptionDes || 'disable',
     );
 
@@ -5130,99 +5123,37 @@ export default function QuizBuilder({
         open={showLanguageDocs}
         onOpenChange={setShowLanguageDocs}
       />
-      <Dialog
+      <QuestionExplanationDialog
         open={showQuestionExplanation}
-        onOpenChange={setShowQuestionExplanation}>
-        <DialogContent className='w-[96vw] max-w-xl max-h-[90dvh] overflow-y-auto border-white/10 bg-pw-surface/60 bkblur backdrop-blur-md text-pw-text sm:rounded-2xl'>
-          <DialogHeader className='pt-2'>
-            <DialogTitle>Question explanation</DialogTitle>
-            <DialogDescription>
-              Write explanation/guidance for this question and choose where
-              takers see it.
-            </DialogDescription>
-          </DialogHeader>
-          <div className='space-y-3'>
-            <div className='text-xs mb-3'>
-              <p className='mb-1 w-fit text-center text-xs uppercase px-2  rounded-full bg-pw-cyan bkblur text-black'>
-                {capFirst(
-                  editedQuiz.questions[currentStep]?.type?.replaceAll('_', ' '),
-                )}
-              </p>
-              <p className='font-semibold'>
-                {editedQuiz.questions[currentStep]?.text || 'Untitled question'}
-              </p>
-            </div>
-            <textarea
-              autoFocus
-              rows={7}
-              value={questionExplanationDraft}
-              onChange={(event) =>
-                setQuestionExplanationDraft(event.target.value)
-              }
-              placeholder='Explain the reasoning or provide learning context...'
-              className='w-full resize-y rounded-xl border border-white/10 bg-white/5 p-2 text-sm outline-none focus:border-pw-cyan'
-            />
-            <label className='block text-xs font-semibold text-pw-muted'>
-              Display correct explanation
-              <select
-                value={questionExplanationPlacement}
-                onChange={(event) =>
-                  setQuestionExplanationPlacement(
-                    event.target.value as
-                      | 'in-result'
-                      | 'in-question'
-                      | 'disable',
-                  )
-                }
-                className='mt-1 block h-10 w-full rounded-xl border border-white/10 bg-pw-surface px-3 text-sm text-pw-text'>
-                {[
-                  { title: 'In Question', id: 'in-question' },
-                  { title: 'In Result', id: 'in-result' },
-                  { title: 'Disable', id: 'disable' },
-                ].map((opt, i) => (
-                  <option value={opt.id}>{opt.title}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <DialogFooter className='rounded-2xl'>
-            <Button
-              variant='ghost'
-              onClick={() => setShowQuestionExplanation(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                const question = editedQuiz.questions[currentStep];
-                if (question) {
-                  updateQuestion(currentStep, {
-                    ...question,
-                    correctExplanation:
-                      questionExplanationDraft.trim() || undefined,
-                  });
-
-                  if (questionExplanationPlacement !== 'disable') {
-                    setEditedQuiz({
-                      ...editedQuiz,
-                      correctOption: true,
-                      correctOptionDes:
-                        questionExplanationPlacement as typeof editedQuiz.correctOptionDes,
-                    });
-                  } else {
-                    setEditedQuiz({
-                      ...editedQuiz,
-                      correctOption: false,
-                      correctOptionDes: undefined,
-                    });
-                  }
-                }
-                setShowQuestionExplanation(false);
-              }}>
-              Save explanation
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={setShowQuestionExplanation}
+        questionType={editedQuiz.questions[currentStep]?.type}
+        questionText={editedQuiz.questions[currentStep]?.text}
+        draft={questionExplanationDraft}
+        onDraftChange={setQuestionExplanationDraft}
+        placement={questionExplanationPlacement}
+        onPlacementChange={setQuestionExplanationPlacement}
+        onSave={() => {
+          setEditedQuiz((current) => {
+            const question = current.questions[currentStep];
+            if (!question) return current;
+            const questions = [...current.questions];
+            questions[currentStep] = {
+              ...question,
+              correctExplanation: questionExplanationDraft.trim() || undefined,
+            };
+            return {
+              ...current,
+              questions,
+              correctOption: questionExplanationPlacement !== 'disable',
+              correctOptionDes:
+                questionExplanationPlacement === 'disable'
+                  ? undefined
+                  : questionExplanationPlacement,
+            };
+          });
+          setShowQuestionExplanation(false);
+        }}
+      />>
     </div>
   );
 }
