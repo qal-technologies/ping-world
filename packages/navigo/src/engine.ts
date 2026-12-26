@@ -29,6 +29,7 @@ export class NavigationEngine {
   private readonly beforeHooks = new Set<NavigationHook>();
   private readonly afterHooks = new Set<NavigationHook>();
   private readonly history: string[] = [];
+  private lastKnownUrl: string;
   private readonly listeners = new Set<() => void>();
   private disposed = false;
   private activeNavigation: AbortController | null = null;
