@@ -61,6 +61,7 @@ const {
   selectSupportedVideoMimeType,
   validateVideoTrimRange,
   validateVideoPlaybackRate,
+  validateVideoOutputDuration,
 } = require("../../../.pw-platform-tests/platform-web/src/videoEditing.js");
 
 test("audio fades are non-mutating and preserve the selected channel shape", () => {
@@ -111,4 +112,10 @@ test("video playback speed validation rejects unsafe rates", () => {
   assert.doesNotThrow(() => validateVideoPlaybackRate(2));
   assert.throws(() => validateVideoPlaybackRate(0.25), RangeError);
   assert.throws(() => validateVideoPlaybackRate(2.5), RangeError);
+});
+
+test("video output duration accounts for playback speed", () => {
+  assert.doesNotThrow(() => validateVideoOutputDuration(300, 0.5));
+  assert.throws(() => validateVideoOutputDuration(600, 0.5), RangeError);
+  assert.throws(() => validateVideoOutputDuration(100, 0), RangeError);
 });
