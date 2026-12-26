@@ -205,7 +205,7 @@ test("quiz draft validation accepts supported end and category routes", () => {
     title: "Branching assessment",
     type: "quiz",
     questions: [
-      { id: "q1", type: "multiple_choice", text: "Choose", category: "Start", options: [{ id: "a", text: "A" }, { id: "b", text: "B" }], correctIndex: "a", skipTo: "end" },
+      { id: "q1", type: "multiple_choice", text: "Choose", category: "Start", options: [{ id: "a", text: "A" }, { id: "b", text: "B" }], correctIndex: "a", skipTo: "end", skipToCat: "Details" },
       { id: "q2", type: "input", text: "Explain", category: "Details", options: [], correctIndex: "" },
     ],
   });
@@ -521,7 +521,7 @@ test("quiz flow analysis reports reachable edges and unreachable questions", () 
       ],
     },
     { id: "q3", type: "input", text: "Third", options: [] },
-    { id: "q4", type: "input", text: "Fourth", options: [] },
+    { id: "q4", type: "input", text: "Fourth", options: [], skipTo: "end" },
     { id: "q5", type: "input", text: "Orphan", options: [], skipTo: "end" },
   ]);
 
@@ -694,7 +694,7 @@ test("quiz draft validation rejects unsupported question types and empty branch 
 test("preference style defaults and validation derive from shared billing config", () => {
   assert.equal(
     preferences.DEFAULT_PREFERENCES.appearance.proStyle,
-    config.BILLING.proExperience.defaultStyle,
+    config.PRO_APPEARANCE.defaultStyle,
   );
   assert.equal(
     preferences.normalizePreferences({ appearance: { proStyle: "unknown-style" } }).appearance.proStyle,
