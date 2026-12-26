@@ -42,5 +42,4 @@ export * from "./ranking";
 
 export * from "./liveRoomEdits";
 
-export * from "./liveQuizRoomEdits";
 export * from "./liveRoomRequests";
