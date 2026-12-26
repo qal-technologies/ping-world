@@ -39,8 +39,9 @@ test("updates active question only with an explicit answer-impact policy and pre
   const result = run(state, { type: "question.update", question: { id: "q1", type: "multiple_choice", text: "Corrected" }, expectedQuestionRevision: 1, impactPolicy: "regrade" });
   assert.equal(result.status, "applied");
   assert.equal(result.state.questions[0].revision, 2);
-  assert.equal(result.state.questions[0].history.length, 1);
+  assert.equal(result.state.questions[0].history.length, 2);
   assert.deepEqual(result.rescoreQuestionIds, ["q1"]);
+  assert.deepEqual(result.reopenQuestionIds, []);
   assert.equal(result.events[0].rescoreRequired, true);
 });
 
