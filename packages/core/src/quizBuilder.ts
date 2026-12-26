@@ -125,20 +125,19 @@ export function moveQuizCategory<T extends QuizBuilderItem>(
   const targetCategory = categories[targetPosition];
   const currentGroup = questions.filter((question) => question.category === category);
   const targetGroup = questions.filter((question) => question.category === targetCategory);
-  const next: T[] = [];
-  let inserted = false;
-
-  for (const question of questions) {
-    if (question.category === category || question.category === targetCategory) {
-      if (!inserted) {
-        if (direction === "up") next.push(...currentGroup, ...targetGroup);
-        else next.push(...targetGroup, ...currentGroup);
-        inserted = true;
-      }
-    } else {
-      next.push(question);
-    }
-  }
+  const groupSlots = questions.flatMap((question, index) =>
+    question.category === category || question.category === targetCategory
+      ? [index]
+      : [],
+  );
+  const reorderedGroup =
+    direction === "up"
+      ? [...currentGroup, ...targetGroup]
+      : [...targetGroup, ...currentGroup];
+  const next = [...questions];
+  groupSlots.forEach((slot, index) => {
+    next[slot] = reorderedGroup[index];
+  });
   return next;
 }
 
