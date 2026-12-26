@@ -3,7 +3,7 @@
 import { ThemedSlider } from '@/components/ui/themed-slider';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@ping-world/platform-web/media-limits';
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
 import {
   Upload,
@@ -104,6 +104,16 @@ export default function ProfilePicMaker() {
   const [activeTab, setActiveTab] = useState('overlay');
 
   const previewRef = useRef<HTMLDivElement>(null);
+  const avatarObjectUrlRef = useRef<string | null>(null);
+  const pendingAvatarUrlsRef = useRef(new Set<string>());
+  const uploadSequenceRef = useRef(0);
+
+  useEffect(() => () => {
+    uploadSequenceRef.current += 1;
+    if (avatarObjectUrlRef.current) URL.revokeObjectURL(avatarObjectUrlRef.current);
+    for (const url of pendingAvatarUrlsRef.current) URL.revokeObjectURL(url);
+    pendingAvatarUrlsRef.current.clear();
+  }, []);
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -118,31 +128,44 @@ export default function ProfilePicMaker() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const result = ev.target?.result;
-      if (typeof result !== 'string') {
-        toast.error('Could not read this image.');
+    const sequence = ++uploadSequenceRef.current;
+    const objectUrl = URL.createObjectURL(file);
+    pendingAvatarUrlsRef.current.add(objectUrl);
+    const probe = new window.Image();
+    probe.onload = () => {
+      pendingAvatarUrlsRef.current.delete(objectUrl);
+      if (sequence !== uploadSequenceRef.current) {
+        URL.revokeObjectURL(objectUrl);
         return;
       }
-      const probe = new window.Image();
-      probe.onload = () => {
-        if (!probe.naturalWidth || !probe.naturalHeight || probe.naturalWidth * probe.naturalHeight > 40_000_000) {
-          toast.error('This image exceeds the 40-megapixel editing limit.');
-          return;
-        }
-        setAvatar(result);
-        setZoom(100);
-        setPanX(0);
-        setPanY(0);
-        setRotation(0);
-        toast.success('Image uploaded!');
-      };
-      probe.onerror = () => toast.error('This image could not be decoded.');
-      probe.src = result;
+      if (
+        !probe.naturalWidth ||
+        !probe.naturalHeight ||
+        probe.naturalWidth * probe.naturalHeight > 40_000_000
+      ) {
+        URL.revokeObjectURL(objectUrl);
+        toast.error('This image exceeds the 40-megapixel editing limit.');
+        return;
+      }
+
+      const previousUrl = avatarObjectUrlRef.current;
+      avatarObjectUrlRef.current = objectUrl;
+      setAvatar(objectUrl);
+      if (previousUrl && previousUrl !== objectUrl) URL.revokeObjectURL(previousUrl);
+      setZoom(100);
+      setPanX(0);
+      setPanY(0);
+      setRotation(0);
+      toast.success('Image uploaded!');
     };
-    reader.onerror = () => toast.error('Could not read this image.');
-    reader.readAsDataURL(file);
+    probe.onerror = () => {
+      pendingAvatarUrlsRef.current.delete(objectUrl);
+      URL.revokeObjectURL(objectUrl);
+      if (sequence === uploadSequenceRef.current) {
+        toast.error('This image could not be decoded.');
+      }
+    };
+    probe.src = objectUrl;
   };
 
   const handleSelectMock = (mock: ObjectMockItem) => {
@@ -154,6 +177,14 @@ export default function ProfilePicMaker() {
       setMockY(mock.defaultY || 0);
       setMockX(0);
     }
+  };
+
+  const clearAvatar = () => {
+    uploadSequenceRef.current += 1;
+    if (avatarObjectUrlRef.current) URL.revokeObjectURL(avatarObjectUrlRef.current);
+    avatarObjectUrlRef.current = null;
+    setAvatar(null);
+    resetFraming();
   };
 
   const handleRotate = () => {
