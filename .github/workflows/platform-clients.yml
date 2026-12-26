@@ -1,6 +1,18 @@
 name: Platform client checks
 
 on:
+  push:
+    branches: [platforms-integration]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
+      - "tsconfig.json"
+      - ".github/workflows/platform-clients.yml"
   pull_request:
     branches: [main]
     paths:
