@@ -7,10 +7,12 @@ export interface LiveRoomFeatureSettings {
   participantRequests: boolean;
 }
 
+export type LiveRoomRequestableFeature = Exclude<LiveRoomFeatureKey, "participantRequests">;
+
 export interface LiveQuizParticipantRequestLike {
   id: string;
   participantId: string;
-  feature: LiveRoomFeatureKey;
+  feature: LiveRoomRequestableFeature;
   status: "pending" | "approved" | "denied" | "withdrawn";
   createdAt: string;
   resolvedAt?: string | null;
@@ -27,7 +29,7 @@ export function resolveLiveRoomFeatureRequest(
   actorRole: "host" | "participant",
   resolvedAt: string,
 ): { request: LiveQuizParticipantRequestLike; features: LiveRoomFeatureSettings } {
-  if (!request.id || !request.participantId || !request.createdAt) throw new TypeError("A valid participant feature request is required.");
+  if (!request.id || !request.participantId || !request.createdAt || !["leaderboard", "chat", "reactions", "audio"].includes(request.feature)) throw new TypeError("A valid participant feature request is required.");
   if (request.status !== "pending") throw new Error("Only pending feature requests can be resolved.");
   if (!Number.isFinite(Date.parse(resolvedAt))) throw new TypeError("A valid request resolution timestamp is required.");
   if (decision.type === "host.resolve") {
