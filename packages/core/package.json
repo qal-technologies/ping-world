@@ -22,6 +22,7 @@
     "./live-room-requests": "./src/liveRoomRequests.ts",
     "./index-mapping": "./src/indexMapping.ts",
     "./live-quiz-preparation": "./src/liveQuizPreparation.ts",
-    "./live-quiz-participation": "./src/liveQuizParticipation.ts"
+    "./live-quiz-participation": "./src/liveQuizParticipation.ts",
+    "./live-quiz-projection": "./src/liveQuizProjection.ts"
   }
 }
