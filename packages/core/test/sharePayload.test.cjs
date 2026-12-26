@@ -32,3 +32,10 @@ test("rejects empty content and labels each kind", () => {
   assert.throws(() => detectSharePayload("  "), /nothing to share/i);
   assert.equal(getShareContentLabel("file"), "File reference");
 });
+
+test("keeps large text copyable without attempting an oversized QR code", () => {
+  const result = detectSharePayload("x".repeat(2_000));
+  assert.equal(result.kind, "text");
+  assert.equal(result.value.length, 2_000);
+  assert.equal(result.qrValue, null);
+});
