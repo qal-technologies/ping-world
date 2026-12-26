@@ -136,7 +136,7 @@ export class NavigationEngine {
 
   /** Resolves a target to a safe same-origin path and applies basePath once. */
   resolve(target: string | URL): string | null {
-    const resolved = resolveSafeUrl(target, this.origin);
+    const resolved = resolveSafeUrl(target, this.origin, this.maxUrlLength);
     if (!resolved || resolved.length > this.maxUrlLength) return null;
     if (this.basePath === "/") return resolved;
     try {
@@ -156,7 +156,7 @@ export class NavigationEngine {
     let initial = this.resolve(target);
     if (!initial) return { ok: false, reason: "invalid-target" };
     try {
-      if (options.params) initial = appendQueryParams(initial, options.params);
+      if (options.params) initial = appendQueryParams(initial, options.params, this.maxUrlLength);
     } catch {
       return { ok: false, reason: "invalid-target" };
     }
