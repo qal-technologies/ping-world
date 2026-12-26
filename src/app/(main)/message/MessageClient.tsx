@@ -61,6 +61,14 @@ export default function MessageLandingPage() {
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [copiedLink, setCopiedLink] = useState<'inbox' | 'public' | null>(null);
 
+  const configuredInboxTier = resolveTier(premiumTier);
+  const inboxTier =
+    configuredInboxTier === 'free' && isPremium ? 'flexible' : configuredInboxTier;
+  const maxActiveMessages = PREMIUM_TIERS[inboxTier].maxMessages;
+  const activeMessageUsage = Number.isFinite(maxActiveMessages)
+    ? Math.min(100, (messages.length / Math.max(1, maxActiveMessages)) * 100)
+    : 0;
+
   const [loading, setLoading] = useState(false);
 
   // Load username & messages
@@ -100,14 +108,20 @@ export default function MessageLandingPage() {
         }
 
         const formatMsgs = (list: any[]): MessageRow[] =>
-          (list || []).map((m: any) => ({
-            id: m.id,
-            content: m.content || '',
-            isSeen: !!(m.is_seen || m.isSeen),
-            timestamp: m.created_at || m.timestamp || new Date().toISOString(),
-            expires_at: m.expires_at,
-            pre_reply: m.sender_tag || m.pre_reply || undefined,
-          }));
+          (list || [])
+            .filter((message: any) => {
+              if (!message.expires_at) return true;
+              const expiry = Date.parse(message.expires_at);
+              return !Number.isFinite(expiry) || expiry > Date.now();
+            })
+            .map((m: any) => ({
+              id: m.id,
+              content: m.content || '',
+              isSeen: !!(m.is_seen || m.isSeen),
+              timestamp: m.created_at || m.timestamp || new Date().toISOString(),
+              expires_at: m.expires_at,
+              pre_reply: m.sender_tag || m.pre_reply || undefined,
+            }));
 
         // Fetch messages via HybridStorage (instant local + background sync)
         const initial = await HybridStorage.getAll('message', (fresh) => {
@@ -446,6 +460,32 @@ export default function MessageLandingPage() {
                         Unread
                       </p>
                     </div>
+                  </div>
+                  <div className='space-y-2 px-1 pt-1'>
+                    <div className='flex items-center justify-between gap-3 text-[10px] font-bold uppercase tracking-wide text-pw-muted'>
+                      <span>Active inbox capacity</span>
+                      <span className='font-mono text-pw-text'>
+                        {messages.length} / {Number.isFinite(maxActiveMessages) ? maxActiveMessages : 'Unlimited'}
+                      </span>
+                    </div>
+                    {Number.isFinite(maxActiveMessages) && (
+                      <div
+                        className='h-1.5 overflow-hidden rounded-full bg-white/10'
+                        role='progressbar'
+                        aria-label='Active inbox capacity'
+                        aria-valuemin={0}
+                        aria-valuemax={maxActiveMessages}
+                        aria-valuenow={Math.min(messages.length, maxActiveMessages)}
+                      >
+                        <div
+                          className='h-full rounded-full bg-pw-primary transition-[width]'
+                          style={{ width: `${activeMessageUsage}%` }}
+                        />
+                      </div>
+                    )}
+                    <p className='text-[10px] text-pw-muted'>
+                      Expired or deleted messages free up capacity.
+                    </p>
                   </div>
                 </Card>
 
