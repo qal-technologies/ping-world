@@ -89,7 +89,7 @@ export function applyLiveQuizHostEdit<
     status, state, events: [] as const, reason,
   });
   if (actor.role !== "host") return reject("rejected", "Only the room host can edit live room content or settings.");
-  if (!command.commandId || command.commandId.length > 128) {
+  if (!/^[A-Za-z0-9_-]{12,128}$/.test(command.commandId)) {
     return reject("rejected", "A valid bounded command ID is required.");
   }
   if (state.appliedCommandIds.includes(command.commandId)) {
@@ -113,7 +113,7 @@ export function applyLiveQuizHostEdit<
     if (!actor.capabilities.editQuestions || !actor.capabilities.addQuestions) return reject("rejected", "Live question addition is disabled for this host session.");
     if (state.questions.length >= 500) return reject("rejected", "A live room cannot contain more than 500 questions.");
     const question = operation.question;
-    if (!question?.id || question.id.length > 128 || !question.type || !question.text?.trim()) {
+    if (!question?.id || question.id.length > 128 || !question.type || question.type.length > 64 || !question.text?.trim() || question.text.length > 20_000) {
       return reject("rejected", "The new question is incomplete or invalid.");
     }
     if (state.questions.some((entry) => entry.id === question.id)) {
@@ -143,8 +143,14 @@ export function applyLiveQuizHostEdit<
     if (existing.revision !== operation.expectedQuestionRevision) {
       return reject("conflict", "This question has a newer revision. Refresh before editing it again.");
     }
-    if (operation.question.id !== existing.id || !operation.question.text?.trim()) {
-      return reject("rejected", "Question identity cannot change and question text is required.");
+    if (operation.question.id !== existing.id || !operation.question.text?.trim() || operation.question.text.length > 20_000) {
+      return reject("rejected", "Question identity cannot change and question text must contain 1 to 20000 characters.");
+    }
+    if (!Number.isSafeInteger(operation.expectedQuestionRevision) || operation.expectedQuestionRevision < 1) {
+      return reject("rejected", "A valid expected question revision is required.");
+    }
+    if (operation.impactPolicy === "reopen" && index !== state.currentQuestionIndex) {
+      return reject("rejected", "Only the active question can be reopened; use regrade for a completed question.");
     }
     if (index <= state.currentQuestionIndex && !operation.impactPolicy) {
       return reject("rejected", "Editing an active or completed question requires an explicit answer-impact policy.");
@@ -190,7 +196,10 @@ export function applyLiveQuizHostEdit<
     if (index <= state.currentQuestionIndex) {
       return reject("rejected", "Active or completed questions cannot be removed; use an explicit skip or correction instead.");
     }
-    if (state.questions[index].revision !== operation.expectedQuestionRevision) {
+    if (state.questions.length <= 1) {
+      return reject("rejected", "A live room must retain at least one question.");
+    }
+    if (!Number.isSafeInteger(operation.expectedQuestionRevision) || operation.expectedQuestionRevision < 1 || state.questions[index].revision !== operation.expectedQuestionRevision) {
       return reject("conflict", "This question has a newer revision. Refresh before removing it.");
     }
     const contentRevision = state.contentRevision + 1;
@@ -236,7 +245,7 @@ export function applyLiveQuizHostEdit<
     };
   }
 
-  if (!(operation.feature in state.features)) {
+  if (!(operation.feature in state.features) || typeof operation.enabled !== "boolean") {
     return reject("rejected", "This room feature is not supported.");
   }
   const next = remember({
