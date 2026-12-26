@@ -229,3 +229,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - The dedicated Live Room workspace and persistent room APIs remain separate implementation tasks; preparation alone does not create or host a multiplayer session.
 
 - The dedicated Quiz Live setup workspace is routed separately at `/quiz/live`. Eligible saved, synchronized, non-branched assessments can open it; branched quizzes are excluded from the Go Live action. The workspace verifies the signed-in owner, prepares the shared question/group order and exposes the initial session configuration. It deliberately does not create a room until persistent server-side room storage, host authorization and private realtime transport are ready.
+
+- The generic index mapping engine is maintained as the independent `packages/index-mapping` package (`@ping-world/index-mapping`), with no framework or platform dependencies. `packages/core` retains a compatibility facade so Quiz and existing Ping World consumers can adopt it incrementally. The package remains unpublished/private until its release, licensing and independent build checks are completed.
