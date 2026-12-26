@@ -6,7 +6,7 @@ const {
   DEFAULT_PREFERENCES,
   createRuntimeCapabilities,
   RequestQueue,
-} = require("../../../.pw-core-tests");
+} = require("../../../.pw-core-tests/core/src/index.js");
 
 const tools = [
   { id: "text", title: "Text Editor", description: "Write and edit documents", category: "Content", tag: "Text", keywords: ["writing"], platforms: { web: "available", desktop: "planned", mobile: "planned" }, relatedToolIds: ["word"] },
