@@ -4,6 +4,6 @@
  */
 export function extractBearerToken(authorization: string | null | undefined): string | null {
   if (!authorization) return null;
-  const match = authorization.match(/^\s*Bearer\s+(\S+)\s*$/i);
+  const match = authorization.match(/^\s*Bearer\s+([A-Za-z0-9._~+/-]+=*)\s*$/i);
   return match?.[1] ?? null;
 }
