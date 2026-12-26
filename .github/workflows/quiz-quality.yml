@@ -50,6 +50,6 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: npm run test:core
+      - run: npm test
       - run: npm run typecheck
         if: always()
