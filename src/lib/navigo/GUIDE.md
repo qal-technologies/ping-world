@@ -409,7 +409,7 @@ import { Navigo } from '@/lib/navigo';
 Navigo.broadcast('/login');
 
 // 2. Broadcast authentication change
-Navigo.broadcastAuth('logged_in', { userId: '123' });
+Navigo.broadcastAuth('logged_in');
 
 // 3. Broadcast keyed state update
 Navigo.broadcast('STATE_UPDATE', { displayName: 'Alex' }, { key: 'displayName', fromRoute: '/settings' });
@@ -456,7 +456,7 @@ export function DashboardHeader() {
 | `Navigo.prefetch(url, eagerness?)` | `string, eagerness?` | `void` | Data-Saver-aware speculative prefetching. |
 | `Navigo.broadcast(actionOrPayload, data?, opts?)` | `string \| BroadcastPayload, ...` | `void` | Multi-purpose cross-tab & local broadcast dispatcher. |
 | `Navigo.onBroadcast(filter, callback)` | `string \| BroadcastFilter, ...` | `() => void` | Subscribes to broadcasts matching action, key, or route. |
-| `Navigo.broadcastAuth(state, sessionData?)` | `'logged_in' \| 'logged_out', any?` | `void` | Convenience auth broadcast helper. |
+| `Navigo.broadcastAuth(state)` | `'logged_in' \| 'logged_out'` | `void` | Broadcasts only a state hint; receiving tabs refresh their own server-backed session. |
 | `Navigo.cleanupStaleData()` | None | `void` | Purges temporary items and form states older than 24h. |
 | `Navigo.match(pattern, path)` | `string, string` | `{ matches, params }` | Path pattern matcher with named parameters. |
 | `Navigo.buildQuery(params)` | `QueryParams` | `string` | Serializes params into clean query strings. |
