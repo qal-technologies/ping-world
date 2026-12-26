@@ -25,6 +25,7 @@ import {
   LoaderCircle,
   Copy,
   Clock,
+  Radio,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -75,7 +76,7 @@ import { QuizAnalyticsPanel } from '@/components/quiz/QuizAnalyticsPanel';
 import { capFirst, cn } from '@/lib/utils';
 import { countQuestions, seedTemplateStorageKey } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
-import { calculateQuizAnalytics, resolveQuizAnswerToText, validateQuizDraft } from '@ping-world/core';
+import { calculateQuizAnalytics, quizHasBranching, resolveQuizAnswerToText, validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { generateQuizId, isQuizExpired as isExpired, normalizeQuizExpiryDate } from '@/lib/quiz/quiz-utils';
 
@@ -2015,6 +2016,25 @@ export default function QuizPage() {
                           }}
                         />
                         <div className='flex gap-3 flex-wrap'>
+                          {!isTemplate && !quizHasBranching(quiz.questions || []) && (
+                            <Button
+                              variant='outline'
+                              disabled={!(quiz as any).is_synced || !user?.id}
+                              title={
+                                !(quiz as any).is_synced
+                                  ? 'Sync this quiz before preparing a live room.'
+                                  : !user?.id
+                                    ? 'Sign in to host a live room.'
+                                    : 'Prepare this quiz for a live session.'
+                              }
+                              onClick={() =>
+                                router.push(`/quiz/live?quizId=${encodeURIComponent(quiz.id)}`)
+                              }
+                              className='h-10 gap-2 border-pw-primary/30 text-pw-primary hover:bg-pw-primary/10'>
+                              <Radio className='h-4 w-4' />
+                              Go Live
+                            </Button>
+                          )}
                           <Button
                             disabled={!isTemplate && !(quiz as any).is_synced}
                             title={
