@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "rootDir": ".",
+    "outDir": "../../.pw-config-tests",
+    "noEmit": false,
+    "incremental": false,
+    "declaration": false,
+    "composite": false,
+    "tsBuildInfoFile": null
+  },
+  "include": ["src/**/*.ts", "data/**/*.json"],
+  "exclude": ["node_modules", "test"]
+}
