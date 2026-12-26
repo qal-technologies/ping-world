@@ -16,6 +16,7 @@ import {
   LockIcon,
   Eye,
   EyeOff,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ShareCopyButton from '@/components/shared/ShareCopyButton';
@@ -49,7 +50,7 @@ interface MessageRow {
   isSeen: boolean;
   isApproved: boolean;
   timestamp: string;
-  expires_at?: string;
+  expires_at?: string | null;
   recipient_id?: string;
   pre_reply?: string;
 }
