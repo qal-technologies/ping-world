@@ -1693,6 +1693,24 @@ export class NavigoCore {
     return () => this.afterHooks.delete(hook);
   }
 
+  /** Returns defensive copies of registered policies for isolated engine adapters. */
+  public getRegisteredRules(): SecureRouteRule[] {
+    return Array.from(this.secureRules.values(), rule => ({
+      ...rule,
+      pattern: Array.isArray(rule.pattern) ? [...rule.pattern] : rule.pattern,
+    }));
+  }
+
+  /** Returns a snapshot of before-navigation hooks for engine attachment. */
+  public getBeforeHooks(): NavigationHook[] {
+    return [...this.beforeHooks];
+  }
+
+  /** Returns a snapshot of after-navigation hooks for engine attachment. */
+  public getAfterHooks(): NavigationHook[] {
+    return [...this.afterHooks];
+  }
+
   /**
    * Pushes a new origin onto the origin stack in safe storage.
    * Stores a JSON‑encoded array; the newest entry is at the end.
