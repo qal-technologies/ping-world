@@ -68,6 +68,8 @@ test("resolves live feature defaults by room purpose and accepts host overrides"
   });
   const custom = resolveLiveQuizRoomConfiguration({
     features: { leaderboard: false, chat: true, participantRequests: false },
+  }, {
+    availableFeatures: ["leaderboard", "chat", "reactions", "participantRequests"],
   });
   assert.equal(custom.features.chat, true);
   assert.equal(custom.features.leaderboard, false);
@@ -110,4 +112,20 @@ test("rejects invalid boolean feature overrides and chat audience values", () =>
     () => resolveLiveQuizRoomConfiguration({ chatSettings: { audience: "public" } }),
     /chat audience/i,
   );
+});
+
+test("does not enable chat or audio until the server confirms an installed adapter", () => {
+  assert.throws(
+    () => resolveLiveQuizRoomConfiguration({ features: { chat: true } }),
+    /chat feature has no installed room adapter/i,
+  );
+  assert.throws(
+    () => resolveLiveQuizRoomConfiguration({ features: { audio: true } }),
+    /audio feature has no installed room adapter/i,
+  );
+  const chatEnabled = resolveLiveQuizRoomConfiguration(
+    { features: { chat: true } },
+    { availableFeatures: ["leaderboard", "chat", "reactions", "participantRequests"] },
+  );
+  assert.equal(chatEnabled.features.chat, true);
 });
