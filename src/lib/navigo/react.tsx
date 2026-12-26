@@ -59,7 +59,6 @@ export function NavigoProvider({ children, config }: NavigoProviderProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const core = NavigoCore.getInstance(config);
   const [engine, setEngine] = useState<NavigationEngine | null>(null);
   const search = searchParams?.toString() ?? '';
 
