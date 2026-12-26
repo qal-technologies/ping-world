@@ -224,3 +224,16 @@ test("moving a group uses the persisted order, not whichever group first appears
   const mapping = buildQuizQuestionIndex(moved, nextOrder);
   assert.deepEqual(mapping.entries.map((entry) => entry.questionId), ["a1", "a2", "loose", "c1", "b1"]);
 });
+
+test("normalizes whitespace consistently when moving and disbanding group questions", () => {
+  const questions = [
+    { id: "a1", category: " Science " },
+    { id: "b1", category: "History" },
+    { id: "a2", category: "Science" },
+  ];
+  const moved = moveQuizQuestion(questions, 2, "up", "Science");
+  assert.deepEqual(moved.questions.map((question) => question.id), ["a2", "b1", "a1"]);
+  const disbanded = disbandQuizCategory(questions, "Science");
+  assert.equal(disbanded[0].category, undefined);
+  assert.equal(disbanded[2].category, undefined);
+});
