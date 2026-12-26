@@ -34,8 +34,18 @@ export interface IndexMappingEntry<T, TItemKey extends IndexMappingKey, TGroupKe
   groupEndIndex: number;
 }
 
+export interface IndexMappingGroup<TGroupKey extends IndexMappingKey> {
+  key: TGroupKey;
+  index: number;
+  startIndex: number;
+  endIndex: number;
+  size: number;
+}
+
 export interface IndexMapping<T, TItemKey extends IndexMappingKey, TGroupKey extends IndexMappingKey> {
   entries: IndexMappingEntry<T, TItemKey, TGroupKey>[];
+  groups: IndexMappingGroup<TGroupKey>[];
+  groupKeyByIndex: TGroupKey[];
   sourceIndexByItemKey: Map<TItemKey, number>;
   displayIndexByItemKey: Map<TItemKey, number>;
   sourceIndexByDisplayIndex: number[];
@@ -156,6 +166,8 @@ export function createIndexMapping<
   const groupStartIndexByKey = new Map<TGroupKey, number>();
   const groupEndIndexByKey = new Map<TGroupKey, number>();
   const groupSizeByKey = new Map<TGroupKey, number>();
+  const groups: IndexMappingGroup<TGroupKey>[] = [];
+  const groupKeyByIndex: TGroupKey[] = [];
   let nextGroupIndex = 0;
 
   for (const unit of units) {
@@ -166,6 +178,14 @@ export function createIndexMapping<
       groupStartIndexByKey.set(unit.groupKey, groupStartIndex);
       groupEndIndexByKey.set(unit.groupKey, groupStartIndex + unit.items.length - 1);
       groupSizeByKey.set(unit.groupKey, unit.items.length);
+      groupKeyByIndex.push(unit.groupKey);
+      groups.push({
+        key: unit.groupKey,
+        index: groupIndex!,
+        startIndex: groupStartIndex,
+        endIndex: groupStartIndex + unit.items.length - 1,
+        size: unit.items.length,
+      });
     }
 
     unit.items.forEach(({ item, itemKey, sourceIndex }, indexWithinGroup) => {
@@ -191,6 +211,8 @@ export function createIndexMapping<
 
   return {
     entries,
+    groups,
+    groupKeyByIndex,
     sourceIndexByItemKey,
     displayIndexByItemKey,
     sourceIndexByDisplayIndex,
@@ -288,4 +310,58 @@ export function moveIndexGroup<
     }
   }
   return next;
+}
+
+/** Resolve a group by its stable key. */
+export function resolveGroupByKey<
+  T,
+  TItemKey extends IndexMappingKey,
+  TGroupKey extends IndexMappingKey,
+>(
+  mapping: IndexMapping<T, TItemKey, TGroupKey>,
+  groupKey: TGroupKey,
+): IndexMappingGroup<TGroupKey> | null {
+  const index = mapping.groupIndexByKey.get(groupKey);
+  return index === undefined ? null : mapping.groups[index] ?? null;
+}
+
+/** Resolve a group by its current display-order position. */
+export function resolveGroupIndex<
+  T,
+  TItemKey extends IndexMappingKey,
+  TGroupKey extends IndexMappingKey,
+>(
+  mapping: IndexMapping<T, TItemKey, TGroupKey>,
+  groupIndex: number,
+): IndexMappingGroup<TGroupKey> | null {
+  if (!Number.isInteger(groupIndex) || groupIndex < 0) return null;
+  return mapping.groups[groupIndex] ?? null;
+}
+
+/** Resolve which group contains a display position; standalone items return null. */
+export function resolveGroupAtDisplayIndex<
+  T,
+  TItemKey extends IndexMappingKey,
+  TGroupKey extends IndexMappingKey,
+>(
+  mapping: IndexMapping<T, TItemKey, TGroupKey>,
+  displayIndex: number,
+): IndexMappingGroup<TGroupKey> | null {
+  const entry = resolveDisplayIndex(mapping, displayIndex);
+  return entry?.groupKey == null ? null : resolveGroupByKey(mapping, entry.groupKey);
+}
+
+/** Navigate between groups without changing item indices or source data. */
+export function resolveAdjacentGroup<
+  T,
+  TItemKey extends IndexMappingKey,
+  TGroupKey extends IndexMappingKey,
+>(
+  mapping: IndexMapping<T, TItemKey, TGroupKey>,
+  currentGroupIndex: number,
+  direction: "previous" | "next",
+): IndexMappingGroup<TGroupKey> | null {
+  if (!Number.isInteger(currentGroupIndex) || currentGroupIndex < 0) return null;
+  const targetIndex = currentGroupIndex + (direction === "previous" ? -1 : 1);
+  return mapping.groups[targetIndex] ?? null;
 }
