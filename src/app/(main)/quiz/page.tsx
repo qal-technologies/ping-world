@@ -2304,7 +2304,6 @@ export default function QuizPage() {
                       selfSubmits,
                       quits,
                       categoryStats,
-                      questionStats,
                       countriesCount,
                       bestTaker,
                       worstTaker,
