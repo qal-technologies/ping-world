@@ -13,7 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, tierAtLeast, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
 import { HybridStorage } from '@/lib/storage-utils';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
-import { BILLING } from '@ping-world/config';
+import { PRO_APPEARANCE } from '@ping-world/config';
 import type { User } from '@supabase/supabase-js';
 
 // ─── Types ──────────────────────────────────────────────────────
@@ -304,13 +304,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const applyAppearance = () => {
       void preferencesPort.load().then((preferences) => {
         if (!active) return;
-        const hasProAppearance = tierAtLeast(premiumTier, resolveTier(BILLING.proExperience.minimumTier));
+        const hasProAppearance = tierAtLeast(premiumTier, resolveTier(PRO_APPEARANCE.minimumTier));
         const style = hasProAppearance
           ? preferences.appearance.proStyle
-          : BILLING.proExperience.defaultStyle;
+          : PRO_APPEARANCE.defaultStyle;
         const root = document.documentElement;
-        const styleConfig = BILLING.proExperience.styles.find((item) => item.id === style)
-          ?? BILLING.proExperience.styles[0];
+        const styleConfig = PRO_APPEARANCE.styles.find((item) => item.id === style)
+          ?? PRO_APPEARANCE.styles[0];
         root.dataset.pwProStyle = style;
         root.dataset.pwProDensity = styleConfig.density;
         root.dataset.pwProLayout = styleConfig.layout;
@@ -318,9 +318,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         root.style.setProperty('--pw-secondary', styleConfig.secondary);
       }).catch(() => {
         if (!active) return;
-        const defaultStyle = BILLING.proExperience.styles.find(
-          (item) => item.id === BILLING.proExperience.defaultStyle,
-        ) ?? BILLING.proExperience.styles[0];
+        const defaultStyle = PRO_APPEARANCE.styles.find(
+          (item) => item.id === PRO_APPEARANCE.defaultStyle,
+        ) ?? PRO_APPEARANCE.styles[0];
         const root = document.documentElement;
         root.dataset.pwProStyle = defaultStyle.id;
         root.dataset.pwProDensity = defaultStyle.density;
