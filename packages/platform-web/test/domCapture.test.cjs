@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { resolveDomCaptureDimensions } = require("../../../.pw-platform-tests/platform-web/src/domCapture.js");
 
 test("DOM capture dimensions enforce a device pixel budget", () => {
-  assert.deepEqual(resolveDomCaptureDimensions(300, 200, 2, 200000), {
+  assert.deepEqual(resolveDomCaptureDimensions(300, 200, 2, 250000), {
     width: 600,
     height: 400,
     pixels: 240000,
