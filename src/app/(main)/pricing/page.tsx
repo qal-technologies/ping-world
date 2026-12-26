@@ -39,6 +39,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { useAppModal } from '@/components/ui/AppModalProvider';
+import { remainingPlanLabel } from '@/lib/config/plan-expiry';
 
 const TIER_ICONS: Record<PremiumTier, React.ReactNode> = {
   free: <Zap className='h-6 w-6' />,
@@ -52,44 +53,6 @@ const FEATURES = BILLING.comparisonFeatures.map((feature) => ({
   tiers: feature.values as Record<PremiumTier, string | boolean>,
 }));
 const TIER_ORDER = [...BILLING.tierOrder] as PremiumTier[];
-
-export function remainingPlanLabel(
-  expiresAt: unknown,
-  billingCycle: unknown,
-  autoRenew?: boolean,
-) {
-  const end = typeof expiresAt === 'string' ? new Date(expiresAt) : null;
-  if (!end || !Number.isFinite(end.getTime())) return '';
-  const now = new Date();
-  if (end <= now) return 'Plan expired';
-  if (billingCycle !== 'yearly') {
-    const days = Math.max(
-      1,
-      Math.ceil((end.getTime() - now.getTime()) / 86_400_000),
-    );
-    return `${days} ${days === 1 ? 'day' : 'days'} remaining till ${autoRenew ? 'renewal' : 'expiry'}.`;
-  }
-  let months = Math.max(
-    0,
-    (end.getFullYear() - now.getFullYear()) * 12 +
-      end.getMonth() -
-      now.getMonth(),
-  );
-  const monthAnchor = new Date(now);
-  monthAnchor.setMonth(monthAnchor.getMonth() + months);
-  if (monthAnchor > end) months -= 1;
-  const remainderAnchor = new Date(now);
-  remainderAnchor.setMonth(remainderAnchor.getMonth() + months);
-  const days = Math.max(
-    0,
-    Math.ceil((end.getTime() - remainderAnchor.getTime()) / 86_400_000),
-  );
-  const parts = [
-    months > 0 ? `${months} ${months === 1 ? 'month' : 'months'}` : '',
-    days > 0 ? `${days} ${days === 1 ? 'day' : 'days'}` : '',
-  ].filter(Boolean);
-  return `${parts.join(', ') || 'Less than a day'} remaining till ${autoRenew ? 'renewal' : 'expiry'}.`;
-}
 
 const TOOL_BENEFIT_ICONS = {
   quiz: Brain,
