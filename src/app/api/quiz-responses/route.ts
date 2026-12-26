@@ -349,13 +349,13 @@ export async function POST(request: NextRequest) {
       calculateAllBranches ||
       (Boolean(attemptState.__attemptSettings?.quizScroll) &&
         attemptState.__attemptSettings?.quizLayout !== 'scroll_show');
-    const pathSource = allQuestionsInPath
+    const pathSource: unknown[] = allQuestionsInPath
       ? Array.isArray(attempt.question_order)
         ? attempt.question_order
         : []
       : storedVisitedIds;
     const verifiedPathIds = Array.from(
-      new Set(pathSource.map(String).filter((id) => questionMap.has(id))),
+      new Set(pathSource.map((id: unknown) => String(id)).filter((id: string) => questionMap.has(id))),
     );
     if (!verifiedPathIds.length) {
       return NextResponse.json(
@@ -494,7 +494,7 @@ export async function POST(request: NextRequest) {
         };
         correct =
           evaluateSharedQuizAnswer(
-            question,
+            question as Parameters<typeof evaluateSharedQuizAnswer>[0],
             answer,
             correctValue,
             question.type === 'input'
@@ -536,7 +536,7 @@ export async function POST(request: NextRequest) {
           if (question.type === 'checkbox') {
             if (hasCustomWeights) {
               const weightedScore = calculateWeightedCheckboxScore(
-                question,
+                question as Parameters<typeof calculateWeightedCheckboxScore>[0],
                 answer,
                 correctValue,
               );
@@ -917,7 +917,7 @@ export async function POST(request: NextRequest) {
       });
     const pathQuestions = Array.from(new Set(currentPathQuestionIds.map(String)))
       .map((id: string) => questionMap.get(id))
-      .filter(Boolean) as any[];
+      .filter((question): question is Record<string, any> => Boolean(question)) as Array<Parameters<typeof calculateQuizScore>[0][number]>;
     const correctAnswers = Object.fromEntries(
       pathQuestions.map((question: any) => [
         String(question.id),
@@ -928,7 +928,7 @@ export async function POST(request: NextRequest) {
       pathQuestions,
       answers,
       correctAnswers,
-      currentPathQuestionIds,
+      currentPathQuestionIds as string[],
       {
         isSurvey: quiz.type !== 'quiz',
         resolveExpectedText: (rawExpected) =>
