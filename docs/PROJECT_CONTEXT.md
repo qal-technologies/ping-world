@@ -147,3 +147,15 @@ Ping World's tools are not considered complete merely because their pages exist.
 
 - AnonLink supports recipient-managed custom word/phrase filters through a shared core matcher and authenticated settings API. Matching submissions are not persisted; sender-facing copy discloses that recipient filters may apply.
 - Quiz library synchronization and counts are API-backed. HybridStorage keeps local-first reads but obtains remote quiz data through authenticated, paginated routes.
+## Media, quiz and AnonLink hardening — 26 December 2026
+
+- The Media Studio route already uses one Editor workspace and classifies image, audio and video uploads through the shared core media router. Keep this conditional editor model; do not add separate top-level audio/video tabs.
+- Image editing exports through the framework-independent platform-web image editor engine. Profile-picture and business-card exports share the DOM capture engine, which uses html2canvas-pro 2.7.0 for modern CSS colour support. The capture engine now waits briefly for image/font decoding and reduces requested resolution to fit the device pixel budget.
+- The root package already uses html2canvas-pro 2.7.0; do not add the legacy html2canvas package or blindly bump versions to address an OKLCH error. Search for direct legacy imports before changing this dependency.
+- Business-card QR payloads prefer a normalized HTTP(S) website, then a mailto destination, then a vCard. Keep QR payload generation in packages/core and preserve tests.
+- Audio and video processing remain separate reusable engines in packages/platform-web, with browser-side size, duration, cancellation and output limits. This is bounded web editing, not yet full desktop-grade timeline editing.
+- Quiz validation, scoring, routing, piping, analytics and response-media path checks are shared in packages/core. Route/category matching must remain case-insensitive where the taker engine is case-insensitive.
+- AnonLink custom-link IDs are stored on profiles and resolved by the public inbox API. The SQL migration also contains atomic inbox capacity and quiz quota enforcement; apply and validate migrations before deployment.
+- The canonical product JSON already includes product identity, billing tiers, flexible entitlements and Pro appearance presets. The tool catalogue already has typed short and detailed descriptions, keywords, icon/accent, platform readiness, access and execution metadata. Extend these sources rather than adding competing configuration files.
+- Pro appearance settings already support theme styles, navigation layouts, visual effects and locally WebP-compressed background images. Keep entitlement checks and preferences in shared configuration/contracts.
+
