@@ -807,8 +807,10 @@ export class AudioEditingEngine {
   }
 
   /** Decode and analyze uploaded audio locally; never return fabricated metadata. */
-  public async analyzeUploadedAudio(file: File): Promise<AudioMetadata> {
-    await assertAudioFileWithinBrowserLimits(file);
+  public async analyzeUploadedAudio(file: File, signal?: AbortSignal): Promise<AudioMetadata> {
+    throwIfAudioAborted(signal);
+    await assertAudioFileWithinBrowserLimits(file, signal);
+    throwIfAudioAborted(signal);
     if (typeof window === "undefined") {
       throw new Error("Audio decoding requires a browser environment.");
     }
@@ -820,6 +822,7 @@ export class AudioEditingEngine {
     const context = new AudioContextConstructor();
     try {
       const decoded = await context.decodeAudioData(await file.arrayBuffer());
+      throwIfAudioAborted(signal);
       if (decoded.length * decoded.numberOfChannels > MAX_DECODED_AUDIO_SAMPLES) {
         throw new Error("This audio is too long or large for safe in-browser analysis.");
       }
