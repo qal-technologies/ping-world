@@ -14,6 +14,8 @@ export { Navigo, default } from './router';
  * compatibility while application routes migrate to the tested adapter model.
  */
 export { NavigationEngine } from '@ping-world/navigo/engine';
+export { createNextNavigationAdapter } from './nextAdapter';
+export type { NextAppRouterLike, NextNavigationAdapter } from './nextAdapter';
 export {
   createBrowserStoragePort,
   createHistoryAdapter,
