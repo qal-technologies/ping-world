@@ -118,7 +118,7 @@ export function buildQueryString(params: QueryParams): string {
   if (entries.length > MAX_QUERY_ENTRIES) throw new RangeError("Too many query parameters.");
   for (const [key, value] of entries) {
     if (value === undefined || value === null) continue;
-    if (!key || key.length > MAX_QUERY_KEY_LENGTH) throw new RangeError("Invalid query parameter key.");
+    if (!key || key.length > MAX_QUERY_KEY_LENGTH || CONTROL_CHARS.test(key)) throw new RangeError("Invalid query parameter key.");
     if (Array.isArray(value)) {
       if (value.length > MAX_QUERY_ARRAY_ITEMS) throw new RangeError("Too many values for query parameter.");
       value.forEach(item => query.append(key, normalizeQueryValue(item)));
