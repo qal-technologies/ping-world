@@ -259,22 +259,3 @@ export function gradeLiveQuizAnswer(
     pointsPossible: score.possible,
   };
 }
-    const weighted = calculateWeightedCheckboxScore(question, answer, decodedCorrectAnswer);
-    return {
-      graded: true,
-      correct: weighted.earned === weighted.possible,
-      pointsEarned: weighted.earned,
-      pointsPossible: weighted.possible,
-    };
-  }
-  const correct = evaluateQuizAnswer(question, answer, decodedCorrectAnswer);
-  if (correct === undefined) {
-    return { graded: false, correct: null, pointsEarned: 0, pointsPossible: 0 };
-  }
-  return {
-    graded: true,
-    correct,
-    pointsEarned: correct ? 1 : 0,
-    pointsPossible: 1,
-  };
-}
