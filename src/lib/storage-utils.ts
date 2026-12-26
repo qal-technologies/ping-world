@@ -1221,7 +1221,7 @@ async function syncFromRemote(
     let remoteReadComplete = false;
     while (true) {
       const orderColumn =
-        type === 'message' || type === 'link' || type === 'quiz' ?
+        type === 'message' || type === 'link' ?
           'created_at'
         : 'updated_at';
       let query = supabase
