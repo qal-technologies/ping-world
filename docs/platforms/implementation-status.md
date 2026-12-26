@@ -380,3 +380,12 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [ ] Add `/quiz/live` room management and `/quiz/live/[roomId]` session workspaces with separate host and participant projections.
 - [ ] Add a Go Live action to eligible quiz cards; hide it for branched quizzes and templates.
 - [ ] Complete server-authoritative answer/reveal/seen/advance flows, realtime events, leaderboard, reactions and feature-request controls.
+
+### Dedicated Quiz Live workspace
+
+- [x] Add a separate `/quiz/live` preparation workspace instead of expanding the main Quiz management page.
+- [x] Add a Go Live action to synchronized, non-template, non-branched quiz cards; branched assessments do not receive the action.
+- [x] Verify signed-in quiz ownership and synced state before preparing the live snapshot.
+- [x] Preview the common grouped question sequence and initial timer/reveal/advance settings.
+- [ ] Persist room configuration and create room IDs through an authenticated server API; the Create live room action remains intentionally disabled until that secure backend is ready.
+- [ ] Implement `/quiz/live/[roomId]` with distinct host and participant interfaces.
