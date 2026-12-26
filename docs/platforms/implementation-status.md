@@ -210,3 +210,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - Tool search records now derive from the shared catalogue; only true sub-workflows (such as PDF book creation and conversion) remain separate search features. The catalogue stores one short `description` plus one `detailedDescription`, avoiding duplicate short-description fields.
 - Tool execution metadata now has typed access/execution contracts and can reference engine-owned limits through `limitsSource` instead of copying file-size numbers into tool records.
 - Pro appearance presets now carry primary and secondary accents, density and layout. The web settings preview shows these choices, and the Pro-only preference applies the selected layout/density at the document root.
+
+- Video export now supports bounded 0.5×–2× playback speed and optional audio muting, with the original preview playback rate restored after completion. Adjusted output duration is validated before export.
+- Audio trim and batch export support optional peak normalization. Batch output has a combined 100 MB ceiling in addition to per-segment, decoded-sample, duration and segment-count limits.
+- AnonLink public boards now expose only explicitly approved messages and include non-expiring messages. Inbox owners can approve/unapprove messages; the owner inbox preserves explicit false moderation state when merging local and remote records.
