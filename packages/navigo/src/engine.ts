@@ -97,10 +97,19 @@ export class NavigationEngine {
   registerRule(rule: RouteRule): void {
     this.assertActive();
     if (
-      !rule || typeof rule.pattern !== "string" || !rule.pattern.trim() ||
-      rule.pattern.length > 512 || /[\u0000-\u001f\u007f]/.test(rule.pattern) ||
+      !rule ||
+      typeof rule.pattern !== "string" ||
+      !rule.pattern.trim() ||
+      rule.pattern.length > 512 ||
+      !rule.pattern.startsWith("/") ||
+      rule.pattern.startsWith("//") ||
+      /[?#\u0000-\u001f\u007f]/.test(rule.pattern) ||
+      rule.pattern.includes(String.fromCharCode(92)) ||
       typeof rule.guard !== "function"
-    ) throw new TypeError("A route rule requires a valid pattern and guard function.");
+    ) throw new TypeError("A route rule requires a safe absolute path pattern and guard function.");
+    if (rule.fallback !== undefined && !this.resolve(rule.fallback)) {
+      throw new TypeError("A route rule fallback must be a safe same-origin path.");
+    }
     this.rules.set(rule.pattern, rule);
   }
 
@@ -262,13 +271,17 @@ export class NavigationEngine {
         if (committed.kind === "error") {
           return { ok: false, reason: "adapter-error", url: destination, error: committed.error, redirectChain };
         }
+        // After hooks are observers, not part of the navigation commit.
+        // Run them without holding up the successful navigation result.
         for (const hook of this.afterHooks) {
-          const observed = await this.evaluate(() => hook(context), controller.signal);
-          if (observed.kind === "timeout") {
-            controller.abort("Post-navigation observer timed out.");
-            break;
+          try {
+            const observation = hook(context);
+            if (observation && typeof (observation as Promise<unknown>).then === "function") {
+              void Promise.resolve(observation).catch(() => {});
+            }
+          } catch {
+            // Observer errors cannot undo a committed navigation.
           }
-          // Cancellation or observer errors never undo a completed navigation.
         }
         this.emitChange();
         return { ok: true, url: destination, ...(redirectChain.length ? { redirectedFrom: [...redirectChain] } : {}) };
