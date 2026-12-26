@@ -717,3 +717,21 @@ test("shared quiz routing safely rejects missing branch targets", () => {
     {},
   );
 });
+
+test("shared quiz routing tolerates legacy primitive options", () => {
+  const question = {
+    id: "legacy",
+    type: "multiple_choice",
+    options: ["Continue", "Finish"],
+  };
+  const context = {
+    questions: [
+      { id: "legacy", type: "multiple_choice" },
+      { id: "next", type: "input" },
+    ],
+  };
+  assert.deepEqual(
+    quizRouting.resolveQuizBranch(question, question.options, "Continue", "", context),
+    {},
+  );
+});
