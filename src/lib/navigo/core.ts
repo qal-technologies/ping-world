@@ -162,6 +162,8 @@ export class NavigoCore {
         (typeof window !== 'undefined' ? window.location.origin : 'https://example.com'),
     };
 
+    this.configure(customConfig);
+
     if(typeof window !== 'undefined') {
       this.initHistoryTracker();
       if(this.config.enableCrossTabSync) {
@@ -200,7 +202,11 @@ export class NavigoCore {
     const authRoutes = Array.isArray(merged.authRoutes)
       ? merged.authRoutes
           .filter((route): route is string => typeof route === 'string' && route.startsWith('/') && !route.startsWith('//'))
-          .map((route) => route.length > 1 ? route.replace(/\\/+$/, '') : route)
+          .map((route) => {
+            let normalized = route;
+            while (normalized.length > 1 && normalized.endsWith('/')) normalized = normalized.slice(0, -1);
+            return normalized;
+          })
       : ['/login', '/register', '/reset-password'];
     const sensitiveInputPatterns = Array.isArray(merged.sensitiveInputPatterns)
       ? merged.sensitiveInputPatterns.filter((pattern): pattern is RegExp => pattern instanceof RegExp)
@@ -258,8 +264,11 @@ export class NavigoCore {
     const trimmed = raw.trim();
     if (
       !trimmed ||
-      /[\\u0000-\\u001f\\u007f]/.test(trimmed) ||
-      trimmed.includes('\\\\') ||
+      Array.from(trimmed).some((character) => {
+        const code = character.charCodeAt(0);
+        return code <= 0x1f || code === 0x7f;
+      }) ||
+      trimmed.includes(String.fromCharCode(92)) ||
       trimmed.startsWith('//')
     ) return fallback;
 
