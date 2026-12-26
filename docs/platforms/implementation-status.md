@@ -476,3 +476,5 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Provide an empty-state hub when `/quiz/live` is opened without a selected quiz.
 - [x] Direct eligible quiz cards into the same workspace with the selected quiz ID.
 - [ ] Populate the hub with persisted active/recent rooms after room storage APIs are implemented.
+
+- [x] Align the Live Room setup timer range with the authoritative runtime/configuration limit (5–600 seconds, or blank for untimed).
