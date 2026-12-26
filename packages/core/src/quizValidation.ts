@@ -109,7 +109,7 @@ function addBranchTargetIssue(
         message: `A branch points to a question that no longer exists: ${targetId}.`,
         questionId,
       });
-    } else if (targetId === questionId) {
+    } else if (normalizedTarget === questionId) {
       issues.push({
         code: "self-branch",
         message: "A question cannot branch directly to itself.",
