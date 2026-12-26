@@ -148,11 +148,9 @@ export interface QuizLiveRoomSettings {
 
 export type LiveQuizRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
 
+/** Sanitized room state safe to return to authorized room members. Never include join secrets or host account IDs. */
 export interface LiveQuizRoomSnapshot {
   id: string;
-  quizId: string;
-  hostUserId: string;
-  joinCode: string;
   status: LiveQuizRoomStatus;
   currentQuestionIndex: number;
   questionStartedAt: string | null;
@@ -162,6 +160,30 @@ export interface LiveQuizRoomSnapshot {
   participantCount: number;
   currentQuestionId?: string | null;
   updatedAt: string;
+}
+
+/** Question presentation returned to participants; answer keys are intentionally absent. */
+export interface LiveQuizRoomQuestionView {
+  id: string;
+  type: QuestionType;
+  text: string;
+  required?: boolean;
+  imageUrl?: string;
+  category?: string;
+  options: Array<{ id: string; text: string; uploadUrl?: string; uploadType?: "image" | "video" | "audio" }>;
+}
+
+/** Returned only after the server has committed the answer-reveal transition. */
+export interface LiveQuizAnswerReveal {
+  questionId: string;
+  correctAnswer: unknown;
+  explanation?: string;
+}
+
+export interface LiveQuizRoomCreationResult {
+  room: LiveQuizRoomSnapshot;
+  /** Bearer-style invite code returned only to the host at room creation. */
+  joinCode: string;
 }
 
 export type LiveQuizRoomEvent =
