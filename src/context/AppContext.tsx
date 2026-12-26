@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { supabase } from '@/lib/supabase';
-import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
+import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, tierAtLeast, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
 import { HybridStorage } from '@/lib/storage-utils';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import { BILLING } from '@ping-world/config';
@@ -304,9 +304,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const applyAppearance = () => {
       void preferencesPort.load().then((preferences) => {
         if (!active) return;
-        const style = premiumTier === 'pro'
+        const hasProAppearance = tierAtLeast(premiumTier, BILLING.proExperience.minimumTier);
+        const style = hasProAppearance
           ? preferences.appearance.proStyle
-          : 'classic';
+          : BILLING.proExperience.defaultStyle;
         const root = document.documentElement;
         const styleConfig = BILLING.proExperience.styles.find((item) => item.id === style)
           ?? BILLING.proExperience.styles[0];
