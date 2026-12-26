@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyUserAgent, createWebSecurityHandler, getWebSecurityHeaders, isPathWithinPrefix, applyWebSecurityHeaders, withNavigoServer, isPathWithinPrefix } from "../dist/server.js";
+import { classifyUserAgent, createWebSecurityHandler, getWebSecurityHeaders, isPathWithinPrefix, applyWebSecurityHeaders, withNavigoServer } from "../dist/server.js";
 
 test("user-agent classification is passive and does not verify crawler identity", () => {
   const absent = classifyUserAgent(null);
@@ -23,7 +23,7 @@ test("explicit user-agent block patterns are opt-in", async () => {
 });
 test("authorization callback failures deny access and cannot fail open", async () => {
   const handler = createWebSecurityHandler({ authorize: async () => { throw new Error("auth service down"); } });
-  assert.equal((await handler(new Request("https://example.com/private")))?.status, 403);
+  assert.equal((await handler(new Request("https://example.com/private")))?.status, 503);
 });
 test("noindex path matching respects segment boundaries and HSTS is opt-in", () => {
   const request = new Request("https://example.com/settings/profile");
@@ -98,5 +98,48 @@ test("invalid authorization path configuration fails during handler creation", (
       authorizePaths: ["/private%2fadmin"],
     }),
     /authorizePaths/i
+  );
+});
+
+test("authorization timeout aborts the callback and fails closed", async () => {
+  let signal;
+  const handler = createWebSecurityHandler({
+    authorizationTimeoutMs: 100,
+    authorize: (_request, abortSignal) => {
+      signal = abortSignal;
+      return new Promise(() => {});
+    },
+  });
+  const response = await handler(new Request("https://example.com/private"));
+  assert.equal(response?.status, 503);
+  assert.equal(signal?.aborted, true);
+});
+
+test("authorized responses override shared cache directives", async () => {
+  const app = withNavigoServer(
+    async () => new Response("private", { headers: { "Cache-Control": "public, max-age=3600" } }),
+    { authorizePaths: ["/private"], authorize: () => true },
+  );
+  const response = await app(new Request("https://example.com/private/data"));
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store, max-age=0");
+  assert.equal(await response.text(), "private");
+});
+
+test("security header decoration preserves bodyless status responses", () => {
+  const request = new Request("https://example.com/health");
+  const response = applyWebSecurityHeaders(new Response(null, { status: 204 }), request);
+  assert.equal(response.status, 204);
+  assert.equal(response.body, null);
+});
+
+test("HSTS preload is rejected unless its required directives are present", () => {
+  const request = new Request("https://example.com");
+  assert.equal(
+    getWebSecurityHeaders(request, { strictTransportSecurity: "max-age=31536000; preload" }).get("Strict-Transport-Security"),
+    null,
+  );
+  assert.equal(
+    getWebSecurityHeaders(request, { strictTransportSecurity: "max-age=31536000; includeSubDomains; preload" }).get("Strict-Transport-Security"),
+    "max-age=31536000; includeSubDomains; preload",
   );
 });
