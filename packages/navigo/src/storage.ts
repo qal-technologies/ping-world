@@ -11,11 +11,11 @@ export class MemoryStorage implements StoragePort {
     private readonly maxEntries = 128,
     private readonly maxValueLength = 64_000,
   ) {
-    if (!Number.isSafeInteger(maxEntries) || maxEntries < 1) {
-      throw new RangeError("MemoryStorage maxEntries must be a positive safe integer.");
+    if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 || maxEntries > 10_000) {
+      throw new RangeError("MemoryStorage maxEntries must be between 1 and 10000.");
     }
-    if (!Number.isSafeInteger(maxValueLength) || maxValueLength < 1) {
-      throw new RangeError("MemoryStorage maxValueLength must be a positive safe integer.");
+    if (!Number.isSafeInteger(maxValueLength) || maxValueLength < 1 || maxValueLength > 1_000_000) {
+      throw new RangeError("MemoryStorage maxValueLength must be between 1 and 1000000.");
     }
   }
 
