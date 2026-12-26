@@ -2397,6 +2397,21 @@ export default function QuizPage() {
                           / ${resp.totalQuestions} questions`
                             }
                           </p>
+                          {resp.status === 'in_progress' && resp.currentQuestion?.text && (
+                            <div className='mt-2 max-w-xl rounded-lg border border-pw-primary/15 bg-pw-primary/5 px-2.5 py-2'>
+                              <p className='text-[9px] font-semibold uppercase tracking-wide text-pw-primary'>
+                                Currently viewing · Question {resp.currentQuestion.index} of {resp.currentQuestion.total}
+                              </p>
+                              <p className='mt-1 line-clamp-2 text-[11px] leading-relaxed text-pw-text'>
+                                {resp.currentQuestion.text}
+                              </p>
+                            </div>
+                          )}
+                          {resp.status === 'in_progress' && resp.timestamp && (
+                            <p className='mt-1 text-[9px] text-pw-muted'>
+                              Last saved {new Date(resp.timestamp).toLocaleTimeString()}
+                            </p>
+                          )}
                         </div>
 
                         {resp.status !== 'in_progress' && (
