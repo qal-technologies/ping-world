@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import { MAX_IMAGE_UPLOAD_BYTES } from '@ping-world/platform-web/media-limits';
 import { QRCodeSVG } from 'qrcode.react';
 import { createBusinessCardQrPayload } from '@ping-world/core';
 import { captureElementToBlob } from '@ping-world/platform-web/dom-capture';
@@ -1069,8 +1070,8 @@ export default function BusinessCardMaker() {
       toast.error('Choose an image file for the business logo.');
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Choose a logo image under 10 MB.');
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      toast.error('Choose a logo image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB.');
       return;
     }
     const reader = new FileReader();
