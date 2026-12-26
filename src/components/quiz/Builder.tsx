@@ -15,11 +15,8 @@ import { useAppModal } from '../ui/AppModalProvider';
 import ThemedSwitch from '@/components/ui/ThemedSwitch';
 import { countQuestions, decodeStoredCorrectAnswer } from './func';
 import { DEFAULT_PINGWORLD_SHOWCASE_QUIZ } from '@/lib/quiz/default-quiz-template';
-import {
-  generateQuizId,
-  isExpired,
-  seedTemplateStorageKey,
-} from '@/app/(main)/quiz/page';
+import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
+import { seedTemplateStorageKey } from './func';
 import { toast } from 'sonner';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
