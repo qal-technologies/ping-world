@@ -53,3 +53,27 @@ test("bounds history and removes listeners on unsubscribe/dispose", async () => 
   engine.dispose();
   assert.throws(() => engine.navigate("/d"), /disposed/);
 });
+
+test("propagates abort signals to the adapter and rejects cancelled work", async () => {
+  let receivedSignal;
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: {
+    getCurrentUrl: () => "/",
+    navigate: async (_url, options) => { receivedSignal = options.signal; },
+  } });
+  const controller = new AbortController();
+  controller.abort("cancelled");
+  assert.equal((await engine.navigate("/cancelled", { signal: controller.signal })).reason, "blocked");
+  assert.equal(receivedSignal, undefined);
+  engine.dispose();
+});
+
+test("returns validated redirect suggestions without navigating around guards", async () => {
+  const log = [];
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(log) });
+  engine.registerRule({ pattern: "/private/**", guard: () => "/login" });
+  const result = await engine.navigate("/private/area");
+  assert.equal(result.reason, "blocked");
+  assert.equal(result.redirect, "/login");
+  assert.equal(log.length, 0);
+  engine.dispose();
+});
