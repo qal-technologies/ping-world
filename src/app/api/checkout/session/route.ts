@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PRODUCT } from '@ping-world/config';
+import { PRODUCT } from '@ping-world/config/product';
 import { getRequestUser, readJsonWithinLimit } from '@/lib/api-auth';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import {
