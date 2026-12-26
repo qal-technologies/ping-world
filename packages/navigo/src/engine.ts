@@ -21,6 +21,7 @@ export class NavigationEngine {
   private readonly maxUrlLength: number;
   private readonly maxRedirects: number;
   private readonly guardTimeoutMs: number;
+  private readonly navigationTimeoutMs: number;
   private readonly storage: StoragePort;
   private adapter: NavigationAdapter | undefined;
   private adapterUnsubscribe: (() => void) | undefined;
@@ -54,6 +55,7 @@ export class NavigationEngine {
     this.maxUrlLength = this.boundedInteger(options.maxUrlLength, 8192, 256, 32768);
     this.maxRedirects = this.boundedInteger(options.maxRedirects, 8, 0, 32);
     this.guardTimeoutMs = this.boundedInteger(options.guardTimeoutMs, 10000, 1, 120000);
+    this.navigationTimeoutMs = this.boundedInteger(options.navigationTimeoutMs, 30000, 1, 120000);
     this.storage = options.storage ?? new MemoryStorage();
 
     const defaultRoute = this.resolve(options.defaultRoute ?? "/");
@@ -72,7 +74,7 @@ export class NavigationEngine {
   /** Replaces the host adapter while retaining registered rules and history. */
   setAdapter(adapter?: NavigationAdapter): void {
     this.assertActive();
-    this.adapterUnsubscribe?.();
+    try { this.adapterUnsubscribe?.(); } catch { /* adapter cleanup is best-effort */ }
     this.adapterUnsubscribe = undefined;
     this.adapter = adapter;
     if (adapter?.subscribe) {
@@ -189,7 +191,8 @@ export class NavigationEngine {
           if (result.kind === "timeout") return { ok: false, reason: "timeout", url: destination, redirectChain };
           if (result.kind === "cancelled") return { ok: false, reason: "cancelled", url: destination, redirectChain };
           if (result.kind === "error") return { ok: false, reason: "blocked", url: destination, error: result.error, redirectChain };
-          if (result.value === false) return { ok: false, reason: "blocked", url: destination, redirectChain };
+          if (typeof result.value === "string") redirect = result.value;
+          else if (result.value !== true) return { ok: false, reason: "blocked", url: destination, redirectChain };
           if (typeof result.value === "string") redirect = result.value;
         }
 
@@ -235,6 +238,9 @@ export class NavigationEngine {
         if (controller.signal.aborted) return { ok: false, reason: "cancelled", url: destination, redirectChain };
         if (!this.adapter) return { ok: false, reason: "adapter-unavailable", url: destination, redirectChain };
         const committed = await this.commitNavigation(destination, options, controller);
+        if (committed.kind === "timeout") {
+          return { ok: false, reason: "timeout", url: destination, redirectChain };
+        }
         if (committed.kind === "cancelled") {
           return { ok: false, reason: "cancelled", url: destination, redirectChain };
         }
@@ -308,7 +314,7 @@ export class NavigationEngine {
     this.disposed = true;
     this.activeNavigation?.abort("Navigation engine disposed.");
     this.activeNavigation = null;
-    this.adapterUnsubscribe?.();
+    try { this.adapterUnsubscribe?.(); } catch { /* adapter cleanup is best-effort */ }
     this.adapterUnsubscribe = undefined;
     this.rules.clear();
     this.beforeHooks.clear();
@@ -355,7 +361,12 @@ export class NavigationEngine {
     destination: string,
     options: NavigateOptions,
     controller: AbortController,
-  ): Promise<{ kind: "committed" } | { kind: "cancelled" } | { kind: "error"; error: unknown }> {
+  ): Promise<
+    { kind: "committed" } |
+    { kind: "cancelled" } |
+    { kind: "timeout" } |
+    { kind: "error"; error: unknown }
+  > {
     const adapter = this.adapter;
     if (!adapter) return { kind: "error", error: new Error("Navigation adapter is unavailable.") };
 
@@ -365,23 +376,54 @@ export class NavigationEngine {
       }
       this.pendingInternalUrls.add(destination);
       try {
-        await adapter.navigate(destination, {
-          replace: options.replace === true,
-          state: options.state,
-          signal: controller.signal,
+        const outcome = await new Promise<
+          { kind: "committed" } | { kind: "cancelled" } | { kind: "timeout" } | { kind: "error"; error: unknown }
+        >((resolve) => {
+          let settled = false;
+          const finish = (
+            result: { kind: "committed" } | { kind: "cancelled" } | { kind: "timeout" } | { kind: "error"; error: unknown }
+          ) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            controller.signal.removeEventListener("abort", onAbort);
+            resolve(result);
+          };
+          const onAbort = () => finish({ kind: "cancelled" });
+          const timer = setTimeout(
+            () => finish({ kind: "timeout" }),
+            this.navigationTimeoutMs
+          );
+          controller.signal.addEventListener("abort", onAbort, { once: true });
+
+          try {
+            Promise.resolve(adapter.navigate(destination, {
+              replace: options.replace === true,
+              state: options.state,
+              signal: controller.signal,
+            })).then(
+              () => finish({ kind: "committed" }),
+              error => finish(
+                controller.signal.aborted || this.disposed
+                  ? { kind: "cancelled" }
+                  : { kind: "error", error }
+              ),
+            );
+          } catch (error) {
+            finish({ kind: "error", error });
+          }
         });
-        // A successful adapter resolution is the commit boundary. Do not
-        // report cancellation merely because a newer request started while
-        // this adapter call was in flight.
-        this.pushHistory(destination, options.replace === true);
-        return { kind: "committed" as const };
-      } catch (error) {
-        if (controller.signal.aborted || this.disposed) return { kind: "cancelled" as const };
-        return { kind: "error" as const, error };
+
+        if (outcome.kind === "committed") {
+          this.pushHistory(destination, options.replace === true);
+        }
+        return outcome;
       } finally {
         this.pendingInternalUrls.delete(destination);
       }
     });
+    // A hung or aborted adapter cannot permanently block later navigations:
+    // commitNavigation races adapter work against abort and a hard timeout.
     this.commitTail = task.then(() => undefined, () => undefined);
     return task;
   }
