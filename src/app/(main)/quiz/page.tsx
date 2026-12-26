@@ -2194,6 +2194,15 @@ export default function QuizPage() {
                         }
                       </Button>
                     )}
+                  {viewingResponses.responsesPublicId && (
+                    <ShareCopyButton
+                      value={`${window.location.origin}/quiz/responses/${viewingResponses.responsesPublicId}`}
+                      label='Share response page'
+                      iconOnly
+                      showQrCode
+                      className='h-9 w-9 shrink-0'
+                    />
+                  )}
                   {viewingResponses.responses &&
                     viewingResponses.responses.length > 0 && (
                       <>
