@@ -1,22 +1,13 @@
 import { canvasToBlob } from "./imageCanvasEngine";
 
-export type ImageEditorOverlay =
-  | {
-      id: string;
-      type: "text";
-      x: number;
-      y: number;
-      color: string;
-      text?: string;
-    }
-  | {
-      id: string;
-      type: "rectangle" | "circle";
-      x: number;
-      y: number;
-      color: string;
-      text?: never;
-    };
+export interface ImageEditorOverlay {
+  id: string;
+  type: "text" | "rectangle" | "circle";
+  x: number;
+  y: number;
+  color: string;
+  text?: string;
+}
 
 export type ImageEditorFormat = "image/png" | "image/jpeg" | "image/webp";
 
