@@ -92,6 +92,63 @@ function throwIfAborted(signal?: AbortSignal): void {
 }
 
 /**
+ * Give fonts and image elements already present in the preview a chance to
+ * finish decoding before the renderer snapshots the DOM. A bounded wait keeps
+ * a broken remote asset from hanging an export indefinitely.
+ */
+async function waitForCaptureAssets(
+  element: HTMLElement,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  throwIfAborted(signal);
+  const images = Array.from(element.querySelectorAll("img"));
+  const imageReady = Promise.all(
+    images.map(async (image) => {
+      if (typeof image.decode === "function") {
+        await image.decode().catch(() => undefined);
+        return;
+      }
+      if (image.complete) return;
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          image.removeEventListener("load", finish);
+          image.removeEventListener("error", finish);
+          resolve();
+        };
+        image.addEventListener("load", finish, { once: true });
+        image.addEventListener("error", finish, { once: true });
+      });
+    }),
+  );
+  const fontsReady = document.fonts?.ready ?? Promise.resolve();
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let abortHandler: (() => void) | undefined;
+  try {
+    await Promise.race([
+      Promise.all([imageReady, fontsReady]).then(() => undefined),
+      new Promise<void>((resolve) => {
+        timeout = setTimeout(resolve, timeoutMs);
+      }),
+      signal
+        ? new Promise<void>((_, reject) => {
+            abortHandler = () => {
+              const error = new Error("Image export was cancelled.");
+              error.name = "AbortError";
+              reject(error);
+            };
+            signal.addEventListener("abort", abortHandler, { once: true });
+          })
+        : new Promise<void>(() => undefined),
+    ]);
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+    if (abortHandler) signal?.removeEventListener("abort", abortHandler);
+  }
+  throwIfAborted(signal);
+}
+
+/**
  * Shared DOM-to-canvas renderer for profile pictures, business cards,
  * composer previews and other visual exports. CSS Color 4 values are handled
  * by html2canvas-pro; no grey fallback or lossy style rewriting is applied.
@@ -119,7 +176,11 @@ export async function renderElementToCanvas(
     scale,
     maxPixels,
   );
-  throwIfAborted(options.signal);
+  await waitForCaptureAssets(
+    element,
+    options.imageTimeoutMs ?? 10_000,
+    options.signal,
+  );
 
   // Load the DOM renderer only when a capture is requested. This keeps the
   // framework-independent helpers importable in Node and avoids loading the
