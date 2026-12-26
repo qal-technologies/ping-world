@@ -143,3 +143,7 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Audio batch processing enforces a combined output-byte budget before allocating each additional WAV blob. Video speed changes must validate the adjusted output duration, not only the selected source range.
 
 - Run shared core and platform-web tests through the root scripts (`npm run test:core`, `npm run test:platform-web`, or `npm test`); run `npm run typecheck` before builds.
+
+- Quiz routing decisions should be implemented in packages/core and consumed by each platform through the same contract. API routes should validate ownership and persisted assessment state; do not trust client-provided branch history as authoritative.
+- Repeated inbox reads and moderation mutations should use authenticated API routes. The browser may use local cache data as an offline fallback, but server-side APIs own database access and plan enforcement.
+- Pro appearance options are part of the shared product/preferences contracts. Platform renderers apply navigation placement, visual effects and optional WebP background assets without coupling shared logic to DOM APIs.
