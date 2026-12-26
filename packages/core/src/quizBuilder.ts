@@ -39,6 +39,22 @@ export function resolveQuizGroupOrder<T extends QuizBuilderItem>(
   return ordered;
 }
 
+/** Move a stable group key within the persisted logical group order. */
+export function moveQuizGroupOrder<T extends QuizBuilderItem>(
+  questions: readonly T[],
+  category: string,
+  direction: "up" | "down",
+  preferredOrder: readonly string[] = [],
+): string[] | null {
+  const order = resolveQuizGroupOrder(questions, preferredOrder);
+  const currentIndex = order.indexOf(String(category ?? "").trim());
+  const targetIndex = currentIndex + (direction === "up" ? -1 : 1);
+  if (currentIndex < 0 || targetIndex < 0 || targetIndex >= order.length) return null;
+  const next = [...order];
+  [next[currentIndex], next[targetIndex]] = [next[targetIndex], next[currentIndex]];
+  return next;
+}
+
 export function groupQuizQuestions<T extends QuizBuilderItem>(
   questions: readonly T[],
   groupOrder?: readonly string[],
