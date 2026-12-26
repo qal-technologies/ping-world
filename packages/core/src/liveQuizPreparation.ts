@@ -1,0 +1,118 @@
+import { createIndexMapping } from "./indexMapping";
+import { quizHasBranching, type QuizDraftQuestion } from "./quizValidation";
+
+export interface LiveQuizSourceQuestion extends QuizDraftQuestion {
+  id: string;
+  category?: string;
+}
+
+export interface LiveQuizSource {
+  id: string;
+  title: string;
+  description?: string;
+  type?: "quiz" | "survey" | string;
+  questions: readonly LiveQuizSourceQuestion[];
+}
+
+export interface PreparedLiveQuizGroup {
+  id: string;
+  index: number;
+  startIndex: number;
+  endIndex: number;
+  questionIds: string[];
+}
+
+export interface PreparedLiveQuizSnapshot {
+  sourceQuizId: string;
+  title: string;
+  description: string;
+  type: string;
+  questions: LiveQuizSourceQuestion[];
+  questionOrder: string[];
+  sourceIndexByQuestionId: Record<string, number>;
+  displayIndexByQuestionId: Record<string, number>;
+  groups: PreparedLiveQuizGroup[];
+  preparedAt: string;
+}
+
+export type LiveQuizPreparationFailure =
+  | "missing_quiz_id"
+  | "missing_title"
+  | "no_questions"
+  | "branched_quiz_not_supported"
+  | "invalid_question_id"
+  | "duplicate_question_id";
+
+export type LiveQuizPreparationResult =
+  | { ok: true; snapshot: PreparedLiveQuizSnapshot }
+  | { ok: false; reason: LiveQuizPreparationFailure };
+
+/**
+ * Create a host-side live snapshot from a saved quiz.
+ *
+ * Branching is deliberately rejected: a shared live room requires one
+ * deterministic question sequence for every participant. Question answer
+ * keys and evaluation fields are retained in this host-side snapshot; callers
+ * must never send this complete object to participants before reveal.
+ *
+ * The saved source quiz is not mutated. The returned projection groups
+ * questions contiguously while preserving their relative order in each group.
+ */
+export function prepareQuizForLiveRoom(
+  quiz: LiveQuizSource,
+  preparedAt = new Date().toISOString(),
+): LiveQuizPreparationResult {
+  if (!String(quiz.id ?? "").trim()) return { ok: false, reason: "missing_quiz_id" };
+  if (!String(quiz.title ?? "").trim()) return { ok: false, reason: "missing_title" };
+  if (!Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+    return { ok: false, reason: "no_questions" };
+  }
+  if (quizHasBranching(quiz.questions)) {
+    return { ok: false, reason: "branched_quiz_not_supported" };
+  }
+
+  const seenIds = new Set<string>();
+  for (const question of quiz.questions) {
+    const id = String(question.id ?? "").trim();
+    if (!id) return { ok: false, reason: "invalid_question_id" };
+    if (seenIds.has(id)) return { ok: false, reason: "duplicate_question_id" };
+    seenIds.add(id);
+  }
+
+  const mapping = createIndexMapping(quiz.questions, {
+    getItemKey: (question) => question.id,
+    getGroupKey: (question) => String(question.category ?? "").trim() || null,
+  });
+  const questions = mapping.entries.map((entry) => entry.item);
+  const sourceIndexByQuestionId: Record<string, number> = Object.create(null);
+  const displayIndexByQuestionId: Record<string, number> = Object.create(null);
+
+  for (const entry of mapping.entries) {
+    sourceIndexByQuestionId[entry.itemKey] = entry.sourceIndex;
+    displayIndexByQuestionId[entry.itemKey] = entry.displayIndex;
+  }
+
+  return {
+    ok: true,
+    snapshot: {
+      sourceQuizId: quiz.id,
+      title: quiz.title,
+      description: quiz.description ?? "",
+      type: quiz.type ?? "quiz",
+      questions: [...questions],
+      questionOrder: questions.map((question) => question.id),
+      sourceIndexByQuestionId,
+      displayIndexByQuestionId,
+      groups: mapping.groups.map((group) => ({
+        id: group.key,
+        index: group.index,
+        startIndex: group.startIndex,
+        endIndex: group.endIndex,
+        questionIds: questions
+          .slice(group.startIndex, group.endIndex + 1)
+          .map((question) => question.id),
+      })),
+      preparedAt,
+    },
+  };
+}
