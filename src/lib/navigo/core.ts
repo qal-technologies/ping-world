@@ -147,11 +147,11 @@ export class NavigoCore {
       defaultHomeRoute: customConfig.defaultHomeRoute || '/',
       authRoutes: customConfig.authRoutes || ['/login', '/register', '/reset-password'],
       storagePrefix: customConfig.storagePrefix || 'navigo_',
-      maxStackDepth: customConfig.maxStackDepth || 50,
+      maxStackDepth: Number.isFinite(customConfig.maxStackDepth) ? Math.min(500, Math.max(1, Math.floor(customConfig.maxStackDepth!))) : 50,
       enableCrossTabSync: customConfig.enableCrossTabSync !== false,
       enableSpeculationRules: customConfig.enableSpeculationRules !== false,
       prefetchDataSaverAware: customConfig.prefetchDataSaverAware !== false,
-      prefetchMaxEntries: customConfig.prefetchMaxEntries || 50,
+      prefetchMaxEntries: Number.isFinite(customConfig.prefetchMaxEntries) ? Math.min(100, Math.max(0, Math.floor(customConfig.prefetchMaxEntries!))) : 50,
       rememberLastLocation: customConfig.rememberLastLocation === true,
       lastLocationStorageKey: customConfig.lastLocationStorageKey || 'navigo_last_loc',
       preserveFormInputs: customConfig.preserveFormInputs === true,
@@ -184,15 +184,52 @@ export class NavigoCore {
     return NavigoCore.instance;
   }
 
-  public configure (customConfig: Partial<NavigoConfig>): void {
+  /**
+   * Applies validated runtime configuration while preserving safe defaults.
+   * Numeric limits are bounded so accidental or hostile values cannot create
+   * unbounded history or prefetch state.
+   */
+  public configure(customConfig: Partial<NavigoConfig>): void {
+    const merged = { ...this.config, ...customConfig };
+    const maxStackDepth = Number.isFinite(merged.maxStackDepth)
+      ? Math.min(500, Math.max(1, Math.floor(merged.maxStackDepth)))
+      : 50;
+    const prefetchMaxEntries = Number.isFinite(merged.prefetchMaxEntries)
+      ? Math.min(100, Math.max(0, Math.floor(merged.prefetchMaxEntries)))
+      : 50;
+    const authRoutes = Array.isArray(merged.authRoutes)
+      ? merged.authRoutes
+          .filter((route): route is string => typeof route === 'string' && route.startsWith('/') && !route.startsWith('//'))
+          .map((route) => route.length > 1 ? route.replace(/\\/+$/, '') : route)
+      : ['/login', '/register', '/reset-password'];
+    const sensitiveInputPatterns = Array.isArray(merged.sensitiveInputPatterns)
+      ? merged.sensitiveInputPatterns.filter((pattern): pattern is RegExp => pattern instanceof RegExp)
+      : SENSITIVE_INPUT_REGEXES;
+
     this.config = {
-      ...this.config,
-      ...customConfig,
+      ...merged,
+      maxStackDepth,
+      prefetchMaxEntries,
+      authRoutes,
+      sensitiveInputPatterns,
+      storagePrefix:
+        typeof merged.storagePrefix === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(merged.storagePrefix)
+          ? merged.storagePrefix
+          : 'navigo_',
     };
   }
 
-  public getConfig (): Readonly<Required<NavigoConfig>> {
-    return this.config;
+  /**
+   * Returns a defensive snapshot so callers cannot mutate the live config arrays.
+   */
+  public getConfig(): Readonly<Required<NavigoConfig>> {
+    return Object.freeze({
+      ...this.config,
+      authRoutes: [...this.config.authRoutes],
+      sensitiveInputPatterns: this.config.sensitiveInputPatterns.map(
+        (pattern) => new RegExp(pattern.source, pattern.flags)
+      ),
+    });
   }
 
   /**
