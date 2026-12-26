@@ -56,7 +56,7 @@ test("browser media limits are centralized and conservative", () => {
   assert.equal(mediaLimits.MAX_VIDEO_TRIM_DURATION_SECONDS, 600);
 });
 
-const { applyAudioFades } = require("../../../.pw-platform-tests/platform-web/src/audioEditing.js");
+const { applyAudioFades, normalizeAudioChannels } = require("../../../.pw-platform-tests/platform-web/src/audioEditing.js");
 const {
   selectSupportedVideoMimeType,
   validateVideoTrimRange,
@@ -94,4 +94,13 @@ test("video codec selection safely falls through unsupported candidates", () => 
     "video/webm",
   );
   assert.equal(selectSupportedVideoMimeType(() => false), null);
+});
+
+test("audio normalization returns normalized copies without mutating input", () => {
+  const source = new Float32Array([0.1, -0.2, 0.5]);
+  const [normalized] = normalizeAudioChannels([source], 0.9);
+  assert.ok(Math.abs(normalized[2] - 0.9) < 1e-6);
+  assert.ok(Math.abs(normalized[1] + 0.36) < 1e-6);
+  assert.deepEqual(Array.from(source), [0.1, -0.2, 0.5]);
+  assert.throws(() => normalizeAudioChannels([source], 1.2), RangeError);
 });
