@@ -106,3 +106,18 @@ test("supports date criteria and rejects mixed value types", () => {
     criteria: [{ id: "mixed", select: (item) => item.value }],
   }), /mixed value types/i);
 });
+
+test("keeps null placement independent of sort direction", () => {
+  const values = [{ score: 1 }, { score: null }, { score: 2 }];
+  const result = rankItems(values, {
+    criteria: [{ id: "score", select: (item) => item.score, direction: "desc", nulls: "last" }],
+  });
+  assert.deepEqual(result.map((row) => row.item.score), [2, 1, null]);
+});
+
+test("validates stable key types even for one-row inputs", () => {
+  assert.throws(() => rankItems([{ id: "x" }], {
+    criteria: [{ id: "id", select: (item) => item.id }],
+    stableKey: () => Number.NaN,
+  }), /stable keys/i);
+});
