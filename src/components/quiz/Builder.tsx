@@ -4142,6 +4142,17 @@ export default function QuizBuilder({
                           </div>
                         </div>
 
+                        <div
+                          role='note'
+                          className='rounded-xl border border-pw-primary/20 bg-pw-primary/10 px-3 py-2 text-[11px] leading-relaxed text-pw-muted'>
+                          <span className='font-semibold text-pw-text'>
+                            Scoring note:
+                          </span>{' '}
+                          Any successfully uploaded file is currently marked as
+                          correct automatically. Ping World does not inspect or
+                          grade uploaded file contents.
+                        </div>
+
                         <div className='grid grid-cols-1 md:grid-cols-2 gap-2'>
                           <div className='space-y-1'>
                             <label className='text-[10px] font-bold text-pw-muted uppercase block'>
