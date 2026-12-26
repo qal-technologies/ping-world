@@ -90,6 +90,10 @@ export default function QuizLiveWorkspacePage() {
   }, [isAuthLoading, quizId, user?.id]);
 
   const totalGroups = setup.status === 'ready' ? setup.snapshot.groups.length : 0;
+  const timerSeconds = questionTimer.trim() ? Number(questionTimer) : null;
+  const timerIsValid = timerSeconds === null || (Number.isInteger(timerSeconds) && timerSeconds >= 5 && timerSeconds <= 3600);
+  const revealLabel = revealPolicy === 'host' ? 'Host decides' : revealPolicy === 'timer' ? 'When timer ends' : 'When everyone answers';
+  const advanceLabel = advancePolicy === 'host' ? 'Host decides' : advancePolicy === 'all_seen' ? 'When everyone has seen the answer' : 'After a short delay';
   return (
     <main className='mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8'>
       <div className='mb-6 flex flex-wrap items-center justify-between gap-3'>
@@ -170,7 +174,8 @@ export default function QuizLiveWorkspacePage() {
               <h2 className='text-base font-bold'>Session settings</h2>
               <p className='mt-1 text-xs leading-5 text-pw-muted'>These settings are prepared here; they will be persisted when secure room creation is enabled.</p>
               <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-question-timer'>Default question timer (seconds)</label>
-              <Input id='live-question-timer' inputMode='numeric' value={questionTimer} onChange={(event) => setQuestionTimer(event.target.value.replace(/[^0-9]/g, '').slice(0, 4))} />
+              <Input id='live-question-timer' inputMode='numeric' value={questionTimer} placeholder='Leave empty for no timer' onChange={(event) => setQuestionTimer(event.target.value.replace(/[^0-9]/g, '').slice(0, 4))} />
+              {!timerIsValid && <p className='mt-1 text-xs text-pw-danger'>Use a timer between 5 and 3,600 seconds, or leave it empty.</p>}
               <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-reveal-policy'>Answer reveal</label>
               <select id='live-reveal-policy' value={revealPolicy} onChange={(event) => setRevealPolicy(event.target.value as typeof revealPolicy)} className='mt-1 h-10 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-sm'>
                 <option value='host'>Host decides</option>
@@ -183,13 +188,19 @@ export default function QuizLiveWorkspacePage() {
                 <option value='all_seen'>When everyone has seen the answer</option>
                 <option value='after_delay'>After a short delay</option>
               </select>
+              <div className='mt-5 rounded-xl border border-white/10 bg-black/10 p-3'>
+                <p className='text-xs font-semibold uppercase tracking-wider text-pw-muted'>Configuration preview</p>
+                <p className='mt-2 text-sm font-semibold'>{roomTitle.trim() || setup.quiz.title}</p>
+                <p className='mt-1 text-xs text-pw-muted'>Timer: {timerSeconds === null ? 'Off' : timerIsValid ? `${timerSeconds} seconds` : 'Invalid'} · Reveal: {revealLabel}</p>
+                <p className='mt-1 text-xs text-pw-muted'>Progression: {advanceLabel}</p>
+              </div>
               <div className='mt-5 rounded-xl border border-pw-warning/20 bg-pw-warning/5 p-3'>
                 <div className='flex items-start gap-2'>
                   <LockKeyhole className='mt-0.5 h-4 w-4 shrink-0 text-pw-warning' />
                   <p className='text-xs leading-5 text-pw-muted'>Room creation is not activated yet. Persistent room storage, host authorization and private realtime transport must be connected before participants can join safely.</p>
                 </div>
               </div>
-              <Button disabled className='mt-4 w-full gap-2'>
+              <Button disabled={!timerIsValid} className='mt-4 w-full gap-2'>
                 <Radio className='h-4 w-4' /> Create live room
               </Button>
             </Card>
