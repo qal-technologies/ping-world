@@ -342,3 +342,12 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [ ] Add WebRTC/SFU audio as a separately permissioned capability.
 - [x] Shared-core tests and full application TypeScript check passed in GitHub Actions run `51962666636` (Node 22.18.0).
 - [ ] Run the complete `npm test` package matrix, production build and end-to-end security/load validation.
+
+
+### Grouped quiz question ordering
+
+- [x] Add a shared stable question index mapping that separates persisted source indices from contiguous display/taking indices and exposes question/group lookup maps.
+- [x] Preserve internal question order when moving an entire group as one unit; group movement is bounded and leaves ungrouped questions as independent ordered units.
+- [x] Add regression coverage for interleaved legacy groups, source/display index mapping, stable question identity, group boundaries and group movement.
+- [ ] Wire the shared index projection into the normal taker and the dedicated Live Room question renderer; preserve ID-based branch destinations and answer association.
+- [ ] Create the dedicated /quiz/live workspace and connect the quiz-card Go Live action to the authenticated room-creation API. Branched assessments must be excluded from Go Live.
