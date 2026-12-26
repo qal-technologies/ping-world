@@ -110,7 +110,7 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
       if (index < 0 || command.question.id !== command.questionId) {
         throw new Error("The question being edited no longer exists or its ID changed.");
       }
-      if (!command.question.text.trim() || command.question.text.length > 20_000) {
+      if (typeof command.question.text !== "string" || !command.question.text.trim() || command.question.text.length > 20_000) {
         throw new RangeError("A question must contain between 1 and 20000 characters.");
       }
       const isCurrent = state.phase === "question" && state.currentQuestionId === command.questionId;
@@ -138,7 +138,7 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
       }
       const existing = new Set(questions.map((question) => question.id));
       for (const question of command.questions) {
-        if (!question.id || existing.has(question.id) || !question.text.trim() || question.text.length > 20_000) {
+        if (typeof question.id !== "string" || !question.id.trim() || question.id.length > 100 || existing.has(question.id) || typeof question.text !== "string" || !question.text.trim() || question.text.length > 20_000) {
           throw new Error("New questions need unique IDs and valid question text.");
         }
         existing.add(question.id);
@@ -160,6 +160,7 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
     }
     case "settings.update": {
       const patch = command.patch;
+      if (!patch || Object.keys(patch).length < 1 || Object.keys(patch).length > 6) throw new RangeError("A settings edit must contain 1 to 6 fields.");
       const allowed = new Set([
         "questionDurationSeconds", "revealPolicy", "advancePolicy",
         "revealDelaySeconds", "leaderboardVisibility", "showExplanationAfterReveal",
@@ -189,6 +190,7 @@ export function applyLiveRoomEdit<TQuestion extends LiveRoomQuestionLike>(
       break;
     }
     case "feature.set": {
+      if (!(command.feature in features) || typeof command.enabled !== "boolean") throw new TypeError("Unsupported live room feature update.");
       features = { ...features, [command.feature]: command.enabled };
       feature = { key: command.feature, enabled: command.enabled };
       break;
