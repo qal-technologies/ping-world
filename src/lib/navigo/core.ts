@@ -1045,7 +1045,8 @@ export class NavigoCore {
   ): Promise<boolean> {
     if (this.disposed || typeof window === 'undefined') return false;
 
-    const destination = this.sanitizeUrl(target);
+    const destination = resolveNavigoSafeUrl(target, window.location.origin);
+    if (!destination) return false;
     const origin = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     if (options.guard !== undefined) {
