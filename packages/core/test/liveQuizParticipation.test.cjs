@@ -135,3 +135,51 @@ test("keeps free-response questions ungraded when no answer key exists", () => {
   });
   assert.equal(gradeLiveQuizAnswer(input, "HELLO", "hello").correct, true);
 });
+
+test("live scoring preserves normal quiz custom option weights and checkbox partial credit", () => {
+  const weightedChoice = {
+    id: "weighted",
+    type: "multiple_choice",
+    options: [
+      { id: "a", text: "A", scoreWeight: 4 },
+      { id: "b", text: "B", scoreWeight: 2 },
+    ],
+  };
+  assert.deepEqual(gradeLiveQuizAnswer(weightedChoice, "a", "a"), {
+    graded: true,
+    correct: true,
+    pointsEarned: 4,
+    pointsPossible: 4,
+  });
+
+  const checkbox = {
+    id: "partial",
+    type: "checkbox",
+    options: [
+      { id: "a", text: "A", scoreWeight: 2 },
+      { id: "b", text: "B", scoreWeight: 3 },
+    ],
+  };
+  const partial = gradeLiveQuizAnswer(checkbox, ["a"], ["a", "b"]);
+  assert.equal(partial.graded, true);
+  assert.equal(partial.correct, false);
+  assert.equal(partial.pointsEarned, 2);
+  assert.equal(partial.pointsPossible, 5);
+});
+
+test("live scoring supports server-resolved piped input and upload questions", () => {
+  const input = { id: "input", type: "input", caseSensitive: false };
+  const piped = gradeLiveQuizAnswer(input, "Ada", "{{name}}", {
+    resolveExpectedText: (expected) => expected === "{{name}}" ? "Ada" : expected,
+  });
+  assert.equal(piped.correct, true);
+  assert.equal(piped.pointsEarned, 1);
+
+  const upload = { id: "upload", type: "upload" };
+  assert.deepEqual(gradeLiveQuizAnswer(upload, { fileUrl: "https://files.example/answer.pdf" }, null), {
+    graded: true,
+    correct: true,
+    pointsEarned: 1,
+    pointsPossible: 1,
+  });
+});
