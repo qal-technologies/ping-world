@@ -252,11 +252,13 @@ export async function PUT(
     const admin = getSupabaseAdmin();
     const { data: existing, error: existingError } = await admin
       .from('quizzes')
-      .select('id,settings')
+      .select('id,user_id,settings')
       .eq('id', id)
-      .eq('user_id', user.id)
       .maybeSingle();
     if (existingError) throw existingError;
+    if (existing && existing.user_id !== user.id) {
+      return NextResponse.json({ error: 'You cannot edit this assessment.' }, { status: 403 });
+    }
 
     const incomingSettings =
       body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
