@@ -163,6 +163,16 @@ export default function QuizBuilder({
     [editedQuiz.questions, editedQuiz.questionGroupOrder],
   );
 
+  useEffect(() => {
+    const nextOrder = resolveQuizGroupOrder(editedQuiz.questions, editedQuiz.questionGroupOrder);
+    if (
+      nextOrder.length !== (editedQuiz.questionGroupOrder ?? []).length ||
+      nextOrder.some((group, index) => group !== editedQuiz.questionGroupOrder?.[index])
+    ) {
+      setEditedQuiz((previous) => ({ ...previous, questionGroupOrder: nextOrder }));
+    }
+  }, [editedQuiz.questions, editedQuiz.questionGroupOrder]);
+
   const draftSaveQueueRef = useRef(createSerializedWriteQueue());
 
   useEffect(() => {
