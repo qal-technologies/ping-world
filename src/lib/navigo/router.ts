@@ -27,7 +27,6 @@ import type {
   NavigoConfig,
   NavigoRouterAdapter,
   NavigationOptions,
-  NavigationHook,
   NavigationTarget,
   QueryParams,
   RouteGuardHandler,
@@ -97,11 +96,11 @@ const registeredAfterHooks = new Set<(to: string, from: string, options?: Naviga
 function registerRuleOnEngine(engine: NavigationEngine, rule: SecureRouteRule & { pattern: string }): void {
   engine.registerRule({
     pattern: rule.pattern,
-    guard: context => {
+    guard: async context => {
       const allowed = typeof rule.guard === 'boolean'
         ? rule.guard
-        : rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
-      if (typeof allowed === 'boolean' && !allowed) rule.onDenied?.(context.to, context.from);
+        : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
+      if (allowed !== true) rule.onDenied?.(context.to, context.from);
       return allowed;
     },
     fallback: rule.fallback,
@@ -510,7 +509,7 @@ export const Navigo = {
     for (const pattern of patterns) {
       const expanded = { ...rule, pattern };
       registeredRules.set(pattern, expanded);
-      if (activeEngine) registerRuleOnEngine(activeEngine, expanded);
+      for (const engine of engineStack) registerRuleOnEngine(engine, expanded);
     }
   },
 
@@ -527,7 +526,7 @@ export const Navigo = {
   unregisterRule(pattern: string): void {
     getCore().unregisterRule(pattern);
     registeredRules.delete(pattern);
-    activeEngine?.unregisterRule(pattern);
+    for (const engine of engineStack) engine.unregisterRule(pattern);
   },
 
   /**
@@ -536,7 +535,7 @@ export const Navigo = {
   clearRules(): void {
     getCore().clearRules();
     registeredRules.clear();
-    activeEngine?.clearRules();
+    for (const engine of engineStack) engine.clearRules();
   },
 
   // ── Performance & Speculation (Zero-Latency Navigation) ────────────────────
@@ -648,11 +647,11 @@ export const Navigo = {
   ): () => void {
     const offLegacy = getCore().beforeEach(hook);
     registeredBeforeHooks.add(hook);
-    const offEngine = activeEngine?.beforeEach(context => hook(context.to, context.from));
+    const offEngines = engineStack.map(engine => engine.beforeEach(context => hook(context.to, context.from, { meta: context.meta })));
     return () => {
       offLegacy();
       registeredBeforeHooks.delete(hook);
-      offEngine?.();
+      for (const unsubscribe of offEngines) unsubscribe();
     };
   },
 
@@ -677,11 +676,11 @@ export const Navigo = {
   ): () => void {
     const offLegacy = getCore().afterEach(hook);
     registeredAfterHooks.add(hook);
-    const offEngine = activeEngine?.afterEach(context => hook(context.to, context.from));
+    const offEngines = engineStack.map(engine => engine.afterEach(context => hook(context.to, context.from, { meta: context.meta })));
     return () => {
       offLegacy();
       registeredAfterHooks.delete(hook);
-      offEngine?.();
+      for (const unsubscribe of offEngines) unsubscribe();
     };
   },
 
@@ -690,19 +689,30 @@ export const Navigo = {
    * Provider cleanup must pass the same instance so a newer provider is not cleared.
    */
   setEngine(engine: NavigationEngine | null, expected?: NavigationEngine): void {
-    if (expected && activeEngine !== expected) return;
-    activeEngine = engine;
-    if (!engine) return;
-    for (const rule of registeredRules.values()) {
-      try { registerRuleOnEngine(engine, rule as SecureRouteRule & { pattern: string }); }
-      catch { /* Invalid legacy rules cannot weaken the new engine. */ }
+    if (expected) {
+      const index = engineStack.lastIndexOf(expected);
+      if (index < 0) return;
+      engineStack.splice(index, 1);
+    } else if (!engine) {
+      engineStack.length = 0;
     }
-    for (const hook of registeredBeforeHooks) {
-      engine.beforeEach(context => hook(context.to, context.from));
+
+    if (engine) {
+      const existingIndex = engineStack.indexOf(engine);
+      if (existingIndex >= 0) engineStack.splice(existingIndex, 1);
+      engineStack.push(engine);
+      for (const rule of registeredRules.values()) {
+        try { registerRuleOnEngine(engine, rule as SecureRouteRule & { pattern: string }); }
+        catch { /* Invalid legacy rules cannot weaken the new engine. */ }
+      }
+      for (const hook of registeredBeforeHooks) {
+        engine.beforeEach(context => hook(context.to, context.from, { meta: context.meta }));
+      }
+      for (const hook of registeredAfterHooks) {
+        engine.afterEach(context => hook(context.to, context.from, { meta: context.meta }));
+      }
     }
-    for (const hook of registeredAfterHooks) {
-      engine.afterEach(context => hook(context.to, context.from));
-    }
+    activeEngine = engineStack.at(-1) ?? null;
   },
 
   /** Returns the active isolated engine, if a provider has installed one. */
