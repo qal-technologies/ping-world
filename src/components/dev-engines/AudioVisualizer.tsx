@@ -28,6 +28,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   const [trimEnd, setTrimEnd] = useState(5);
   const [fadeInSeconds, setFadeInSeconds] = useState(0);
   const [fadeOutSeconds, setFadeOutSeconds] = useState(0);
+  const [normalizeAudio, setNormalizeAudio] = useState(false);
   const [segments, setSegments] = useState<AudioSegmentRange[]>([]);
   const [segmentExports, setSegmentExports] = useState<Array<{ name: string; url: string }>>([]);
   const [isBatchExporting, setIsBatchExporting] = useState(false);
@@ -111,6 +112,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       setTrimEnd(Math.min(meta.duration, 5));
       setFadeInSeconds(0);
       setFadeOutSeconds(0);
+      setNormalizeAudio(false);
       setSegments([]);
       setSegmentExports([]);
       toast.success('Audio analysis complete!');
@@ -215,6 +217,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       const blobs = await engineRef.current.trimAudioSegments(uploadedFile, ranges, {
         fadeInSeconds: Math.min(fadeInSeconds, maxBatchFadeSeconds),
         fadeOutSeconds: Math.min(fadeOutSeconds, maxBatchFadeSeconds),
+        normalize: normalizeAudio,
         signal: controller.signal,
         onProgress: (progress) => {
           if (exportAbortRef.current === controller) setExportProgress(Math.round(progress));
@@ -283,6 +286,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
         {
           fadeInSeconds: Math.min(fadeInSeconds, maxFadeSeconds),
           fadeOutSeconds: Math.min(fadeOutSeconds, maxFadeSeconds),
+          normalize: normalizeAudio,
           signal: controller.signal,
           onProgress: (progress) => {
             if (exportAbortRef.current === controller) setExportProgress(Math.round(progress));
@@ -578,6 +582,16 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                     />
                   </div>
                 </div>
+                <label className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 text-[11px] text-pw-muted">
+                  <input
+                    type="checkbox"
+                    checked={normalizeAudio}
+                    onChange={(event) => setNormalizeAudio(event.target.checked)}
+                    disabled={isBatchExporting}
+                    className="accent-pw-primary"
+                  />
+                  Normalize peak volume before WAV export
+                </label>
 
                 <div className="rounded-xl border border-white/10 bg-black/10 p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
