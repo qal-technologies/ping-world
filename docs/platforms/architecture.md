@@ -199,3 +199,11 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Host edit reducers receive capabilities derived by the server from the authenticated host and room settings. They also receive the server's installed-feature allowlist; a host cannot enable chat/audio merely by changing a flag before the corresponding adapter exists.
 - Participant feature requests are idempotent and rate-limited per participant. Approval must verify feature availability before enabling it; request creation never enables a capability.
 - The generic ranking primitive is exported as the `@ping-world/core/ranking` subpath. It is dependency-free and suitable for extraction into a separately publishable package later; do not couple its criteria or grouping model to Quiz response shapes.
+
+
+## Quiz question groups and index mapping
+
+- Question identity is stable by question ID; persisted array position, rendered/taking position and group position are separate concepts.
+- The shared quiz builder index maps each question ID to its canonical source index and contiguous display index, and maps display positions back to source positions. Consumers must not use a display index as a persisted question index.
+- A category/group is an ordered unit. Questions retain their relative order within a group; moving a group moves the whole unit. Ungrouped questions remain individual ordered units.
+- Branch targets continue to resolve by stable question ID or category, never by a transient display index. Live-room sequencing must use the same normalized ordered projection for every participant.
