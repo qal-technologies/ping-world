@@ -167,4 +167,9 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - The tool catalogue remains the canonical source for tool titles, descriptions, keywords, icons, accents, access and execution metadata. Do not duplicate tool metadata into product or billing configuration.
 - Presentation-only icon components and CSS classes stay in the renderer; content and pricing facts remain in shared config.
 - Quiz builder grouping and ordering rules belong in `packages/core/src/quizBuilder.ts`; React components own state transitions and presentation only.
+## Quiz builder composition
+
+- Keep question/category ordering operations in `packages/core/src/quizBuilder.ts`; React owns UI state and confirmation/toast feedback only.
+- Extract large dialogs and focused builder panels into their own components. When saving related question and quiz-level settings, use one functional state update to avoid overwriting a sibling update with a stale snapshot.
+- Keep validation, flow analysis, runtime branch resolution and response submission path verification in sync. The server's verified attempt path is authoritative; submitted client paths are not.
 
