@@ -26,7 +26,7 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
   const current = () => win.location.pathname + win.location.search + win.location.hash;
   const safePath = (value: string) => {
     const resolved = resolveSafeUrl(value, win.location.origin);
-    if (!resolved || !value.startsWith("/") || value.startsWith("//")) {
+    if (typeof value !== "string" || !resolved || !value.startsWith("/") || value.startsWith("//")) {
       throw new TypeError("Navigo browser adapter accepts only safe absolute-path same-origin URLs.");
     }
     return resolved;
@@ -102,13 +102,13 @@ export function createLocationAdapter(targetWindow?: Window): NavigationAdapter 
     getCurrentUrl: () => win.location.pathname + win.location.search + win.location.hash,
     /** Performs a same-origin full-document navigation. */
     navigate(url, options) {
-      if (options.signal?.aborted) throw new DOMException("Navigation aborted", "AbortError");
-      const parsed = new URL(url, win.location.origin);
-      if (parsed.origin !== win.location.origin || parsed.username || parsed.password) {
-        throw new TypeError("Navigo location adapter cannot navigate to another origin.");
+      if (options.signal?.aborted) throw new (win as Window & { DOMException: typeof DOMException }).DOMException("Navigation aborted", "AbortError");
+      const destination = resolveSafeUrl(url, win.location.origin);
+      if (!destination || !url.startsWith("/") || url.startsWith("//")) {
+        throw new TypeError("Navigo location adapter accepts only safe same-origin paths.");
       }
-      if (options.replace) win.location.replace(parsed.pathname + parsed.search + parsed.hash);
-      else win.location.assign(parsed.pathname + parsed.search + parsed.hash);
+      if (options.replace) win.location.replace(destination);
+      else win.location.assign(destination);
     },
   };
 }
