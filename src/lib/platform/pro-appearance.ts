@@ -1,4 +1,4 @@
-import { BILLING } from "@ping-world/config";
+import { PRO_APPEARANCE } from "@ping-world/config";
 import type { UserPreferences } from "@ping-world/core";
 
 /** Apply the shared Pro appearance model to the web document root. */
@@ -8,11 +8,11 @@ export function applyProAppearanceToDocument(
 ): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const defaultStyle = BILLING.proExperience.styles.find(
-    (style) => style.id === BILLING.proExperience.defaultStyle,
-  ) ?? BILLING.proExperience.styles[0];
+  const defaultStyle = PRO_APPEARANCE.styles.find(
+    (style) => style.id === PRO_APPEARANCE.defaultStyle,
+  ) ?? PRO_APPEARANCE.styles[0];
   const selectedStyle = enabled
-    ? BILLING.proExperience.styles.find(
+    ? PRO_APPEARANCE.styles.find(
         (style) => style.id === preferences.appearance.proStyle,
       ) ?? defaultStyle
     : defaultStyle;
