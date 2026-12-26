@@ -51,17 +51,21 @@ const beforeHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => voi
 const afterHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
 
 function installRule(engine: NavigationEngine, rule: SecureRouteRule, pattern: string): void {
-  engine.registerRule({
-    pattern,
-    guard: async context => {
-      const decision = typeof rule.guard === 'boolean'
-        ? rule.guard
-        : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
-      if (decision !== true) rule.onDenied?.(context.to, context.from);
-      return decision;
-    },
-    fallback: rule.fallback,
-  });
+  try {
+    engine.registerRule({
+      pattern,
+      guard: async context => {
+        const decision = typeof rule.guard === 'boolean'
+          ? rule.guard
+          : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
+        if (decision !== true) rule.onDenied?.(context.to, context.from);
+        return decision;
+      },
+      fallback: rule.fallback,
+    });
+  } catch {
+    // A malformed legacy rule must not prevent the remaining safe rules loading.
+  }
 }
 
 function installHooks(engine: NavigationEngine): void {
@@ -517,10 +521,12 @@ export const Navigo = {
    * Registers a full route security rule object.
    */
   registerRule(rule: SecureRouteRule): void {
-    getCore().registerRule(rule);
+    const core = getCore();
+    core.registerRule(rule);
+    const accepted = new Set(core.getRegisteredRules().map(item => item.pattern as string));
     const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
     for (const pattern of patterns) {
-      if (typeof pattern !== 'string') continue;
+      if (typeof pattern !== 'string' || !accepted.has(pattern)) continue;
       const expanded = { ...rule, pattern };
       registeredRules.set(pattern, expanded);
       for (const engine of engineStack) installRule(engine, expanded, pattern);
