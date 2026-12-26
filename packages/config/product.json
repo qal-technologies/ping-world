@@ -340,6 +340,50 @@
           "layout": "compact",
           "secondary": "#2255fd"
         }
+      ],
+      "navigationStyles": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "description": "The familiar top navigation."
+        },
+        {
+          "id": "pill",
+          "name": "Floating Pill",
+          "description": "A compact floating navigation bar."
+        },
+        {
+          "id": "bottom",
+          "name": "Bottom Navigation",
+          "description": "A touch-friendly navigation dock."
+        },
+        {
+          "id": "sidebar",
+          "name": "Side Workspace",
+          "description": "A persistent desktop side rail."
+        }
+      ],
+      "effectStyles": [
+        {
+          "id": "none",
+          "name": "Clean",
+          "description": "No additional visual effects."
+        },
+        {
+          "id": "shadow",
+          "name": "Soft Depth",
+          "description": "Subtle shadows for workspace surfaces."
+        },
+        {
+          "id": "glow",
+          "name": "Ambient Glow",
+          "description": "Soft brand-colour lighting."
+        },
+        {
+          "id": "glitter",
+          "name": "Sparkle",
+          "description": "A restrained animated ambient texture."
+        }
       ]
     }
   }
