@@ -3057,4 +3057,3 @@ export default function QuizPage() {
   );
 }
 
-export { seedTemplateStorageKey, generateQuizId, isExpired, computeExpiry };
