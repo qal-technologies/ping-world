@@ -21,3 +21,5 @@ export * from "./quizValidation";
 export * from "./anonymousMessages";
 export * from "./quizResponseMedia";
 export * from "./quizPiping";
+
+export * from "./quizRouting";
