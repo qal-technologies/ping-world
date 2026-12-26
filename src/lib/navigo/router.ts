@@ -19,6 +19,7 @@
 
 import { NavigoCore } from './core';
 import { NavigationEngine } from '@ping-world/navigo/engine';
+import { NavigoServer } from './server';
 import { buildQueryString, matchRoutePattern } from '@ping-world/navigo/url';
 import type {
   BroadcastFilter,
@@ -39,7 +40,9 @@ export interface RouteOptions extends NavigationOptions {
   saveCurrent?: boolean;
 }
 
-const core = NavigoCore.getInstance();
+// Keep browser state tab-scoped; server imports must never retain request state.
+const browserCore = typeof window !== 'undefined' ? NavigoCore.getInstance() : null;
+const getCore = () => browserCore ?? NavigoCore.create();
 let activeEngine: NavigationEngine | null = null;
 
 /**
@@ -64,14 +67,14 @@ export const Navigo = {
    * ```
    */
   configure(config: Partial<NavigoConfig>): void {
-    core.configure(config);
+    getCore().configure(config);
   },
 
   /**
    * Retrieves the currently active Navigo configuration settings.
    */
   getConfig(): Readonly<Required<NavigoConfig>> {
-    return core.getConfig();
+    return getCore().getConfig();
   },
 
   // ── Core Navigation ────────────────────────────────────────────────────────
@@ -91,11 +94,11 @@ export const Navigo = {
     route: NavigationTarget,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    if (!activeEngine) return core.navigate(route, options);
+    if (!activeEngine) return getCore().navigate(route, options);
 
-    if (options.saveOrigin) core.saveOrigin();
-    if (options.preserveForm || core.getConfig().preserveFormInputs) {
-      core.saveFormState();
+    if (options.saveOrigin) getCore().saveOrigin();
+    if (options.preserveForm || getCore().getConfig().preserveFormInputs) {
+      getCore().saveFormState();
     }
 
     const result = await activeEngine.navigate(route, {
@@ -131,7 +134,7 @@ export const Navigo = {
     route: NavigationTarget,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    return this.to(route, { ...options, replace: true });
+    return Navigo.to(route, { ...options, replace: true });
   },
 
   /**
@@ -147,7 +150,7 @@ export const Navigo = {
    */
   async back(fallback?: string): Promise<void> {
     if (activeEngine) { await activeEngine.back(fallback); return; }
-    return core.back(fallback);
+    return getCore().back(fallback);
   },
 
   /**
@@ -156,7 +159,7 @@ export const Navigo = {
    * @returns `true` if internal history steps > 1, otherwise `false`.
    */
   canGoBack(): boolean {
-    return activeEngine ? activeEngine.getSnapshot().canGoBack : core.canGoBack();
+    return activeEngine ? activeEngine.getSnapshot().canGoBack : getCore().canGoBack();
   },
 
   /**
@@ -165,7 +168,7 @@ export const Navigo = {
    * @param route - Target URL or path string.
    */
   async igno(route: string): Promise<void> {
-    await this.to(route, { replace: true, hard: true });
+    await Navigo.to(route, { replace: true, hard: true });
   },
 
   // ── Smart Origin Tracking & Authentication Resume ──────────────────────────
@@ -181,7 +184,7 @@ export const Navigo = {
    * ```
    */
   saveOrigin(customOrigin?: string): void {
-    core.saveOrigin(customOrigin);
+    getCore().saveOrigin(customOrigin);
   },
 
   /**
@@ -190,7 +193,7 @@ export const Navigo = {
    * @param fallback - URL to return if no origin was saved.
    */
   getOrigin(fallback?: string): string {
-    return core.getOrigin(fallback);
+    return getCore().getOrigin(fallback);
   },
 
   /**
@@ -202,7 +205,7 @@ export const Navigo = {
    * ```
    */
   clearOrigin(): void {
-    core.clearOrigin();
+    getCore().clearOrigin();
   },
 
   /**
@@ -220,9 +223,9 @@ export const Navigo = {
     fallback?: string,
     options: NavigationOptions = {},
   ): Promise<void> {
-    const target = core.getOrigin(fallback);
-    core.clearOrigin();
-    await this.to(target, { ...options, replace: true });
+    const target = getCore().getOrigin(fallback);
+    getCore().clearOrigin();
+    await Navigo.to(target, { ...options, replace: true });
   },
 
   /**
@@ -242,7 +245,7 @@ export const Navigo = {
    * ```
    */
   async login(route?: string, options?: RouteOptions): Promise<void> {
-    const goTo = route?.trim() || core.getConfig().defaultLoginRoute;
+    const goTo = route?.trim() || getCore().getConfig().defaultLoginRoute;
     const targetOrigin =
       options?.fallback ||
       (typeof window !== 'undefined' ?
@@ -250,10 +253,10 @@ export const Navigo = {
       : '/');
 
     if (options?.saveCurrent !== false) {
-      core.saveOrigin(targetOrigin);
+      getCore().saveOrigin(targetOrigin);
     }
 
-    await this.to(goTo, {
+    await Navigo.to(goTo, {
       replace: options?.replace ?? false,
       fallback: options?.fallback,
       params: options?.params,
@@ -274,7 +277,7 @@ export const Navigo = {
    * ```
    */
   async register(route?: string, options?: RouteOptions): Promise<void> {
-    const goTo = route?.trim() || core.getConfig().defaultRegisterRoute;
+    const goTo = route?.trim() || getCore().getConfig().defaultRegisterRoute;
     const targetOrigin =
       options?.fallback ||
       (typeof window !== 'undefined' ?
@@ -282,10 +285,10 @@ export const Navigo = {
       : '/');
 
     if (options?.saveCurrent !== false) {
-      core.saveOrigin(targetOrigin);
+      getCore().saveOrigin(targetOrigin);
     }
 
-    await this.to(goTo, {
+    await Navigo.to(goTo, {
       replace: options?.replace ?? false,
       fallback: options?.fallback,
       params: options?.params,
@@ -310,7 +313,7 @@ export const Navigo = {
    * ```
    */
   saveFormState(target?: string | HTMLElement): boolean {
-    return core.saveFormState(target);
+    return getCore().saveFormState(target);
   },
 
   /**
@@ -327,14 +330,14 @@ export const Navigo = {
    * ```
    */
   restoreFormState(target?: string | HTMLElement): boolean {
-    return core.restoreFormState(target);
+    return getCore().restoreFormState(target);
   },
 
   /**
    * Clears preserved form state for the current route or specified route.
    */
   clearFormState(route?: string): void {
-    core.clearFormState(route);
+    getCore().clearFormState(route);
   },
 
   // ── Last Location Tracking & Restoration ───────────────────────────────────
@@ -349,7 +352,7 @@ export const Navigo = {
    * ```
    */
   trackLastLocation(): void {
-    core.trackLastLocation();
+    getCore().trackLastLocation();
   },
 
   /**
@@ -358,7 +361,7 @@ export const Navigo = {
    * @param fallback - Fallback destination if no location was recorded.
    */
   getLastLocation(fallback?: string): string {
-    return core.getLastLocation(fallback);
+    return getCore().getLastLocation(fallback);
   },
 
   /**
@@ -376,8 +379,8 @@ export const Navigo = {
     fallback?: string,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    const target = core.getLastLocation(fallback);
-    return this.to(target, options);
+    const target = getCore().getLastLocation(fallback);
+    return Navigo.to(target, options);
   },
 
   // ── Secure Routing & Route Guards ──────────────────────────────────────────
@@ -401,10 +404,10 @@ export const Navigo = {
     fallback?: string,
     onDenied?: (to: string, from: string) => void,
   ): void {
-    this.registerRule({
+    Navigo.registerRule({
       pattern,
       guard,
-      fallback: fallback || core.getConfig().defaultLoginRoute,
+      fallback: fallback || getCore().getConfig().defaultLoginRoute,
       onDenied,
     });
   },
@@ -434,7 +437,7 @@ export const Navigo = {
    * Registers a full route security rule object.
    */
   registerRule(rule: SecureRouteRule): void {
-    core.registerRule(rule);
+    getCore().registerRule(rule);
     if (!activeEngine) return;
     const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
     for (const pattern of patterns) {
@@ -456,14 +459,14 @@ export const Navigo = {
    * Bulk registers multiple route security rule objects at once.
    */
   registerRules(rules: SecureRouteRule[]): void {
-    for (const rule of rules) this.registerRule(rule);
+    for (const rule of rules) Navigo.registerRule(rule);
   },
 
   /**
    * Unregisters an existing route security rule.
    */
   unregisterRule(pattern: string): void {
-    core.unregisterRule(pattern);
+    getCore().unregisterRule(pattern);
     activeEngine?.unregisterRule(pattern);
   },
 
@@ -471,7 +474,7 @@ export const Navigo = {
    * Clears all registered security rules.
    */
   clearRules(): void {
-    core.clearRules();
+    getCore().clearRules();
     activeEngine?.clearRules();
   },
 
@@ -495,7 +498,7 @@ export const Navigo = {
     url: string,
     eagerness: 'immediate' | 'moderate' | 'conservative' = 'moderate',
   ): void {
-    core.prefetch(url, eagerness);
+    getCore().prefetch(url, eagerness);
   },
 
   // ── Route Patterns, Query & Breadcrumbs ────────────────────────────────────
@@ -555,7 +558,7 @@ export const Navigo = {
     pathname: string,
     labels?: Record<string, string>,
   ): NavigoBreadcrumb[] {
-    return core.generateBreadcrumbs(pathname, labels);
+    return getCore().generateBreadcrumbs(pathname, labels);
   },
 
   // ── Interceptors & Cross-Tab Sync ──────────────────────────────────────────
@@ -582,7 +585,7 @@ export const Navigo = {
       options?: NavigationOptions,
     ) => void | boolean | Promise<void | boolean>,
   ): () => void {
-    const offLegacy = core.beforeEach(hook);
+    const offLegacy = getCore().beforeEach(hook);
     const offEngine = activeEngine?.beforeEach(context =>
       hook(context.to, context.from, {
         replace: false,
@@ -611,7 +614,7 @@ export const Navigo = {
       options?: NavigationOptions,
     ) => void | Promise<void>,
   ): () => void {
-    const offLegacy = core.afterEach(hook);
+    const offLegacy = getCore().afterEach(hook);
     const offEngine = activeEngine?.afterEach(context =>
       hook(context.to, context.from, { replace: false })
     );
@@ -636,14 +639,14 @@ export const Navigo = {
    * Registers a client router adapter (Next.js useRouter, React Router, TanStack Router).
    */
   setAdapter(adapter: NavigoRouterAdapter | null): void {
-    core.setAdapter(adapter);
+    getCore().setAdapter(adapter);
   },
 
   /**
    * Retrieves the currently active client router adapter.
    */
   getAdapter(): NavigoRouterAdapter | null {
-    return core.getAdapter();
+    return getCore().getAdapter();
   },
 
   /**
@@ -664,7 +667,7 @@ export const Navigo = {
     data?: T,
     options?: { key?: string; fromRoute?: string },
   ): void {
-    core.broadcast(actionOrPayload, data, options);
+    getCore().broadcast(actionOrPayload, data, options);
   },
 
   /**
@@ -684,7 +687,7 @@ export const Navigo = {
     filter: string | BroadcastFilter,
     callback: (message: BroadcastPayload<T>) => void,
   ): () => void {
-    return core.onBroadcast(filter, callback);
+    return getCore().onBroadcast(filter, callback);
   },
 
   /**
@@ -693,15 +696,18 @@ export const Navigo = {
    * @param state - 'logged_in' | 'logged_out'
    */
   broadcastAuth(state: 'logged_in' | 'logged_out'): void {
-    core.broadcastAuth(state);
+    getCore().broadcastAuth(state);
   },
 
   /**
    * Cleans outdated temporary storage items and expired form state older than 24 hours.
    */
   cleanupStaleData(): void {
-    core.cleanupStaleData();
+    getCore().cleanupStaleData();
   },
+
+  // Preserve the established Next.js/Express/Web Fetch server API.
+  server: NavigoServer,
 
 };
 
