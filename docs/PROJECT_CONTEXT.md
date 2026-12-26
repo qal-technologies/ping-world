@@ -129,3 +129,5 @@ Ping World's tools are not considered complete merely because their pages exist.
 - The Media Editor uses one Editor workspace and selects image/audio/video editing based on the detected file type. Browser audio/video work is deliberately limited to protect device memory and responsiveness; desktop-native processing remains future work.
 - Quiz scoring/validation/piping logic is shared in `packages/core`. Keep client previews and server-persisted scores aligned by using the same engine functions.
 - AnonLink separates recipient-visible sender identity from technical abuse prevention. Custom URLs require the database migration and must resolve through both the public inbox and public board routes.
+
+- Brand typefaces (Syne, Space Grotesk and JetBrains Mono) are bundled locally for web/desktop rendering; do not reintroduce build-time `next/font/google` imports.
