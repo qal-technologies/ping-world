@@ -409,3 +409,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Add a phase-aware live automation decision helper for timer/all-answered reveal and all-seen/delayed advance policies; host-only policies never auto-transition.
 - [x] Test that automatic transitions are phase-specific and never progress lobby, paused or finished rooms.
 - [ ] Run the latest full CI suite after the automation-policy additions.
+
+- [x] Add host-triggered early finish and cancellation transitions to the live room runtime, including terminal-state guards and sequence increments.
+- [x] Ensure cancellation never reveals the current answer and clears active timer state.
+- [x] Add lifecycle regression tests for lobby and active-room cancellation plus early finish.
