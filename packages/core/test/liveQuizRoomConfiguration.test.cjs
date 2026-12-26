@@ -129,3 +129,16 @@ test("does not enable chat or audio until the server confirms an installed adapt
   );
   assert.equal(chatEnabled.features.chat, true);
 });
+
+test("keeps reactions off until the server reports an installed realtime reaction adapter", () => {
+  assert.throws(
+    () => resolveLiveQuizRoomConfiguration({ allowReactions: true }),
+    /reactions feature has no installed room adapter/i,
+  );
+  const enabled = resolveLiveQuizRoomConfiguration(
+    { allowReactions: true },
+    { availableFeatures: ["leaderboard", "reactions", "participantRequests"] },
+  );
+  assert.equal(enabled.allowReactions, true);
+  assert.equal(enabled.features.reactions, true);
+});
