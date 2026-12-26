@@ -739,6 +739,22 @@ function SettingsContent() {
             <p className='text-[11px] leading-relaxed text-pw-muted'>
               {BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.description}
             </p>
+            <div className='flex flex-wrap items-center gap-3 text-[10px] font-mono text-pw-muted'>
+              <span className='inline-flex items-center gap-1.5'>
+                <span className='h-2.5 w-2.5 rounded-full' style={{ backgroundColor: BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.primary }} />
+                Primary accent
+              </span>
+              <span className='inline-flex items-center gap-1.5'>
+                <span className='h-2.5 w-2.5 rounded-full' style={{ backgroundColor: BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.secondary }} />
+                Secondary accent
+              </span>
+              <span className='rounded-full border border-white/10 px-2 py-0.5'>
+                {BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.layout} layout
+              </span>
+              <span className='rounded-full border border-white/10 px-2 py-0.5'>
+                {BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle)?.density} density
+              </span>
+            </div>
           </Card>
           <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 sm:bg-[#0c0d1c]/70 sm:bkblur sm:border sm:border-white/5 sm:rounded-2xl space-y-2 sm:shadow-xl max-w-2xl'>
             <div>
