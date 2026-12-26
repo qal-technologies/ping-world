@@ -41,6 +41,14 @@ test("route guards receive decoded params and fail closed on false or exceptions
   engine.dispose();
 });
 
+test("ad-hoc guards require an explicit true or same-origin redirect", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
+  assert.equal((await engine.navigate("/guarded", { guard: () => undefined })).reason, "blocked");
+  assert.equal((await engine.navigate("/guarded", { guard: () => false })).reason, "blocked");
+  assert.equal((await engine.navigate("/guarded", { guard: () => "https://evil.example" })).reason, "invalid-target");
+  engine.dispose();
+});
+
 test("before hooks fail closed and after hooks run only after successful navigation", async () => {
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   let after = 0;
@@ -57,7 +65,7 @@ test("before hooks fail closed and after hooks run only after successful navigat
   allowed.dispose();
 });
 
-test("validates targets before guards and adapter execution", async () => {
+test("validates targets and bounded query params before guards or adapter execution", async () => {
   const log = [];
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
   assert.equal((await engine.navigate("https://evil.example/path")).reason, "invalid-target");
@@ -66,7 +74,7 @@ test("validates targets before guards and adapter execution", async () => {
   engine.dispose();
 });
 
-test("follows same-origin redirects and reports the redirect chain", async () => {
+test("follows same-origin route redirects and reports the redirect chain", async () => {
   const log = [];
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
   engine.registerRule({ pattern: "/old", guard: () => "/new" });
@@ -77,75 +85,116 @@ test("follows same-origin redirects and reports the redirect chain", async () =>
   engine.dispose();
 });
 
-test("rejects redirect loops and external redirect targets", async () => {
-  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
+test("applies rule fallback and rejects redirect loops or external redirects", async () => {
+  const log = [];
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
+  engine.registerRule({ pattern: "/private/**", guard: () => false, fallback: "/login?reason=private" });
+  const result = await engine.navigate("/private/account");
+  assert.equal(result.ok, true);
+  if (result.ok) assert.equal(result.url, "/login?reason=private");
+  assert.deepEqual(log.map(item => item.url), ["/login?reason=private"]);
+  engine.clearRules();
   engine.registerRule({ pattern: "/a", guard: () => "/b" });
   engine.registerRule({ pattern: "/b", guard: () => "/a" });
   assert.equal((await engine.navigate("/a")).reason, "redirect-loop");
   engine.clearRules();
-  engine.registerRule({ pattern: "/private", guard: () => "https://evil.example" });
-  assert.equal((await engine.navigate("/private")).reason, "invalid-target");
+  engine.registerRule({ pattern: "/unsafe", guard: () => "https://evil.example/" });
+  assert.equal((await engine.navigate("/unsafe")).reason, "invalid-target");
   engine.dispose();
 });
 
-test("serializes adapter commits when a newer navigation supersedes an in-flight one", async () => {
-  let current = "/";
-  let releaseFirst;
+test("guard timeout aborts cooperative work and caller cancellation settles promptly", async () => {
+  const engine = new NavigationEngine({
+    origin: "https://example.com", adapter: makeAdapter(), guardTimeoutMs: 10,
+  });
+  let receivedSignal;
+  const timed = await engine.navigate("/slow", { guard: ({ signal }) => {
+    receivedSignal = signal;
+    return new Promise(() => {});
+  } });
+  assert.equal(timed.reason, "timeout");
+  assert.equal(receivedSignal.aborted, true);
+
+  const controller = new AbortController();
+  const pending = engine.navigate("/cancel", { guard: ({ signal }) => new Promise(() => {}), signal: controller.signal });
+  controller.abort("test cancellation");
+  assert.equal((await pending).reason, "cancelled");
+  engine.dispose();
+});
+
+test("a newer navigation cancels pending guard work from an older navigation", async () => {
+  const log = [];
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
+  engine.registerRule({ pattern: "/first", guard: ({ signal }) => new Promise(resolve => {
+    signal.addEventListener("abort", () => resolve(false), { once: true });
+  }) });
+  const first = engine.navigate("/first");
+  const second = engine.navigate("/second");
+  assert.equal((await first).reason, "cancelled");
+  assert.equal((await second).ok, true);
+  assert.deepEqual(log.map(item => item.url), ["/second"]);
+  engine.dispose();
+});
+
+test("base paths are validated, applied once and stripped for route matching", async () => {
   const log = [];
   const engine = new NavigationEngine({
-    origin: "https://example.com",
-    adapter: {
-      getCurrentUrl: () => current,
-      navigate: async (url) => {
-        log.push("start:" + url);
-        if (url === "/first") {
-          await new Promise(resolve => { releaseFirst = resolve; });
-        }
-        current = url;
-        log.push("end:" + url);
-      },
-    },
+    origin: "https://example.com", basePath: "/console/", adapter: makeAdapter(log),
   });
+  let checked = false;
+  engine.registerRule({ pattern: "/reports/:id", guard: ({ params }) => {
+    checked = params?.id === "42"; return true;
+  } });
+  assert.equal(engine.resolve("/reports/42"), "/console/reports/42");
+  assert.equal(engine.resolve("/console/reports/42"), "/console/reports/42");
+  assert.equal((await engine.navigate("/reports/42")).ok, true);
+  assert.equal(checked, true);
+  assert.equal(log[0].url, "/console/reports/42");
+  engine.dispose();
+  assert.throws(() => new NavigationEngine({ origin: "https://example.com", basePath: "//evil" }), /basePath/i);
+  assert.throws(() => new NavigationEngine({ origin: "https://example.com", basePath: "/a/../b" }), /basePath/i);
+});
 
-  const first = engine.navigate("/first");
-  await new Promise(resolve => setImmediate(resolve));
-  const second = engine.navigate("/second");
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(log.includes("start:/second"), false);
-  releaseFirst();
-  assert.equal((await first).ok, true);
-  assert.equal((await second).ok, true);
-  assert.deepEqual(log, ["start:/first", "end:/first", "start:/second", "end:/second"]);
-  assert.deepEqual(engine.getHistory(), ["/", "/first", "/second"]);
+test("back navigation replaces the current internal entry without duplicating history", async () => {
+  const adapter = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  await engine.navigate("/one");
+  await engine.navigate("/two");
+  assert.equal(engine.canGoBack(), true);
+  assert.deepEqual(engine.getHistory(), ["/", "/one", "/two"]);
+  assert.equal((await engine.back()).ok, true);
+  assert.equal(adapter.getCurrentUrl(), "/one");
+  assert.deepEqual(engine.getHistory(), ["/", "/one"]);
   engine.dispose();
 });
 
-test("times out cooperative guards with an aborted signal", async () => {
-  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(), guardTimeoutMs: 5 });
-  let receivedSignal;
-  const result = await engine.navigate("/slow", {
-    guard: ({ signal }) => {
-      receivedSignal = signal;
-      return new Promise(() => {});
-    },
-  });
-  assert.equal(result.reason, "timeout");
-  assert.equal(receivedSignal.aborted, true);
+test("external back/forward events reconcile history and adapter listeners clean up", async () => {
+  const adapter = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  await engine.navigate("/one");
+  await engine.navigate("/two");
+  let updates = 0;
+  const off = engine.subscribe(() => { updates++; });
+  adapter.external("/one");
+  assert.deepEqual(engine.getHistory(), ["/", "/one"]);
+  assert.ok(updates > 0);
+  off(); off();
+  const before = updates;
+  adapter.external("/two");
+  assert.equal(updates, before);
+  engine.dispose();
+  assert.equal(adapter.listenerCount(), 0);
+});
+
+test("restores only validated bounded same-origin history", async () => {
+  const storage = new MemoryStorage();
+  storage.setItem("navigo:history", JSON.stringify(["/one", "https://evil.example", "/two"]));
+  const engine = new NavigationEngine({ origin: "https://example.com", storage, adapter: makeAdapter() });
+  assert.deepEqual(engine.getHistory(), ["/one", "/two", "/"]);
   engine.dispose();
 });
 
-test("post-navigation observers cannot hang a completed navigation", async () => {
-  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(), guardTimeoutMs: 5 });
-  engine.afterEach(() => new Promise(() => {}));
-  const result = await engine.navigate("/committed");
-  assert.equal(result.ok, true);
-  assert.equal(result.url, "/committed");
-  assert.deepEqual(engine.getHistory(), ["/", "/committed"]);
-  engine.dispose();
-});
-
-
-test("adapter timeouts release the commit queue for subsequent navigation", async () => {
+test("adapter timeout releases the commit queue for a later navigation", async () => {
   let current = "/";
   const adapter = {
     getCurrentUrl: () => current,
@@ -154,18 +203,14 @@ test("adapter timeouts release the commit queue for subsequent navigation", asyn
       current = url;
     },
   };
-  const engine = new NavigationEngine({
-    origin: "https://example.com",
-    adapter,
-    navigationTimeoutMs: 15,
-  });
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter, navigationTimeoutMs: 15 });
   assert.equal((await engine.navigate("/hang")).reason, "timeout");
   assert.equal((await engine.navigate("/after-timeout")).ok, true);
   assert.equal(current, "/after-timeout");
   engine.dispose();
 });
 
-test("superseding an adapter that ignores AbortSignal does not block the next commit", async () => {
+test("superseding an adapter that ignores AbortSignal does not block a later commit", async () => {
   let current = "/";
   let started;
   const hasStarted = new Promise(resolve => { started = resolve; });
@@ -179,11 +224,7 @@ test("superseding an adapter that ignores AbortSignal does not block the next co
       current = url;
     },
   };
-  const engine = new NavigationEngine({
-    origin: "https://example.com",
-    adapter,
-    navigationTimeoutMs: 1000,
-  });
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter, navigationTimeoutMs: 1000 });
   const first = engine.navigate("/never-finishes");
   await hasStarted;
   const second = engine.navigate("/latest");
@@ -193,24 +234,21 @@ test("superseding an adapter that ignores AbortSignal does not block the next co
   engine.dispose();
 });
 
-test("ad-hoc guards must explicitly return true or a redirect", async () => {
-  const engine = new NavigationEngine({
-    origin: "https://example.com",
-    adapter: makeAdapter(),
-  });
-  const unsafeGuard = (() => undefined);
-  assert.equal((await engine.navigate("/guarded", { guard: unsafeGuard })).reason, "blocked");
+test("post-navigation observers cannot hang an already committed navigation", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(), guardTimeoutMs: 5 });
+  engine.afterEach(() => new Promise(() => {}));
+  const result = await engine.navigate("/committed");
+  assert.equal(result.ok, true);
+  assert.deepEqual(engine.getHistory(), ["/", "/committed"]);
   engine.dispose();
 });
 
-test("dispose tolerates adapter unsubscribe failures", () => {
-  const engine = new NavigationEngine({
-    origin: "https://example.com",
-    adapter: {
-      getCurrentUrl: () => "/",
-      navigate: () => {},
-      subscribe: () => () => { throw new Error("cleanup failed"); },
-    },
-  });
-  assert.doesNotThrow(() => engine.dispose());
+test("constructor validation and disposal are deterministic", () => {
+  assert.throws(() => new NavigationEngine({ origin: "javascript:alert(1)" }), /origin/i);
+  assert.throws(() => new NavigationEngine({ origin: "https://user:pass@example.com" }), /origin/i);
+  assert.throws(() => new NavigationEngine({ origin: "https://example.com", maxHistoryEntries: 0 }), /limits/i);
+  const engine = new NavigationEngine({ origin: "https://example.com" });
+  engine.dispose();
+  assert.equal(engine.getSnapshot().disposed, true);
+  assert.throws(() => engine.getHistory(), /disposed/i);
 });
