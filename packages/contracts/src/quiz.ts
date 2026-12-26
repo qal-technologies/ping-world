@@ -187,6 +187,8 @@ export interface LiveQuizRoomSnapshot {
 /** Participant-safe question projection; answer keys are withheld until reveal. */
 export interface LiveQuizRoomQuestionView {
   id: string;
+  /** Monotonic revision of this question snapshot. */
+  revision: number;
   revision: number;
   type: QuestionType;
   text: string;
@@ -402,3 +404,18 @@ export interface LiveQuizChatPort {
   send(message: { roomId: string; text: string; idempotencyKey: string }): Promise<LiveQuizChatMessage>;
   subscribe(roomId: string, listener: (message: LiveQuizChatMessage) => void): () => void;
 }
+
+export type LiveQuizRoomHostCommand =
+  | { type: "question.replace"; expectedRevision: number; idempotencyKey: string; questionId: string; question: Question; impactPolicy?: "reopen" | "regrade" | "preserve_existing_answers" }
+  | { type: "question.append"; expectedRevision: number; idempotencyKey: string; questions: Question[] }
+  | { type: "question.remove"; expectedRevision: number; idempotencyKey: string; questionId: string }
+  | { type: "settings.update"; expectedRevision: number; idempotencyKey: string; patch: Partial<QuizLiveRoomSettings> }
+  | { type: "feature.set"; expectedRevision: number; idempotencyKey: string; feature: LiveQuizRoomFeatureKey; enabled: boolean }
+  | { type: "participant_request.resolve"; expectedRevision: number; idempotencyKey: string; requestId: string; decision: "approved" | "denied" };
+
+export type LiveQuizRoomParticipantAction =
+  | { type: "answer.submit"; questionId: string; answer: unknown; idempotencyKey: string }
+  | { type: "answer.seen"; questionId: string; idempotencyKey: string }
+  | { type: "feature.request"; feature: LiveQuizRoomFeatureKey; idempotencyKey: string }
+  | { type: "reaction.send"; reaction: LiveQuizReactionKind; targetParticipantId?: string; idempotencyKey: string }
+  | { type: "chat.send"; text: string; idempotencyKey: string };
