@@ -1072,6 +1072,13 @@ export default function BusinessCardMaker() {
   const set = (k: keyof CardData) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setData((prev) => ({ ...prev, [k]: e.target.value }));
 
+  const clearLogo = () => {
+    logoUploadSequenceRef.current += 1;
+    if (logoObjectUrlRef.current) URL.revokeObjectURL(logoObjectUrlRef.current);
+    logoObjectUrlRef.current = null;
+    setLogoDataUrl(null);
+  };
+
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -1686,7 +1693,7 @@ export default function BusinessCardMaker() {
                               />
                               <button
                                 type='button'
-                                onClick={() => setLogoDataUrl(null)}
+                                onClick={clearLogo}
                                 className='absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-pw-danger text-white flex items-center justify-center text-[9px]'>
                                 ×
                               </button>
