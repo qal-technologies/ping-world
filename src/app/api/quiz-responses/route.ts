@@ -882,8 +882,11 @@ export async function POST(request: NextRequest) {
         .filter(hasSubmittedAnswer)
         .map((answer: any) => String(answer.questionId)),
     ).size;
+    // The attempt's immutable snapshots override the current quiz row in
+    // questionMap. Derive logic-question exclusions from that same snapshot
+    // source so later quiz edits cannot change the scoring denominator.
     const logicQuestionIds = new Set(
-      questions
+      Array.from(questionMap.values())
         .filter((question: any) => question.type === 'logic')
         .map((question: any) => String(question.id)),
     );
