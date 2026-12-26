@@ -131,8 +131,11 @@ export class NavigoCore {
   private prefetchedUrls: Set<string> = new Set();
   private prefetchedQueue: string[] = [];
   private broadcastChannel: BroadcastChannel | null = null;
+  private storageListener: ((event: StorageEvent) => void) | null = null;
+  private popStateListener: (() => void) | null = null;
   private tabId: string;
   private routerAdapter: NavigoRouterAdapter | null = null;
+  private disposed = false;
 
   private constructor(customConfig: NavigoConfig = {}) {
     this.tabId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -1102,43 +1105,62 @@ export class NavigoCore {
   // 8. MULTI-PURPOSE BROADCAST ENGINE (Auth, Keyed State, Origin-Scoped)
   // ─────────────────────────────────────────────────────────────────────────────
 
-  private initCrossTabSync (): void {
+  private initCrossTabSync(): void {
+    if (this.broadcastChannel || this.storageListener) return;
     const channelName = `${this.config.storagePrefix}tab_sync`;
 
-    if(typeof BroadcastChannel !== 'undefined') {
+    if (typeof BroadcastChannel !== 'undefined') {
       try {
         this.broadcastChannel = new BroadcastChannel(channelName);
         this.broadcastChannel.onmessage = (event) => {
-          if(!event.data) return;
           this.handleIncomingBroadcast(event.data);
         };
         return;
-      } catch { }
+      } catch {
+        this.broadcastChannel = null;
+      }
     }
 
-    // Fallback: window storage event
-    window.addEventListener('storage', (e) => {
-      if(e.key === channelName && e.newValue) {
-        try {
-          const payload = JSON.parse(e.newValue);
-          this.handleIncomingBroadcast(payload);
-        } catch { }
+    this.storageListener = (event: StorageEvent) => {
+      if (event.key !== channelName || !event.newValue) return;
+      try {
+        this.handleIncomingBroadcast(JSON.parse(event.newValue));
+      } catch {
+        // Ignore malformed cross-tab messages.
       }
-    });
+    };
+    window.addEventListener('storage', this.storageListener);
   }
 
-  private handleIncomingBroadcast (payload: BroadcastPayload): void {
-    if(!payload || payload.senderId === this.tabId) return;
+  private handleIncomingBroadcast(payload: unknown): void {
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !('action' in payload) ||
+      typeof payload.action !== 'string' ||
+      payload.action.length === 0 ||
+      payload.action.length > 128 ||
+      !('senderId' in payload) ||
+      typeof payload.senderId !== 'string' ||
+      payload.senderId === this.tabId ||
+      !('timestamp' in payload) ||
+      typeof payload.timestamp !== 'number' ||
+      !Number.isFinite(payload.timestamp) ||
+      Date.now() - payload.timestamp > 5 * 60 * 1000 ||
+      payload.timestamp > Date.now() + 60_000
+    ) return;
+
+    const message = payload as BroadcastPayload;
 
     // Handle universal navigation redirect
-    if(payload.action === 'REDIRECT' && payload.data?.target) {
-      void this.navigate(payload.data.target, {replace: true});
+    if(message.action === 'REDIRECT' && message.data && typeof message.data.target === 'string') {
+      void this.navigate(message.data.target, {replace: true});
     }
 
     // Notify registered listeners
     for(const listener of this.broadcastListeners) {
       try {
-        listener(payload);
+        listener(message);
       } catch(e) {
         console.error('[Navigo] Error in broadcast listener:', e);
       }
@@ -1147,7 +1169,7 @@ export class NavigoCore {
     // Dispatch DOM event for same-window components
     window.dispatchEvent(
       new CustomEvent('navigo_broadcast', {
-        detail: payload,
+        detail: message,
       })
     );
   }
@@ -1323,29 +1345,49 @@ export class NavigoCore {
   // 9. INTERNAL SESSION HISTORY STACK & INTELLIGENT BACK
   // ─────────────────────────────────────────────────────────────────────────────
 
-  private initHistoryTracker (): void {
+  /**
+   * Restores a bounded same-tab navigation history and tracks browser back/forward
+   * without appending duplicate entries when the user moves through existing history.
+   */
+  private initHistoryTracker(): void {
     const stackKey = `${this.config.storagePrefix}history_stack`;
     const stored = this.storage.getItem(stackKey);
-    if(stored) {
+    if (stored) {
       try {
-        this.historyStack = JSON.parse(stored);
-      } catch { }
+        const parsed: unknown = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          this.historyStack = parsed
+            .filter((item): item is string => typeof item === 'string')
+            .map((item) => this.sanitizeUrl(item))
+            .slice(-this.config.maxStackDepth);
+        }
+      } catch {
+        this.historyStack = [];
+      }
     }
 
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if(this.historyStack.length === 0 || this.historyStack[this.historyStack.length - 1] !== current) {
+    if (this.historyStack.length === 0 || this.historyStack[this.historyStack.length - 1] !== current) {
       this.pushToHistoryStack(current);
     }
 
-    window.addEventListener('popstate', () => {
+    this.popStateListener = () => {
       const now = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      this.pushToHistoryStack(now);
-    });
+      const previousIndex = this.historyStack.lastIndexOf(now);
+      if (previousIndex >= 0) {
+        this.historyStack = this.historyStack.slice(0, previousIndex + 1);
+        this.storage.setItem(stackKey, JSON.stringify(this.historyStack));
+      } else {
+        this.pushToHistoryStack(now);
+      }
+    };
+    window.addEventListener('popstate', this.popStateListener);
   }
 
-  private pushToHistoryStack (url: string): void {
-    if(this.historyStack[this.historyStack.length - 1] === url) return;
-    this.historyStack.push(url);
+  private pushToHistoryStack(url: string): void {
+    const safeUrl = this.sanitizeUrl(url);
+    if (this.historyStack[this.historyStack.length - 1] === safeUrl) return;
+    this.historyStack.push(safeUrl);
     if(this.historyStack.length > this.config.maxStackDepth) {
       this.historyStack.shift();
     }
