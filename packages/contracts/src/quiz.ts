@@ -198,7 +198,6 @@ export interface LiveQuizRoomQuestionView {
   id: string;
   /** Monotonic revision of this question snapshot. */
   revision: number;
-  revision: number;
   type: QuestionType;
   text: string;
   required?: boolean;
@@ -416,13 +415,7 @@ export interface LiveQuizChatPort {
   subscribe(roomId: string, listener: (message: LiveQuizChatMessage) => void): () => void;
 }
 
-export type LiveQuizRoomHostCommand =
-  | { type: "question.replace"; expectedRevision: number; idempotencyKey: string; questionId: string; question: Question; impactPolicy?: "reopen" | "regrade" | "preserve_existing_answers" }
-  | { type: "question.append"; expectedRevision: number; idempotencyKey: string; questions: Question[] }
-  | { type: "question.remove"; expectedRevision: number; idempotencyKey: string; questionId: string }
-  | { type: "settings.update"; expectedRevision: number; idempotencyKey: string; patch: Partial<QuizLiveRoomSettings> }
-  | { type: "feature.set"; expectedRevision: number; idempotencyKey: string; feature: LiveQuizRoomFeatureKey; enabled: boolean }
-  | { type: "participant_request.resolve"; expectedRevision: number; idempotencyKey: string; requestId: string; decision: "approved" | "denied" };
+export type LiveQuizRoomHostCommand = LiveQuizRoomEditCommand;
 
 export type LiveQuizRoomParticipantAction =
   | { type: "answer.submit"; questionId: string; answer: unknown; idempotencyKey: string }
