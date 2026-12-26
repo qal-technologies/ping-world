@@ -344,20 +344,6 @@ export class NavigoCore {
     });
   }
 
-  /** Returns a defensive snapshot of registered compatibility route rules. */
-  public getRegisteredRules(): readonly SecureRouteRule[] {
-    return [...this.secureRules.values()].map((rule) => ({ ...rule }));
-  }
-
-  /** Returns registered before-navigation hooks for the package-engine bridge. */
-  public getBeforeHooks(): readonly NavigationHook[] {
-    return [...this.beforeHooks];
-  }
-
-  /** Returns registered after-navigation hooks for the package-engine bridge. */
-  public getAfterHooks(): readonly NavigationHook[] {
-    return [...this.afterHooks];
-  }
 
   /**
    * Registers a client router adapter (Next.js useRouter, React Router, etc.).
@@ -1294,7 +1280,7 @@ export class NavigoCore {
 
     let serialized: string;
     try {
-      serialized = JSON.stringify(payload);
+      serialized = JSON.stringify(payload) ?? '';
       if (serialized.length > 16 * 1024) return;
       if ('data' in payload && !this.isSafeBroadcastData(payload.data)) return;
     } catch {
