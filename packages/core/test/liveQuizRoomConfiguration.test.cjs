@@ -73,3 +73,22 @@ test("resolves live feature defaults by room purpose and accepts host overrides"
   assert.equal(custom.features.leaderboard, false);
   assert.equal(custom.features.participantRequests, false);
 });
+
+test("keeps chat and reaction feature switches consistent with their settings", () => {
+  const config = resolveLiveQuizRoomConfiguration({
+    features: { chat: false, reactions: false },
+    chatSettings: { enabled: true },
+    allowReactions: true,
+  });
+  assert.equal(config.features.chat, false);
+  assert.equal(config.chatSettings.enabled, false);
+  assert.equal(config.features.reactions, false);
+  assert.equal(config.allowReactions, false);
+});
+
+test("rejects invalid host, chat and policy settings instead of silently normalizing them", () => {
+  assert.throws(() => resolveLiveQuizRoomConfiguration({ chatSettings: { slowModeSeconds: 61 } }), /slow mode/i);
+  assert.throws(() => resolveLiveQuizRoomConfiguration({ chatSettings: { maxMessageLength: 0 } }), /message length/i);
+  assert.throws(() => resolveLiveQuizRoomConfiguration({ hostControls: { questionAdditionEnabled: "yes" } }), /host control overrides/i);
+  assert.throws(() => resolveLiveQuizRoomConfiguration({ advancePolicy: "unknown" }), /advance policy/i);
+});
