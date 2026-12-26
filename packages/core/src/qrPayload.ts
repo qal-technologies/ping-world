@@ -115,7 +115,11 @@ export function createBusinessCardQrPayload(data: BusinessCardQrData): string {
         ? website
         : `https://${website}`;
       const parsed = new URL(normalized);
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      const isPublicHost = parsed.hostname.includes(".") && !parsed.hostname.endsWith(".");
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        isPublicHost
+      ) {
         return createQrPayload({ type: "url", value: parsed.toString() });
       }
     } catch {
