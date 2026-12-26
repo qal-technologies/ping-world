@@ -35,6 +35,8 @@ export interface AudioTrimOptions {
   fadeOutSeconds?: number;
   signal?: AbortSignal;
   onProgress?: (progress: number) => void;
+  normalize?: boolean;
+  targetPeak?: number;
 }
 
 function audioAbortError(): Error {
@@ -48,6 +50,41 @@ function throwIfAudioAborted(signal?: AbortSignal): void {
 }
 
 /** Return copied channel buffers with linear fades applied at both ends. */
+function normalizeAudioInPlace(
+  channels: Float32Array[],
+  targetPeak = 0.98,
+): void {
+  if (!Number.isFinite(targetPeak) || targetPeak <= 0 || targetPeak > 1) {
+    throw new RangeError("Audio normalization target must be greater than zero and at most one.");
+  }
+  let peak = 0;
+  for (const channel of channels) {
+    for (let index = 0; index < channel.length; index += 1) {
+      peak = Math.max(peak, Math.abs(channel[index]));
+    }
+  }
+  if (peak <= 1e-8) return;
+  const gain = targetPeak / peak;
+  for (const channel of channels) {
+    for (let index = 0; index < channel.length; index += 1) {
+      channel[index] *= gain;
+    }
+  }
+}
+
+/** Return copied channel buffers normalized to a target peak without mutating input. */
+export function normalizeAudioChannels(
+  channels: readonly Float32Array[],
+  targetPeak = 0.98,
+): Float32Array[] {
+  const copies = channels.map((channel) => channel.slice());
+  if (!copies.length || copies.some((channel) => channel.length !== copies[0].length)) {
+    throw new Error("Audio channel data is empty or inconsistent.");
+  }
+  normalizeAudioInPlace(copies, targetPeak);
+  return copies;
+}
+
 function applyAudioFadesInPlace(
   channels: Float32Array[],
   sampleRate: number,
@@ -92,6 +129,9 @@ function applyAudioFadesInPlace(
         output[start + index] *= (fadeOutFrames - 1 - index) / (fadeOutFrames - 1);
       }
     }
+  }
+  if (options.normalize) {
+    normalizeAudioInPlace(channels, options.targetPeak ?? 0.98);
   }
 }
 
