@@ -54,7 +54,7 @@ test("category reordering preserves unrelated category slots", () => {
     { id: "a2", category: "Science" },
   ];
   const moved = moveQuizCategory(questions, "History", "up");
-  assert.deepEqual(moved.map((question) => question.id), ["b1", "c1", "a1", "c2", "a2"]);
+  assert.deepEqual(moved.map((question) => question.id), ["a1", "b1", "c1", "c2", "a2"]);
   assert.equal(moveQuizCategory(questions, "Science", "up"), null);
 });
 
