@@ -1,8 +1,10 @@
+import { BILLING, type ProInterfaceStyle } from "../../config/src";
+
+export type { ProInterfaceStyle };
+
 export type ThemePreference = "system" | "dark" | "light";
 export type DensityPreference = "system" | "compact" | "comfortable";
 export type MotionPreference = "system" | "reduced" | "full";
-export type ProInterfaceStyle = "classic" | "violet" | "cyan" | "amber" | "compact";
-
 export interface UserPreferences {
   version: 1;
   appearance: {
@@ -24,7 +26,7 @@ export interface UserPreferences {
 
 export const DEFAULT_PREFERENCES: Readonly<UserPreferences> = {
   version: 1,
-  appearance: { theme: "system", density: "system", motion: "system", transparency: "system", proStyle: "classic" },
+  appearance: { theme: "system", density: "system", motion: "system", transparency: "system", proStyle: BILLING.proExperience.defaultStyle as ProInterfaceStyle },
   feedback: { soundEnabled: false, hapticsEnabled: true },
   privacy: { preferLocalProcessing: true, usageAnalytics: false },
 };
@@ -62,7 +64,11 @@ export function normalizePreferences(input: unknown): UserPreferences {
       density: oneOf(appearance.density, ["system", "compact", "comfortable"], DEFAULT_PREFERENCES.appearance.density),
       motion: oneOf(appearance.motion, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.motion),
       transparency: oneOf(appearance.transparency, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.transparency),
-      proStyle: oneOf(appearance.proStyle, ["classic", "violet", "cyan", "amber", "compact"], DEFAULT_PREFERENCES.appearance.proStyle),
+      proStyle: oneOf(
+        appearance.proStyle,
+        BILLING.proExperience.styles.map((style) => style.id as ProInterfaceStyle),
+        DEFAULT_PREFERENCES.appearance.proStyle,
+      ),
     },
     feedback: {
       soundEnabled: booleanOr(feedback.soundEnabled, DEFAULT_PREFERENCES.feedback.soundEnabled),
