@@ -16,7 +16,8 @@ export function hasQuizAnswerValue(value: unknown): boolean {
   if (value === undefined || value === null || value === "") return false;
   if (Array.isArray(value)) return value.length > 0;
   if (typeof value === "string") return value.trim().length > 0;
-  return typeof value === "number" || typeof value === "boolean";
+  if (typeof value === "number") return Number.isFinite(value);
+  return typeof value === "boolean";
 }
 
 export function normalizeQuizOptionValue(
@@ -86,12 +87,15 @@ export function evaluateQuizAnswer(
   }
 
   if (question.type === "checkbox") {
-    const expected = (Array.isArray(correctAnswer) ? correctAnswer : [correctAnswer])
-      .map((value) => normalizeQuizOptionValue(question, value))
-      .sort();
-    const actual = (Array.isArray(answer) ? answer : [answer])
-      .map((value) => normalizeQuizOptionValue(question, value))
-      .sort();
+    const expected = Array.from(new Set(
+      (Array.isArray(correctAnswer) ? correctAnswer : [correctAnswer])
+        .map((value) => normalizeQuizOptionValue(question, value)),
+    )).sort();
+    const actual = Array.from(new Set(
+      (Array.isArray(answer) ? answer : [answer])
+        .filter(hasQuizAnswerValue)
+        .map((value) => normalizeQuizOptionValue(question, value)),
+    )).sort();
     return actual.length === expected.length &&
       actual.every((value, index) => value === expected[index]);
   }
