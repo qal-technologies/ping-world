@@ -62,7 +62,7 @@ Vercel currently reports a build-rate-limit status for new branch commits. This 
 
 The website audit and tool-quality phase is now proceeding in parallel with remaining platform validation. Keep new platform shells frozen while the audit prioritizes real tool upgrades:
 
-- [x] Centralize website SEO, locale, theme colour, logo, manifest and application-description metadata in `packages/config/product.json`; the web root layout consumes this configuration directly.
+- [x] Centralize website SEO, locale, theme colour, logo, manifest and application-description metadata in `packages/config/data/product.json`; the web root layout consumes this configuration directly.
 - [x] Synchronize Tauri and Expo application names, versions, schemes and identifiers from the canonical product configuration before native commands.
 - [x] Add desktop and mobile Word Counter workspaces using the shared Unicode-aware `packages/core/src/textAnalysis.ts` engine.
 - [x] Add focused shared-core regression tests for text analysis. Desktop/mobile catalogue readiness remains `planned` until the client checks and platform smoke tests pass.
@@ -79,7 +79,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - [x] Add Unicode grapheme fallback coverage for combining marks, skin-tone modifiers, ZWJ emoji, regional-indicator flags and CRLF clusters when `Intl.Segmenter` is unavailable.
 - [x] Repair the AutoCorrect live preview so it displays the analyzed correction result and refreshes suggestions even when no correction is committed.
 - [x] Add reusable QR payload builders and connect the web QR generator to them, including a contact-card form. Harden contact cards with vCard escaping and email/phone/website validation; ignore passwords for open Wi-Fi payloads and handle clipboard permission failures.
-- [x] Generate the web app manifest from `packages/config/product.json` and remove the duplicated static manifest.
+- [x] Generate the web app manifest from `packages/config/data/product.json` and remove the duplicated static manifest.
 - [ ] Run and confirm the latest root production build, desktop typecheck/static export and shared-core regression suite after these utility integrations.
 
 1. Inventory every route, page, API route, tool and feature against actual production behavior.
@@ -139,7 +139,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - Added quiz draft validation for incomplete questions, invalid answer keys, missing route targets and branch cycles (including category and normal-progression edges).
 - Moved quiz piping and conditional evaluation into `packages/core`; the old app module is now a compatibility adapter for media-tag helpers.
 - Added shared anonymous message payload normalization and attempt-scoped quiz response media path validation.
-- Centralized tool metadata in `packages/catalogue` with short/detailed descriptions, keywords, related IDs, access requirements, execution capabilities and platform readiness. Billing and Pro style configuration are in `packages/config/product.json`.
+- Centralized tool metadata in `packages/catalogue` with short/detailed descriptions, keywords, related IDs, access requirements, execution capabilities and platform readiness. Billing configuration is in `packages/config/data/billing.json`; Pro style configuration is in `packages/config/data/appearance.json`.
 
 ### Quiz
 - Client and server use shared answer evaluation and weighted checkbox scoring. Unkeyed written responses are excluded from automatic marks and remain manually reviewable.
