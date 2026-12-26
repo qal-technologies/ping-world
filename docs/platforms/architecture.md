@@ -150,3 +150,13 @@ Pro interface preferences are stored through the shared preferences contract. Th
 
 - Custom AnonLink word filtering belongs in packages/core and is enforced before message persistence by the API. The UI may edit filter terms, but sender privacy and non-disclosure of private filter terms must remain intact.
 - Quiz library fetches/counts and saves use authenticated APIs. HybridStorage can return local data immediately and refresh from APIs in the background; it should not perform recurring quiz table reads directly from the browser.
+## Media and assessment engine refinements
+
+- Keep media classification in packages/core and browser-specific decoding/rendering in packages/platform-web. The Media Studio should select the editor conditionally from the detected file type rather than adding a new top-level tab for every media type.
+- Image editor transforms/export, DOM capture, audio processing and video trimming are engines, not React-owned algorithms. Other tools such as the file viewer should call these packages rather than copy their processing logic.
+- DOM capture uses html2canvas-pro 2.7.0 for CSS Color 4 support. Before increasing export scale, enforce the pixel budget; image/font readiness waits must be bounded and cancellable.
+- Browser video capture is resource-limited and cannot be treated as the full native desktop editing engine. Keep browser duration/output limits conservative and plan a native desktop adapter behind the same media contracts.
+- Quiz flow validation and runtime route resolution must use matching normalization rules. The end and group route tokens and category names are case-insensitive; tests must cover validation and runtime parity.
+- Keep pricing, entitlement rules and Pro appearance choices in packages/config/product.json. Keep tool metadata in the typed catalogue; do not copy limits or prices into individual pages.
+- Use authenticated APIs for recurring database reads, writes, moderation and quota enforcement. Local-first storage may return cached data immediately, but server routes own authorization, plan checks and database writes.
+
