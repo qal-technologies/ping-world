@@ -127,10 +127,7 @@ export default function LoginPage() {
       await refresh();
 
       // Broadcast login to all open tabs so gated pages auto-unlock
-      Navigo.broadcastAuth('logged_in', {
-        id: result.session?.user?.id,
-        email: result.session?.user?.email,
-      });
+      Navigo.broadcastAuth('logged_in');
 
       toast.success(`${user?.user_metadata?.display_name ?? 'Hello'}, Welcome back!`);
       await Navigo.resume('/dashboard');
