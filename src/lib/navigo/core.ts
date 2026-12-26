@@ -441,7 +441,10 @@ export class NavigoCore {
         }
         if (changed) {
           const remaining = params.toString();
-          url.hash = remaining ? (separator >= 0 ? fragment.slice(0, separator + 1) : '') + remaining : '';
+          const fragmentPrefix = separator >= 0 ? fragment.slice(0, separator) : '';
+          url.hash = fragmentPrefix
+            ? `${fragmentPrefix}${remaining ? `?${remaining}` : ''}`
+            : remaining;
         }
       }
       return url.pathname + url.search + url.hash;
