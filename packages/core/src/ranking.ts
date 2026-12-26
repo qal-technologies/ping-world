@@ -74,7 +74,10 @@ function compareValues<T>(
     result = left.getTime() - right.getTime();
   } else if (typeof left === "number" && typeof right === "number") {
     const tolerance = criterion.tolerance ?? 0;
-    result = Math.abs(left - right) <= tolerance ? 0 : left - right;
+    // Bucket values before sorting so tolerance equality remains transitive.
+    result = tolerance > 0
+      ? Math.round(left / tolerance) - Math.round(right / tolerance)
+      : left - right;
   } else if (typeof left === "string" && typeof right === "string") {
     result = left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
   } else if (typeof left === "boolean" && typeof right === "boolean") {
