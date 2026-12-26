@@ -426,3 +426,9 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Add a separate answer reveal projector that requires the authoritative room phase to be `reveal`.
 - [x] Add regression tests proving secret fields are not copied into participant projections.
 - [ ] Wire the projection helpers into the authenticated room snapshot and answer-reveal APIs.
+
+### Quiz builder group ordering controls
+
+- [x] Wire the existing generic-backed `moveQuizCategory` operation to visible up/down controls in each group header.
+- [x] Disable movement at the first/last group boundaries and preserve the selected question by stable ID after a group move.
+- [ ] Validate the group controls in browser E2E across desktop and mobile widths.
