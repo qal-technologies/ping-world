@@ -11,7 +11,7 @@ const records = [
 test("builds a descending leaderboard with dense ranks and safe public fields", () => {
   const result = buildLiveQuizLeaderboard(records);
   assert.deepEqual(result.map(({ participantId, rank }) => [participantId, rank]), [
-    ["p1", 1], ["p2", 1], ["p3", 3],
+    ["p1", 1], ["p2", 1], ["p3", 2],
   ]);
   assert.equal(result[0].accuracyPercent, 90);
   assert.deepEqual(result.map((row) => row.position), [1, 2, 3]);
@@ -61,7 +61,7 @@ test("does not use speed to rank a score group when any duration is missing", ()
 
 test("allows the room to choose competition or ordinal display ranks", () => {
   assert.deepEqual(
-    buildLiveQuizLeaderboard(records, { rankingMode: "competition" }).map((row) => row.rank),
+    buildLiveQuizLeaderboard(records, { rankingMethod: "competition" }).map((row) => row.rank),
     [1, 1, 3],
   );
   assert.deepEqual(
