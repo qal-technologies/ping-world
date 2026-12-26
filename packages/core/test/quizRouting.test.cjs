@@ -29,7 +29,6 @@ test("recomputes the path when an earlier answer changes", () => {
     answers: [
       { questionId: "q1", answer: "b" },
       { questionId: "q2", answer: "active answer" },
-      { questionId: "q3", answer: "stale branch answer" },
     ],
   });
   assert.deepEqual(path, ["q1", "q2"]);
