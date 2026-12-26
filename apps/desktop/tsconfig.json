@@ -2,7 +2,11 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -14,17 +18,45 @@
     "isolatedModules": true,
     "jsx": "preserve",
     "incremental": true,
-    "plugins": [{ "name": "next" }],
-    "types": ["node"],
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "types": [
+      "node"
+    ],
     "paths": {
-      "@ping-world/core": ["../../packages/core/src/index.ts"],
-      "@ping-world/config": ["../../packages/config/src/index.ts"],
-      "@ping-world/catalogue": ["../../packages/catalogue/src/index.ts"],
-      "@ping-world/tokens": ["../../packages/tokens/src/index.ts"],
-      "@ping-world/contracts": ["../../packages/contracts/src/index.ts"],
-      "@ping-world/platform-web": ["../../packages/platform-web/src/index.ts"]
+      "@ping-world/core": [
+        "../../packages/core/src/index.ts"
+      ],
+      "@ping-world/config": [
+        "../../packages/config/src/index.ts"
+      ],
+      "@ping-world/catalogue": [
+        "../../packages/catalogue/src/index.ts"
+      ],
+      "@ping-world/tokens": [
+        "../../packages/tokens/src/index.ts"
+      ],
+      "@ping-world/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@ping-world/platform-web": [
+        "../../packages/platform-web/src/index.ts"
+      ],
+      "@ping-world/config/*": [
+        "../../packages/config/src/*"
+      ]
     }
   },
-  "include": ["next-env.d.ts", ".next/types/**/*.ts", "src/**/*.ts", "src/**/*.tsx"],
-  "exclude": ["node_modules"]
+  "include": [
+    "next-env.d.ts",
+    ".next/types/**/*.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }
