@@ -81,6 +81,8 @@ export function applyLiveQuizHostEdit<
       removeQuestions: boolean;
       editSettings: boolean;
       manageFeatures: boolean;
+      availableFeatures: readonly (keyof F & string)[];
+      allowedSettingsKeys: readonly (keyof S & string)[];
     };
   },
   now = new Date().toISOString(),
@@ -226,7 +228,11 @@ export function applyLiveQuizHostEdit<
   if (operation.type === "settings.update") {
     const safePatch = Object.fromEntries(
       Object.entries(operation.patch).filter(([key]) =>
-        key !== "__proto__" && key !== "prototype" && key !== "constructor"
+        key !== "__proto__" &&
+        key !== "prototype" &&
+        key !== "constructor" &&
+        key !== "features" &&
+        actor.capabilities.allowedSettingsKeys.includes(key as keyof S & string)
       ),
     ) as Partial<S>;
     const changedKeys = Object.keys(safePatch);
@@ -245,8 +251,11 @@ export function applyLiveQuizHostEdit<
     };
   }
 
-  if (!(operation.feature in state.features) || typeof operation.enabled !== "boolean") {
+  if (!Object.prototype.hasOwnProperty.call(state.features, operation.feature) || typeof operation.enabled !== "boolean") {
     return reject("rejected", "This room feature is not supported.");
+  }
+  if (operation.enabled && !actor.capabilities.availableFeatures.includes(operation.feature)) {
+    return reject("rejected", "This feature is not available in the current room deployment.");
   }
   const next = remember({
     ...state,
