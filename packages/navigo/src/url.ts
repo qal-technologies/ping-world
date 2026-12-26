@@ -3,11 +3,37 @@ import type { NavigationTarget, QueryParams, RouteParams } from "./types.js";
 const DANGEROUS_PROTOCOL = /^(?:javascript|vbscript|data|file|blob):/i;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const ENCODED_PATH_SEPARATOR_OR_CONTROL = /%(?:2f|5c|0[0-9a-f]|1[0-9a-f]|7f)/i;
+const DOUBLE_ENCODED_PATH_SEPARATOR_OR_CONTROL = /(?:%25)+(?:2f|5c|0[0-9a-f]|1[0-9a-f]|7f)/i;
 const MAX_QUERY_ENTRIES = 100;
 const MAX_QUERY_ARRAY_ITEMS = 100;
 const MAX_QUERY_VALUE_LENGTH = 4096;
 const MAX_QUERY_KEY_LENGTH = 256;
 const MAX_URL_LENGTH = 8192;
+
+/** Rejects literal, encoded and multiply encoded dot segments before URL normalization. */
+function hasUnsafePathSegment(rawValue: string): boolean {
+  let rawPath = rawValue.split(/[?#]/, 1)[0] ?? "";
+  if (/^https?:\/\//i.test(rawPath)) {
+    try { rawPath = new URL(rawPath).pathname; } catch { return true; }
+  }
+  for (const rawSegment of rawPath.split("/")) {
+    let segment = rawSegment;
+    for (let depth = 0; depth < 3; depth++) {
+      try { segment = decodeURIComponent(segment); }
+      catch { return true; }
+      if (
+        segment === "." ||
+        segment === ".." ||
+        segment.includes("/") ||
+        segment.includes("\\") ||
+        CONTROL_CHARS.test(segment)
+      ) return true;
+      if (!segment.includes("%")) break;
+    }
+    if (DOUBLE_ENCODED_PATH_SEPARATOR_OR_CONTROL.test(rawSegment)) return true;
+  }
+  return false;
+}
 
 /**
  * Resolves a navigation target to a same-origin URL string.
@@ -20,7 +46,8 @@ export function resolveSafeUrl(target: NavigationTarget, origin: string): string
   try { base = new URL(origin); } catch { return null; }
   if (
     (base.protocol !== "https:" && base.protocol !== "http:") ||
-    base.username || base.password
+    base.username || base.password ||
+    base.pathname !== "/" || base.search || base.hash
   ) return null;
 
   const raw = target instanceof URL ? target.href : target;
@@ -33,12 +60,12 @@ export function resolveSafeUrl(target: NavigationTarget, origin: string): string
     DANGEROUS_PROTOCOL.test(value) ||
     value.startsWith("//") ||
     value.startsWith("\\") ||
-    value.includes("\\")
+    value.includes("\\") ||
+    hasUnsafePathSegment(value)
   ) return null;
 
   try {
-    const basePath = base.pathname.endsWith("/") ? base.pathname : base.pathname + "/";
-    const resolved = new URL(value, base.origin + basePath);
+    const resolved = new URL(value, base.origin + "/");
     if (
       resolved.origin !== base.origin ||
       resolved.username ||
@@ -67,7 +94,7 @@ export function appendQueryParams(path: string, params: QueryParams): string {
 
   for (const [key, value] of entries) {
     if (value === undefined || value === null) continue;
-    if (!key || key.length > MAX_QUERY_KEY_LENGTH) throw new RangeError("Invalid query parameter key.");
+    if (!key || key.length > MAX_QUERY_KEY_LENGTH || CONTROL_CHARS.test(key)) throw new RangeError("Invalid query parameter key.");
     if (Array.isArray(value)) {
       if (value.length > MAX_QUERY_ARRAY_ITEMS) throw new RangeError("Too many values for query parameter.");
       for (const item of value) url.searchParams.append(key, normalizeQueryValue(item));
@@ -99,6 +126,7 @@ export function buildQueryString(params: QueryParams): string {
     }
   }
   const result = query.toString();
+  if (result.length > MAX_URL_LENGTH) throw new RangeError("Query string is too long.");
   return result ? "?" + result : "";
 }
 
@@ -119,7 +147,13 @@ function normalizeQueryValue(value: unknown): string {
 function decodePathSegment(segment: string): string | null {
   try {
     const decoded = decodeURIComponent(segment);
-    if (decoded.includes("/") || decoded.includes("\\") || CONTROL_CHARS.test(decoded)) return null;
+    if (
+      decoded.includes("/") ||
+      decoded.includes("\\") ||
+      CONTROL_CHARS.test(decoded) ||
+      ENCODED_PATH_SEPARATOR_OR_CONTROL.test(decoded) ||
+      DOUBLE_ENCODED_PATH_SEPARATOR_OR_CONTROL.test(segment)
+    ) return null;
     return decoded;
   } catch {
     return null;
@@ -137,6 +171,8 @@ export function matchRoutePattern(pattern: string, pathname: string): { matches:
     typeof pathname !== "string" ||
     !pattern ||
     !pathname ||
+    pattern.startsWith("//") ||
+    pattern.includes("\\") ||
     pattern.length > 512 ||
     pathname.length > MAX_URL_LENGTH ||
     CONTROL_CHARS.test(pattern) ||
