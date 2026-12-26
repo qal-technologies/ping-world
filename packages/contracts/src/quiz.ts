@@ -214,6 +214,68 @@ export interface LiveQuizAnswerReveal {
   explanation?: string;
 }
 
+/** Request to create a room from a quiz already owned by the authenticated host. */
+export interface LiveQuizRoomCreateRequest {
+  sourceQuizId: string;
+  title?: string;
+  settings?: Partial<QuizLiveRoomSettings>;
+}
+
+/** Join code is exchanged server-side; never use it as a Realtime channel topic. */
+export interface LiveQuizRoomJoinRequest {
+  joinCode: string;
+  displayName?: string;
+}
+
+/** Participant identity is derived from the authenticated room membership, not this body. */
+export interface LiveQuizAnswerSubmitRequest {
+  questionId: string;
+  answer: unknown;
+  idempotencyKey: string;
+}
+
+export interface LiveQuizAnswerSeenRequest {
+  questionId: string;
+}
+
+export interface LiveQuizHostParticipantSummary {
+  participantId: string;
+  displayName: string;
+  status: "active" | "left" | "removed";
+  score: number;
+  scorePossible: number;
+  answeredCount: number;
+  totalQuestions: number;
+}
+
+export interface LiveQuizHostSnapshot {
+  room: LiveQuizRoomSnapshot;
+  settings: QuizLiveRoomSettings;
+  /** Host-only question content including answer and evaluation keys. */
+  questions: Question[];
+  participants: LiveQuizHostParticipantSummary[];
+  featureRequests: LiveQuizParticipantRequest[];
+  capabilities: LiveQuizHostCapabilities;
+}
+
+export interface LiveQuizParticipantSnapshot {
+  room: LiveQuizRoomSnapshot;
+  /** Only the current visible question; never includes answer keys or branch logic. */
+  currentQuestion: LiveQuizRoomQuestionView | null;
+  /** Null until the authoritative reveal transition. */
+  answerReveal: LiveQuizAnswerReveal | null;
+  ownAnswerSubmitted: boolean;
+  ownAnswerSeen: boolean;
+  capabilities: LiveQuizParticipantCapabilities;
+  leaderboard?: LiveQuizLeaderboardEntry[];
+}
+
+export interface LiveQuizRoomJoinResult {
+  snapshot: LiveQuizParticipantSnapshot;
+  /** Opaque participant membership identifier; never grants access by itself. */
+  participantId: string;
+}
+
 export interface LiveQuizRoomCreationResult {
   room: LiveQuizRoomSnapshot;
   /** Bearer-style invite code returned only to the host at creation. */
