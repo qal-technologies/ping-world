@@ -13,6 +13,8 @@ export interface VideoTrimOptions extends VideoTrimRange {
   mimeTypes?: readonly string[];
   signal?: AbortSignal;
   onProgress?: (progress: number) => void;
+  playbackRate?: number;
+  muteAudio?: boolean;
 }
 
 export const DEFAULT_VIDEO_MIME_TYPES = [
@@ -71,6 +73,10 @@ export class VideoEditingEngine {
   ): Promise<Blob> {
     validateVideoTrimRange(options, video.duration);
     if (options.signal?.aborted) throw abortError();
+    const playbackRate = options.playbackRate ?? 1;
+    if (!Number.isFinite(playbackRate) || playbackRate < 0.5 || playbackRate > 2) {
+      throw new RangeError("Video playback speed must be between 0.5× and 2×.");
+    }
     if (typeof MediaRecorder === "undefined") {
       throw new Error("This browser does not support local video recording.");
     }
@@ -103,6 +109,13 @@ export class VideoEditingEngine {
     if (options.signal?.aborted) throw abortError();
 
     const stream = capture.call(video);
+    if (options.muteAudio) {
+      stream.getAudioTracks().forEach((track) => {
+        stream.removeTrack(track);
+        track.stop();
+      });
+    }
+    const previousPlaybackRate = video.playbackRate;
     let recorder: MediaRecorder | null = null;
     const chunks: BlobPart[] = [];
     let totalBytes = 0;
@@ -111,6 +124,7 @@ export class VideoEditingEngine {
     return new Promise<Blob>((resolve, reject) => {
       const cleanup = () => {
         video.pause();
+        video.playbackRate = previousPlaybackRate;
         video.removeEventListener("timeupdate", onTimeUpdate);
         video.removeEventListener("ended", onEnded);
         video.removeEventListener("error", onVideoError);
@@ -194,6 +208,7 @@ export class VideoEditingEngine {
       options.signal?.addEventListener("abort", onAbort, { once: true });
 
       try {
+        video.playbackRate = playbackRate;
         recorder.start(250);
         void video.play().catch(() => rejectOnce(new Error("Video playback could not start for export.")));
       } catch {
