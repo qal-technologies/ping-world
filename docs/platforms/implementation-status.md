@@ -313,7 +313,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Quiz and Anonymous Link copy/share entry points use the shared share button.
 - [x] Timed reveal runtime primitives support pause/resume, per-question durations, explicit host reveal and ordered room event sequences.
 - [x] Live-room contracts include competition, teaching and examination purposes; configurable reveal/advance policies; privacy visibility for leaderboards; reactions; and participant answered/seen event types.
-- [x] Shared leaderboard projection supports competition ranking, optional score-time tie-breaks, bounded output and a deliberately limited public data shape (no answer contents or contact data).
+- [x] Shared leaderboard projection supports dense ranking by default, optional competition/ordinal modes, grouped rankings, multi-criteria sorting, score-time tie-breaks, tie-preserving pagination and a deliberately limited public data shape (no answer contents or contact data).
 - [x] Shared reveal/advance policy helpers cover host-controlled reveal, timer reveal, all-participants-answered reveal, host advance, all-seen advance and delayed advance.
 - [ ] Persisted room lifecycle, immutable question snapshots, host/participant authorization, join codes and participant session management.
 - [ ] Database-enforced private realtime channels, Broadcast/Presence authorization and reconnect/resync flow.
@@ -329,15 +329,16 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Ranking supports multi-criteria ascending/descending order, stable display ordering, null placement, numeric tolerance buckets, pagination and dense/competition/ordinal ranking policies.
 - [x] Quiz leaderboard now uses dense ranking by default: ties at 1 are followed by rank 2. Speed tie-break is opt-in and only used when all participants in a score group have valid durations.
 - [x] Privacy-safe Quiz leaderboard projection omits raw answers and contact/account details.
-- [x] Versioned live-edit core supports host-only question correction, appending and removal of upcoming questions, settings changes and feature toggles.
+- [x] Versioned live-edit core supports host-only question correction, appending and removal of upcoming questions, settings changes and feature toggles. Commands use idempotency keys, separate content/settings revisions, per-question revisions, bounded version history, host capability checks and allowlisted setting keys.
 - [x] Question edits require explicit handling for active/revealed answers (reopen/reset, regrade or preserve); server persistence must perform reset/regrade atomically before publishing scores.
-- [x] Participant feature-request moderation helper: host approval/denial, own-request withdrawal and pending-only resolution.
+- [x] Participant feature-request lifecycle: idempotent creation, per-participant rate limits, host approval/denial, own-request withdrawal and pending-only resolution. Approval can enable only a feature with an installed adapter.
 - [x] Host and participant room projection contracts are separated; host-only settings and pending requests are not part of the participant snapshot.
 - [x] Vendor-neutral future chat port and message/settings contracts are defined; chat is disabled until its transport and moderation are implemented.
-- [ ] Persist room snapshots, question revisions, host edit idempotency keys and audit events transactionally.
+- [ ] Persist room snapshots, question revisions, host edit idempotency keys and audit events transactionally. The current edit and request reducers are framework/database-independent foundations, not yet connected to persisted room APIs.
 - [ ] Implement host/participant API authorization, room-scoped RLS and private Broadcast/Presence.
 - [ ] Build distinct host and participant live-room interfaces, including live edit controls and participant feature requests.
 - [ ] Implement persistent answer reset/regrade and rebuild leaderboard after question correction.
-- [ ] Add chat transport, moderation and retention only when ready.
+- [ ] Add chat transport, moderation and retention only when ready; chat contracts exist but the feature remains unavailable until a secured adapter is installed.
 - [ ] Add WebRTC/SFU audio as a separately permissioned capability.
-- [ ] Run full application typecheck/build and end-to-end security/load validation.
+- [x] Shared-core tests and full application TypeScript check passed in GitHub Actions run `51962666636` (Node 22.18.0).
+- [ ] Run the complete `npm test` package matrix, production build and end-to-end security/load validation.
