@@ -80,6 +80,7 @@ export interface QuizAnalytics {
   mostSkippedSurveyQ?: QuizSurveyStat;
   isQuizType: boolean;
   isPollType: boolean;
+  isProTier: boolean;
 }
 
 function asFiniteNumber(value: unknown, fallback = 0): number {
@@ -324,5 +325,6 @@ export function calculateQuizAnalytics(input: QuizAnalyticsInput): QuizAnalytics
     mostSkippedSurveyQ,
     isQuizType: input.type === "quiz",
     isPollType: input.type === "survey" && input.surveyType === "poll",
+    isProTier: input.isProTier,
   };
 }
