@@ -382,7 +382,9 @@ export async function POST(request: NextRequest) {
               prior.__questionSnapshots
             : {};
           const calculateAllBranches = Boolean(
-            prior.__calculateAllBranches ?? body.calculateAllBranches,
+            prior.__calculateAllBranches ??
+              prior.__attemptSettings?.calculateAllBranches ??
+              quiz.settings?.calculateAllBranches,
           );
           const snapshotIds = new Set([
             ...Object.keys(oldSnapshots),
@@ -593,9 +595,7 @@ export async function POST(request: NextRequest) {
           body.userData
         : {};
       const visitedIds = validIds(body.visitedQuestionIds, questionIds);
-      const calculateAllBranches = Boolean(
-        body.calculateAllBranches || settings.calculateAllBranches,
-      );
+      const calculateAllBranches = settings.calculateAllBranches === true;
       const snapshotIds = new Set(
         questionList.map((question: any) => String(question.id)),
       );
@@ -806,7 +806,9 @@ export async function POST(request: NextRequest) {
       attemptKnownIds,
     );
     const calculateAllBranches = Boolean(
-      prior.__calculateAllBranches ?? body.calculateAllBranches,
+      prior.__calculateAllBranches ??
+        prior.__attemptSettings?.calculateAllBranches ??
+        quiz.settings?.calculateAllBranches,
     );
     const snapshotIds = new Set([
       ...Object.keys(oldSnapshots),
