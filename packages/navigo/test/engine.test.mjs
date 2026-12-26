@@ -252,3 +252,18 @@ test("constructor validation and disposal are deterministic", () => {
   assert.equal(engine.getSnapshot().disposed, true);
   assert.throws(() => engine.getHistory(), /disposed/i);
 });
+
+
+test("honors configured URL length limits above the safe default", async () => {
+  const log = [];
+  const engine = new NavigationEngine({
+    origin: "https://example.com",
+    adapter: makeAdapter(log),
+    maxUrlLength: 12000,
+  });
+  const longPath = "/" + "x".repeat(9000);
+  const result = await engine.navigate(longPath);
+  assert.equal(result.ok, true);
+  assert.equal(log[0].url, longPath);
+  engine.dispose();
+});
