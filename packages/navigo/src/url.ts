@@ -11,7 +11,7 @@ export function resolveSafeUrl(target: NavigationTarget, origin: string): string
   if (typeof origin !== "string" || !origin.trim()) return null;
   let base: URL;
   try { base = new URL(origin); } catch { return null; }
-  const raw = target instanceof URL ? target.href : target;
+  const raw = typeof target === "string" ? target : target.href;
   if (typeof raw !== "string") return null;
   const value = raw.trim();
   if (!value || CONTROL_CHARS.test(value) || DANGEROUS_PROTOCOL.test(value) || value.startsWith("//") || value.startsWith("\\")) return null;
