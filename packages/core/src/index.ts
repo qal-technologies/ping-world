@@ -49,3 +49,5 @@ export * from "./indexMapping";
 export * from "./liveQuizPreparation";
 
 export * from "./liveQuizParticipation";
+
+export * from "./liveQuizProjection";
