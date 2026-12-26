@@ -32,7 +32,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { exportQuizFeedbackPdf } from '@/lib/quiz/pdf-export';
 import { useState } from 'react';
-import type { Question, Quiz } from '@/app/(main)/quiz';
+import type { Question, Quiz } from '@ping-world/contracts';
 import React from 'react';
 import { type AppFileDescriptor } from '@/components/shared/AppFileViewer';
 import { useAppContext } from '@/context/AppContext';
