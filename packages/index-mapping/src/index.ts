@@ -320,19 +320,20 @@ export function moveIndexGroup<
   const targetPosition = currentPosition + (direction === "up" ? -1 : 1);
   if (currentPosition < 0 || targetPosition < 0 || targetPosition >= groupKeys.length) return null;
 
-  const targetKey = orderedGroupKeys[targetPosition];
-  const reorderedMembers =
-    direction === "up"
-      ? [...groupItems.get(groupKey)!, ...groupItems.get(targetKey)!]
-      : [...groupItems.get(targetKey)!, ...groupItems.get(groupKey)!];
-  const next = [...items];
-  let memberIndex = 0;
+  const nextGroupKeys = [...orderedGroupKeys];
+  [nextGroupKeys[currentPosition], nextGroupKeys[targetPosition]] = [
+    nextGroupKeys[targetPosition],
+    nextGroupKeys[currentPosition],
+  ];
+  const groupedSlots: number[] = [];
   for (let sourceIndex = 0; sourceIndex < items.length; sourceIndex += 1) {
-    const key = getGroupKey(items[sourceIndex], sourceIndex);
-    if (key === groupKey || key === targetKey) {
-      next[sourceIndex] = reorderedMembers[memberIndex++];
-    }
+    if (getGroupKey(items[sourceIndex], sourceIndex) != null) groupedSlots.push(sourceIndex);
   }
+  const reorderedMembers = nextGroupKeys.flatMap((key) => groupItems.get(key) ?? []);
+  const next = [...items];
+  groupedSlots.forEach((sourceIndex, memberIndex) => {
+    next[sourceIndex] = reorderedMembers[memberIndex];
+  });
   return next;
 }
 
