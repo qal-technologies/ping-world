@@ -803,6 +803,9 @@ export default function MessageLandingPage() {
                       <span className='w-4 h-4 rounded-full bg-white shadow-xl' />
                     </button>
                   </div>
+                  <p className='mt-2 text-[10px] leading-relaxed text-pw-muted'>
+                    Only messages you approve individually appear on the public board. Turning the board off hides approved messages without deleting them.
+                  </p>
                 </Card>
               </div>
             </motion.div>
