@@ -1,0 +1,168 @@
+export type LiveQuizPhase = "lobby" | "question" | "reveal" | "paused" | "finished";
+
+export interface LiveQuizRuntimeState {
+  phase: LiveQuizPhase;
+  currentQuestionIndex: number;
+  questionStartedAt: number | null;
+  questionEndsAt: number | null;
+  answerRevealedAt: number | null;
+  sequence: number;
+  pausedRemainingMs: number | null;
+}
+
+export interface LiveQuizTimingConfig {
+  questionCount: number;
+  questionDurationMs: number;
+}
+
+const MIN_QUESTION_DURATION_MS = 5_000;
+const MAX_QUESTION_DURATION_MS = 10 * 60_000;
+
+function validateConfig(config: LiveQuizTimingConfig): void {
+  if (!Number.isInteger(config.questionCount) || config.questionCount < 1) {
+    throw new RangeError("A live quiz must contain at least one question.");
+  }
+  if (
+    !Number.isFinite(config.questionDurationMs) ||
+    config.questionDurationMs < MIN_QUESTION_DURATION_MS ||
+    config.questionDurationMs > MAX_QUESTION_DURATION_MS
+  ) {
+    throw new RangeError("Question duration must be between 5 seconds and 10 minutes.");
+  }
+}
+
+function validateNow(now: number): void {
+  if (!Number.isFinite(now) || now < 0) throw new RangeError("A valid timestamp is required.");
+}
+
+export function createLiveQuizRuntime(): LiveQuizRuntimeState {
+  return {
+    phase: "lobby",
+    currentQuestionIndex: 0,
+    questionStartedAt: null,
+    questionEndsAt: null,
+    answerRevealedAt: null,
+    sequence: 0,
+    pausedRemainingMs: null,
+  };
+}
+
+/** Starts the first question. Further questions must advance from the reveal phase. */
+export function startLiveQuizQuestion(
+  state: LiveQuizRuntimeState,
+  config: LiveQuizTimingConfig,
+  now: number,
+): LiveQuizRuntimeState {
+  validateConfig(config);
+  validateNow(now);
+  if (state.phase !== "lobby") throw new Error("A live question can only start from the lobby.");
+  return {
+    ...state,
+    phase: "question",
+    questionStartedAt: now,
+    questionEndsAt: now + config.questionDurationMs,
+    answerRevealedAt: null,
+    sequence: state.sequence + 1,
+    pausedRemainingMs: null,
+  };
+}
+
+/** Reveals the answer after timeout, or earlier only when the host explicitly requests it. */
+export function revealLiveQuizAnswer(
+  state: LiveQuizRuntimeState,
+  now: number,
+  force = false,
+): LiveQuizRuntimeState {
+  validateNow(now);
+  if (state.phase !== "question" || state.questionEndsAt === null) {
+    throw new Error("Only an active question can reveal its answer.");
+  }
+  if (!force && now < state.questionEndsAt) {
+    throw new Error("The question timer has not elapsed.");
+  }
+  return {
+    ...state,
+    phase: "reveal",
+    answerRevealedAt: now,
+    sequence: state.sequence + 1,
+    pausedRemainingMs: null,
+  };
+}
+
+/** Advances only after the previous answer has been revealed. */
+export function advanceLiveQuizQuestion(
+  state: LiveQuizRuntimeState,
+  config: LiveQuizTimingConfig,
+  now: number,
+): LiveQuizRuntimeState {
+  validateConfig(config);
+  validateNow(now);
+  if (state.phase !== "reveal") throw new Error("Reveal the current answer before advancing.");
+  const nextIndex = state.currentQuestionIndex + 1;
+  if (nextIndex >= config.questionCount) {
+    return {
+      ...state,
+      phase: "finished",
+      questionStartedAt: null,
+      questionEndsAt: null,
+      answerRevealedAt: now,
+      sequence: state.sequence + 1,
+      pausedRemainingMs: null,
+    };
+  }
+  return {
+    ...state,
+    phase: "question",
+    currentQuestionIndex: nextIndex,
+    questionStartedAt: now,
+    questionEndsAt: now + config.questionDurationMs,
+    answerRevealedAt: null,
+    sequence: state.sequence + 1,
+    pausedRemainingMs: null,
+  };
+}
+
+export function pauseLiveQuizQuestion(
+  state: LiveQuizRuntimeState,
+  now: number,
+): LiveQuizRuntimeState {
+  validateNow(now);
+  if (state.phase !== "question" || state.questionEndsAt === null) {
+    throw new Error("Only an active question can be paused.");
+  }
+  return {
+    ...state,
+    phase: "paused",
+    pausedRemainingMs: Math.max(0, state.questionEndsAt - now),
+    questionEndsAt: null,
+    sequence: state.sequence + 1,
+  };
+}
+
+export function resumeLiveQuizQuestion(
+  state: LiveQuizRuntimeState,
+  now: number,
+): LiveQuizRuntimeState {
+  validateNow(now);
+  if (state.phase !== "paused" || state.pausedRemainingMs === null) {
+    throw new Error("Only a paused question can be resumed.");
+  }
+  return {
+    ...state,
+    phase: "question",
+    questionStartedAt: now,
+    questionEndsAt: now + state.pausedRemainingMs,
+    sequence: state.sequence + 1,
+    pausedRemainingMs: null,
+  };
+}
+
+export function getLiveQuizRemainingMs(
+  state: LiveQuizRuntimeState,
+  now: number,
+): number | null {
+  validateNow(now);
+  if (state.phase === "paused") return state.pausedRemainingMs;
+  if (state.phase !== "question" || state.questionEndsAt === null) return null;
+  return Math.max(0, state.questionEndsAt - now);
+}
