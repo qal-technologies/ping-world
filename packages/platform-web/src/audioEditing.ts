@@ -33,14 +33,26 @@ export interface AudioSegmentRange {
 export interface AudioTrimOptions {
   fadeInSeconds?: number;
   fadeOutSeconds?: number;
+  signal?: AbortSignal;
+  onProgress?: (progress: number) => void;
+}
+
+function audioAbortError(): Error {
+  const error = new Error("Audio export was cancelled.");
+  error.name = "AbortError";
+  return error;
+}
+
+function throwIfAudioAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw audioAbortError();
 }
 
 /** Return copied channel buffers with linear fades applied at both ends. */
-export function applyAudioFades(
-  channels: readonly Float32Array[],
+function applyAudioFadesInPlace(
+  channels: Float32Array[],
   sampleRate: number,
   options: AudioTrimOptions = {},
-): Float32Array[] {
+): void {
   const frameCount = channels[0]?.length ?? 0;
   if (!channels.length || !frameCount || channels.some((channel) => channel.length !== frameCount)) {
     throw new Error("Audio channel data is empty or inconsistent.");
@@ -66,8 +78,7 @@ export function applyAudioFades(
     throw new RangeError("Fade durations exceed the selected audio segment.");
   }
 
-  return channels.map((channel) => {
-    const output = channel.slice();
+  for (const output of channels) {
     if (fadeInFrames === 1) output[0] = 0;
     else {
       for (let index = 0; index < fadeInFrames; index += 1) {
@@ -81,8 +92,18 @@ export function applyAudioFades(
         output[start + index] *= (fadeOutFrames - 1 - index) / (fadeOutFrames - 1);
       }
     }
-    return output;
-  });
+  }
+}
+
+/** Return copied channel buffers with linear fades applied at both ends. */
+export function applyAudioFades(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  options: AudioTrimOptions = {},
+): Float32Array[] {
+  const copies = channels.map((channel) => channel.slice());
+  applyAudioFadesInPlace(copies, sampleRate, options);
+  return copies;
 }
 
 /** Generate a truthful local preview for the selected oscillator shape. */
@@ -187,7 +208,7 @@ const NOTE_NAMES = [
 const A4_FREQ = 440;
 const A4_MIDI = 69;
 
-async function assertAudioFileWithinBrowserLimits(file: File): Promise<void> {
+async function assertAudioFileWithinBrowserLimits(file: File, signal?: AbortSignal): Promise<void> {
   if (!file.size) throw new Error("The selected audio file is empty.");
   if (file.size > MAX_AUDIO_UPLOAD_BYTES) {
     throw new Error(`Audio files must be under ${Math.round(MAX_AUDIO_UPLOAD_BYTES / (1024 * 1024))} MB for local editing.`);
@@ -209,6 +230,7 @@ async function assertAudioFileWithinBrowserLimits(file: File): Promise<void> {
         window.clearTimeout(timeout);
         audio.removeEventListener("loadedmetadata", onLoaded);
         audio.removeEventListener("error", onError);
+        signal?.removeEventListener("abort", onAbort);
         audio.removeAttribute("src");
         try { audio.load(); } catch { /* Metadata cleanup is best effort. */ }
       };
@@ -228,8 +250,14 @@ async function assertAudioFileWithinBrowserLimits(file: File): Promise<void> {
         }
       };
       const onError = () => finish(new Error("The selected audio file could not be read."));
+      const onAbort = () => finish(audioAbortError());
       audio.addEventListener("loadedmetadata", onLoaded, { once: true });
       audio.addEventListener("error", onError, { once: true });
+      signal?.addEventListener("abort", onAbort, { once: true });
+      if (signal?.aborted) {
+        finish(audioAbortError());
+        return;
+      }
       audio.src = objectUrl;
       audio.load();
     });
@@ -826,7 +854,10 @@ export class AudioEditingEngine {
     segments: readonly AudioSegmentRange[],
     options: AudioTrimOptions = {},
   ): Promise<Blob[]> {
-    await assertAudioFileWithinBrowserLimits(file);
+    throwIfAudioAborted(options.signal);
+    await assertAudioFileWithinBrowserLimits(file, options.signal);
+    throwIfAudioAborted(options.signal);
+
     if (!segments.length || segments.length > MAX_AUDIO_SEGMENTS) {
       throw new RangeError(`Choose between 1 and ${MAX_AUDIO_SEGMENTS} audio segments.`);
     }
@@ -848,17 +879,23 @@ export class AudioEditingEngine {
 
     const context = new AudioContextConstructor();
     try {
+      options.onProgress?.(5);
       const decoded = await context.decodeAudioData(await file.arrayBuffer());
+      throwIfAudioAborted(options.signal);
       if (decoded.length * decoded.numberOfChannels > MAX_DECODED_AUDIO_SAMPLES) {
         throw new Error("This audio is too long or large for safe in-browser trimming.");
       }
+      options.onProgress?.(25);
 
       const sourceChannels = Array.from(
         { length: decoded.numberOfChannels },
         (_, channel) => decoded.getChannelData(channel),
       );
+      const outputs: Blob[] = [];
 
-      return segments.map(({ startTime, endTime }) => {
+      for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex += 1) {
+        throwIfAudioAborted(options.signal);
+        const { startTime, endTime } = segments[segmentIndex];
         if (
           !Number.isFinite(startTime) ||
           !Number.isFinite(endTime) ||
@@ -868,22 +905,97 @@ export class AudioEditingEngine {
         ) {
           throw new Error("One of the selected audio segments has an invalid time range.");
         }
+
         const startSample = Math.min(decoded.length, Math.floor(startTime * decoded.sampleRate));
         const endSample = Math.min(decoded.length, Math.floor(endTime * decoded.sampleRate));
         if (endSample <= startSample) {
           throw new Error("One of the selected audio segments is too short.");
         }
+
+        // Slice once, then apply fades in-place to avoid a second full PCM copy.
         const channels = sourceChannels.map((channel) =>
           channel.slice(startSample, endSample),
         );
-        return this.encodeWAVChannels(
-          applyAudioFades(channels, decoded.sampleRate, options),
+        applyAudioFadesInPlace(channels, decoded.sampleRate, options);
+
+        const segmentBase = 25 + (segmentIndex / segments.length) * 75;
+        const segmentSpan = 75 / segments.length;
+        const blob = await this.encodeWAVChannelsChunked(
+          channels,
           decoded.sampleRate,
+          options.signal,
+          (progress) => options.onProgress?.(segmentBase + (progress / 100) * segmentSpan),
         );
-      });
+        outputs.push(blob);
+      }
+
+      options.onProgress?.(100);
+      return outputs;
     } finally {
       if (context.state !== "closed") await context.close().catch(() => undefined);
     }
+  }
+
+  /** Encode WAV in bounded chunks so large exports yield to the UI and can be cancelled. */
+  private async encodeWAVChannelsChunked(
+    channels: readonly Float32Array[],
+    sampleRate: number,
+    signal?: AbortSignal,
+    onProgress?: (progress: number) => void,
+  ): Promise<Blob> {
+    const channelCount = channels.length;
+    const frameCount = channels[0]?.length ?? 0;
+    if (!channelCount || !frameCount || channels.some((channel) => channel.length !== frameCount)) {
+      throw new Error("Audio channel data is empty or inconsistent.");
+    }
+
+    const bytesPerSample = 2;
+    const blockAlign = channelCount * bytesPerSample;
+    const dataSize = frameCount * blockAlign;
+    if (!Number.isSafeInteger(dataSize) || dataSize > 0xffffffff - 36) {
+      throw new RangeError("The selected WAV export is too large.");
+    }
+
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+    const writeString = (offset: number, value: string) => {
+      for (let index = 0; index < value.length; index += 1) {
+        view.setUint8(offset + index, value.charCodeAt(index));
+      }
+    };
+
+    writeString(0, "RIFF");
+    view.setUint32(4, 36 + dataSize, true);
+    writeString(8, "WAVE");
+    writeString(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, channelCount, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * blockAlign, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, 16, true);
+    writeString(36, "data");
+    view.setUint32(40, dataSize, true);
+
+    const chunkFrames = 16_384;
+    let offset = 44;
+    for (let startFrame = 0; startFrame < frameCount; startFrame += chunkFrames) {
+      throwIfAudioAborted(signal);
+      const endFrame = Math.min(frameCount, startFrame + chunkFrames);
+      for (let frame = startFrame; frame < endFrame; frame += 1) {
+        for (let channel = 0; channel < channelCount; channel += 1) {
+          const sample = Math.max(-1, Math.min(1, channels[channel][frame]));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+          offset += bytesPerSample;
+        }
+      }
+      onProgress?.((endFrame / frameCount) * 100);
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+
+    throwIfAudioAborted(signal);
+    return new Blob([buffer], { type: "audio/wav" });
   }
 
   /** Encode interleaved 16-bit PCM WAV while preserving mono/stereo/multichannel audio. */
