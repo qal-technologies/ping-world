@@ -183,3 +183,15 @@ test("live scoring supports server-resolved piped input and upload questions", (
     pointsPossible: 1,
   });
 });
+
+test("rejects answers at the exact timer deadline and counts only active members against the room cap", () => {
+  assert.equal(recordLiveQuizAnswer(state(), submission(), 10_000).status, "rejected");
+  assert.equal(
+    recordLiveQuizAnswer(state(), submission(), 5_000, { maxParticipants: 2 }).status,
+    "accepted",
+  );
+  assert.equal(
+    recordLiveQuizAnswer(state(), submission(), 5_000, { maxParticipants: 1 }).status,
+    "rejected",
+  );
+});
