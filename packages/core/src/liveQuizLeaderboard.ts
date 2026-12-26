@@ -26,12 +26,16 @@ export interface LiveQuizLeaderboardEntry {
   accuracyPercent: number;
   answeredCount: number;
   totalQuestions: number;
+  groupKey?: string | number | null;
 }
 
 export interface LiveQuizLeaderboardOptions {
   tieBreak?: LiveQuizRankingTieBreak;
   rankingMode?: RankingTieMode;
   limit?: number;
+  offset?: number;
+  groupBy?: (record: LiveQuizScoreRecord) => string | number | null | undefined;
+  includeTiesAtLimit?: boolean;
 }
 
 function safeDisplayName(value: string): string {
@@ -48,11 +52,6 @@ export function buildLiveQuizLeaderboard(
   records: readonly LiveQuizScoreRecord[],
   options: LiveQuizLeaderboardOptions = {},
 ): LiveQuizLeaderboardEntry[] {
-  const limit = options.limit ?? 100;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
-    throw new RangeError("Leaderboard limit must be between 1 and 500.");
-  }
-
   const limit = options.limit ?? 100;
   if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new RangeError("Leaderboard limit must be between 1 and 500.");
   const seen = new Set<string>();
@@ -116,9 +115,12 @@ export function buildLiveQuizLeaderboard(
     stableKey: (record) => record.participantId,
     limit,
     maxResults: 500,
+    offset: options.offset ?? 0,
+    groupBy: options.groupBy ? (record) => options.groupBy!(record) : undefined,
+    includeTiesAtLimit: options.includeTiesAtLimit,
   });
 
-  return ranked.map(({ item, rank, position, tiePosition, tieCount }) => ({
+  return ranked.map(({ item, rank, position, tiePosition, tieCount, groupKey }) => ({
     participantId: item.participantId,
     displayName: item.displayName,
     rank,
@@ -132,5 +134,6 @@ export function buildLiveQuizLeaderboard(
       : 0,
     answeredCount: item.answeredCount,
     totalQuestions: item.totalQuestions,
+    ...(options.groupBy ? { groupKey } : {}),
   }));
 }
