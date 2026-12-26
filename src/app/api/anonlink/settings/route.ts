@@ -3,6 +3,7 @@ import { getRequestUser, readJsonWithinLimit } from "@/lib/api-auth";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { activeFlexibleEntitlements, PREMIUM_TIERS, resolveTier } from "@/lib/config/premium";
+import { normalizeAnonymousMessageFilter } from "@ping-world/core";
 
 export async function PATCH(request: NextRequest) {
   const rateLimit = await checkSharedRateLimit(request, "api:anonlink-settings", 20, 60_000);
@@ -16,6 +17,7 @@ export async function PATCH(request: NextRequest) {
     const customLinkId = typeof body.customLinkId === "string" ? body.customLinkId.trim().toLowerCase() : "";
     const customQuestion = typeof body.customQuestion === "string" ? body.customQuestion.trim().slice(0, 160) : "";
     const isPublicInbox = body.isPublicInbox === true;
+    const blockedWords = normalizeAnonymousMessageFilter(body.blockedWords);
     const requestedExpiry = Number(body.messageExpiryDays);
 
     if (customLinkId && !/^[a-z0-9_-]{3,40}$/.test(customLinkId)) {
@@ -51,6 +53,7 @@ export async function PATCH(request: NextRequest) {
       message_expiry_days: safeExpiryDays,
       is_public_inbox: isPublicInbox,
       custom_link_id: customLinkId || null,
+      blocked_words: blockedWords,
       is_anonymous: true,
     };
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(user.id, {
@@ -78,7 +81,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { success: true, customLinkId: customLinkId || null, customQuestion, messageExpiryDays: safeExpiryDays, isPublicInbox },
+      { success: true, customLinkId: customLinkId || null, customQuestion, messageExpiryDays: safeExpiryDays, isPublicInbox, blockedWords },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
