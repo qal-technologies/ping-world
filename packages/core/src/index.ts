@@ -32,3 +32,4 @@ export * from "./quizBuilder";
 export * from "./serializedWriteQueue";
 export * from "./httpHeaders";
 export * from "./quizAttempts";
+export * from "./sharePayload";
