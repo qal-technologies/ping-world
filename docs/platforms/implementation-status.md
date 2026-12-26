@@ -469,3 +469,10 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Reject chat/audio activation until their adapters are actually installed; keep both disabled by default.
 - [x] Test default rejection and explicit server capability enablement.
 - [ ] Add the chat adapter only after moderation, retention and private room authorization are implemented; audio remains a reserved WebRTC/SFU capability.
+
+### Live Rooms navigation
+
+- [x] Add a dedicated Live Rooms entry point in the Quiz toolbar.
+- [x] Provide an empty-state hub when `/quiz/live` is opened without a selected quiz.
+- [x] Direct eligible quiz cards into the same workspace with the selected quiz ID.
+- [ ] Populate the hub with persisted active/recent rooms after room storage APIs are implemented.
