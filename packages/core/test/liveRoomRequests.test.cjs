@@ -20,3 +20,10 @@ test("rejects participant approvals and repeated resolutions", () => {
  assert.throws(()=>resolveLiveRoomFeatureRequest(request,features,{type:"host.resolve",status:"approved"},"participant","2026-12-26T12:01:00.000Z"),/only the host/i);
  assert.throws(()=>resolveLiveRoomFeatureRequest({...request,status:"denied"},features,{type:"host.resolve",status:"approved"},"host","2026-12-26T12:01:00.000Z"),/only pending/i);
 });
+
+test("does not let participants request the participant-request control itself", () => {
+  assert.throws(() => resolveLiveRoomFeatureRequest(
+    { ...request, feature: "participantRequests" }, features,
+    { type: "host.resolve", status: "approved" }, "host", "2026-12-26T12:01:00.000Z",
+  ), /valid participant feature request/i);
+});
