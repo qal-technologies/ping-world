@@ -45,3 +45,5 @@ export * from "./ranking";
 export * from "./liveRoomRequests";
 
 export * from "./indexMapping";
+
+export * from "./liveQuizPreparation";
