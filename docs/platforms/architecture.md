@@ -134,3 +134,7 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - AnonLink custom slugs and plan quotas are persisted and enforced at the database boundary. The route layer uses a service-role RPC for atomic inbox-capacity checks; raw IP addresses are not written to message records, while a one-way hash supports shared rate limiting.
 
 - Web and desktop-renderer typography is self-hosted through Fontsource packages. Avoid build-time Google Fonts fetching so CI and deployments do not depend on third-party font response formats.
+
+- Tool discovery/search is derived from the canonical catalogue. Keep sub-feature search entries only for real workflows that are not separate tools; do not copy a second list of tool titles, descriptions or keywords.
+- Tool execution metadata references engine-owned constraints with `limitsSource`; the UI must not duplicate processing budgets in each tool's metadata.
+- Pro appearance preferences are shared product configuration, gated by the Pro entitlement and applied through root-level design tokens and layout/density attributes.
