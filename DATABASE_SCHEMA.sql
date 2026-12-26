@@ -1033,7 +1033,9 @@ BEGIN
   SELECT count(*)::INTEGER
     INTO v_count
     FROM public.quizzes q
-    WHERE q.user_id = NEW.user_id;
+    WHERE q.user_id = NEW.user_id
+      AND COALESCE(q.settings->>'isTemplate', 'false') <> 'true'
+      AND COALESCE(q.settings->>'template', 'false') <> 'true';
 
   IF v_count >= v_max_quizzes THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'QUIZ_LIMIT_REACHED';
