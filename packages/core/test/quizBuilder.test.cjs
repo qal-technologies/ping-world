@@ -5,6 +5,8 @@ const {
   moveQuizQuestion,
   moveQuizQuestionToEdge,
   moveQuizCategory,
+  moveQuizGroupOrder,
+  resolveQuizGroupOrder,
   disbandQuizCategory,
   setQuizQuestionCategory,
 } = require("../../../.pw-core-tests/core/src/quizBuilder.js");
@@ -188,4 +190,37 @@ test("explicit group order survives deletion of a group's first question without
   const index = buildQuizQuestionIndex(reduced, order);
   assert.deepEqual(index.entries.map((entry) => entry.questionId), ["loose", "a2", "b1", "b2"]);
   assert.deepEqual(groupQuizQuestions(reduced, order).categories.map((group) => group.name), ["A", "B"]);
+});
+
+test("explicit group order is retained after deleting a group's first question", () => {
+  const questions = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+    { id: "a2", category: "A" },
+    { id: "b2", category: "B" },
+  ];
+  const order = resolveQuizGroupOrder(questions);
+  assert.deepEqual(order, ["A", "B"]);
+  const reduced = questions.filter((question) => question.id !== "a1");
+  assert.deepEqual(resolveQuizGroupOrder(reduced, order), ["A", "B"]);
+  const index = buildQuizQuestionIndex(reduced, order);
+  assert.deepEqual(index.entries.map((entry) => entry.questionId), ["loose", "a2", "b1", "b2"]);
+});
+
+test("moving a group uses the persisted order, not whichever group first appears in source", () => {
+  const questions = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+    { id: "c1", category: "C" },
+    { id: "a2", category: "A" },
+  ];
+  const order = ["C", "A", "B"];
+  const nextOrder = moveQuizGroupOrder(questions, "A", "up", order);
+  assert.deepEqual(nextOrder, ["A", "C", "B"]);
+  const moved = moveQuizCategory(questions, "A", "up", order);
+  assert.deepEqual(moved.map((question) => question.id), ["a1", "loose", "a2", "c1", "b1"]);
+  const mapping = buildQuizQuestionIndex(moved, nextOrder);
+  assert.deepEqual(mapping.entries.map((entry) => entry.questionId), ["a1", "a2", "loose", "c1", "b1"]);
 });
