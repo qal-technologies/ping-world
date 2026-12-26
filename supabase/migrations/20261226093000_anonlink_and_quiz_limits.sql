@@ -30,7 +30,10 @@ WHERE candidates.id = p.id
     SELECT 1
     FROM public.profiles other
     WHERE other.id <> p.id
-      AND lower(other.username) = candidates.slug
+      AND (
+        lower(other.username) = candidates.slug
+        OR lower(other.custom_link_id) = candidates.slug
+      )
   );
 
 CREATE OR REPLACE FUNCTION public.validate_profile_custom_link()
