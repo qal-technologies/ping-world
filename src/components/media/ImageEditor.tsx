@@ -468,7 +468,7 @@ export default function ImageEditor ({
         rotation,
         flipHorizontal: flipH,
         flipVertical: flipV,
-        filter: filterString.trim().replace(/\\s+/g, ' '),
+        filter: filterString.trim().replace(/\s+/g, ' '),
         overlays: canvasElements,
         format: exportFormat,
         quality: 0.92,
@@ -479,7 +479,7 @@ export default function ImageEditor ({
         throw new Error('The image metadata step changed the selected export format.');
       }
 
-      const baseName = fileName.replace(/\\.[^/.]+$/, '') || 'img';
+      const baseName = fileName.replace(/\.[^/.]+$/, '') || 'img';
       downloadBlob(
         attributedBlob,
         `pingworld-${baseName}-${Date.now()}.${formatLabel}`,
