@@ -10,9 +10,9 @@ test("defaults competition rooms to participant rankings and optional untimed ho
     advancePolicy: "host",
     revealDelaySeconds: 10,
     leaderboardVisibility: "participants",
-    allowReactions: true,
+    allowReactions: false,
     rankBySpeedOnTie: false,
-    features: { leaderboard: true, chat: false, reactions: true, audio: false, participantRequests: true },
+    features: { leaderboard: true, chat: false, reactions: false, audio: false, participantRequests: true },
     chatSettings: { enabled: false, audience: "participants", slowModeSeconds: 3, maxMessageLength: 1000 },
     hostControls: { liveEditingEnabled: true, questionAdditionEnabled: true, questionRemovalEnabled: true, settingsEditingEnabled: true, participantFeatureRequestsEnabled: true },
   });
@@ -21,7 +21,7 @@ test("defaults competition rooms to participant rankings and optional untimed ho
 test("chooses purpose-sensitive privacy defaults", () => {
   const teaching = resolveLiveQuizRoomConfiguration({ purpose: "teaching" });
   assert.equal(teaching.leaderboardVisibility, "host_only");
-  assert.equal(teaching.allowReactions, true);
+  assert.equal(teaching.allowReactions, false);
 
   const examination = resolveLiveQuizRoomConfiguration({ purpose: "examination" });
   assert.equal(examination.leaderboardVisibility, "hidden");
@@ -60,7 +60,7 @@ test("validates timer and reveal delay boundaries", () => {
 test("resolves live feature defaults by room purpose and accepts host overrides", () => {
   const competition = resolveLiveQuizRoomConfiguration();
   assert.deepEqual(competition.features, {
-    leaderboard: true, chat: false, reactions: true, audio: false, participantRequests: true,
+    leaderboard: true, chat: false, reactions: false, audio: false, participantRequests: true,
   });
   const examination = resolveLiveQuizRoomConfiguration({ purpose: "examination" });
   assert.deepEqual(examination.features, {
