@@ -61,6 +61,7 @@ export class NavigationEngine {
     const defaultRoute = this.resolve(options.defaultRoute ?? "/");
     if (!defaultRoute) throw new TypeError("Navigo defaultRoute must be a safe same-origin path.");
     this.defaultRoute = defaultRoute;
+    this.lastKnownUrl = defaultRoute;
     this.restoreHistory();
     this.setAdapter(options.adapter);
   }
@@ -252,6 +253,7 @@ export class NavigationEngine {
         if (!this.adapter) return { ok: false, reason: "adapter-unavailable", url: destination, redirectChain };
         const committed = await this.commitNavigation(destination, options, controller);
         if (committed.kind === "timeout") {
+          controller.abort("Navigation adapter timed out.");
           return { ok: false, reason: "timeout", url: destination, redirectChain };
         }
         if (committed.kind === "cancelled") {
@@ -295,17 +297,19 @@ export class NavigationEngine {
     return { ok: false, reason: "blocked" };
   }
 
+  /** Reports whether a previous successful internal destination is available. */
+  canGoBack(): boolean { this.assertActive(); return this.history.length > 1; }
+
   /** Returns a defensive copy of bounded navigation history. */
   getHistory(): readonly string[] { this.assertActive(); return [...this.history]; }
 
   /** Returns a diagnostic snapshot without exposing stored data or credentials. */
   getSnapshot(): Readonly<{ currentUrl: string; history: readonly string[]; canGoBack: boolean; disposed: boolean }> {
-    this.assertActive();
     return Object.freeze({
-      currentUrl: this.adapter ? this.safeCurrentUrl() : this.history.at(-1) ?? this.defaultRoute,
+      currentUrl: this.disposed ? this.lastKnownUrl : this.adapter ? this.safeCurrentUrl() : this.history.at(-1) ?? this.defaultRoute,
       history: Object.freeze([...this.history]),
-      canGoBack: this.history.length > 1,
-      disposed: false,
+      canGoBack: !this.disposed && this.history.length > 1,
+      disposed: this.disposed,
     });
   }
 
@@ -447,6 +451,7 @@ export class NavigationEngine {
   }
 
   private pushHistory(url: string, replace: boolean): void {
+    this.lastKnownUrl = url;
     if (replace && this.history.length) this.history[this.history.length - 1] = url;
     else if (this.history.at(-1) !== url) this.history.push(url);
     this.trimAndPersistHistory();
@@ -456,6 +461,7 @@ export class NavigationEngine {
     if (this.disposed || !rawUrl) return;
     const url = this.resolve(rawUrl);
     if (!url || this.pendingInternalUrls.has(url)) return;
+    this.lastKnownUrl = url;
     const previousIndex = this.history.lastIndexOf(url);
     if (previousIndex >= 0) this.history.splice(previousIndex + 1);
     else if (this.history.at(-1) !== url) this.history.push(url);
@@ -489,7 +495,9 @@ export class NavigationEngine {
 
   private normalizeBasePath(value: string): string {
     if (typeof value !== "string" || value.length > 512 ||
-        /[\u0000-\u001f\u007f?#]/.test(value) || value.includes("\\")) {
+        !value.startsWith("/") || value.startsWith("//") ||
+        /[\u0000-\u001f\u007f?#]/.test(value) || value.includes("\\") ||
+        value.split("/").some(segment => segment === "." || segment === "..")) {
       throw new TypeError("Navigo basePath must be a safe absolute pathname.");
     }
     const path = "/" + value.split("/").filter(Boolean).join("/");
