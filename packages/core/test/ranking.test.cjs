@@ -1,0 +1,65 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { rankItems } = require("../../../.pw-core-tests/core/src/ranking.js");
+
+const people = [
+  { id: "c", score: 8, time: 12 },
+  { id: "b", score: 10, time: 15 },
+  { id: "a", score: 10, time: 15 },
+  { id: "d", score: 5, time: 9 },
+];
+
+test("defaults to dense ranks: 1, 1, 2", () => {
+  const result = rankItems(people, {
+    criteria: [{ id: "score", select: (person) => person.score, direction: "desc" }],
+    stableKey: (person) => person.id,
+  });
+  assert.deepEqual(result.map(({ item, rank }) => [item.id, rank]), [
+    ["a", 1], ["b", 1], ["c", 2], ["d", 3],
+  ]);
+  assert.equal(result[0].tieCount, 2);
+  assert.equal(result[1].tiePosition, 2);
+});
+
+test("supports competition and ordinal ranking as optional policies", () => {
+  const criteria = [{ id: "score", select: (person) => person.score, direction: "desc" }];
+  assert.deepEqual(rankItems(people, { criteria, tieMode: "competition" }).map((row) => row.rank), [1, 1, 3, 4]);
+  assert.deepEqual(rankItems(people, { criteria, tieMode: "ordinal" }).map((row) => row.rank), [1, 2, 3, 4]);
+});
+
+test("supports multiple criteria and explicit tie-breaks", () => {
+  const result = rankItems(people, {
+    criteria: [
+      { id: "score", select: (person) => person.score, direction: "desc" },
+      { id: "time", select: (person) => person.time, direction: "asc" },
+    ],
+  });
+  assert.deepEqual(result.map(({ item, rank }) => [item.id, rank]), [
+    ["a", 1], ["b", 2], ["c", 3], ["d", 4],
+  ]);
+});
+
+test("supports null placement and numeric tolerance", () => {
+  const values = [{ value: 1 }, { value: null }, { value: 1.00001 }];
+  const result = rankItems(values, {
+    criteria: [{ id: "value", select: (item) => item.value, direction: "asc", nulls: "last", tolerance: 0.001 }],
+  });
+  assert.deepEqual(result.map((row) => row.rank), [1, 2, 1]);
+  assert.equal(result[2].item.value, null);
+});
+
+test("calculates rank before pagination and supports empty input", () => {
+  const criteria = [{ id: "score", select: (person) => person.score, direction: "desc" }];
+  assert.equal(rankItems([], { criteria }).length, 0);
+  const page = rankItems(people, { criteria, offset: 2, limit: 2 });
+  assert.deepEqual(page.map((row) => [row.item.id, row.rank, row.position]), [
+    ["c", 2, 3], ["d", 3, 4],
+  ]);
+});
+
+test("validates criteria, selectors, values and bounds", () => {
+  assert.throws(() => rankItems(people, { criteria: [] }), /at least one/i);
+  assert.throws(() => rankItems(people, { criteria: [{ id: "bad", select: () => Number.NaN }] }), /unsupported value/i);
+  assert.throws(() => rankItems(people, { criteria: [{ id: "score", select: (p) => p.score }], limit: 6000 }), /limit/i);
+  assert.throws(() => rankItems(people, { criteria: [{ id: "score", select: (p) => p.score }, { id: "score", select: (p) => p.time }] }), /unique/i);
+});
