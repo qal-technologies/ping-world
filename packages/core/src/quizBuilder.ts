@@ -1,4 +1,4 @@
-import { createIndexMapping, moveIndexGroup, resolveDisplayIndex } from "./indexMapping";
+import { createIndexMapping, moveIndexGroup } from "./indexMapping";
 
 /**
  * Framework-independent question/category operations for the Quiz builder.
