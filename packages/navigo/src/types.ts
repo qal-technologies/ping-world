@@ -10,6 +10,8 @@ export interface NavigationLocation {
   readonly search: string;
   readonly hash: string;
   readonly origin: string;
+  /** Optional application mount path, e.g. /console. Navigo prefixes local destinations once. */
+  readonly basePath?: string;
 }
 
 /** Explicit outcomes prevent callers confusing blocked navigation with success. */
