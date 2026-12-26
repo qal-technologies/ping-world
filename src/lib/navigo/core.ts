@@ -647,38 +647,29 @@ export class NavigoCore {
   private resolveFormRoot(target?: string | HTMLElement): HTMLElement | null {
     if (typeof document === 'undefined') return null;
     if (typeof target === 'string') {
-      try {
-        return document.querySelector<HTMLElement>(target);
-      } catch {
-        return null;
-      }
+      try { return document.querySelector<HTMLElement>(target); }
+      catch { return null; }
     }
-    if (typeof HTMLElement !== 'undefined' && target instanceof HTMLElement) return target;
+    if (target && typeof target === 'object' &&
+        (target as HTMLElement).nodeType === 1 &&
+        typeof (target as HTMLElement).querySelectorAll === 'function') {
+      return target;
+    }
     return document.body || null;
   }
 
   private isSafeFormFieldKey(key: string): boolean {
-    return key.length > 0 &&
-      key.length <= 128 &&
-      key !== '__proto__' &&
-      key !== 'prototype' &&
-      key !== 'constructor' &&
-      !/[\\u0000-\\u001f\\u007f]/.test(key);
-  }
-
-  private isSafeFormFieldValue(value: unknown): value is FormStateRecord[string] {
-    if (typeof value === 'string') return value.length <= 4096;
-    if (typeof value === 'boolean') return true;
-    if (typeof value === 'number') return Number.isFinite(value);
-    return Array.isArray(value) &&
-      value.length <= 100 &&
-      value.every(item => typeof item === 'string' && item.length <= 4096);
+    return Boolean(
+      key && key.length <= 256 &&
+      !['__proto__', 'prototype', 'constructor'].includes(key) &&
+      !/[\u0000-\u001f\u007f]/.test(key)
+    );
   }
 
   /**
-   * Captures a bounded, one-tab form snapshot. Values are kept only in
-   * sessionStorage (or memory when storage is unavailable); they are never
-   * copied into cookies, localStorage or window.name.
+   * Captures a bounded, one-tab form snapshot. Credentials, hidden fields,
+   * files and explicitly private controls are excluded. Duplicate ordinary
+   * identifiers are ignored because restoring them would be ambiguous.
    */
   public saveFormState(target?: string | HTMLElement): boolean {
     if (typeof window === 'undefined' || typeof document === 'undefined') return false;
@@ -686,13 +677,11 @@ export class NavigoCore {
     if (!root) return false;
 
     const controls = Array.from(
-      root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-        'input, textarea, select'
-      )
-    ).filter((el) => {
+      root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select')
+    ).filter(el => {
       if (this.isSensitiveInput(el) || el.disabled) return false;
       const key = el.getAttribute('data-navigo-id') || el.id || el.name;
-      return Boolean(key) && this.isSafeFormFieldKey(key);
+      return this.isSafeFormFieldKey(key);
     });
 
     const groups = new Map<string, Array<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>>();
@@ -705,43 +694,38 @@ export class NavigoCore {
 
     const fields = Object.create(null) as FormStateRecord;
     for (const [key, group] of groups) {
-      if (Object.keys(fields).length >= 200) break;
       const first = group[0];
-      if (first instanceof HTMLInputElement && first.type === 'radio') {
-        const selected = group.find(
-          (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.checked
-        );
-        if (selected && selected.value.length <= 4096) fields[key] = selected.value;
+      if (!first) continue;
+      const isInput = first.tagName.toLowerCase() === 'input';
+      const firstInput = first as HTMLInputElement;
+
+      if (isInput && firstInput.type === 'radio') {
+        const selected = group.find(el =>
+          el.tagName.toLowerCase() === 'input' &&
+          (el as HTMLInputElement).type === 'radio' &&
+          (el as HTMLInputElement).checked
+        ) as HTMLInputElement | undefined;
+        if (selected) fields[key] = selected.value;
         continue;
       }
 
-      if (first instanceof HTMLInputElement && first.type === 'checkbox') {
-        const checkboxes = group.filter(
-          (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'checkbox'
-        );
-        if (checkboxes.length === 1) {
-          fields[key] = checkboxes[0].checked;
-        } else {
-          const selected = checkboxes.filter((el) => el.checked).map((el) => el.value);
-          if (selected.length <= 100 && selected.every(value => value.length <= 4096)) fields[key] = selected;
-        }
+      if (isInput && firstInput.type === 'checkbox') {
+        const checkboxes = group.filter(el =>
+          el.tagName.toLowerCase() === 'input' && (el as HTMLInputElement).type === 'checkbox'
+        ) as HTMLInputElement[];
+        if (checkboxes.length === 1) fields[key] = checkboxes[0]!.checked;
+        else fields[key] = checkboxes.filter(el => el.checked).map(el => el.value);
         continue;
       }
 
-      // Duplicate identifiers for non-choice controls are ambiguous; do not
-      // silently restore one field into another.
       if (group.length !== 1) continue;
-
-      const el = first;
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-        if (el.value.length <= 4096) fields[key] = el.value;
-      } else if (el instanceof HTMLSelectElement) {
-        const value = el.multiple
-          ? Array.from(el.selectedOptions).map((option) => option.value)
-          : el.value;
-        if (typeof value === 'string' ? value.length <= 4096 : value.length <= 100 && value.every(item => item.length <= 4096)) {
-          fields[key] = value;
-        }
+      if (isInput || first.tagName.toLowerCase() === 'textarea') {
+        fields[key] = (first as HTMLInputElement | HTMLTextAreaElement).value;
+      } else if (first.tagName.toLowerCase() === 'select') {
+        const select = first as HTMLSelectElement;
+        fields[key] = select.multiple
+          ? Array.from(select.selectedOptions).map(option => option.value)
+          : select.value;
       }
     }
 
@@ -755,55 +739,37 @@ export class NavigoCore {
       timestamp: Date.now(),
       fields,
     };
-    const serialized = JSON.stringify(record);
-    // Keep this convenience feature small and bounded; large form payloads
-    // belong in application-owned persistence with explicit consent.
+    let serialized: string;
+    try { serialized = JSON.stringify(record); }
+    catch { this.clearFormState(); return false; }
     if (serialized.length > 32 * 1024) {
       this.clearFormState();
       return false;
     }
-
-    this.storage.setItem(this.formStateKey, serialized);
-    return true;
+    return this.storage.setItem(this.formStateKey, serialized);
   }
 
   /**
-   * Restores a valid snapshot into matching controls. Invalid, stale or
-   * cross-route records are discarded. Partially matched snapshots retain only
-   * unmatched fields so delayed form rendering can still recover them.
+   * Restores a valid route-bound snapshot into matching controls. Invalid,
+   * stale or cross-route records are discarded; unmatched fields remain
+   * bounded for delayed form rendering.
    */
   public restoreFormState(target?: string | HTMLElement): boolean {
     if (typeof window === 'undefined' || typeof document === 'undefined') return false;
     const raw = this.storage.getItem(this.formStateKey);
     if (!raw) return false;
-    if (raw.length > 32 * 1024) {
-      this.clearFormState();
-      return false;
-    }
+    if (raw.length > 32 * 1024) { this.clearFormState(); return false; }
 
     let record: PreservedFormState;
-    try {
-      record = JSON.parse(raw) as PreservedFormState;
-    } catch {
-      this.clearFormState();
-      return false;
-    }
+    try { record = JSON.parse(raw) as PreservedFormState; }
+    catch { this.clearFormState(); return false; }
 
     const now = Date.now();
-    const maxAge = 24 * 60 * 60 * 1000;
     if (
-      !record ||
-      record.route !== window.location.pathname ||
-      !Number.isFinite(record.timestamp) ||
-      record.timestamp > now + 60_000 ||
-      now - record.timestamp > maxAge ||
-      !record.fields ||
-      typeof record.fields !== 'object' ||
-      Array.isArray(record.fields) ||
-      Object.keys(record.fields).length > 200 ||
-      !Object.entries(record.fields).every(([key, value]) =>
-        this.isSafeFormFieldKey(key) && this.isSafeFormFieldValue(value)
-      )
+      !record || record.route !== window.location.pathname ||
+      !Number.isFinite(record.timestamp) || record.timestamp > now + 60_000 ||
+      now - record.timestamp > 24 * 60 * 60 * 1000 ||
+      !record.fields || typeof record.fields !== 'object' || Array.isArray(record.fields)
     ) {
       this.clearFormState();
       return false;
@@ -811,133 +777,98 @@ export class NavigoCore {
 
     const root = this.resolveFormRoot(target);
     if (!root) return false;
-
     const controls = Array.from(
-      root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-        'input, textarea, select'
-      )
+      root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select')
     );
     const remaining = Object.create(null) as FormStateRecord;
     let restoredCount = 0;
 
-    const dispatchControlEvents = (
-      el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    ) => {
+    const dispatchControlEvents = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) => {
       const EventConstructor = el.ownerDocument.defaultView?.Event;
       if (!EventConstructor) return;
       el.dispatchEvent(new EventConstructor('input', { bubbles: true }));
       el.dispatchEvent(new EventConstructor('change', { bubbles: true }));
     };
-
-    const setValue = (
-      el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
-      value: string
-    ) => {
-      const prototype = Object.getPrototypeOf(el);
-      const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
+    const setValue = (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) => {
+      const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value');
       if (descriptor?.set) descriptor.set.call(el, value);
       else el.value = value;
     };
 
     for (const [key, value] of Object.entries(record.fields)) {
-      const matching = controls.filter((el) => {
+      if (!this.isSafeFormFieldKey(key)) continue;
+      const matching = controls.filter(el => {
         if (this.isSensitiveInput(el) || el.disabled) return false;
-        return (
-          el.getAttribute('data-navigo-id') === key ||
-          el.id === key ||
-          el.name === key
-        );
+        return el.getAttribute('data-navigo-id') === key || el.id === key || el.name === key;
       });
-      if (matching.length === 0) {
-        remaining[key] = value;
-        continue;
-      }
+      if (matching.length === 0) { remaining[key] = value; continue; }
 
-      const first = matching[0];
-      if (first instanceof HTMLInputElement && first.type === 'radio') {
-        if (typeof value !== 'string') {
-          remaining[key] = value;
-          continue;
-        }
-        let changed = false;
-        for (const el of matching) {
-          if (!(el instanceof HTMLInputElement) || el.type !== 'radio') continue;
-          el.checked = el.value === value;
-          if (el.checked) changed = true;
-        }
-        if (changed) {
-          matching.forEach((el) => dispatchControlEvents(el));
-          restoredCount++;
-        } else {
-          remaining[key] = value;
-        }
-        continue;
-      }
+      const first = matching[0]!;
+      const firstIsInput = first.tagName.toLowerCase() === 'input';
+      const firstInput = first as HTMLInputElement;
 
-      if (first instanceof HTMLInputElement && first.type === 'checkbox') {
-        const checkboxes = matching.filter(
-          (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'checkbox'
-        );
-        if (typeof value === 'boolean' && checkboxes.length === 1) {
-          checkboxes[0].checked = value;
-        } else if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
-          for (const el of checkboxes) el.checked = value.includes(el.value);
-        } else {
-          remaining[key] = value;
-          continue;
-        }
-        checkboxes.forEach((el) => dispatchControlEvents(el));
+      if (firstIsInput && firstInput.type === 'radio') {
+        if (typeof value !== 'string') { remaining[key] = value; continue; }
+        const radios = matching.filter(el =>
+          el.tagName.toLowerCase() === 'input' && (el as HTMLInputElement).type === 'radio'
+        ) as HTMLInputElement[];
+        const selected = radios.find(el => el.value === value);
+        if (!selected) { remaining[key] = value; continue; }
+        for (const radio of radios) radio.checked = radio === selected;
+        radios.forEach(dispatchControlEvents);
         restoredCount++;
         continue;
       }
 
-      if (matching.length !== 1) {
-        remaining[key] = value;
+      if (firstIsInput && firstInput.type === 'checkbox') {
+        const checkboxes = matching.filter(el =>
+          el.tagName.toLowerCase() === 'input' && (el as HTMLInputElement).type === 'checkbox'
+        ) as HTMLInputElement[];
+        if (typeof value === 'boolean' && checkboxes.length === 1) {
+          checkboxes[0]!.checked = value;
+        } else if (Array.isArray(value) && value.every(item => typeof item === 'string')) {
+          for (const checkbox of checkboxes) checkbox.checked = value.includes(checkbox.value);
+        } else { remaining[key] = value; continue; }
+        checkboxes.forEach(dispatchControlEvents);
+        restoredCount++;
         continue;
       }
 
-      const el = first;
-      if (el instanceof HTMLSelectElement && el.multiple && Array.isArray(value)) {
-        if (!value.every((item) => typeof item === 'string')) {
-          remaining[key] = value;
-          continue;
-        }
-        const selected = new Set(value);
-        Array.from(el.options).forEach((option) => {
-          option.selected = selected.has(option.value);
-        });
+      if (matching.length !== 1) { remaining[key] = value; continue; }
+      if (first.tagName.toLowerCase() === 'select' &&
+          (first as HTMLSelectElement).multiple && Array.isArray(value) &&
+          value.every(item => typeof item === 'string')) {
+        const select = first as HTMLSelectElement;
+        const selected = new Set(value as string[]);
+        Array.from(select.options).forEach(option => { option.selected = selected.has(option.value); });
       } else if (
-        (el instanceof HTMLInputElement ||
-          el instanceof HTMLTextAreaElement ||
-          el instanceof HTMLSelectElement) &&
+        (first.tagName.toLowerCase() === 'input' ||
+         first.tagName.toLowerCase() === 'textarea' ||
+         first.tagName.toLowerCase() === 'select') &&
         (typeof value === 'string' || typeof value === 'number')
       ) {
-        setValue(el, String(value));
+        setValue(first, String(value));
       } else {
         remaining[key] = value;
         continue;
       }
-
-      dispatchControlEvents(el);
+      dispatchControlEvents(first);
       restoredCount++;
     }
 
     if (restoredCount > 0) {
-      if (Object.keys(remaining).length === 0) {
-        this.clearFormState();
-      } else {
-        this.storage.setItem(
-          this.formStateKey,
-          JSON.stringify({ ...record, fields: remaining })
-        );
+      if (Object.keys(remaining).length === 0) this.clearFormState();
+      else {
+        try {
+          const updated = JSON.stringify({ ...record, fields: remaining });
+          if (updated.length <= 32 * 1024) this.storage.setItem(this.formStateKey, updated);
+          else this.clearFormState();
+        } catch { this.clearFormState(); }
       }
     }
     return restoredCount > 0;
   }
 
-  /**
-   * Clears a saved form snapshot for the current route or an explicit route.
-   */
   public clearFormState(route?: string): void {
     const path = route || (typeof window !== 'undefined' ? window.location.pathname : '/');
     const key = `${this.config.storagePrefix}${this.config.formStateStorageKey}_${encodeURIComponent(path)}`;
