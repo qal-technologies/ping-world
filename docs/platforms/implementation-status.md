@@ -293,4 +293,6 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - The old `src/app/(main)/quiz/index.ts` remains a compatibility re-export while retaining the legacy `quizHaptic` alias.
 - Extracted generic browser haptics into `packages/platform-web/src/haptics.ts`; quiz and notification components now use the platform adapter rather than a route-owned runtime function.
 - Added explicit `@ping-world/contracts/quiz` and `@ping-world/platform-web/haptics` package subpaths and added contracts as a mobile dependency.
+- Production consumers now import only the domain they need: pricing and premium logic use the billing subpath, AppContext uses appearance, and checkout metadata uses product identity. This avoids routing every consumer through the aggregate configuration entry point.
+- Config contract tests additionally verify tier ordering, non-negative prices and limits, comparison coverage for every tier, and Pro appearance style identifiers.
 
