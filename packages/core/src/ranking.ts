@@ -244,6 +244,7 @@ export function rankItems<T>(
       // Count group members in one pass so each row carries useful tie metadata.
       while (
         index + tieCount < rows.length &&
+        rows[index + tieCount].groupKey === row.groupKey &&
         criteria.every((criterion, criterionIndex) =>
           compareValues(row.values[criterionIndex], rows[index + tieCount].values[criterionIndex], criterion) === 0
         )
