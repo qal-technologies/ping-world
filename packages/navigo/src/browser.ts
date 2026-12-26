@@ -123,7 +123,7 @@ export function createLocationAdapter(targetWindow?: Window): NavigationAdapter 
       }
       const destination = resolveSafeUrl(url, win.location.origin);
       if (!destination || !url.startsWith("/") || url.startsWith("//")) {
-        throw new TypeError("Navigo location adapter accepts only safe same-origin paths.");
+        throw new TypeError("Navigo location adapter accepts only safe same-origin paths; destinations on another origin are rejected.");
       }
       if (options.replace) win.location.replace(destination);
       else win.location.assign(destination);
