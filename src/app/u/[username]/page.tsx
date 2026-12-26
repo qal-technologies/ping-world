@@ -28,7 +28,7 @@ export default async function PublicInboxPage({ params }: Props) {
     return <PublicInboxForm profile={null} username={username} />;
   }
 
-  const columns = 'id, username, display_name, avatar_url, tier, custom_link_id';
+  const columns = 'id, username, display_name, avatar_url, tier';
   const { data: usernameProfile } = await supabase
     .from('profiles')
     .select(columns)
