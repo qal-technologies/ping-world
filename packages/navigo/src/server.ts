@@ -17,6 +17,12 @@ export interface NavigoServerOptions {
   readonly blockedUserAgentPatterns?: readonly RegExp[];
 }
 
+const hasControlCharacters = (value: string) =>
+  Array.from(value).some(character => {
+    const code = character.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f;
+  });
+
 const SEARCH_BOTS: ReadonlyArray<[string, RegExp]> = [
   ["Googlebot", /googlebot|google-inspectiontool/i],
   ["Bingbot", /bingbot|msnbot/i],
@@ -76,7 +82,7 @@ function normalizePolicyPath(value: string): string | null {
     !value.startsWith("/") ||
     value.startsWith("//") ||
     /[?#\\u0000-\\u001f\\u007f]/.test(value) ||
-    value.includes("\\\\")
+    value.includes(String.fromCharCode(92))
   ) return null;
 
   const segments: string[] = [];
@@ -88,9 +94,9 @@ function normalizePolicyPath(value: string): string | null {
       segment === "." ||
       segment === ".." ||
       segment.includes("/") ||
-      segment.includes("\\\\") ||
+      segment.includes(String.fromCharCode(92)) ||
       /[\\u0000-\\u001f\\u007f]/.test(segment) ||
-      /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(segment)
+      /(?:%25)+(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(segment) || /%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(segment)
     ) return null;
     segments.push(segment);
   }
