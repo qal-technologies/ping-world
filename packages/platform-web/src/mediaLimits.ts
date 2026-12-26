@@ -1,6 +1,8 @@
 /** Conservative local-media limits shared by upload surfaces and engines. */
 export const MAX_IMAGE_UPLOAD_BYTES = 25 * 1024 * 1024;
 export const MAX_AUDIO_UPLOAD_BYTES = 50 * 1024 * 1024;
+export const MAX_AUDIO_EXPORT_BYTES = 100 * 1024 * 1024;
+export const MAX_AUDIO_BATCH_EXPORT_BYTES = 100 * 1024 * 1024;
 export const MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024;
 export const MAX_VIDEO_EXPORT_BYTES = MAX_VIDEO_UPLOAD_BYTES;
 
