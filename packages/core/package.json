@@ -20,6 +20,7 @@
     "./ranking": "./src/ranking.ts",
     "./live-quiz-editing": "./src/liveQuizEditing.ts",
     "./live-room-requests": "./src/liveRoomRequests.ts",
-    "./index-mapping": "./src/indexMapping.ts"
+    "./index-mapping": "./src/indexMapping.ts",
+    "./live-quiz-preparation": "./src/liveQuizPreparation.ts"
   }
 }
