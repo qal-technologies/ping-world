@@ -68,6 +68,22 @@ interface CardData {
   logoUrl: string | null;
 }
 
+/** Keep QR output large enough to scan from a normal phone camera. */
+function BusinessCardQrCode({ value, size = 80 }: { value: string; size?: number }) {
+  return (
+    <QRCodeSVG
+      value={value}
+      size={size}
+      level="M"
+      includeMargin
+      bgColor="#ffffff"
+      fgColor="#111827"
+      title="Scan to open the business website, email or contact card"
+      style={{ width: size, height: size, display: "block", flexShrink: 0 }}
+    />
+  );
+}
+
 type TemplateId =
   | 'midnight'
   | 'aurora'
@@ -477,7 +493,7 @@ function BusinessCardPreview({
               <div
                 className='p-2 rounded-xl bg-black/60 border shrink-0 flex flex-col items-center gap-1'
                 style={{ borderColor: `${template.accent}66` }}>
-                <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-9 w-9 rounded-sm" />
+                <BusinessCardQrCode value={qrValue} size={80} />
                 <span className='text-[7px] font-bold tracking-tighter'>
                   {qrActionLabel}
                 </span>
@@ -645,7 +661,7 @@ function BusinessCardPreview({
                 </p>
                 <div className='h-[1px] w-24 bg-gradient-to-r from-transparent via-amber-400/60 to-transparent' />
                 <div className='flex items-center gap-2'>
-                  <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-6 w-6 rounded-sm" />
+                  <BusinessCardQrCode value={qrValue} size={80} />
                   <span className='text-[8px] text-amber-300/80 font-mono'>
                     VIP ACCESS PRIVILEGE
                   </span>
@@ -760,7 +776,7 @@ function BusinessCardPreview({
                 </div>
 
                 <div className='flex items-center gap-3 pt-2 border-t border-white/10'>
-                  <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-8 w-8 rounded-sm shrink-0" />
+                  <BusinessCardQrCode value={qrValue} size={80} />
                   <div className='text-[8px] space-y-0.5 text-white/70 truncate'>
                     {data.linkedin && (
                       <p className='truncate'>in/{data.linkedin}</p>
@@ -847,7 +863,7 @@ function BusinessCardPreview({
             : /* Holo Back */
               <div className='flex flex-col items-center justify-center h-full space-y-2 text-center'>
                 <div className='p-2 rounded-xl bg-white/10 border border-white/20 shadow-inner'>
-                  <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-10 w-10 rounded-sm" />
+                  <BusinessCardQrCode value={qrValue} size={80} />
                 </div>
                 <p className='text-[9px] font-bold text-white uppercase tracking-widest'>
                   TAP OR SCAN TO CONNECT
@@ -984,7 +1000,7 @@ function BusinessCardPreview({
                   background: `${template.accent}22`,
                   border: `1.5px solid ${template.accent}55`,
                 }}>
-                <QRCodeSVG value={qrValue} size={96} bgColor="#ffffff" fgColor="#111827" level="H" className="h-6 w-6 rounded-sm" />
+                <BusinessCardQrCode value={qrValue} size={80} />
               </div>
             </div>
           }
@@ -1034,6 +1050,13 @@ export default function BusinessCardMaker() {
 
   const template = TEMPLATES.find((t) => t.id === templateId) ?? TEMPLATES[0];
   const qrValue = createBusinessCardQrPayload(data);
+  const qrIsWebsite = /^https?:\/\//i.test(qrValue);
+  const qrIsEmail = qrValue.startsWith("mailto:");
+  const qrDestinationLabel = qrIsWebsite
+    ? qrValue
+    : qrIsEmail
+      ? qrValue.slice("mailto:".length).split("?")[0]
+      : "Contact card (vCard)";
 
   const set = (k: keyof CardData) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setData((prev) => ({ ...prev, [k]: e.target.value }));
@@ -1166,6 +1189,20 @@ export default function BusinessCardMaker() {
               }}>
               <ChevronRight />
             </button>
+          )}
+        </div>
+        <div className='flex w-full max-w-[350px] items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.03] px-3 py-2 text-[10px]'>
+          <span className='shrink-0 text-pw-muted'>QR destination</span>
+          {qrIsWebsite ? (
+            <a href={qrValue} target='_blank' rel='noopener noreferrer' className='min-w-0 truncate font-semibold text-pw-primary underline-offset-2 hover:underline'>
+              {qrDestinationLabel}
+            </a>
+          ) : qrIsEmail ? (
+            <a href={qrValue} className='min-w-0 truncate font-semibold text-pw-primary underline-offset-2 hover:underline'>
+              {qrDestinationLabel}
+            </a>
+          ) : (
+            <span className='min-w-0 truncate font-semibold text-pw-text'>{qrDestinationLabel}</span>
           )}
         </div>
         {orientation === 'flip' && (
