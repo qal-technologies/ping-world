@@ -92,3 +92,22 @@ test("rejects invalid host, chat and policy settings instead of silently normali
   assert.throws(() => resolveLiveQuizRoomConfiguration({ hostControls: { questionAdditionEnabled: "yes" } }), /host control overrides/i);
   assert.throws(() => resolveLiveQuizRoomConfiguration({ advancePolicy: "unknown" }), /advance policy/i);
 });
+
+test("rejects invalid boolean feature overrides and chat audience values", () => {
+  assert.throws(
+    () => resolveLiveQuizRoomConfiguration({ allowReactions: "yes" }),
+    /must be booleans/i,
+  );
+  assert.throws(
+    () => resolveLiveQuizRoomConfiguration({ rankBySpeedOnTie: 1 }),
+    /must be booleans/i,
+  );
+  assert.throws(
+    () => resolveLiveQuizRoomConfiguration({ chatSettings: { enabled: "true" } }),
+    /must be booleans/i,
+  );
+  assert.throws(
+    () => resolveLiveQuizRoomConfiguration({ chatSettings: { audience: "public" } }),
+    /chat audience/i,
+  );
+});
