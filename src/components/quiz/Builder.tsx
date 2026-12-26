@@ -91,6 +91,7 @@ import {
 } from '../ui/dialog';
 import NextImage from 'next/image';
 import { validateQuizDraft } from '@ping-world/core';
+import QuizFlowAudit from './QuizFlowAudit';
 
 export default function QuizBuilder({
   quiz,
@@ -873,6 +874,7 @@ export default function QuizBuilder({
       <div className='w-full grid grid-cols-1 lg:grid-cols-5 gap-8 sticky top-0 max-h-screen pt-1 px-5 overflow-y-auto pb-5'>
         {/* Navigation Sidebar */}
         <div className='lg:col-span-2 flex flex-col gap-4'>
+          <QuizFlowAudit questions={editedQuiz.questions} />
           <button
             onClick={() => setCurrentStep(-1)}
             className={cn(
