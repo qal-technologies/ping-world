@@ -454,3 +454,11 @@ These fixes are on the current branch head but have not yet been covered by a fr
 
 - [x] Deep-copy JSON-backed question content into the prepared live snapshot and reject non-serializable question data, keeping the source quiz isolated from live edits.
 - [x] Add a mutation-isolation regression test.
+
+### Stable runtime cursor for live grouped order
+
+- [x] Track `currentQuestionId` in the live runtime alongside its current display index.
+- [x] Accept a stable question ID order in runtime timing configuration and validate uniqueness/count alignment.
+- [x] Reconcile the runtime cursor after group/order changes without changing the active question or timer deadline.
+- [x] Reject invalid order changes and attempts to remove the active question.
+- [ ] Integrate this reconciliation into the same transaction as persisted host edits and room sequence updates.
