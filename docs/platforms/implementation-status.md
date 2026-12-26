@@ -248,4 +248,20 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - The browser audio/video engines are functional bounded processors, not full multi-track timeline editors. Desktop-grade editing still needs a native adapter and platform validation.
 - HybridStorage still contains direct Supabase operations for some legacy non-quiz data types. Quiz library/saves and AnonLink workflows are API-backed; continue migrating recurring non-quiz operations selectively rather than creating an unnecessary API for every one-time call.
 - The large QuizBuilder, BusinessCardMaker and ProfilePicMaker components remain candidates for incremental component extraction after behavior and tests are stable.
+## Configuration and Quiz builder work — 26 December 2026
+
+### Completed in this branch
+- Split the former monolithic product JSON into product, platform identity, billing and appearance domain files under `packages/config/data`.
+- Added typed domain modules and aggregate exports, plus explicit package subpath exports.
+- Moved reusable pricing benefit descriptions into shared billing data; the pricing page now derives benefit copy from that source rather than maintaining a duplicate list.
+- Updated AppContext to read Pro appearance settings from the dedicated appearance export.
+- Added an isolated config TypeScript compile/test target and included it in the root test script.
+- Added shared Quiz builder operations for grouping, question movement, category reordering, assignment and disbanding; the React builder now delegates to these operations.
+- Fixed category reorder semantics so unrelated questions retain their original array positions.
+- Tightened premium metadata readers to accept `unknown` values rather than `any`.
+
+### Validation still required
+- No successful current-head CI run is available yet. GitHub Actions returned no workflow run for the latest connector-created commits, and Vercel still reports a build-rate-limit failure.
+- Run `npm test`, `npm run typecheck` and `npm run build` in a full checkout before treating the refactor as verified.
+- Validate all config consumers across web, desktop and mobile after package linking in their actual workspace builds.
 
