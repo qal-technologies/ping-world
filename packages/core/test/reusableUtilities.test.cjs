@@ -504,3 +504,23 @@ test("quiz upload scoring requires a file reference, not a filename", () => {
     { earned: 1, possible: 1 },
   );
 });
+
+test("business card QR prefers a real website or mailto destination", () => {
+  const qr = require("../../../.pw-core-tests/qrPayload.js");
+  assert.equal(
+    qr.createBusinessCardQrPayload({
+      name: "Ada Lovelace",
+      website: "www.example.com",
+      email: "ada@example.com",
+    }),
+    "https://www.example.com/",
+  );
+  assert.equal(
+    qr.createBusinessCardQrPayload({
+      name: "Ada Lovelace",
+      website: "https://invalid-host",
+      email: "ada@example.com",
+    }),
+    "mailto:ada@example.com",
+  );
+});
