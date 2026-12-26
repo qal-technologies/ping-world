@@ -76,7 +76,8 @@ export async function POST(request: NextRequest) {
     const storedTypes = typeof question.allowedTypes === 'string' ? question.allowedTypes.split(',').map((type) => type.trim().toLowerCase()).filter(Boolean) : [];
     const selectedTypes = entitlements.quiz ? storedTypes : storedTypes.filter((type: string) => type !== '.' && !type.endsWith('.zip') && !type.startsWith('video/') && !type.startsWith('audio/'));
     if (!entitlements.quiz && selectedTypes.length === 0) selectedTypes.push('image/*', '.pdf', '.doc', '.docx', '.txt', '.json', 'application/json');
-    const extension = `.${(pathParts[2].split('.').pop() || '').toLowerCase()}`;
+    const fileName = objectPath.split('/').pop() || '';
+    const extension = `.${(fileName.split('.').pop() || '').toLowerCase()}`;
     const allowedByQuestion = !selectedTypes.length || selectedTypes.includes('.') || selectedTypes.some((type: string) =>
       type.startsWith('.') ? type === extension
       : type.endsWith('/*') ? contentType.startsWith(type.slice(0, -1))
