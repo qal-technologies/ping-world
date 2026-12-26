@@ -237,3 +237,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - `liveQuizPolicies.ts` now also exposes a phase-aware automation decision (`reveal`, `advance` or no action) that composes the configured answer-reveal and next-question policies. It is only a decision helper; the server must lock the room, verify the expected sequence and commit the state transition before broadcasting.
 
 - The live runtime now has explicit early-finish and cancellation transitions. Both advance the monotonic sequence, clear active deadlines and keep cancellation from revealing the current answer. API authorization and transactional persistence remain outside the pure runtime.
+
+- Live answer grading composes the shared `quizEvaluation` engine, including weighted checkbox scoring and an explicit ungraded/manual-review result when a usable answer key is absent. The caller supplies a server-decoded answer key from the private host snapshot; grading output and keys are never included in participant projections before reveal.
