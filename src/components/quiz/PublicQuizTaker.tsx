@@ -19,7 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
-import { quizHasBranching, resolveQuizBranch } from '@ping-world/core';
+import { buildQuizQuestionIndex, quizHasBranching, resolveQuizBranch } from '@ping-world/core';
 import { vibrate as quizHaptic } from '@ping-world/platform-web';
 import type { Question, Quiz, QuizOption } from '@ping-world/contracts';
 import { useParams, useRouter } from 'next/navigation';
@@ -1137,6 +1137,7 @@ function Taker() {
               /* Start a fresh attempt if local draft storage is unavailable. */
             }
           }
+          let restoredCurrentQuestionId: string | undefined;
           if (restoredDraft) {
             const byId = new Map(
               questionsToUse.map((question) => [question.id, question]),
@@ -1144,11 +1145,28 @@ function Taker() {
             const restoredOrder = restoredDraft.questionOrder
               .map((id: string) => byId.get(id))
               .filter(Boolean) as Question[];
-            if (restoredOrder.length === questionsToUse.length)
+            if (restoredOrder.length === questionsToUse.length) {
               questionsToUse = restoredOrder;
+              const savedIndex = Number(restoredDraft.currentQuestionIndex);
+              if (Number.isInteger(savedIndex) && savedIndex >= 0)
+                restoredCurrentQuestionId = restoredOrder[savedIndex]?.id;
+            }
           }
+
+          // Build one canonical grouped projection for the taking flow. This
+          // keeps each category contiguous while preserving question IDs and
+          // the original order of questions within each category. All answers,
+          // branch targets and navigation history remain ID-based.
+          const questionIndex = buildQuizQuestionIndex(questionsToUse);
+          questionsToUse = questionIndex.entries.map((entry) => entry.question);
+          const restoredDisplayIndex = restoredCurrentQuestionId
+            ? questionIndex.displayIndexByQuestionId[restoredCurrentQuestionId]
+            : undefined;
+
           setActiveQuestions(questionsToUse);
-          setCurrentQuestion(0);
+          setCurrentQuestion(
+            typeof restoredDisplayIndex === 'number' ? restoredDisplayIndex : 0,
+          );
           setVisitedQuestionIds(
             Array.isArray(restoredDraft?.visitedQuestionIds) ?
               [...new Set(restoredDraft.visitedQuestionIds.map(String))]
@@ -1182,12 +1200,8 @@ function Taker() {
                 restoredDraft.answers
               : {};
             setUserAnswers(Object.values(savedAnswers));
-            setCurrentQuestion(
-              Math.min(
-                Math.max(0, Number(restoredDraft.currentQuestionIndex) || 0),
-                Math.max(0, questionsToUse.length - 1),
-              ),
-            );
+            // The saved cursor is restored by stable question ID above;
+            // numeric indices may change when legacy grouped questions are normalized.
             setUserData(restoredDraft.userData || {});
             setSelectedOption(restoredDraft.selectedOption ?? null);
             setSelectedOptions(
