@@ -333,3 +333,26 @@ test("passes hard-navigation and scroll preferences to platform adapters", async
   assert.equal(log[0].options.scroll, false);
   engine.dispose();
 });
+
+test("session history and snapshots strip one-time credentials from query and fragments", async () => {
+  const adapter = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  const result = await engine.navigate("/callback?code=one-time&state=csrf&tab=profile#access_token=secret&section=home");
+  assert.equal(result.ok, true);
+  assert.deepEqual(engine.getHistory(), ["/", "/callback?tab=profile#section=home"]);
+  assert.equal(engine.getSnapshot().currentUrl, "/callback?tab=profile#section=home");
+  engine.dispose();
+});
+
+test("browser history state is cloned, bounded and rejects credential material", async () => {
+  const log = [];
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
+  assert.equal((await engine.navigate("/safe", { state: { accessToken: "secret" } })).reason, "invalid-target");
+  assert.equal(log.length, 0);
+  const state = { tab: "details", page: 2 };
+  assert.equal((await engine.navigate("/safe", { state })).ok, true);
+  assert.deepEqual(log[0].options.state, state);
+  assert.notEqual(log[0].options.state, state);
+  assert.equal((await engine.navigate("/large", { state: { payload: "x".repeat(17000) } })).reason, "invalid-target");
+  engine.dispose();
+});
