@@ -19,7 +19,8 @@ export function detectSharePayload(input: string): DetectedSharePayload {
       ? candidate
       : null;
 
-  if (/^(?:blob:|data:|file:)/i.test(value) || /^(?:[A-Za-z]:[\\/]|\\/)/.test(value)) {
+  const isLocalPath = /^[A-Za-z]:/.test(value) || value.startsWith("\\\\") || value.startsWith("/");
+  if (/^(?:blob:|data:|file:)/i.test(value) || isLocalPath) {
     return { kind: "file", value, qrValue: null };
   }
 
