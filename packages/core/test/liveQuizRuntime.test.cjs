@@ -9,6 +9,8 @@ const {
   resumeLiveQuizQuestion,
   getLiveQuizRemainingMs,
   shouldApplyLiveQuizEvent,
+  finishLiveQuizRoom,
+  cancelLiveQuizRoom,
 } = require("../../../.pw-core-tests/core/src/liveQuizRuntime.js");
 
 const config = { questionCount: 2, questionDurationMs: 30_000 };
@@ -126,4 +128,28 @@ test("allows selected questions to be untimed in a mixed room", () => {
   state = revealLiveQuizAnswer(state, 2_000, true);
   state = advanceLiveQuizQuestion(state, mixed, 3_000);
   assert.equal(state.questionEndsAt, 18_000);
+});
+
+test("host can finish a room early without revealing an active answer", () => {
+  const active = startLiveQuizQuestion(createLiveQuizRuntime(), config, 1_000);
+  const finished = finishLiveQuizRoom(active, 5_000);
+  assert.equal(finished.phase, "finished");
+  assert.equal(finished.questionEndsAt, null);
+  assert.equal(finished.answerRevealedAt, null);
+  assert.equal(finished.sequence, active.sequence + 1);
+  assert.throws(() => finishLiveQuizRoom(finished, 6_000), /terminal state/i);
+});
+
+test("host can cancel a room from lobby or active phase without revealing answers", () => {
+  const lobby = createLiveQuizRuntime();
+  const cancelledLobby = cancelLiveQuizRoom(lobby, 100);
+  assert.equal(cancelledLobby.phase, "cancelled");
+  assert.equal(cancelledLobby.sequence, 1);
+
+  const active = startLiveQuizQuestion(lobby, config, 1_000);
+  const cancelledActive = cancelLiveQuizRoom(active, 2_000);
+  assert.equal(cancelledActive.phase, "cancelled");
+  assert.equal(cancelledActive.questionEndsAt, null);
+  assert.equal(cancelledActive.answerRevealedAt, null);
+  assert.throws(() => cancelLiveQuizRoom(cancelledActive, 3_000), /terminal state/i);
 });
