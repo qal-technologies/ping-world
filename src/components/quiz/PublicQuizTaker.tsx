@@ -1705,6 +1705,25 @@ function Taker() {
     if (!activeQuestions || activeQuestions.length === 0) return null;
     return activeQuestions[currentQuestion] || null;
   }, [activeQuestions, currentQuestion]);
+  const groupedQuestionNavigation = useMemo(() => {
+    const index = buildQuizQuestionIndex(activeQuestions);
+    return index.entries
+      .filter((entry) => entry.groupId !== null && entry.indexWithinGroup === 0)
+      .map((entry) => ({
+        id: entry.groupId as string,
+        startIndex: entry.groupStartIndex,
+        endIndex: entry.groupEndIndex,
+        questionCount: entry.groupQuestionCount,
+        questionIds: activeQuestions
+          .slice(entry.groupStartIndex, entry.groupEndIndex + 1)
+          .map((question) => question.id),
+      }));
+  }, [activeQuestions]);
+  const canNavigateGroups =
+    groupedQuestionNavigation.length > 1 &&
+    !quizHasBranching(activeQuestions) &&
+    quiz?.quizLayout !== 'scroll' &&
+    quiz?.surveyType !== 'form';
   const currentSavedAnswer = userAnswers.find(
     (answer) => answer.questionId === q?.id,
   );
@@ -2685,6 +2704,49 @@ function Taker() {
     userAnswers,
   ]);
 
+  const restoreQuestionInputs = (targetIndex: number) => {
+    const targetQuestion = activeQuestions[targetIndex];
+    const savedAnswer = userAnswers.find(
+      (answer) => answer.questionId === targetQuestion?.id,
+    );
+    if (savedAnswer && targetQuestion) {
+      if (targetQuestion.type === 'checkbox') {
+        setSelectedOptions(
+          Array.isArray(savedAnswer.answer) ? savedAnswer.answer : [],
+        );
+        setSelectedOption(null);
+        setContent('');
+      } else if (targetQuestion.type === 'input') {
+        setContent(String(savedAnswer.answer ?? ''));
+        setSelectedOption(null);
+        setSelectedOptions([]);
+      } else {
+        const value = String(savedAnswer.answer ?? '');
+        setSelectedOption(value);
+        setContent(value);
+        setSelectedOptions([]);
+      }
+    } else {
+      setSelectedOption(null);
+      setSelectedOptions([]);
+      setContent('');
+    }
+  };
+
+  const jumpToQuestionGroup = (startIndex: number) => {
+    if (
+      !quiz?.canGoBack ||
+      !Number.isInteger(startIndex) ||
+      startIndex < 0 ||
+      startIndex >= currentQuestion ||
+      !activeQuestions[startIndex]
+    ) return;
+    setShowFeedback(false);
+    setNavigationHistory((previous) => [...previous, currentQuestion]);
+    setCurrentQuestion(startIndex);
+    restoreQuestionInputs(startIndex);
+  };
+
   const GoBack = () => {
     setShowFeedback(false);
     if (!quiz?.canGoBack) return;
@@ -2693,32 +2755,7 @@ function Taker() {
       const prevIdx = prevHistory.pop()!;
       setNavigationHistory(prevHistory);
       setCurrentQuestion(prevIdx);
-      const targetQ = activeQuestions[prevIdx];
-      const existingPrev = userAnswers.find(
-        (a) => a.questionId === targetQ?.id,
-      );
-      if (existingPrev && targetQ) {
-        if (targetQ.type === 'checkbox') {
-          setSelectedOptions(
-            Array.isArray(existingPrev.answer) ? existingPrev.answer : [],
-          );
-          setSelectedOption(null);
-          setContent('');
-        } else if (targetQ.type === 'input') {
-          setContent(String(existingPrev.answer ?? ''));
-          setSelectedOption(null);
-          setSelectedOptions([]);
-        } else {
-          const val = String(existingPrev.answer ?? '');
-          setSelectedOption(val);
-          setContent(val);
-          setSelectedOptions([]);
-        }
-      } else {
-        setSelectedOption(null);
-        setSelectedOptions([]);
-        setContent('');
-      }
+      restoreQuestionInputs(prevIdx);
     }
   };
 
@@ -3112,6 +3149,36 @@ function Taker() {
             </div>
 
             <div className='relative flex flex-col gap-3 mb-2 pt-1 px-2'>
+              {canNavigateGroups && (
+                <nav aria-label='Question groups' className='flex max-w-full items-center gap-2 overflow-x-auto pb-1'>
+                  {groupedQuestionNavigation.map((group, groupIndex) => {
+                    const isCurrent = currentQuestion >= group.startIndex && currentQuestion <= group.endIndex;
+                    const isReached = group.startIndex <= currentQuestion;
+                    const answeredInGroup = userAnswers.filter((answer) => group.questionIds.includes(answer.questionId)).length;
+                    return (
+                      <Button
+                        key={group.id}
+                        type='button'
+                        size='sm'
+                        variant={isCurrent ? 'default' : 'outline'}
+                        disabled={!isReached || (isCurrent && currentQuestion === group.startIndex)}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        title={isReached ? `Return to group ${group.id}` : `Complete earlier questions before opening ${group.id}`}
+                        onClick={() => jumpToQuestionGroup(group.startIndex)}
+                        className={cn(
+                          'h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold',
+                          isCurrent
+                            ? 'border-pw-primary bg-pw-primary text-white'
+                            : 'border-white/10 bg-white/5 text-pw-muted hover:text-white',
+                        )}>
+                        <span className='max-w-28 truncate'>{group.id}</span>
+                        <span className='ml-1 font-mono opacity-75'>{answeredInGroup}/{group.questionCount}</span>
+                        {groupIndex === 0 && <span className='sr-only'>First group</span>}
+                      </Button>
+                    );
+                  })}
+                </nav>
+              )}
               {/* Only show progress bar if NO branching is detected */}
               {(() => {
                 const hasBranching = quizHasBranching(activeQuestions);
