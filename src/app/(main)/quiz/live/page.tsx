@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Radio, Users, ListOrdered, ShieldCheck, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -219,7 +219,11 @@ export default function QuizLiveWorkspacePage() {
               <h2 className='text-base font-bold'>Session settings</h2>
               <p className='mt-1 text-xs leading-5 text-pw-muted'>These settings are prepared here; they will be persisted when secure room creation is enabled.</p>
               <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-question-timer'>Default question timer (seconds)</label>
-              <Input id='live-question-timer' inputMode='numeric' value={questionTimer} placeholder='Leave empty for no timer' onChange={(event) => setQuestionTimer(event.target.value.replace(/[^0-9]/g, '').slice(0, 4))} />
+              <Input id='live-question-timer' inputMode='numeric' value={questionTimer} placeholder='Leave empty for no timer' onChange={(event) => {
+                const next = event.target.value.replace(/[^0-9]/g, '').slice(0, 3);
+                setQuestionTimer(next);
+                if (!next && revealPolicy === 'timer') setRevealPolicy('host');
+              }} />
               {!timerIsValid && <p className='mt-1 text-xs text-pw-danger'>Use a timer between 5 and 600 seconds, or leave it empty.</p>}
               <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-room-purpose'>Room purpose</label>
               <select id='live-room-purpose' value={purpose} onChange={(event) => {
