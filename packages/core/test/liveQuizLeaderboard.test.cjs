@@ -1,0 +1,48 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { buildLiveQuizLeaderboard } = require("../../../.pw-core-tests/core/src/liveQuizLeaderboard.js");
+
+const records = [
+  { participantId: "p3", displayName: "Third", score: 6, scorePossible: 10, answeredCount: 8, totalQuestions: 10 },
+  { participantId: "p1", displayName: "First", score: 9, scorePossible: 10, answeredCount: 10, totalQuestions: 10 },
+  { participantId: "p2", displayName: "Second", score: 9, scorePossible: 10, answeredCount: 9, totalQuestions: 10 },
+];
+
+test("builds a descending leaderboard with competition ranks and safe public fields", () => {
+  const result = buildLiveQuizLeaderboard(records);
+  assert.deepEqual(result.map(({ participantId, rank }) => [participantId, rank]), [
+    ["p1", 1], ["p2", 1], ["p3", 3],
+  ]);
+  assert.equal(result[0].accuracyPercent, 90);
+  assert.equal("answers" in result[0], false);
+  assert.equal("email" in result[0], false);
+});
+
+test("uses duration only when the room explicitly enables it as a tie-break", () => {
+  const tied = [
+    { ...records[0], participantId: "slow", score: 9, durationMs: 80_000 },
+    { ...records[1], participantId: "fast", durationMs: 40_000 },
+  ];
+  assert.deepEqual(
+    buildLiveQuizLeaderboard(tied, { tieBreak: "score_then_time" }).map((row) => [row.participantId, row.rank]),
+    [["fast", 1], ["slow", 2]],
+  );
+  assert.deepEqual(
+    buildLiveQuizLeaderboard(tied, { tieBreak: "score_only" }).map((row) => row.rank),
+    [1, 1],
+  );
+});
+
+test("sanitizes display names and bounds result size", () => {
+  const result = buildLiveQuizLeaderboard([
+    { ...records[0], displayName: "  A\nB  " },
+  ]);
+  assert.equal(result[0].displayName, "AB");
+  assert.throws(() => buildLiveQuizLeaderboard(records, { limit: 501 }), /between 1 and 500/i);
+});
+
+test("rejects duplicate identities and invalid score/progress values", () => {
+  assert.throws(() => buildLiveQuizLeaderboard([records[0], records[0]]), /unique/i);
+  assert.throws(() => buildLiveQuizLeaderboard([{ ...records[0], score: 12 }]), /invalid/i);
+  assert.throws(() => buildLiveQuizLeaderboard([{ ...records[0], answeredCount: 11 }]), /invalid/i);
+});
