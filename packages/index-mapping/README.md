@@ -55,7 +55,7 @@ const reorderedSource = moveIndexGroup(
 - Stable item keys are independent of source and display indices.
 - Source/display mappings are bidirectional.
 - Group members are displayed contiguously and retain their relative order.
-- Standalone items retain their relative order.
+- Standalone items retain their exact source/display slots when groups are explicitly reordered.
 - Group metadata includes current index, start/end display positions and size.
 - Group navigation uses stable group keys and does not mutate the source.
 - Duplicate item keys and invalid key types are rejected.
@@ -64,3 +64,5 @@ const reorderedSource = moveIndexGroup(
 Rebuild the mapping after insertions, removals, regrouping or reordering. Never persist a display index as an item's identity.
 
 See `docs/developer/index-mapping-engine.md` in the monorepo for the full API guide and semantics.
+
+- Optional explicit group order preserves a user's logical group sequence even when membership changes; group movement can receive that order as its fifth argument.
