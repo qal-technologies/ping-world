@@ -53,6 +53,17 @@ export interface QuizValidationResult {
   issues: QuizValidationIssue[];
 }
 
+const SUPPORTED_QUESTION_TYPES = new Set([
+  "multiple_choice",
+  "true_false",
+  "dropdown",
+  "checkbox",
+  "input",
+  "range",
+  "rating",
+  "upload",
+  "logic",
+]);
 const CHOICE_TYPES = new Set(["multiple_choice", "true_false", "dropdown", "checkbox"]);
 
 function hasAnswerKey(value: unknown): boolean {
@@ -178,6 +189,12 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
     const type = String(question.type ?? "");
     if (!type) {
       issues.push({ code: "missing-question-type", message: "Choose a question type.", questionId: id || undefined });
+    } else if (!SUPPORTED_QUESTION_TYPES.has(type)) {
+      issues.push({
+        code: "unsupported-question-type",
+        message: "This question type is not supported by the current assessment engine.",
+        questionId: id || undefined,
+      });
     }
     if (type !== "logic" && !String(question.text ?? "").trim()) {
       issues.push({ code: "missing-question-text", message: "Add the question text before saving.", questionId: id || undefined });
@@ -236,6 +253,16 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
     if (question.timer !== undefined &&
         (!Number.isFinite(Number(question.timer)) || Number(question.timer) <= 0)) {
       issues.push({ code: "invalid-question-timer", message: "Question timers must be greater than zero.", questionId: id || undefined });
+    }
+
+    for (const rule of question.inputBranchRules ?? []) {
+      if (!String(rule.keyword ?? "").trim()) {
+        issues.push({
+          code: "empty-input-branch-keyword",
+          message: "Every input branch rule needs a keyword or matching value.",
+          questionId: id || undefined,
+        });
+      }
     }
 
     if (type === "logic" && !String(question.logicExpression ?? "").trim()) {
