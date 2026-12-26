@@ -365,3 +365,23 @@ export function resolveAdjacentGroup<
   const targetIndex = currentGroupIndex + (direction === "previous" ? -1 : 1);
   return mapping.groups[targetIndex] ?? null;
 }
+
+/** Resolve a question/item at a zero-based position within a group. */
+export function resolveGroupItem<
+  T,
+  TItemKey extends IndexMappingKey,
+  TGroupKey extends IndexMappingKey,
+>(
+  mapping: IndexMapping<T, TItemKey, TGroupKey>,
+  groupKey: TGroupKey,
+  indexWithinGroup: number,
+): IndexMappingEntry<T, TItemKey, TGroupKey> | null {
+  const group = resolveGroupByKey(mapping, groupKey);
+  if (
+    !group ||
+    !Number.isInteger(indexWithinGroup) ||
+    indexWithinGroup < 0 ||
+    indexWithinGroup >= group.size
+  ) return null;
+  return mapping.entries[group.startIndex + indexWithinGroup] ?? null;
+}
