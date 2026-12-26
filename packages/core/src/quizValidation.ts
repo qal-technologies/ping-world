@@ -98,7 +98,7 @@ function addBranchTargetIssue(
   if (targetId && targetId !== 'end') {
     if (targetId.startsWith('group:')) {
       const category = targetId.slice(6).trim();
-      if (category && !categories.has(category)) {
+      if (category && !categories.has(category.toLowerCase())) {
         issues.push({ code: 'unknown-branch-category', message: `A branch points to an unknown category: ${category}.`, questionId });
       }
     } else if (!ids.has(targetId)) {
@@ -115,7 +115,7 @@ function addBranchTargetIssue(
       });
     }
   }
-  if (targetCategory && !categories.has(targetCategory.trim())) {
+  if (targetCategory && !categories.has(targetCategory.trim().toLowerCase())) {
     issues.push({
       code: "unknown-branch-category",
       message: `A branch points to an unknown category: ${targetCategory}.`,
@@ -173,7 +173,9 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
 
   const ids = new Set<string>();
   const categories = new Set(
-    questions.map((question) => String(question.category ?? "").trim()).filter(Boolean),
+    questions
+      .map((question) => String(question.category ?? "").trim().toLowerCase())
+      .filter(Boolean),
   );
 
   for (const question of questions) {
@@ -349,13 +351,14 @@ export function analyzeQuizFlow(
   for (const question of questions) {
     const category = String(question.category ?? "").trim();
     const id = String(question.id ?? "").trim();
-    if (category && id && !firstQuestionByCategory.has(category)) {
-      firstQuestionByCategory.set(category, id);
+    const normalizedCategory = category.toLowerCase();
+    if (normalizedCategory && id && !firstQuestionByCategory.has(normalizedCategory)) {
+      firstQuestionByCategory.set(normalizedCategory, id);
     }
   }
 
   const addCategoryEdge = (from: string, category?: string) => {
-    const target = firstQuestionByCategory.get(String(category ?? "").trim());
+    const target = firstQuestionByCategory.get(String(category ?? "").trim().toLowerCase());
     if (target) addEdge(from, target);
   };
   const addRoute = (from: string, targetId?: string, targetCategory?: string) => {
