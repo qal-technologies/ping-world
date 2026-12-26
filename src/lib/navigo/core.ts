@@ -1282,29 +1282,41 @@ export class NavigoCore {
   /**
    * Cleans outdated cache entries and stale temporary storage items.
    */
-  public cleanupStaleData (): void {
-    if(typeof window === 'undefined') return;
+  /**
+   * Removes expired Navigo records from the same-tab store. This intentionally
+   * never scans localStorage because Navigo no longer writes there.
+   */
+  public cleanupStaleData(): void {
+    if (typeof window === 'undefined') return;
     try {
+      const storage = window.sessionStorage;
       const now = Date.now();
-      const maxAge = 24 * 60 * 60 * 1000; // 24 hours
-      const toRemove: string[] = [];
-
-      for(let i = 0; i < window.localStorage.length; i++) {
-        const key = window.localStorage.key(i);
-        if(key && key.startsWith(this.config.storagePrefix)) {
-          try {
-            const raw = window.localStorage.getItem(key);
-            if(raw) {
-              const item = JSON.parse(raw);
-              if(item && item.timestamp && now - item.timestamp > maxAge) {
-                toRemove.push(key);
-              }
-            }
-          } catch { }
+      const maxAge = 24 * 60 * 60 * 1000;
+      for (let index = storage.length - 1; index >= 0; index--) {
+        const key = storage.key(index);
+        if (!key || !key.startsWith(this.config.storagePrefix)) continue;
+        const raw = storage.getItem(key);
+        if (!raw) continue;
+        try {
+          const item: unknown = JSON.parse(raw);
+          if (
+            item &&
+            typeof item === 'object' &&
+            'timestamp' in item &&
+            typeof item.timestamp === 'number' &&
+            (!Number.isFinite(item.timestamp) ||
+              item.timestamp > now + 60_000 ||
+              now - item.timestamp > maxAge)
+          ) {
+            storage.removeItem(key);
+          }
+        } catch {
+          // Non-JSON entries such as the bounded history stack are left intact.
         }
       }
-      toRemove.forEach((k) => window.localStorage.removeItem(k));
-    } catch { }
+    } catch {
+      // Storage may be blocked; memory fallback is tab-lifetime and self-cleaning.
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
