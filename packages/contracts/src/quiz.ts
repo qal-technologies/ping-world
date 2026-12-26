@@ -189,11 +189,11 @@ export interface LiveQuizRoomCreationResult {
 export type LiveQuizRoomEvent =
   | { type: "room.started"; roomId: string; sequence: number; at: string }
   | { type: "participant.joined"; roomId: string; sequence: number; participantId: string; at: string }
-  | { type: "question.started"; roomId: string; sequence: number; questionId: string; questionIndex: number; endsAt: string }
+  | { type: "question.started"; roomId: string; sequence: number; questionId: string; questionIndex: number; endsAt: string | null }
   | { type: "participant.answered"; roomId: string; sequence: number; participantId: string; questionId: string; at: string }
   | { type: "participant.seen"; roomId: string; sequence: number; participantId: string; questionId: string; at: string }
   | { type: "answer.revealed"; roomId: string; sequence: number; questionId: string; at: string }
-  | { type: "reaction.created"; roomId: string; sequence: number; participantId: string; reaction: LiveQuizReactionKind; at: string }
+  | { type: "reaction.created"; roomId: string; sequence: number; participantId: string; targetParticipantId?: string; reaction: LiveQuizReactionKind; at: string }
   | { type: "leaderboard.changed"; roomId: string; sequence: number; at: string }
   | { type: "room.paused" | "room.resumed" | "room.finished" | "room.cancelled"; roomId: string; sequence: number; at: string };
 
