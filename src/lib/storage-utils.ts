@@ -1,4 +1,4 @@
-import type { Quiz } from '@/app/(main)/quiz/';
+import type { Quiz } from '@ping-world/contracts';
 import { supabase, supabaseStorage } from './supabase';
 import { optimizeImageForStorage } from './media-optimization';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
