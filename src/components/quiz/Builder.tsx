@@ -90,7 +90,15 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import NextImage from 'next/image';
-import { validateQuizDraft } from '@ping-world/core';
+import {
+  validateQuizDraft,
+  groupQuizQuestions,
+  moveQuizQuestion,
+  moveQuizQuestionToEdge,
+  moveQuizCategory,
+  disbandQuizCategory,
+  setQuizQuestionCategory,
+} from '@ping-world/core';
 import QuizFlowAudit from './QuizFlowAudit';
 
 export default function QuizBuilder({
@@ -153,34 +161,10 @@ export default function QuizBuilder({
   const [currentStep, setCurrentStep] = useState<number>(-1); // -1 for settings
 
   // Pre-calculate groups for sidebar rendering
-  const sidebarGroups = useMemo(() => {
-    const uncategorized: { question: Question; index: number }[] = [];
-    const categoriesMap: Record<
-      string,
-      { question: Question; index: number }[]
-    > = {};
-
-    editedQuiz.questions.forEach((q, idx) => {
-      const cat =
-        q.category && q.category.trim() !== '' ? q.category.trim() : null;
-      if (!cat) {
-        uncategorized.push({ question: q, index: idx });
-      } else {
-        if (!categoriesMap[cat]) {
-          categoriesMap[cat] = [];
-        }
-        categoriesMap[cat].push({ question: q, index: idx });
-      }
-    });
-
-    return {
-      uncategorized,
-      categories: Object.entries(categoriesMap).map(([name, list]) => ({
-        name,
-        questions: list,
-      })),
-    };
-  }, [editedQuiz.questions]);
+  const sidebarGroups = useMemo(
+    () => groupQuizQuestions(editedQuiz.questions),
+    [editedQuiz.questions],
+  );
 
   const draftSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const draftSaveRevisionRef = useRef(0);
@@ -306,143 +290,29 @@ export default function QuizBuilder({
     direction: 'up' | 'down',
     catName?: string,
   ) => {
-    const questions = [...editedQuiz.questions];
-    const currentQ = questions[index];
-    if (!currentQ) return;
-
-    const targetCat = catName !== undefined ? catName : currentQ.category;
-
-    if (targetCat) {
-      // Find all questions in this category and their indices
-      const catIndices = questions
-        .map((q, idx) => (q.category === targetCat ? idx : -1))
-        .filter((idx) => idx !== -1);
-
-      const posInCat = catIndices.indexOf(index);
-      if (posInCat === -1) return;
-
-      const targetPosInCat = direction === 'up' ? posInCat - 1 : posInCat + 1;
-      if (targetPosInCat < 0 || targetPosInCat >= catIndices.length) return;
-
-      const targetIndex = catIndices[targetPosInCat];
-      [questions[index], questions[targetIndex]] = [
-        questions[targetIndex],
-        questions[index],
-      ];
-
-      setEditedQuiz({ ...editedQuiz, questions });
-      setCurrentStep(targetIndex);
-    } else {
-      // Uncategorized: scope movement to uncategorized questions only
-      const uncatIndices = questions
-        .map((q, idx) => (!q.category || q.category.trim() === '' ? idx : -1))
-        .filter((idx) => idx !== -1);
-
-      const posInUncat = uncatIndices.indexOf(index);
-      if (posInUncat === -1) return;
-
-      const targetPosInUncat =
-        direction === 'up' ? posInUncat - 1 : posInUncat + 1;
-      if (targetPosInUncat < 0 || targetPosInUncat >= uncatIndices.length)
-        return;
-
-      const targetIndex = uncatIndices[targetPosInUncat];
-      [questions[index], questions[targetIndex]] = [
-        questions[targetIndex],
-        questions[index],
-      ];
-      setEditedQuiz({ ...editedQuiz, questions });
-      setCurrentStep(targetIndex);
-    }
+    const result = moveQuizQuestion(editedQuiz.questions, index, direction, catName);
+    if (!result) return;
+    setEditedQuiz({ ...editedQuiz, questions: result.questions });
+    setCurrentStep(result.activeIndex);
   };
 
-  /**
-   * Move a question to the very top or bottom of its current stack
-   * (categorized stack OR uncategorized stack — never crossing boundaries).
-   */
   const moveToEdge = (
     index: number,
     edge: 'top' | 'bottom',
     catName?: string,
   ) => {
-    const questions = [...editedQuiz.questions];
-    const currentQ = questions[index];
-    if (!currentQ) return;
-
-    const targetCat = catName !== undefined ? catName : currentQ.category;
-
-    const stackIndices = questions
-      .map((q, idx) => {
-        if (targetCat) return q.category === targetCat ? idx : -1;
-        return !q.category || q.category.trim() === '' ? idx : -1;
-      })
-      .filter((idx) => idx !== -1);
-
-    const posInStack = stackIndices.indexOf(index);
-    if (posInStack === -1) return;
-
-    const targetStackPos = edge === 'top' ? 0 : stackIndices.length - 1;
-    if (posInStack === targetStackPos) return;
-
-    // Remove from current slot and insert at target slot within the stack
-    const reorderedSrcIndices = [...stackIndices];
-    reorderedSrcIndices.splice(posInStack, 1);
-    if (edge === 'top') {
-      reorderedSrcIndices.unshift(index);
-    } else {
-      reorderedSrcIndices.push(index);
-    }
-
-    // Rebuild full questions array: place each source question into its new slot
-    const newQuestions = [...questions];
-    stackIndices.forEach((globalSlot, slotPos) => {
-      newQuestions[globalSlot] = questions[reorderedSrcIndices[slotPos]];
-    });
-
-    setEditedQuiz({ ...editedQuiz, questions: newQuestions });
-    setCurrentStep(stackIndices[targetStackPos]);
+    const result = moveQuizQuestionToEdge(editedQuiz.questions, index, edge, catName);
+    if (!result) return;
+    setEditedQuiz({ ...editedQuiz, questions: result.questions });
+    setCurrentStep(result.activeIndex);
   };
 
   const moveCategory = (catName: string, direction: 'up' | 'down') => {
-    const questions = [...editedQuiz.questions];
-    const activeQuestionId = questions[currentStep]?.id;
-    const uniqueCats = Array.from(
-      new Set(questions.map((q) => q.category).filter(Boolean)),
-    ) as string[];
-
-    const catIdx = uniqueCats.indexOf(catName);
-    if (catIdx === -1) return;
-
-    const targetCatIdx = direction === 'up' ? catIdx - 1 : catIdx + 1;
-    if (targetCatIdx < 0 || targetCatIdx >= uniqueCats.length) return;
-
-    const targetCatName = uniqueCats[targetCatIdx];
-
-    const catQs = questions.filter((q) => q.category === catName);
-    const targetQs = questions.filter((q) => q.category === targetCatName);
-
-    // Swap in place without scattering other questions
-    const reordered: Question[] = [];
-    let insertedSwap = false;
-
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      if (q.category === catName || q.category === targetCatName) {
-        if (!insertedSwap) {
-          if (direction === 'up') {
-            reordered.push(...catQs, ...targetQs);
-          } else {
-            reordered.push(...targetQs, ...catQs);
-          }
-          insertedSwap = true;
-        }
-      } else {
-        reordered.push(q);
-      }
-    }
-
-    setEditedQuiz({ ...editedQuiz, questions: reordered });
-    const newActiveIndex = reordered.findIndex(
+    const activeQuestionId = editedQuiz.questions[currentStep]?.id;
+    const questions = moveQuizCategory(editedQuiz.questions, catName, direction);
+    if (!questions) return;
+    setEditedQuiz({ ...editedQuiz, questions });
+    const newActiveIndex = questions.findIndex(
       (question) => question.id === activeQuestionId,
     );
     if (newActiveIndex >= 0) setCurrentStep(newActiveIndex);
@@ -450,66 +320,31 @@ export default function QuizBuilder({
   };
 
   const disband = (catName: string) => {
-    // Retain exact array positions for all questions when disbanding
-    const updatedQuestions = editedQuiz.questions.map((q) =>
-      q.category === catName ? { ...q, category: undefined } : q,
-    );
-    setEditedQuiz({ ...editedQuiz, questions: updatedQuestions });
-    toast.success(
-      `Group "${catName}" disbanded without altering question order.`,
-    );
+    setEditedQuiz({
+      ...editedQuiz,
+      questions: disbandQuizCategory(editedQuiz.questions, catName),
+    });
+    toast.success(`Group "${catName}" disbanded without altering question order.`);
   };
 
-  /**
-   * Add or remove a category tag on a single question.
-   * When added to an existing group, pushes right after the index of the last question in that group.
-   */
   const handleQuestionCategory = (
     action: 'add' | 'remove',
     questionId: string,
     newCat?: string,
   ) => {
-    const cleanCat = newCat?.trim() || '';
-    const currentList = [...editedQuiz.questions];
-    const targetIdx = currentList.findIndex((q) => q.id === questionId);
-    if (targetIdx === -1) return;
-
-    if (action === 'remove' || !cleanCat) {
-      currentList[targetIdx] = {
-        ...currentList[targetIdx],
-        category: undefined,
-      };
-      setEditedQuiz({ ...editedQuiz, questions: currentList });
-      toast.success('Question removed from group');
-      return;
-    }
-
-    // Adding to group: extract question and update category
-    const [targetQuestion] = currentList.splice(targetIdx, 1);
-    const updatedQuestion = { ...targetQuestion, category: cleanCat };
-
-    // Find the last index of cleanCat in the remaining array
-    let lastGroupIdx = -1;
-    for (let i = currentList.length - 1; i >= 0; i--) {
-      if (currentList[i].category === cleanCat) {
-        lastGroupIdx = i;
-        break;
-      }
-    }
-
-    if (lastGroupIdx !== -1) {
-      // Insert right after the last question of that group
-      currentList.splice(lastGroupIdx + 1, 0, updatedQuestion);
-      const newIndex = lastGroupIdx + 1;
-      setEditedQuiz({ ...editedQuiz, questions: currentList });
-      setCurrentStep(newIndex);
-    } else {
-      // First question in this group: restore at original position
-      currentList.splice(targetIdx, 0, updatedQuestion);
-      setEditedQuiz({ ...editedQuiz, questions: currentList });
-    }
-
-    toast.success(`Question added to group "${cleanCat}"`);
+    const result = setQuizQuestionCategory(
+      editedQuiz.questions,
+      questionId,
+      action === 'remove' ? undefined : newCat,
+    );
+    if (!result) return;
+    setEditedQuiz({ ...editedQuiz, questions: result.questions });
+    if (result.activeIndex !== null) setCurrentStep(result.activeIndex);
+    toast.success(
+      action === 'remove' || !newCat?.trim()
+        ? 'Question removed from group'
+        : `Question added to group "${newCat.trim()}"`,
+    );
   };
 
   const handleQuestionScroll = () => {
