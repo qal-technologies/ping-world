@@ -7,15 +7,32 @@ test("resolves same-origin absolute and relative destinations", () => {
   assert.equal(resolveSafeUrl("https://example.com/a", "https://example.com"), "/a");
   assert.equal(resolveSafeUrl("settings", "https://example.com"), "/settings");
 });
+
 test("rejects external, protocol-relative, credentialed and dangerous URLs", () => {
-  for (const value of ["https://evil.example/path", "//evil.example", "javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "https://user:pass@example.com", "\\\\evil.example", "/a\\\\b"]) {
-    assert.equal(resolveSafeUrl(value, "https://example.com"), null, value);
-  }
+  for (const value of [
+    "https://evil.example/path", "//evil.example", "///evil.example",
+    "javascript:alert(1)", "data:text/html,x", "blob:https://example.com/x",
+    "file:///etc/passwd", "https://user:pass@example.com", "\\\\evil.example",
+    "/a\\\\b", "/safe/%2fadmin", "/safe/%5cadmin", "/safe/%0aheader",
+  ]) assert.equal(resolveSafeUrl(value, "https://example.com"), null, value);
+  assert.equal(resolveSafeUrl("/x", "https://user:pass@example.com"), null);
 });
+
 test("query params preserve fragments and existing values", () => {
-  assert.equal(appendQueryParams("/path?keep=1#section", { q: "hello world", page: 2, tag: ["a", "b"] }), "/path?keep=1&q=hello+world&page=2&tag=a&tag=b#section");
+  assert.equal(
+    appendQueryParams("/path?keep=1#section", { q: "hello world", page: 2, tag: ["a", "b"] }),
+    "/path?keep=1&q=hello+world&page=2&tag=a&tag=b#section",
+  );
   assert.equal(buildQueryString({ no: null, empty: undefined, flag: false }), "?flag=false");
 });
+
+test("query builders reject excessive and malformed inputs", () => {
+  assert.throws(() => buildQueryString(Object.fromEntries(Array.from({ length: 101 }, (_, i) => ["k" + i, "v"]))), /too many/i);
+  assert.throws(() => buildQueryString({ q: Number.POSITIVE_INFINITY }), /finite/i);
+  assert.throws(() => buildQueryString({ q: "x".repeat(5000) }), /long/i);
+  assert.throws(() => appendQueryParams("/x", { q: Array(101).fill("x") }), /too many/i);
+});
+
 test("matches exact, named, one-segment and catch-all routes", () => {
   assert.deepEqual(matchRoutePattern("/users/:id", "/users/a%20b"), { matches: true, params: { id: "a b" } });
   assert.equal(matchRoutePattern("/files/*", "/files/report").matches, true);
@@ -24,6 +41,10 @@ test("matches exact, named, one-segment and catch-all routes", () => {
   assert.equal(matchRoutePattern("/files/:id", "/files/%E0%A4%A").matches, false);
   assert.equal(matchRoutePattern("/users/:id", "/users/1/extra").matches, false);
 });
-test("route matching normalizes trailing and duplicate slashes", () => {
+
+test("route matching normalizes duplicate/trailing slashes and rejects unsafe catch-all patterns", () => {
   assert.equal(matchRoutePattern("/a//b/", "/a/b").matches, true);
+  assert.equal(matchRoutePattern("/files/**/edit", "/files/a/edit").matches, false);
+  assert.equal(matchRoutePattern("/users/:__proto__", "/users/x").matches, false);
+  assert.equal(matchRoutePattern("/users/:id", "/users/a%2Fb").matches, false);
 });
