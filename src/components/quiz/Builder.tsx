@@ -772,10 +772,33 @@ export default function QuizBuilder({
                         {cat.questions.length})
                       </span>
 
-                      <DropdownMenu>
-                        <DropdownMenuTrigger>
-                          <MoreVertical className='p-1 rounded-xl hover:bg-white/5 text-pw-muted hover:text-pw-primary transition-all' />
-                        </DropdownMenuTrigger>
+                      <div className='flex shrink-0 items-center gap-0.5' onClick={(event) => event.stopPropagation()}>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='icon'
+                          disabled={i === 0}
+                          title={i === 0 ? 'This is the first group' : `Move ${cat.name} up`}
+                          aria-label={`Move group ${cat.name} up`}
+                          onClick={() => moveCategory(cat.name, 'up')}
+                          className='h-6 w-6 text-pw-muted hover:text-pw-primary disabled:opacity-30'>
+                          <ArrowUp className='h-3.5 w-3.5' />
+                        </Button>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='icon'
+                          disabled={i === sidebarGroups.categories.length - 1}
+                          title={i === sidebarGroups.categories.length - 1 ? 'This is the last group' : `Move ${cat.name} down`}
+                          aria-label={`Move group ${cat.name} down`}
+                          onClick={() => moveCategory(cat.name, 'down')}
+                          className='h-6 w-6 text-pw-muted hover:text-pw-primary disabled:opacity-30'>
+                          <ArrowDown className='h-3.5 w-3.5' />
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger>
+                            <MoreVertical className='p-1 rounded-xl hover:bg-white/5 text-pw-muted hover:text-pw-primary transition-all' />
+                          </DropdownMenuTrigger>
 
                         <DropdownMenuContent
                           className={'w-37 bg-pw-surface/60 bkblur'}>
@@ -799,7 +822,8 @@ export default function QuizBuilder({
                             Disband Group
                           </DropdownMenuItem>
                         </DropdownMenuContent>
-                      </DropdownMenu>
+                        </DropdownMenu>
+                      </div>
                     </div>
 
                     {/* Categorized Questions List (with visual indentation) */}
