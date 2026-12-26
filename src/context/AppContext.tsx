@@ -318,11 +318,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         root.style.setProperty('--pw-secondary', styleConfig.secondary);
       }).catch(() => {
         if (!active) return;
-        document.documentElement.dataset.pwProStyle = 'classic';
-        document.documentElement.dataset.pwProDensity = 'comfortable';
-        document.documentElement.dataset.pwProLayout = 'balanced';
-        document.documentElement.style.setProperty('--pw-primary', '#985cff');
-        document.documentElement.style.setProperty('--pw-secondary', '#2255fd');
+        const defaultStyle = BILLING.proExperience.styles.find(
+          (item) => item.id === BILLING.proExperience.defaultStyle,
+        ) ?? BILLING.proExperience.styles[0];
+        const root = document.documentElement;
+        root.dataset.pwProStyle = defaultStyle.id;
+        root.dataset.pwProDensity = defaultStyle.density;
+        root.dataset.pwProLayout = defaultStyle.layout;
+        root.style.setProperty('--pw-primary', defaultStyle.primary);
+        root.style.setProperty('--pw-secondary', defaultStyle.secondary);
       });
     };
 
