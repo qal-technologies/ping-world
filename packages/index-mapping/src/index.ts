@@ -129,15 +129,15 @@ export function createIndexMapping<
     units.forEach((unit, index) => {
       if (unit.groupKey !== null && !firstSeen.has(unit.groupKey)) firstSeen.set(unit.groupKey, index);
     });
-    const standalone = units.filter((unit) => unit.groupKey === null);
     const grouped = units.filter((unit): unit is Unit & { groupKey: TGroupKey } => unit.groupKey !== null);
     grouped.sort((a, b) => {
       const compared = options.compareGroups!(a.groupKey, b.groupKey);
       return compared || firstSeen.get(a.groupKey)! - firstSeen.get(b.groupKey)!;
     });
-    // Explicit group sorting places grouped units first; standalone items retain
-    // their relative order afterwards. Without a comparator, original unit order applies.
-    units.splice(0, units.length, ...grouped, ...standalone);
+    // Reorder only group slots. Standalone items keep their exact display slots.
+    let groupCursor = 0;
+    const reordered = units.map((unit) => unit.groupKey === null ? unit : grouped[groupCursor++]);
+    units.splice(0, units.length, ...reordered);
   } else if (options.groupOrder?.length) {
     const order = new Map<TGroupKey, number>();
     options.groupOrder.forEach((key, index) => {
@@ -147,14 +147,16 @@ export function createIndexMapping<
     units.forEach((unit, index) => {
       if (unit.groupKey !== null && !firstSeen.has(unit.groupKey)) firstSeen.set(unit.groupKey, index);
     });
-    const standalone = units.filter((unit) => unit.groupKey === null);
     const grouped = units.filter((unit): unit is Unit & { groupKey: TGroupKey } => unit.groupKey !== null);
     grouped.sort((a, b) =>
       (order.get(a.groupKey) ?? Number.MAX_SAFE_INTEGER) -
         (order.get(b.groupKey) ?? Number.MAX_SAFE_INTEGER) ||
       firstSeen.get(a.groupKey)! - firstSeen.get(b.groupKey)!,
     );
-    units.splice(0, units.length, ...grouped, ...standalone);
+    // Reorder only group slots. Standalone items keep their exact display slots.
+    let groupCursor = 0;
+    const reordered = units.map((unit) => unit.groupKey === null ? unit : grouped[groupCursor++]);
+    units.splice(0, units.length, ...reordered);
   }
 
   const entries: IndexMappingEntry<T, TItemKey, TGroupKey>[] = [];
@@ -277,6 +279,7 @@ export function moveIndexGroup<
   groupKey: TGroupKey,
   direction: "up" | "down",
   getGroupKey: (item: T, sourceIndex: number) => TGroupKey | null | undefined,
+  groupOrder?: readonly TGroupKey[],
 ): T[] | null {
   if (direction !== "up" && direction !== "down") {
     throw new TypeError("Group movement direction must be up or down.");
@@ -307,11 +310,17 @@ export function moveIndexGroup<
     members.push(items[sourceIndex]);
   }
 
-  const currentPosition = groupKeys.findIndex((key) => key === groupKey);
+  const orderedGroupKeys = groupOrder?.length
+    ? [
+        ...groupOrder.filter((key, index) => groupItems.has(key) && groupOrder.indexOf(key) === index),
+        ...groupKeys.filter((key) => !groupOrder.includes(key)),
+      ]
+    : groupKeys;
+  const currentPosition = orderedGroupKeys.findIndex((key) => key === groupKey);
   const targetPosition = currentPosition + (direction === "up" ? -1 : 1);
   if (currentPosition < 0 || targetPosition < 0 || targetPosition >= groupKeys.length) return null;
 
-  const targetKey = groupKeys[targetPosition];
+  const targetKey = orderedGroupKeys[targetPosition];
   const reorderedMembers =
     direction === "up"
       ? [...groupItems.get(groupKey)!, ...groupItems.get(targetKey)!]
