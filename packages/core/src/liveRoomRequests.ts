@@ -1,17 +1,25 @@
-import type { LiveQuizParticipantRequest } from "../../contracts/src/quiz";
 import type { LiveRoomFeatureSettings } from "./liveRoomEdits";
+
+export interface LiveQuizParticipantRequestLike {
+  id: string;
+  participantId: string;
+  feature: LiveRoomFeatureKey;
+  status: "pending" | "approved" | "denied" | "withdrawn";
+  createdAt: string;
+  resolvedAt?: string | null;
+}
 
 export type LiveRoomRequestDecision =
   | { type: "host.resolve"; status: "approved" | "denied" }
   | { type: "participant.withdraw"; participantId: string };
 
 export function resolveLiveRoomFeatureRequest(
-  request: LiveQuizParticipantRequest,
+  request: LiveQuizParticipantRequestLike,
   features: LiveRoomFeatureSettings,
   decision: LiveRoomRequestDecision,
   actorRole: "host" | "participant",
   resolvedAt: string,
-): { request: LiveQuizParticipantRequest; features: LiveRoomFeatureSettings } {
+): { request: LiveQuizParticipantRequestLike; features: LiveRoomFeatureSettings } {
   if (!request.id || !request.participantId || !request.createdAt) throw new TypeError("A valid participant feature request is required.");
   if (request.status !== "pending") throw new Error("Only pending feature requests can be resolved.");
   if (!Number.isFinite(Date.parse(resolvedAt))) throw new TypeError("A valid request resolution timestamp is required.");
