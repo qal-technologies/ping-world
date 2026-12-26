@@ -138,20 +138,21 @@ test("rebuilding the question index after group growth or shrink recalculates al
     { id: "b1", category: "B" },
     { id: "a2", category: "A" },
   ];
-  const first = buildQuizQuestionIndex(original);
+  const groupOrder = ["A", "B"];
+  const first = buildQuizQuestionIndex(original, groupOrder);
   assert.deepEqual(first.entries.map((entry) => entry.questionId), ["a1", "a2", "loose", "b1"]);
   assert.equal(first.displayIndexByQuestionId.b1, 3);
 
   const expanded = [...original, { id: "b2", category: "B" }];
-  const second = buildQuizQuestionIndex(expanded);
+  const second = buildQuizQuestionIndex(expanded, groupOrder);
   assert.deepEqual(second.entries.map((entry) => entry.questionId), ["a1", "a2", "loose", "b1", "b2"]);
   assert.equal(second.entries[3].groupQuestionCount, 2);
   assert.equal(second.displayIndexByQuestionId.b2, 4);
 
   const reduced = expanded.filter((question) => question.id !== "a1");
-  const third = buildQuizQuestionIndex(reduced);
-  assert.deepEqual(third.entries.map((entry) => entry.questionId), ["a2", "loose", "b1", "b2"]);
-  assert.equal(third.entries[0].groupQuestionCount, 1);
+  const third = buildQuizQuestionIndex(reduced, groupOrder);
+  assert.deepEqual(third.entries.map((entry) => entry.questionId), ["loose", "a2", "b1", "b2"]);
+  assert.equal(third.entries[1].groupQuestionCount, 1);
   assert.equal(third.displayIndexByQuestionId.b1, 2);
   assert.equal(third.sourceIndexByQuestionId.b1, 1);
 });
@@ -172,4 +173,19 @@ test("moving between groups resolves stable question IDs rather than reusing sta
   assert.equal(after.displayIndexByQuestionId[selectedQuestionId], 1);
   assert.equal(after.entries[1].questionId, selectedQuestionId);
   assert.equal(after.sourceIndexByQuestionId[selectedQuestionId], 4);
+});
+
+test("explicit group order survives deletion of a group's first question without moving standalone slots", () => {
+  const questions = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+    { id: "a2", category: "A" },
+    { id: "b2", category: "B" },
+  ];
+  const order = ["A", "B"];
+  const reduced = questions.filter((question) => question.id !== "a1");
+  const index = buildQuizQuestionIndex(reduced, order);
+  assert.deepEqual(index.entries.map((entry) => entry.questionId), ["loose", "a2", "b1", "b2"]);
+  assert.deepEqual(groupQuizQuestions(reduced, order).categories.map((group) => group.name), ["A", "B"]);
 });
