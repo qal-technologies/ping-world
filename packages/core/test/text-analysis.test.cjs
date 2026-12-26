@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { analyzeText } = require("../../../.pw-core-tests");
+const { analyzeText } = require("../../../.pw-core-tests/core/src/index.js");
 
 test("empty input returns a zeroed analysis", () => {
   const result = analyzeText("  \n\t ");
