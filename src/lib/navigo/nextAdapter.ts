@@ -38,6 +38,7 @@ export function createNextNavigationAdapter(
     timer: ReturnType<typeof setTimeout>;
     signal?: AbortSignal;
     onAbort?: () => void;
+    scroll?: boolean | ScrollBehavior;
   };
   const listeners = new Set<(url: string) => void>();
   const pending = new Map<string, Set<Pending>>();
@@ -64,7 +65,12 @@ export function createNextNavigationAdapter(
     const actual = currentUrl();
     for (const [key, entries] of pending) {
       if (normalize(actual) !== key) continue;
-      for (const entry of [...entries]) settle(key, entry);
+      for (const entry of [...entries]) {
+        settle(key, entry);
+        if (entry.scroll === "smooth") {
+          try { win.scrollTo({ top: 0, left: 0, behavior: "smooth" }); } catch { /* optional scroll enhancement */ }
+        }
+      }
     }
     for (const listener of listeners) {
       try { listener(actual); } catch { /* One subscriber cannot block the others. */ }
@@ -99,6 +105,7 @@ export function createNextNavigationAdapter(
           reject,
           timer: setTimeout(() => settle(destination, entry, new Error("Next route transition timed out.")), timeoutMs),
           signal: options.signal,
+          scroll: options.scroll ?? true,
         };
         if (options.signal) {
           entry.onAbort = () => settle(destination, entry, new Error("Navigation aborted."));
@@ -114,8 +121,8 @@ export function createNextNavigationAdapter(
 
         try {
           const result = options.replace
-            ? router.replace(destination, { scroll: options.scroll !== false })
-            : router.push(destination, { scroll: options.scroll !== false });
+            ? router.replace(destination, { scroll: options.scroll !== false && options.scroll !== "smooth" })
+            : router.push(destination, { scroll: options.scroll !== false && options.scroll !== "smooth" });
           if (result && typeof (result as Promise<void>).then === "function") {
             void Promise.resolve(result).catch(error => settle(destination, entry, error));
           }
