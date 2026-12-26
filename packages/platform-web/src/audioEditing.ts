@@ -78,7 +78,7 @@ export function normalizeAudioChannels(
   targetPeak = 0.98,
 ): Float32Array[] {
   const copies = channels.map((channel) => channel.slice());
-  if (!copies.length || copies.some((channel) => channel.length !== copies[0].length)) {
+  if (!copies.length || !copies[0].length || copies.some((channel) => channel.length !== copies[0].length)) {
     throw new Error("Audio channel data is empty or inconsistent.");
   }
   normalizeAudioInPlace(copies, targetPeak);
