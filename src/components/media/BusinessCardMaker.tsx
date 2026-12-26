@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@ping-world/platform-web/media-limits';
 import { QRCodeSVG } from 'qrcode.react';
 import { createBusinessCardQrPayload } from '@ping-world/core';
@@ -1035,6 +1035,16 @@ export default function BusinessCardMaker() {
 
   const [data, setData] = useState<CardData>(EMPTY);
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
+  const logoObjectUrlRef = useRef<string | null>(null);
+  const pendingLogoUrlsRef = useRef(new Set<string>());
+  const logoUploadSequenceRef = useRef(0);
+
+  useEffect(() => () => {
+    logoUploadSequenceRef.current += 1;
+    if (logoObjectUrlRef.current) URL.revokeObjectURL(logoObjectUrlRef.current);
+    for (const url of pendingLogoUrlsRef.current) URL.revokeObjectURL(url);
+    pendingLogoUrlsRef.current.clear();
+  }, []);
   const [templateId, setTemplateId] = useState<TemplateId>('midnight');
   const [activeLayout, setActiveLayout] =
     useState<CardLayoutType>('classic-split');
@@ -1074,14 +1084,34 @@ export default function BusinessCardMaker() {
       toast.error(`Choose a logo image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB.`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const result = ev.target?.result;
-      if (typeof result === 'string') setLogoDataUrl(result);
-      else toast.error('Could not read the logo image.');
+    const sequence = ++logoUploadSequenceRef.current;
+    const objectUrl = URL.createObjectURL(file);
+    pendingLogoUrlsRef.current.add(objectUrl);
+    const probe = new window.Image();
+    probe.onload = () => {
+      pendingLogoUrlsRef.current.delete(objectUrl);
+      if (sequence !== logoUploadSequenceRef.current) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      if (!probe.naturalWidth || !probe.naturalHeight || probe.naturalWidth * probe.naturalHeight > 40_000_000) {
+        URL.revokeObjectURL(objectUrl);
+        toast.error('This logo exceeds the 40-megapixel image limit.');
+        return;
+      }
+      const previousUrl = logoObjectUrlRef.current;
+      logoObjectUrlRef.current = objectUrl;
+      setLogoDataUrl(objectUrl);
+      if (previousUrl && previousUrl !== objectUrl) URL.revokeObjectURL(previousUrl);
     };
-    reader.onerror = () => toast.error('Could not read the logo image.');
-    reader.readAsDataURL(file);
+    probe.onerror = () => {
+      pendingLogoUrlsRef.current.delete(objectUrl);
+      URL.revokeObjectURL(objectUrl);
+      if (sequence === logoUploadSequenceRef.current) {
+        toast.error('This logo image could not be decoded.');
+      }
+    };
+    probe.src = objectUrl;
   };
 
   const exportCard = async (side: 'front' | 'back') => {
