@@ -1,4 +1,5 @@
 import { BILLING, type FlexibleToolId, type PremiumTier } from '@ping-world/config';
+export type { FlexibleToolId, PremiumTier } from '@ping-world/config';
 
 /**
  * Premium tier definitions for PingWorld.
