@@ -218,3 +218,11 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - Updated `html2canvas-pro` to 2.7.0 in the root app and shared web adapter; profile, business-card and other DOM capture paths use the shared renderer.
 
 - Added root `npm run typecheck`, `npm run test:core`, `npm run test:platform-web` and combined `npm test` commands so shared logic tests have a repeatable entry point.
+
+- Added a reusable packages/core/src/quizRouting.ts engine for option, input-keyword and logic-question branches; the public quiz taker now delegates branch resolution to it. Added deterministic routing regression tests.
+- Quiz persistence now uses authenticated PUT /api/quizzes/[id] instead of client-side table upserts. The API validates drafts, verifies ownership, preserves server-owned moderation state, rate-limits saves and returns structured quota/slug errors.
+- AnonLink inbox reads, message seen/approval/delete actions and inbox settings now use authenticated APIs. The client no longer directly queries or mutates the messages or profiles tables for these workflows; local-first fallback remains for inbox reads.
+- Expanded the Pro appearance model with shared navigation/effect choices and optional custom WebP backgrounds. Web settings compress the chosen still image locally and cap the stored WebP at 350 KB; the main layout applies these options only while the account has the Pro entitlement. Mobile retains a top navigation fallback when desktop sidebar mode is selected.
+- Added tests for Pro preference normalization, WebP input validation and the shared quiz routing engine.
+- Research-informed product priorities: quiz branching/response workflows need dependable validation and usable response management; media exports need output fidelity and predictable dimensions; anonymous inboxes need recipient-controlled visibility, filters, blocking/reporting and transparent privacy. Treat parity as ongoing work, not a completed claim.
+- Latest recorded GitHub Actions run still belongs to an older commit (14fa7c0) and failed; later branch commits have not yet received a fresh workflow run. No new build or test pass is claimed.
