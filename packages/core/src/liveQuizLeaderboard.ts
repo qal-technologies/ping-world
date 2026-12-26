@@ -83,21 +83,38 @@ export function buildLiveQuizLeaderboard(
   normalized.sort((a, b) => {
     const scoreOrder = b.score - a.score;
     if (scoreOrder !== 0) return scoreOrder;
-    if (tieBreak === "score_then_time" && a.durationMs != null && b.durationMs != null) {
-      const timeOrder = a.durationMs - b.durationMs;
-      if (timeOrder !== 0) return timeOrder;
-    }
     return a.participantId.localeCompare(b.participantId);
   });
 
-  let previousKey = "";
+  // Apply speed only within a score group where every participant has a
+  // duration. This keeps ordering transitive and avoids penalizing missing data.
+  const ordered: typeof normalized = [];
+  for (let offset = 0; offset < normalized.length;) {
+    let end = offset + 1;
+    while (end < normalized.length && normalized[end].score === normalized[offset].score) end += 1;
+    const group = normalized.slice(offset, end);
+    if (tieBreak === "score_then_time" && group.every((record) => record.durationMs != null)) {
+      group.sort((a, b) =>
+        (a.durationMs! - b.durationMs!) || a.participantId.localeCompare(b.participantId)
+      );
+    }
+    ordered.push(...group);
+    offset = end;
+  }
+
+  let previousScore: number | null = null;
+  let previousDuration: number | null = null;
   let previousRank = 0;
-  return normalized.slice(0, limit).map((record, index) => {
-    const key = tieBreak === "score_then_time" && record.durationMs != null
-      ? `${record.score}: ${record.durationMs}`
-      : String(record.score);
-    const rank = index > 0 && key === previousKey ? previousRank : index + 1;
-    previousKey = key;
+  return ordered.slice(0, limit).map((record, index) => {
+    const hasSpeedTieBreak = tieBreak === "score_then_time" &&
+      record.durationMs != null &&
+      ordered.filter((item) => item.score === record.score).every((item) => item.durationMs != null);
+    const sameRank = index > 0 &&
+      record.score === previousScore &&
+      (!hasSpeedTieBreak || record.durationMs === previousDuration);
+    const rank = sameRank ? previousRank : index + 1;
+    previousScore = record.score;
+    previousDuration = hasSpeedTieBreak ? record.durationMs : null;
     previousRank = rank;
     return {
       participantId: record.participantId,
