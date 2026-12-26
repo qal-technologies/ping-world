@@ -64,8 +64,6 @@ export function NavigoProvider({ children, config }: NavigoProviderProps) {
 
   useEffect(() => {
     Navigo.configure(config ?? {});
-    const current =
-      `${window.location.pathname}${window.location.search}${window.location.hash}`;
     const adapter = createNextNavigationAdapter(router);
     const runtime = new NavigationEngine({
       origin: window.location.origin,
