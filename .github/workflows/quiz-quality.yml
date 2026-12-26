@@ -5,12 +5,14 @@ on:
     branches: [platforms-integration]
     paths:
       - "packages/core/**"
+      - "packages/index-mapping/**"
       - "packages/contracts/**"
       - "src/components/quiz/**"
       - "src/components/shared/ShareCopyButton.tsx"
       - "src/app/(main)/message/**"
       - "src/app/(main)/quiz/**"
       - "src/app/api/quiz-attempts/**"
+      - "src/app/api/quiz-responses/**"
       - "src/app/api/quizzes/**"
       - "package.json"
       - "package-lock.json"
