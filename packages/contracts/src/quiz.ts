@@ -121,6 +121,38 @@ export interface QuizTakerResponse {
   continent?: string; // Continent-level geo tag (free tier)
 }
 
+export interface QuizLiveRoomSettings {
+  enabled: boolean;
+  mode: "hosted" | "timed_reveal";
+  questionDurationSeconds: number;
+  revealAnswerAfterTimeout: boolean;
+  showExplanationAfterReveal?: boolean;
+}
+
+export type LiveQuizRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
+
+export interface LiveQuizRoomSnapshot {
+  id: string;
+  quizId: string;
+  hostUserId: string;
+  joinCode: string;
+  status: LiveQuizRoomStatus;
+  currentQuestionIndex: number;
+  questionStartedAt: string | null;
+  questionEndsAt: string | null;
+  answerRevealedAt: string | null;
+  sequence: number;
+  participantCount: number;
+  updatedAt: string;
+}
+
+export type LiveQuizRoomEvent =
+  | { type: "room.started"; roomId: string; sequence: number; at: string }
+  | { type: "participant.joined"; roomId: string; sequence: number; participantId: string; at: string }
+  | { type: "question.started"; roomId: string; sequence: number; questionId: string; questionIndex: number; endsAt: string }
+  | { type: "answer.revealed"; roomId: string; sequence: number; questionId: string; at: string }
+  | { type: "room.paused" | "room.resumed" | "room.finished" | "room.cancelled"; roomId: string; sequence: number; at: string };
+
 export interface Quiz {
   id: string;
   title: string;
@@ -185,6 +217,7 @@ export interface Quiz {
   responsesPublicId?: string;
   info?: string; // Setter-provided assessment information shown before questions and at the top while answering
   showRealtimeScore?: boolean; // Pro: show live score badge during quiz
+  liveRoomSettings?: QuizLiveRoomSettings;
   nextButtonText?: string; // Pro: custom Next button label
   prevButtonText?: string; // Pro: custom Previous button label
   allowPass?: boolean; // Allow takers to pass/skip questions without answering
