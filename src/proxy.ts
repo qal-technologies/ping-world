@@ -1,38 +1,38 @@
-import { NavigoServer } from '@/lib/navigo/server';
+import { NextRequest, NextResponse } from "next/server";
+import { getWebSecurityHeaders } from "@ping-world/navigo/server";
 
 /**
- * Next.js 16+ Proxy Handler powered by Navigo Server Engine
- * (Replaces deprecated middleware.ts file convention)
- *
- * Capabilities:
- * - Applies platform security and indexing headers; bot labels are advisory only
- * - Applies noindex & no-cache headers to private/dashboard/api areas
- * - Injects enterprise security headers (COOP, HSTS, XFO, nosniff, Referrer-Policy)
- * - Never treats a User-Agent string as verified identity or authorization
+ * Next.js 16 Proxy adapter for Navigo's framework-independent Web security
+ * primitives. User-Agent classification is deliberately not used as an
+ * authorization mechanism: crawler claims are spoofable and legitimate
+ * automation, assistive technology and API clients must not be blocked by
+ * default.
  */
-export const proxy = NavigoServer.createProxy({
-  // User-Agent strings are spoofable and missing/custom values are common in legitimate clients.
-  // Keep heuristic classification in observe-only mode; enforce access in authenticated handlers.
-  blockScrapers: false,
+const securityOptions = {
   noIndexPaths: [
-    '/settings',
-    '/composer/history',
-    '/api/call',
-    '/api/checkout',
+    "/settings",
+    "/composer/history",
+    "/api/call",
+    "/api/checkout",
   ],
   securityHeaders: true,
-});
+} as const;
+
+/**
+ * Applies privacy/indexing and conservative response headers to matched routes.
+ * Authentication and authorization remain in the owning page/API and database.
+ */
+export async function proxy(request: NextRequest) {
+  const response = NextResponse.next();
+  for (const [name, value] of getWebSecurityHeaders(request, securityOptions)) {
+    if (!response.headers.has(name)) response.headers.set(name, value);
+  }
+  return response;
+}
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public assets like images, fonts
-     */
-    '/((?!_next/static|_next/image|favicon.ico|images/|icons/).*)',
+    "/((?!_next/static|_next/image|favicon.ico|images/|icons/).*)",
   ],
 };
 
