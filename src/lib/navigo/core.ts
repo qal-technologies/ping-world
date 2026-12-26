@@ -328,6 +328,21 @@ export class NavigoCore {
     });
   }
 
+  /** Returns a defensive snapshot of registered compatibility route rules. */
+  public getRegisteredRules(): readonly SecureRouteRule[] {
+    return [...this.secureRules.values()].map((rule) => ({ ...rule }));
+  }
+
+  /** Returns registered before-navigation hooks for the package-engine bridge. */
+  public getBeforeHooks(): readonly NavigationHook[] {
+    return [...this.beforeHooks];
+  }
+
+  /** Returns registered after-navigation hooks for the package-engine bridge. */
+  public getAfterHooks(): readonly NavigationHook[] {
+    return [...this.afterHooks];
+  }
+
   /**
    * Registers a client router adapter (Next.js useRouter, React Router, etc.).
    */
