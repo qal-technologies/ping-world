@@ -13,6 +13,8 @@ export interface LiveQuizRuntimeState {
 export interface LiveQuizTimingConfig {
   questionCount: number;
   questionDurationMs: number;
+  /** Optional per-question overrides, aligned with the room's question order. */
+  questionDurationsMs?: readonly number[];
 }
 
 const MIN_QUESTION_DURATION_MS = 5_000;
@@ -22,13 +24,22 @@ function validateConfig(config: LiveQuizTimingConfig): void {
   if (!Number.isInteger(config.questionCount) || config.questionCount < 1) {
     throw new RangeError("A live quiz must contain at least one question.");
   }
-  if (
-    !Number.isFinite(config.questionDurationMs) ||
-    config.questionDurationMs < MIN_QUESTION_DURATION_MS ||
-    config.questionDurationMs > MAX_QUESTION_DURATION_MS
-  ) {
+  const durations = config.questionDurationsMs ?? [];
+  if (durations.length > 0 && durations.length !== config.questionCount) {
+    throw new RangeError("Per-question durations must match the question count.");
+  }
+  const values = durations.length > 0 ? durations : [config.questionDurationMs];
+  if (values.some((duration) =>
+    !Number.isFinite(duration) ||
+    duration < MIN_QUESTION_DURATION_MS ||
+    duration > MAX_QUESTION_DURATION_MS
+  )) {
     throw new RangeError("Question duration must be between 5 seconds and 10 minutes.");
   }
+}
+
+function durationForQuestion(config: LiveQuizTimingConfig, index: number): number {
+  return config.questionDurationsMs?.[index] ?? config.questionDurationMs;
 }
 
 function validateNow(now: number): void {
@@ -60,7 +71,7 @@ export function startLiveQuizQuestion(
     ...state,
     phase: "question",
     questionStartedAt: now,
-    questionEndsAt: now + config.questionDurationMs,
+    questionEndsAt: now + durationForQuestion(config, state.currentQuestionIndex),
     answerRevealedAt: null,
     sequence: state.sequence + 1,
     pausedRemainingMs: null,
@@ -115,7 +126,7 @@ export function advanceLiveQuizQuestion(
     phase: "question",
     currentQuestionIndex: nextIndex,
     questionStartedAt: now,
-    questionEndsAt: now + config.questionDurationMs,
+    questionEndsAt: now + durationForQuestion(config, nextIndex),
     answerRevealedAt: null,
     sequence: state.sequence + 1,
     pausedRemainingMs: null,
