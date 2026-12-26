@@ -88,6 +88,7 @@ import {
   moveQuizQuestion,
   moveQuizQuestionToEdge,
   moveQuizCategory,
+  moveQuizGroupOrder,
   resolveQuizGroupOrder,
   disbandQuizCategory,
   setQuizQuestionCategory,
@@ -301,12 +302,14 @@ export default function QuizBuilder({
   const moveCategory = (catName: string, direction: 'up' | 'down') => {
     const activeQuestionId = editedQuiz.questions[currentStep]?.id;
     const groupOrder = resolveQuizGroupOrder(editedQuiz.questions, editedQuiz.questionGroupOrder);
+    const nextGroupOrder = moveQuizGroupOrder(editedQuiz.questions, catName, direction, groupOrder);
+    if (!nextGroupOrder) return;
     const questions = moveQuizCategory(editedQuiz.questions, catName, direction, groupOrder);
     if (!questions) return;
     setEditedQuiz({
       ...editedQuiz,
       questions,
-      questionGroupOrder: resolveQuizGroupOrder(questions, groupOrder),
+      questionGroupOrder: nextGroupOrder,
     });
     const newActiveIndex = questions.findIndex(
       (question) => question.id === activeQuestionId,
