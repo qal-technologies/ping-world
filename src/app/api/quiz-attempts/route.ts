@@ -8,6 +8,7 @@ import {
   readJsonWithinLimit,
 } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
+import { parseQuizAttemptAction } from '@ping-world/core';
 
 export const dynamic = 'force-dynamic';
 
@@ -216,10 +217,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const action =
-      body.action === 'start' ? 'start'
-      : body.action === 'quit' ? 'quit'
-      : 'save';
+    const action = parseQuizAttemptAction(body.action);
+    if (!action) {
+      return NextResponse.json({ error: 'Unsupported attempt action.' }, { status: 400 });
+    }
     const { data: attempt, error: attemptError } = await admin
       .from('quiz_attempts')
       .select('*')
