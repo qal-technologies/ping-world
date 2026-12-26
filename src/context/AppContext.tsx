@@ -304,7 +304,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const applyAppearance = () => {
       void preferencesPort.load().then((preferences) => {
         if (!active) return;
-        const hasProAppearance = tierAtLeast(premiumTier, BILLING.proExperience.minimumTier);
+        const hasProAppearance = tierAtLeast(premiumTier, resolveTier(BILLING.proExperience.minimumTier));
         const style = hasProAppearance
           ? preferences.appearance.proStyle
           : BILLING.proExperience.defaultStyle;
