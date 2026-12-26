@@ -19,6 +19,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import AudioVisualizer from '@/components/dev-engines/AudioVisualizer';
 import VideoEditor from '@/components/media/VideoEditor';
 import { classifyMediaFile } from '@ping-world/core';
+import { MEDIA_UPLOAD_LIMITS_MB } from '@ping-world/platform-web/media-limits';
 import ImageEditor, {
   DEFAULT_FILTER_VALUES,
 } from '@/components/media/ImageEditor';
@@ -70,7 +71,7 @@ export default function ImageToolkitPage() {
       toast.error('Choose an image, audio or video file. Other file types are not accepted here.');
       return;
     }
-    const limits = { image: 25, audio: 100, video: 250 };
+    const limits = MEDIA_UPLOAD_LIMITS_MB;
     if (file.size > limits[kind] * 1024 * 1024) {
       toast.error(`Choose a ${kind} file under ${limits[kind]} MB for local editing.`);
       return;
