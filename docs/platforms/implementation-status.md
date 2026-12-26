@@ -528,5 +528,5 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Progress saves and attempt recovery must retain the exact server-owned question sequence created at attempt start; clients cannot shorten, duplicate or reorder it later.
 - [x] Quiz quality workflow run 51992131469 on code commit 295da6d6cdac609d05669252c13c9a64b4096246: npm test passed (223 core tests, 36 platform-web tests, 5 config tests, 5 index-mapping tests; 269 total), and npm run typecheck passed.
 - [x] The standalone index-mapping package build, 5 package tests and scoped npm pack dry-run passed. The tarball preview contains the ESM bundle, TypeScript declarations, source files and README; package is prepared but not published.
-- [ ] Await platform client workflow run 51992131505 for the current code commit, including the Next.js production build, desktop static export and Tauri native host checks.
+- [x] Platform client workflow run 51992131505 on code commit 295da6d6cdac609d05669252c13c9a64b4096246 passed: root Next.js typecheck, tests and production build; desktop typecheck, static export, core/platform/config tests and Tauri native-host check; mobile Expo compatibility and typecheck.
 - [ ] Add database-backed API integration tests for attempt creation and final submission, including hostile sequence tampering and concurrent answer updates.
