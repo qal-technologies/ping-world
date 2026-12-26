@@ -226,3 +226,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - Added tests for Pro preference normalization, WebP input validation and the shared quiz routing engine.
 - Research-informed product priorities: quiz branching/response workflows need dependable validation and usable response management; media exports need output fidelity and predictable dimensions; anonymous inboxes need recipient-controlled visibility, filters, blocking/reporting and transparent privacy. Treat parity as ongoing work, not a completed claim.
 - Latest recorded GitHub Actions run still belongs to an older commit (14fa7c0) and failed; later branch commits have not yet received a fresh workflow run. No new build or test pass is claimed.
+
+- Added reusable recipient word filters to the core package. AnonLink owners can manage up to 40 private word/phrase filters; matching submissions are filtered before persistence, and senders are told that recipient filters may apply.
+- Added authenticated, paginated quiz-library reads and exact counts. HybridStorage uses these APIs for quiz sync/counts, with local cache fallback, rather than repeating direct client-side table reads.
+- Image export now carries preview zoom/pan into the shared canvas engine and scales blur radii to export resolution so the saved result more closely matches the visible editor state.
