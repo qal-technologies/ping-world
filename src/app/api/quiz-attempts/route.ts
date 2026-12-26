@@ -536,7 +536,7 @@ export async function POST(request: NextRequest) {
       const questionList = Array.isArray(quiz.questions) ? quiz.questions : [];
       const questionOrder =
         Array.isArray(body.questionOrder) ?
-          body.questionOrder.slice(0, 200)
+          body.questionOrder.slice(0, MAX_QUIZ_ATTEMPT_QUESTIONS)
         : [];
       const questionIds = new Set(
         questionList.map((question: any) => String(question.id)),
@@ -770,7 +770,7 @@ export async function POST(request: NextRequest) {
     }
     const submittedOrder =
       Array.isArray(body.questionOrder) ?
-        body.questionOrder.slice(0, 200)
+        body.questionOrder.slice(0, MAX_QUIZ_ATTEMPT_QUESTIONS)
       : attempt.question_order || [];
     const questionOrder: string[] = attempt.question_order || [];
     if (
