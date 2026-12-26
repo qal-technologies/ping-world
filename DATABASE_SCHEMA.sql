@@ -1200,3 +1200,32 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+-- Backfill existing valid AnonLink slugs after the custom-link column and index exist.
+WITH candidates AS (
+  SELECT
+    p.id,
+    lower(btrim(u.raw_user_meta_data->>'custom_link_id')) AS slug,
+    row_number() OVER (
+      PARTITION BY lower(btrim(u.raw_user_meta_data->>'custom_link_id'))
+      ORDER BY p.id
+    ) AS slug_rank
+  FROM public.profiles p
+  JOIN auth.users u ON u.id = p.id
+  WHERE p.custom_link_id IS NULL
+    AND COALESCE(u.raw_user_meta_data->>'custom_link_id', '') ~ '^[A-Za-z0-9_-]{3,40}$'
+)
+UPDATE public.profiles p
+SET custom_link_id = candidates.slug
+FROM candidates
+WHERE candidates.id = p.id
+  AND candidates.slug_rank = 1
+  AND NOT EXISTS (
+    SELECT 1
+    FROM public.profiles other
+    WHERE other.id <> p.id
+      AND (
+        lower(other.username) = candidates.slug
+        OR lower(other.custom_link_id) = candidates.slug
+      )
+  );
