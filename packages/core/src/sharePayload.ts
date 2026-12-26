@@ -14,7 +14,7 @@ export function detectSharePayload(input: string): DetectedSharePayload {
   const value = input.trim();
   if (!value) throw new TypeError("There is nothing to share.");
 
-  if (/^(?:blob:|data:)/i.test(value)) {
+  if (/^(?:blob:|data:|file:)/i.test(value) || /^(?:[A-Za-z]:[\\/]|\\/)/.test(value)) {
     return { kind: "file", value, qrValue: null };
   }
 
@@ -43,7 +43,7 @@ export function detectSharePayload(input: string): DetectedSharePayload {
     return { kind: "phone", value, qrValue: value };
   }
   if (FILE_EXTENSION.test(value)) {
-    return { kind: "file", value, qrValue: value };
+    return { kind: "file", value, qrValue: null };
   }
 
   return { kind: "text", value: input, qrValue: input };
