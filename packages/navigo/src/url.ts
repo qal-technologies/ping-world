@@ -14,7 +14,8 @@ const MAX_URL_LENGTH = 8192;
 function hasUnsafePathSegment(rawValue: string): boolean {
   let rawPath = rawValue.split(/[?#]/, 1)[0] ?? "";
   if (/^https?:\/\//i.test(rawPath)) {
-    try { rawPath = new URL(rawPath).pathname; } catch { return true; }
+    const match = rawPath.match(/^https?:\/\/[^/]*(\/.*)?$/i);
+    rawPath = match?.[1] ?? "/";
   }
   for (const rawSegment of rawPath.split("/")) {
     let segment = rawSegment;
