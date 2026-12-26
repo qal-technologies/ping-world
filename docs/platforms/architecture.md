@@ -251,3 +251,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - The live room runtime also carries `currentQuestionId` alongside the current display index. `reconcileLiveQuizQuestionOrder` maps the active stable ID into a newly grouped order, increments the room sequence and refuses an edit that removes the active question. Timer deadlines remain unchanged during an order-only reconciliation.
 
 - Initial live room configuration now accepts a server-supplied `availableFeatures` capability set and rejects enabling chat/audio (or any other unavailable adapter). The host's settings payload cannot declare its own installed capabilities. Defaults keep chat and audio off until real transports are installed.
+
+- The shared contracts now distinguish room creation/join requests, answer/seen commands, host snapshots and participant snapshots. Host snapshots may contain privileged answer keys; participant snapshots carry only the current safe question and an answer reveal that is null until the room enters reveal. Participant identity is derived by the server and is not accepted from answer request bodies.
