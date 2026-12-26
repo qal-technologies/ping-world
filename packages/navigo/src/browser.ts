@@ -38,13 +38,20 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
 
     /** Pushes or replaces a same-origin browser history entry. */
     navigate(url, options) {
-      if (options.signal?.aborted) throw new (win as Window & { DOMException: typeof DOMException }).DOMException("Navigation aborted", "AbortError");
+      if (options.signal?.aborted) {
+        const Exception = (win as Window & typeof globalThis).DOMException ?? globalThis.DOMException;
+        throw Exception ? new Exception("Navigation aborted", "AbortError") : new Error("Navigation aborted");
+      }
       const destination = safePath(url);
       if (options.replace) win.history.replaceState(options.state ?? null, "", destination);
       else win.history.pushState(options.state ?? null, "", destination);
-      win.dispatchEvent(new (win as Window & { CustomEvent: typeof CustomEvent }).CustomEvent("navigo:navigate", {
-        detail: { url: destination, replace: options.replace === true },
-      }));
+      const EventConstructor = (win as Window & typeof globalThis).CustomEvent ?? globalThis.CustomEvent;
+      const event = EventConstructor
+        ? new EventConstructor("navigo:navigate", {
+            detail: { url: destination, replace: options.replace === true },
+          })
+        : new Event("navigo:navigate");
+      win.dispatchEvent(event);
     },
 
     /** Uses the browser's native back stack. */
@@ -102,7 +109,10 @@ export function createLocationAdapter(targetWindow?: Window): NavigationAdapter 
     getCurrentUrl: () => win.location.pathname + win.location.search + win.location.hash,
     /** Performs a same-origin full-document navigation. */
     navigate(url, options) {
-      if (options.signal?.aborted) throw new (win as Window & { DOMException: typeof DOMException }).DOMException("Navigation aborted", "AbortError");
+      if (options.signal?.aborted) {
+        const Exception = (win as Window & typeof globalThis).DOMException ?? globalThis.DOMException;
+        throw Exception ? new Exception("Navigation aborted", "AbortError") : new Error("Navigation aborted");
+      }
       const destination = resolveSafeUrl(url, win.location.origin);
       if (!destination || !url.startsWith("/") || url.startsWith("//")) {
         throw new TypeError("Navigo location adapter accepts only safe same-origin paths.");
