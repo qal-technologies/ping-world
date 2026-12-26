@@ -42,7 +42,9 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   useEffect(() => () => {
     if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
     analysisAbortRef.current?.abort();
+    analysisAbortRef.current = null;
     exportAbortRef.current?.abort();
+    exportAbortRef.current = null;
     trimPreviewCleanupRef.current?.();
     audioPreviewRef.current?.pause();
     engineRef.current.dispose();
@@ -233,9 +235,11 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
         toast.error(error instanceof Error ? error.message : 'Batch audio export failed.');
       }
     } finally {
-      if (exportAbortRef.current === controller) exportAbortRef.current = null;
-      setIsBatchExporting(false);
-      setExportProgress(0);
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null;
+        setIsBatchExporting(false);
+        setExportProgress(0);
+      }
     }
   };
 
