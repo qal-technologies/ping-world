@@ -90,7 +90,7 @@ export async function POST(
       { status: 401 },
     );
   return listQuizResponses(request, params, () =>
-    getRequestUserFromToken(token),
+    getRequestUserFromToken(token, 240 * 1024),
   );
 }
 
