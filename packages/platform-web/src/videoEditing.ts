@@ -37,6 +37,12 @@ export function selectSupportedVideoMimeType(
   return null;
 }
 
+export function validateVideoPlaybackRate(playbackRate: number): void {
+  if (!Number.isFinite(playbackRate) || playbackRate < 0.5 || playbackRate > 2) {
+    throw new RangeError("Video playback speed must be between 0.5× and 2×.");
+  }
+}
+
 export function validateVideoTrimRange(
   range: VideoTrimRange,
   duration: number,
@@ -74,9 +80,7 @@ export class VideoEditingEngine {
     validateVideoTrimRange(options, video.duration);
     if (options.signal?.aborted) throw abortError();
     const playbackRate = options.playbackRate ?? 1;
-    if (!Number.isFinite(playbackRate) || playbackRate < 0.5 || playbackRate > 2) {
-      throw new RangeError("Video playback speed must be between 0.5× and 2×.");
-    }
+    validateVideoPlaybackRate(playbackRate);
     if (typeof MediaRecorder === "undefined") {
       throw new Error("This browser does not support local video recording.");
     }
