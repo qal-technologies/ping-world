@@ -188,7 +188,7 @@ test("validates constructor options and disposes idempotently", () => {
 
 test("follows safe route guard redirects and rule fallbacks", async () => {
   const log = [];
-  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(log) });
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
   engine.registerRule({ pattern: "/private/**", guard: () => false, fallback: "/login?reason=private" });
   const result = await engine.navigate("/private/account");
   assert.equal(result.ok, true);
@@ -199,14 +199,14 @@ test("follows safe route guard redirects and rule fallbacks", async () => {
 
 test("rejects redirect loops and unsafe redirect destinations", async () => {
   const log = [];
-  const loop = new NavigationEngine({ origin: "https://example.com", adapter: adapter(log) });
+  const loop = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
   loop.registerRule({ pattern: "/a", guard: () => "/b" });
   loop.registerRule({ pattern: "/b", guard: () => "/a" });
   assert.equal((await loop.navigate("/a")).reason, "redirect-loop");
   assert.equal(log.length, 0);
   loop.dispose();
 
-  const unsafe = new NavigationEngine({ origin: "https://example.com", adapter: adapter(log) });
+  const unsafe = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
   unsafe.registerRule({ pattern: "/private", guard: () => "https://evil.example/" });
   assert.equal((await unsafe.navigate("/private")).reason, "invalid-target");
   assert.equal(log.length, 0);
@@ -214,7 +214,7 @@ test("rejects redirect loops and unsafe redirect destinations", async () => {
 });
 
 test("ad-hoc guard exceptions return a controlled blocked result", async () => {
-  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter() });
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   const result = await engine.navigate("/private", { guard: async () => { throw new Error("guard failure"); } });
   assert.equal(result.ok, false);
   assert.equal(result.reason, "blocked");
@@ -222,7 +222,7 @@ test("ad-hoc guard exceptions return a controlled blocked result", async () => {
 });
 
 test("guard timeouts and caller cancellation settle without navigation", async () => {
-  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(), guardTimeoutMs: 5 });
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(), guardTimeoutMs: 5 });
   const timed = await engine.navigate("/slow", { guard: () => new Promise(() => {}) });
   assert.equal(timed.reason, "timeout");
 
@@ -296,7 +296,7 @@ test("applies a configured base path once and matches guards against app-relativ
   const engine = new NavigationEngine({
     origin: "https://example.com",
     basePath: "/console",
-    adapter: adapter(log),
+    adapter: makeAdapter(log),
   });
   let matchedId;
   engine.registerRule({
@@ -313,7 +313,7 @@ test("applies a configured base path once and matches guards against app-relativ
 
 
 test("times out cooperative guards with an aborted signal", async () => {
-  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(), guardTimeoutMs: 5 });
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(), guardTimeoutMs: 5 });
   let receivedSignal;
   const result = await engine.navigate("/slow", {
     guard: ({ signal }) => {
@@ -327,7 +327,7 @@ test("times out cooperative guards with an aborted signal", async () => {
 });
 
 test("post-navigation observers cannot hang a completed navigation", async () => {
-  const engine = new NavigationEngine({ origin: "https://example.com", adapter: adapter(), guardTimeoutMs: 5 });
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(), guardTimeoutMs: 5 });
   engine.afterEach(() => new Promise(() => {}));
   const result = await engine.navigate("/committed");
   assert.equal(result.ok, true);
