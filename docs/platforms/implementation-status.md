@@ -440,3 +440,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Apply active/completed/future edit restrictions using display order, not raw source-array indices.
 - [x] Add regression coverage for interleaved groups, source/display mappings and cursor stability when question grouping changes.
 - [ ] Wire the live-edit reducer into persistent host edit APIs and ensure the room runtime sequence and current question ID are committed in the same transaction.
+
+- [x] Add a live editable-state initializer that validates 1–500 uniquely identified questions, records initial revisions/history and chooses the first grouped question by stable ID.
+- [x] Validate question IDs, types and text at initialization.
+- [x] Add tests for grouped initial ordering, revision history and invalid collections.
