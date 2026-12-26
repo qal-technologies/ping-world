@@ -11,7 +11,7 @@ const {
   generateSecureRandomString,
   generateSecurePassword,
   analyzeText,
-} = require("../../../.pw-core-tests");
+} = require("../../../.pw-core-tests/core/src/index.js");
 
 const mobileRuntime = {
   platform: "mobile",
