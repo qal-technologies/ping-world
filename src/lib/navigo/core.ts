@@ -210,39 +210,39 @@ export class NavigoCore {
   // 1. URL SANITIZATION (Open-Redirect & Security Defense)
   // ─────────────────────────────────────────────────────────────────────────────
 
-  public sanitizeUrl (url: NavigationTarget): string {
+  /**
+   * Normalizes a navigation target to a same-origin path. External origins,
+   * credentials, unsafe protocols, control characters and ambiguous backslash
+   * forms are rejected consistently in browser and server runtimes.
+   */
+  public sanitizeUrl(url: NavigationTarget): string {
+    const fallback = this.config.defaultHomeRoute || '/';
     const raw = typeof url === 'string' ? url : url.toString();
     const trimmed = raw.trim();
+    if (
+      !trimmed ||
+      /[\\u0000-\\u001f\\u007f]/.test(trimmed) ||
+      trimmed.includes('\\\\') ||
+      trimmed.startsWith('//')
+    ) return fallback;
 
-    if(!trimmed) return this.config.defaultHomeRoute;
+    try {
+      const baseOrigin =
+        typeof window !== 'undefined'
+          ? window.location.origin
+          : new URL(this.config.siteDomain || 'https://example.com').origin;
+      const parsed = new URL(trimmed, baseOrigin);
+      if (
+        (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+        parsed.origin !== baseOrigin ||
+        parsed.username !== '' ||
+        parsed.password !== ''
+      ) return fallback;
 
-    // Strict dangerous protocol rejection
-    if(/^(javascript|vbscript|data|file):/i.test(trimmed)) {
-      console.warn(`[Navigo] Blocked dangerous protocol navigation: ${trimmed}`);
-      return this.config.defaultHomeRoute;
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+      return fallback;
     }
-
-    // Protocol-relative URL bypass protection (//evil.com)
-    if(trimmed.startsWith('//')) {
-      console.warn(`[Navigo] Blocked protocol-relative navigation attempt: ${trimmed}`);
-      return this.config.defaultHomeRoute;
-    }
-
-    // Absolute URLs
-    if(/^https?:\/\//i.test(trimmed)) {
-      try {
-        const parsed = new URL(trimmed);
-        if(typeof window !== 'undefined' && parsed.origin !== window.location.origin) {
-          console.warn(`[Navigo] Open-redirect prevented to untrusted external origin: ${parsed.origin}`);
-          return this.config.defaultHomeRoute;
-        }
-        return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-      } catch {
-        return this.config.defaultHomeRoute;
-      }
-    }
-
-    return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -316,45 +316,51 @@ export class NavigoCore {
    *
    * @param fallback - URL to return if no origin was discovered
    */
-  public getOrigin (fallback?: string): string {
-    const defaultFallback = fallback || this.config.defaultHomeRoute;
+  public getOrigin(fallback?: string): string {
+    const defaultFallback = this.sanitizeUrl(fallback || this.config.defaultHomeRoute);
+    const isAuthPath = (path: string) =>
+      this.config.authRoutes.some((route) => path === route || path.startsWith(`${route}/`));
 
-    // Stage 1: Explicitly saved origin in stack (peek the last entry)
     const stored = this.storage.getItem(this.originKey);
-    if(stored) {
+    if (stored) {
       try {
-        const stack: string[] = JSON.parse(stored);
-        if(stack.length > 0) {
-          const sanitized = this.sanitizeUrl(stack[stack.length - 1]);
-          const isAuth = this.config.authRoutes.some((route) => sanitized === route || sanitized.startsWith(`${route}?`));
-          if(!isAuth && sanitized !== '/') return sanitized;
-        }
-      } catch { }
-    }
-
-    // Stage 2: URL Query parameters (?returnTo, ?from, ?redirect)
-    const params = new URLSearchParams(window.location.search);
-    const queryTarget = params.get('returnTo') || params.get('from') || params.get('redirect');
-    if(queryTarget) {
-      const sanitized = this.sanitizeUrl(queryTarget);
-      const isAuth = this.config.authRoutes.some((route) => sanitized === route || sanitized.startsWith(`${route}?`));
-      if(!isAuth) return sanitized;
-    }
-
-    // Stage 3: Same-origin document.referrer
-    if(document.referrer) {
-      try {
-        const ref = new URL(document.referrer);
-        if(ref.origin === window.location.origin) {
-          const isRefAuth = this.config.authRoutes.some((route) => ref.pathname === route || ref.pathname.startsWith(`${route}/`));
-          if(!isRefAuth) {
-            return this.sanitizeUrl(`${ref.pathname}${ref.search}${ref.hash}`);
+        const stack: unknown = JSON.parse(stored);
+        if (Array.isArray(stack) && stack.length > 0) {
+          const candidate = stack[stack.length - 1];
+          if (typeof candidate === 'string') {
+            const sanitized = this.sanitizeUrl(candidate);
+            const pathname = sanitized.split(/[?#]/, 1)[0];
+            if (!isAuthPath(pathname) && sanitized !== '/') return sanitized;
           }
         }
-      } catch { }
+      } catch {
+        this.storage.removeItem(this.originKey);
+      }
     }
 
-    // Stage 4: Designated fallback
+    // Query/referrer discovery is browser-only; never access window/document in SSR.
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return defaultFallback;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const queryTarget = params.get('returnTo') || params.get('from') || params.get('redirect');
+    if (queryTarget) {
+      const sanitized = this.sanitizeUrl(queryTarget);
+      if (!isAuthPath(sanitized.split(/[?#]/, 1)[0])) return sanitized;
+    }
+
+    if (document.referrer) {
+      try {
+        const ref = new URL(document.referrer);
+        if (ref.origin === window.location.origin && !isAuthPath(ref.pathname)) {
+          return this.sanitizeUrl(`${ref.pathname}${ref.search}${ref.hash}`);
+        }
+      } catch {
+        // Ignore malformed referrers.
+      }
+    }
+
     return defaultFallback;
   }
 
@@ -377,11 +383,9 @@ export class NavigoCore {
     // Remove used origin from stack to avoid loops
     this.popOrigin();
 
-    // Optionally restore preserved form inputs if requested
-    if(options.restoreForm || this.config.preserveFormInputs) {
-      this.restoreFormState();
-    }
-
+    // Form snapshots are keyed to the route being restored. Restoring here
+    // would target the login/current page; the destination page should call
+    // restoreFormState (or use useFormPreservation) after it has mounted.
     await this.navigate(target, {...options, replace: true});
   }
 
@@ -1429,7 +1433,11 @@ export class NavigoCore {
     // Ensure we don't store auth routes.
     const isAuth = this.config.authRoutes.some((route) => origin === route || origin.startsWith(`${route}?`) || origin.startsWith(`${route}/`));
     if(isAuth) return;
+    if (stack[stack.length - 1] === origin) return;
     stack.push(origin);
+    if (stack.length > this.config.maxStackDepth) {
+      stack = stack.slice(-this.config.maxStackDepth);
+    }
     this.storage.setItem(this.originKey, JSON.stringify(stack));
   }
 
