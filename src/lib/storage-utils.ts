@@ -986,7 +986,7 @@ async function externalizeQuizMedia(quiz: any, userId: string) {
   return output;
 }
 
-async function saveQuizPayloadThroughApi(payload: Record<string, any>): Promise<void> {
+async function saveQuizPayloadThroughApi(payload: Record<string, unknown>): Promise<void> {
   const {
     data: { session },
     error: sessionError,
