@@ -415,10 +415,8 @@ export function useFormPreservation(options: UseFormPreservationOptions = {}) {
 
   useEffect(() => {
     if (autoRestore) {
-      const timer = setTimeout(() => {
-        core.restoreFormState(selector);
-      }, 50);
-      return () => clearTimeout(timer);
+      const frame = requestAnimationFrame(() => core.restoreFormState(selector));
+      return () => cancelAnimationFrame(frame);
     }
   }, [autoRestore, core, selector]);
 
@@ -523,7 +521,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     fallback = '/',
     guard,
     prefetchOnHover = true,
-    prefetchOnVisible = true,
+    prefetchOnVisible = false,
     activeClassName = '',
     className = '',
     onClick,
@@ -594,7 +592,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
 
     e.preventDefault();
 
-    await core.navigate(href, {
+    await Navigo.to(href, {
       replace,
       saveOrigin,
       fallback,
@@ -715,8 +713,8 @@ export function NavigoGuard({
     setStatus('denied');
     if (redirectToFallback) {
       try {
-        core.saveOrigin();
-        await core.navigate(fallback, { replace: true });
+        Navigo.saveOrigin();
+        await Navigo.to(fallback, { replace: true });
       } catch {
         // Keep the denied fallback visible if navigation itself is unavailable.
       }
