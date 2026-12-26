@@ -101,7 +101,7 @@ export class NavigationEngine {
           const redirect = typeof decision === "string" ? decision : rule.fallback;
           if (redirect) {
             const safeRedirect = this.resolve(redirect);
-            if (safeRedirect) return { ok: false, reason: "blocked", url: safeRedirect };
+            if (safeRedirect) return { ok: false, reason: "blocked", url: destination, redirect: safeRedirect };
           }
           return { ok: false, reason: "blocked", url: destination };
         }
@@ -118,7 +118,7 @@ export class NavigationEngine {
 
       if (!this.adapter) return { ok: false, reason: "adapter-unavailable", url: destination };
       try {
-        await this.adapter.navigate(destination, { replace: options.replace === true, state: options.state });
+        await this.adapter.navigate(destination, { replace: options.replace === true, state: options.state, signal: controller.signal });
       } catch (error) {
         return { ok: false, reason: "adapter-error", url: destination, error };
       }
