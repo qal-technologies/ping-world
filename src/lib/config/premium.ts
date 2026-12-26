@@ -1,4 +1,4 @@
-import { BILLING } from '@ping-world/config';
+import { BILLING, type FlexibleToolId, type PremiumTier } from '@ping-world/config';
 
 /**
  * Premium tier definitions for PingWorld.
@@ -6,9 +6,8 @@ import { BILLING } from '@ping-world/config';
  */
 
 export interface FlexibleIds {
-  id: 'composer' | 'quiz' | 'pdf' | 'anonlink' | 'text-editor' | 'images';
+  id: FlexibleToolId;
 }
-export type FlexibleToolId = FlexibleIds['id'];
 
 // Keep old stored subscriptions usable after the routes and tool keys became
 // generic. Every new entitlement is written with the canonical key below.
@@ -139,8 +138,6 @@ export function flexibleEntitlementSummary(entries: FlexibleToolEntitlement[], n
   };
 }
 
-export type PremiumTier = 'free' | 'flexible' | 'standard' | 'pro';
-
 export interface TierConfig {
   label: string;
   badge: string;
@@ -206,7 +203,7 @@ export function resolveTier(raw: unknown): PremiumTier {
 /**
  * Whether the given tier can access a feature gated to target Tier or above.
  */
-const TIER_ORDER: PremiumTier[] = ['free', 'flexible', 'standard', 'pro'];
+const TIER_ORDER = BILLING.tierOrder as PremiumTier[];
 export function tierAtLeast(userTier: PremiumTier, required: PremiumTier): boolean {
   return TIER_ORDER.indexOf(userTier) >= TIER_ORDER.indexOf(required);
 }
