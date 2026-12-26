@@ -1390,7 +1390,11 @@ export class NavigoCore {
     if (value === undefined) return true;
     if (depth > 6) return false;
     if (value === null || typeof value === 'boolean') return true;
-    if (typeof value === 'string') return value.length <= 4096;
+    if (typeof value === 'string') {
+      return value.length <= 4096 &&
+        !/(?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|client[_-]?secret|password|passphrase|authorization|bearer)\s*[:=]/i.test(value) &&
+        !/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/i.test(value);
+    }
     if (typeof value === 'number') return Number.isFinite(value);
     if (Array.isArray(value)) {
       return value.length <= 100 && value.every(item => this.isSafeBroadcastData(item, depth + 1));
@@ -1400,7 +1404,7 @@ export class NavigoCore {
     if (prototype !== Object.prototype && prototype !== null) return false;
     const entries = Object.entries(value);
     if (entries.length > 100) return false;
-    const sensitiveKey = /password|secret|token|authorization|cookie|credential|session|api[-_]?key/i;
+    const sensitiveKey = /password|passphrase|secret|token|authorization|cookie|credential|session|api[-_]?key|private[-_]?key|signing[-_]?key|^auth(?:entication)?$|^pin$|^otp$/i;
     return entries.every(([key, item]) =>
       key.length > 0 &&
       key.length <= 128 &&
