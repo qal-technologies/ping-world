@@ -2741,6 +2741,67 @@ function Taker() {
       startIndex >= currentQuestion ||
       !activeQuestions[startIndex]
     ) return;
+
+    // The active single-question controls are transient until Next is pressed.
+    // Commit them before moving to an earlier group so navigation cannot discard
+    // an answer that has not yet been folded into userAnswers.
+    if (q && q.type !== 'logic' && q.type !== 'upload') {
+      const savedForCurrent = userAnswers.find(
+        (answer) => answer.questionId === q.id,
+      );
+      const rawAnswer =
+        q.type === 'input' ? quiz?.quizScroll ? scrollAnswers[q.id] : content
+        : q.type === 'checkbox' ? quiz?.quizScroll ? scrollAnswers[q.id] : selectedOptions
+        : quiz?.quizScroll ? scrollAnswers[q.id]
+        : selectedOption !== null && selectedOption !== undefined && selectedOption !== ''
+          ? selectedOption
+          : content !== ''
+            ? content
+            : savedForCurrent?.passed
+              ? undefined
+              : savedForCurrent?.answer;
+      let activeAnswer = rawAnswer;
+      if (q.type === 'range' || q.type === 'rating') {
+        activeAnswer =
+          savedForCurrent?.answer ??
+          scrollAnswers[q.id] ??
+          (content !== '' ? content : undefined) ??
+          selectedOption;
+        if (
+          q.type === 'range' &&
+          (activeAnswer === undefined || activeAnswer === null || activeAnswer === '')
+        ) {
+          activeAnswer = Number(q.min ?? 0);
+        }
+      }
+
+      const existingIndex = userAnswers.findIndex(
+        (answer) => answer.questionId === q.id,
+      );
+      if (hasQuestionAnswer(q, activeAnswer)) {
+        const answerPatch: Record<string, unknown> = {
+          questionId: q.id,
+          answer: activeAnswer,
+        };
+        if (quiz?.type === 'quiz') {
+          answerPatch.correct = computeIsCorrect(q.id, activeAnswer);
+        }
+        const answerRecord = keepAnswerRevision(savedForCurrent, answerPatch);
+        const updatedAnswers = [
+          ...userAnswers.filter((answer) => answer.questionId !== q.id),
+          answerRecord,
+        ];
+        setUserAnswers(updatedAnswers);
+        setScore(updatedAnswers.filter((answer) => answer.correct === true).length);
+      } else if (existingIndex >= 0 && !savedForCurrent?.passed) {
+        const updatedAnswers = userAnswers.filter(
+          (answer) => answer.questionId !== q.id,
+        );
+        setUserAnswers(updatedAnswers);
+        setScore(updatedAnswers.filter((answer) => answer.correct === true).length);
+      }
+    }
+
     setShowFeedback(false);
     setNavigationHistory((previous) => [...previous, currentQuestion]);
     setCurrentQuestion(startIndex);
