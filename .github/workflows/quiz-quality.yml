@@ -1,0 +1,53 @@
+name: Quiz quality checks
+
+on:
+  push:
+    branches: [platforms-integration]
+    paths:
+      - "packages/core/**"
+      - "packages/contracts/**"
+      - "src/components/quiz/**"
+      - "src/components/shared/ShareCopyButton.tsx"
+      - "src/app/(main)/quiz/**"
+      - "src/app/api/quiz-attempts/**"
+      - "src/app/api/quizzes/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - ".github/workflows/quiz-quality.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/core/**"
+      - "packages/contracts/**"
+      - "src/components/quiz/**"
+      - "src/components/shared/ShareCopyButton.tsx"
+      - "src/app/(main)/quiz/**"
+      - "src/app/api/quiz-attempts/**"
+      - "src/app/api/quizzes/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - ".github/workflows/quiz-quality.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quiz-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quiz:
+    name: Quiz core tests and application typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.18.0"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:core
+      - run: npm run typecheck
