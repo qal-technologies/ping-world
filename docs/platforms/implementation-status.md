@@ -230,3 +230,22 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - Added reusable recipient word filters to the core package. AnonLink owners can manage up to 40 private word/phrase filters; matching submissions are filtered before persistence, and senders are told that recipient filters may apply.
 - Added authenticated, paginated quiz-library reads and exact counts. HybridStorage uses these APIs for quiz sync/counts, with local cache fallback, rather than repeating direct client-side table reads.
 - Image export now carries preview zoom/pan into the shared canvas engine and scales blur radii to export resolution so the saved result more closely matches the visible editor state.
+## Additional hardening — 26 December 2026
+
+### Completed in this branch
+- Kept Media Studio's existing single Editor workspace and automatic image/audio/video classification. The upload route rejects unsupported formats and applies shared size limits.
+- Extracted image export rendering into the shared image editor engine; ImageEditor now delegates transforms, overlays, format selection and pixel-budget validation rather than owning the export algorithm.
+- Improved shared DOM capture for profile pictures and business cards: image/font decode wait is bounded, cancellation is respected, and requested high-DPI output scale is reduced when necessary to stay within the configured pixel budget.
+- Confirmed html2canvas-pro 2.7.0 is already the installed root dependency and lockfile version. It supports OKLCH and other modern CSS Color 4 functions; no unnecessary version change was made.
+- Business-card QR payload generation uses the shared core builder and prefers a normalized website URL, then a mailto URL, then a vCard. Regression coverage verifies website and email destinations.
+- Quiz flow validation now normalizes category names and end/group route tokens consistently with runtime routing. Added tests for mixed-case category and route values.
+- Repaired the AnonLink migration custom-link backfill CTE and added a guard against collisions with existing usernames/custom IDs.
+- Verified the existing Pro appearance flow: settings, preference normalization, billing config, CSS navigation/effect layouts and WebP background compression are already present. No duplicate implementation was added.
+
+### Still requires validation or follow-up
+- The latest changes have not yet been confirmed by a new GitHub Actions run. Do not claim typecheck, tests or builds passed until CI reports results.
+- Apply the AnonLink/quiz SQL migration in a test Supabase project and verify the trigger/RPC behavior before production deployment.
+- The browser audio/video engines are functional bounded processors, not full multi-track timeline editors. Desktop-grade editing still needs a native adapter and platform validation.
+- HybridStorage still contains direct Supabase operations for some legacy non-quiz data types. Quiz library/saves and AnonLink workflows are API-backed; continue migrating recurring non-quiz operations selectively rather than creating an unnecessary API for every one-time call.
+- The large QuizBuilder, BusinessCardMaker and ProfilePicMaker components remain candidates for incremental component extraction after behavior and tests are stable.
+
