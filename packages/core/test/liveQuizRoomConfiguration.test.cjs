@@ -64,7 +64,7 @@ test("resolves live feature defaults by room purpose and accepts host overrides"
   });
   const examination = resolveLiveQuizRoomConfiguration({ purpose: "examination" });
   assert.deepEqual(examination.features, {
-    leaderboard: false, chat: false, reactions: false, audio: false, participantRequests: true,
+    leaderboard: false, chat: false, reactions: false, audio: false, participantRequests: false,
   });
   const custom = resolveLiveQuizRoomConfiguration({
     features: { leaderboard: false, chat: true, participantRequests: false },
