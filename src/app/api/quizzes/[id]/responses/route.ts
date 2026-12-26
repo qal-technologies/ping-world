@@ -7,150 +7,50 @@ import {
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
+import { calculateQuizScore, evaluateQuizAnswer } from '@ping-world/core';
+
+type StoredQuizQuestion = Record<string, any> & {
+  id?: string;
+  type: string;
+  options?: readonly Record<string, any>[];
+  correctIndex?: unknown;
+};
+
+function scoreSingleQuestion(
+  question: StoredQuizQuestion,
+  answer?: Record<string, any> | null,
+) {
+  const id = String(question.id || "__single_question__");
+  const normalizedQuestion = { ...question, id };
+  return calculateQuizScore(
+    [normalizedQuestion],
+    answer ? [{ ...answer, questionId: id }] : [],
+    { [id]: decodeStoredCorrectAnswer(question.correctIndex) },
+    [id],
+  );
+}
 
 function correctFor(
-  question: Record<string, any>,
-  answer: any,
+  question: StoredQuizQuestion,
+  answer: unknown,
 ): boolean | undefined {
-  if (question.type === 'upload')
-    return answer !== undefined && answer !== null && answer !== '' ?
-        true
-      : undefined;
-  let expected = decodeStoredCorrectAnswer(question.correctIndex);
-  if (
-    expected === null ||
-    expected === undefined ||
-    expected === '' ||
-    (Array.isArray(expected) && expected.length === 0)
-  )
-    return (
-        answer !== undefined &&
-          answer !== null &&
-          answer !== '' &&
-          !(Array.isArray(answer) && answer.length === 0)
-      ) ?
-        true
-      : undefined;
-  if (typeof expected === 'number' && Array.isArray(question.options)) {
-    const option = question.options[expected];
-    expected = option && typeof option === 'object' ? option.id : option;
-  }
-  if (question.type === 'input') {
-    const left = String(answer ?? '').trim();
-    const right = String(expected ?? '').trim();
-    return question.caseSensitive ?
-        left === right
-      : left.toLowerCase() === right.toLowerCase();
-  }
-  const options = Array.isArray(question.options) ? question.options : [];
-  const normalize = (value: unknown) => {
-    const found = options.find(
-      (option: any, index: number) =>
-        String(option?.id ?? index) === String(value),
-    );
-    if (found) return String(found.id ?? value);
-    const index = Number(value);
-    return Number.isInteger(index) && options[index] ?
-        String(options[index]?.id ?? value)
-      : String(value ?? '').trim();
-  };
-  const left = (Array.isArray(answer) ? answer : [answer])
-    .map(normalize)
-    .sort();
-  const right = (Array.isArray(expected) ? expected : [expected])
-    .map(normalize)
-    .sort();
-  return (
-    left.length === right.length &&
-    left.every((value, index) => value === right[index])
+  return evaluateQuizAnswer(
+    question,
+    answer,
+    decodeStoredCorrectAnswer(question.correctIndex),
   );
 }
 
-function normalizeKeyIds(question: Record<string, any>, key: unknown) {
-  const options = Array.isArray(question.options) ? question.options : [];
-  return (Array.isArray(key) ? key : [key]).map((value: unknown) => {
-    if (
-      (typeof value === 'number' || /^\d+$/.test(String(value))) &&
-      options[Number(value)]
-    )
-      return String(options[Number(value)]?.id ?? value);
-    return String(value);
-  });
-}
-
-function optionWeight(question: Record<string, any>, id: string) {
-  const options = Array.isArray(question.options) ? question.options : [];
-  const index = options.findIndex(
-    (option: any, optionIndex: number) =>
-      String(option?.id ?? optionIndex) === id || String(optionIndex) === id,
-  );
-  const weight = Number(options[index]?.scoreWeight);
-  return Number.isFinite(weight) && weight >= 0 ? weight : 1;
-}
-
-function questionPointsPossible(question: Record<string, any>) {
-  if (question.type === 'logic') return 0;
-  const key = decodeStoredCorrectAnswer(question.correctIndex);
-  if (
-    question.type === 'upload' ||
-    question.type === 'input' ||
-    key === null ||
-    key === undefined ||
-    key === '' ||
-    (Array.isArray(key) && key.length === 0)
-  )
-    return 1;
-  const options = Array.isArray(question.options) ? question.options : [];
-  const hasCustomWeights = options.some(
-    (option: any) =>
-      option?.scoreWeight !== undefined &&
-      option?.scoreWeight !== null &&
-      option?.scoreWeight !== '' &&
-      Number.isFinite(Number(option.scoreWeight)) &&
-      Number(option.scoreWeight) >= 0,
-  );
-  if (!hasCustomWeights) return 1;
-  const ids = normalizeKeyIds(question, key);
-  return question.type === 'checkbox' ?
-      ids.reduce((sum: number, id: string) => sum + optionWeight(question, id), 0)
-    : optionWeight(question, ids[0] || '');
+/** All response surfaces use the same shared score/weight rules. */
+function questionPointsPossible(question: StoredQuizQuestion): number {
+  return scoreSingleQuestion(question).possible;
 }
 
 function answerPointsEarned(
-  question: Record<string, any>,
-  answer: any,
-  correct: boolean | undefined,
-) {
-  if (!isAttemptedAnswer(answer)) return 0;
-  if (question.type === 'upload') return 1;
-  if (question.type === 'input') return correct === true ? 1 : 0;
-  if (correct === undefined) return 1;
-  const key = decodeStoredCorrectAnswer(question.correctIndex);
-  const options = Array.isArray(question.options) ? question.options : [];
-  const hasCustomWeights = options.some(
-    (option: any) =>
-      option?.scoreWeight !== undefined &&
-      option?.scoreWeight !== null &&
-      option?.scoreWeight !== '' &&
-      Number.isFinite(Number(option.scoreWeight)) &&
-      Number(option.scoreWeight) >= 0,
-  );
-  if (question.type === 'checkbox' && hasCustomWeights) {
-    const correctIds = new Set(normalizeKeyIds(question, key));
-    const selectedIds = normalizeKeyIds(
-      question,
-      Array.isArray(answer.answer) ? answer.answer : [],
-    );
-    return selectedIds.reduce(
-      (sum: number, id: string) =>
-        sum + (correctIds.has(id) ? optionWeight(question, id) : 0),
-      0,
-    );
-  }
-  if (!correct) return 0;
-  return hasCustomWeights ?
-      optionWeight(question, normalizeKeyIds(question, key)[0] || '')
-    : 1;
+  question: StoredQuizQuestion,
+  answer: Record<string, any>,
+): number {
+  return scoreSingleQuestion(question, answer).earned;
 }
 
 function isAttemptedAnswer(answer: any): boolean {
@@ -594,7 +494,7 @@ async function listQuizResponses(
                       value.passed === true
                     )
                   ) ?
-                    correctFor(question, answer)
+                    correctFor(question, question.type === 'upload' ? value : answer)
                   : undefined;
               } catch {
                 // Malformed or legacy answer data must not take down the entire response page.
@@ -631,11 +531,7 @@ async function listQuizResponses(
                 value?.passed !== true &&
                 isAttemptedAnswer(scoringAnswer)
               ) {
-                result.pointsEarned = answerPointsEarned(
-                  question,
-                  scoringAnswer,
-                  correct,
-                );
+                result.pointsEarned = answerPointsEarned(question, scoringAnswer);
                 result.pointsPossible = questionPointsPossible(question);
               }
               if (
