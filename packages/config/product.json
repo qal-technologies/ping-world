@@ -202,7 +202,7 @@
     "comparisonFeatures": [
       {
         "id": "quiz-limit",
-        "label": "Quizzes",
+        "label": "Saved quizzes",
         "values": {
           "free": "5 quizzes",
           "flexible": "10 quizzes",
@@ -212,7 +212,7 @@
       },
       {
         "id": "message-limit",
-        "label": "Anonymous messages",
+        "label": "Active inbox messages",
         "values": {
           "free": "5 messages",
           "flexible": "10 messages",
