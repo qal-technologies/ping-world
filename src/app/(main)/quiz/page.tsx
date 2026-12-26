@@ -75,6 +75,7 @@ import { countQuestions } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
 import { validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
+import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
 
 const seedTemplateStorageKey = () => `pw_quiz_template_v1`;
 
@@ -101,27 +102,6 @@ export function quizExpiryCountdown(expires_at: string): {
   return { label: `${hours}h left`, urgent: hours < 6 };
 }
 
-const isExpired = async (quiz: Quiz): Promise<boolean> => {
-  const now = Date.now();
-  if (quiz.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id || quiz.isTemplate)
-    return false;
-  if (quiz.expires_at) {
-    const expiresAt = new Date(quiz.expires_at).getTime();
-    const isExpired = expiresAt < now;
-    return isExpired;
-  } else {
-    return false;
-  }
-};
-
-const generateQuizId = () => {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
-    return crypto.randomUUID();
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
-    const random = (Math.random() * 16) | 0;
-    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
-  });
-};
 
 const normalizeQuizRecord = (quiz: any): Quiz => ({
   ...quiz,
