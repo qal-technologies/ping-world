@@ -1,4 +1,4 @@
-export type LiveQuizPhase = "lobby" | "question" | "reveal" | "paused" | "finished";
+export type LiveQuizPhase = "lobby" | "question" | "reveal" | "paused" | "finished" | "cancelled";
 
 export interface LiveQuizRuntimeState {
   phase: LiveQuizPhase;
@@ -200,4 +200,44 @@ export function shouldApplyLiveQuizEvent(
     Number.isSafeInteger(incomingSequence) &&
     incomingSequence > currentSequence
   );
+}
+
+/** Host-authorized early finish. Authorization and persistence belong to the API. */
+export function finishLiveQuizRoom(
+  state: LiveQuizRuntimeState,
+  now: number,
+): LiveQuizRuntimeState {
+  validateNow(now);
+  if (state.phase === "finished" || state.phase === "cancelled") {
+    throw new Error("This live room is already in a terminal state.");
+  }
+  return {
+    ...state,
+    phase: "finished",
+    questionStartedAt: null,
+    questionEndsAt: null,
+    answerRevealedAt: state.phase === "reveal" ? state.answerRevealedAt : null,
+    sequence: state.sequence + 1,
+    pausedRemainingMs: null,
+  };
+}
+
+/** Host-authorized cancellation. Cancellation never reveals the active answer. */
+export function cancelLiveQuizRoom(
+  state: LiveQuizRuntimeState,
+  now: number,
+): LiveQuizRuntimeState {
+  validateNow(now);
+  if (state.phase === "finished" || state.phase === "cancelled") {
+    throw new Error("This live room is already in a terminal state.");
+  }
+  return {
+    ...state,
+    phase: "cancelled",
+    questionStartedAt: null,
+    questionEndsAt: null,
+    answerRevealedAt: null,
+    sequence: state.sequence + 1,
+    pausedRemainingMs: null,
+  };
 }
