@@ -10,6 +10,8 @@ import {
   hasQuizAnswerValue,
   isQuizResponseMediaPath,
   resolvePipedText,
+  quizHasBranching,
+  replayQuizBranchPath,
 } from '@ping-world/core';
 import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import { readJsonWithinLimit, getRequestUser, getRequestUserFromToken } from '@/lib/api-auth';
@@ -349,11 +351,45 @@ export async function POST(request: NextRequest) {
       calculateAllBranches ||
       (Boolean(attemptState.__attemptSettings?.quizScroll) &&
         attemptState.__attemptSettings?.quizLayout !== 'scroll_show');
-    const pathSource: unknown[] = allQuestionsInPath
-      ? Array.isArray(attempt.question_order)
-        ? attempt.question_order
-        : []
-      : storedVisitedIds;
+    const canonicalQuestionOrder: string[] = Array.isArray(attempt.question_order)
+      ? attempt.question_order.map(String)
+      : [];
+    let pathSource: unknown[];
+    if (allQuestionsInPath) {
+      pathSource = canonicalQuestionOrder;
+    } else if (quizHasBranching(questions as any[])) {
+      // Do not treat the participant's visited-ID list as proof of a valid
+      // branch path. Reconstruct the path from the server-stored answers using
+      // the same branch resolver as the taker UI. This also excludes answers
+      // from abandoned branches from automatic scoring.
+      const replayedPath = replayQuizBranchPath({
+        questions: Array.from(questionMap.values()) as any[],
+        questionOrder: canonicalQuestionOrder,
+        answers: rawAnswers.flatMap((entry: any) =>
+          entry && typeof entry === 'object' && typeof entry.questionId === 'string'
+            ? [{
+                questionId: entry.questionId,
+                answer: entry.answer,
+                passed: entry.passed === true,
+              }]
+            : [],
+        ),
+        context: {
+          userData:
+            attempt.user_data && typeof attempt.user_data === 'object'
+              ? attempt.user_data
+              : {},
+        },
+      });
+      const replayedSet = new Set(replayedPath);
+      const claimedOutOfPath = storedVisitedIds.some((id) => !replayedSet.has(id));
+      if (claimedOutOfPath) {
+        console.warn('[api/quiz-responses] Ignoring visited IDs outside the replayed branch path.');
+      }
+      pathSource = replayedPath;
+    } else {
+      pathSource = storedVisitedIds;
+    }
     const verifiedPathIds = Array.from(
       new Set(pathSource.map((id: unknown) => String(id)).filter((id: string) => questionMap.has(id))),
     );
