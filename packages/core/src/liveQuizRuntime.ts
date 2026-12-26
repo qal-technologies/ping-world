@@ -177,3 +177,15 @@ export function getLiveQuizRemainingMs(
   if (state.phase !== "question" || state.questionEndsAt === null) return null;
   return Math.max(0, state.questionEndsAt - now);
 }
+/** Ignore duplicate and out-of-order room events; reconnects should start from a fresh snapshot. */
+export function shouldApplyLiveQuizEvent(
+  currentSequence: number,
+  incomingSequence: number,
+): boolean {
+  return (
+    Number.isSafeInteger(currentSequence) &&
+    currentSequence >= 0 &&
+    Number.isSafeInteger(incomingSequence) &&
+    incomingSequence > currentSequence
+  );
+}
