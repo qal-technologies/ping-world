@@ -278,13 +278,13 @@ export default function QuizLiveWorkspacePage() {
                 <p className='mt-1 text-xs text-pw-muted'>Score tie-break: {rankBySpeedOnTie ? 'Response time' : 'Dense score ties'}</p>
                 {roomConfiguration.error && <p className='mt-2 text-xs text-pw-danger'>{roomConfiguration.error}</p>}
               </div>
-              <div className='mt-5 rounded-xl border border-pw-warning/20 bg-pw-warning/5 p-3'>
+              <div id='live-room-creation-status' className='mt-5 rounded-xl border border-pw-warning/20 bg-pw-warning/5 p-3'>
                 <div className='flex items-start gap-2'>
                   <LockKeyhole className='mt-0.5 h-4 w-4 shrink-0 text-pw-warning' />
                   <p className='text-xs leading-5 text-pw-muted'>Room creation is not activated yet. Persistent room storage, host authorization and private realtime transport must be connected before participants can join safely.</p>
                 </div>
               </div>
-              <Button disabled={!timerIsValid || !roomConfiguration.value} className='mt-4 w-full gap-2'>
+              <Button disabled className='mt-4 w-full gap-2' aria-describedby='live-room-creation-status' title='Live room creation will be enabled after secure room persistence and realtime access are implemented.'>
                 <Radio className='h-4 w-4' /> Create live room
               </Button>
             </Card>
