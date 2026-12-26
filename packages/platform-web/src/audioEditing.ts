@@ -1,3 +1,13 @@
+import {
+  MAX_AUDIO_UPLOAD_BYTES,
+  MAX_AUDIO_DURATION_SECONDS,
+  MAX_AUDIO_BATCH_EXPORT_SECONDS,
+  MAX_AUDIO_SEGMENTS,
+  MAX_DECODED_AUDIO_SAMPLES,
+} from "./mediaLimits";
+
+export { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_DURATION_SECONDS, MAX_AUDIO_BATCH_EXPORT_SECONDS, MAX_AUDIO_SEGMENTS };
+
 // ============================================================
 // Audio Editing Engine — For developers AND musicians
 // Synthesis, analysis, effects, frequency tools, WAV export
@@ -200,7 +210,7 @@ async function assertAudioFileWithinBrowserLimits(file: File): Promise<void> {
         audio.removeEventListener("loadedmetadata", onLoaded);
         audio.removeEventListener("error", onError);
         audio.removeAttribute("src");
-        audio.load();
+        try { audio.load(); } catch { /* Metadata cleanup is best effort. */ }
       };
       const finish = (error?: Error, value?: number) => {
         if (settled) return;
@@ -231,16 +241,6 @@ async function assertAudioFileWithinBrowserLimits(file: File): Promise<void> {
     URL.revokeObjectURL(objectUrl);
   }
 }
-import {
-  MAX_AUDIO_UPLOAD_BYTES,
-  MAX_AUDIO_DURATION_SECONDS,
-  MAX_AUDIO_BATCH_EXPORT_SECONDS,
-  MAX_AUDIO_SEGMENTS,
-  MAX_DECODED_AUDIO_SAMPLES,
-} from "./mediaLimits";
-
-export { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_DURATION_SECONDS, MAX_AUDIO_BATCH_EXPORT_SECONDS, MAX_AUDIO_SEGMENTS };
-
 // Major scale intervals (semitones)
 const SCALE_INTERVALS: Record<string, number[]> = {
   major: [0, 2, 4, 5, 7, 9, 11],
