@@ -564,6 +564,7 @@ async function listQuizResponses(
           snapshot.__calculateAllBranches === true ||
           (Boolean(snapshot.__attemptSettings?.quizScroll) &&
             snapshot.__attemptSettings?.quizLayout !== 'scroll_show');
+        // The browser's visited IDs and branch history are advisory only; replay saved answers against the server-side question snapshots.
         const replayedPathIds = replayQuizBranchPath({
           questions: Array.from(attemptQuestionMap.values()) as any[],
           questionOrder,
