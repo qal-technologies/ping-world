@@ -253,3 +253,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Initial live room configuration now accepts a server-supplied `availableFeatures` capability set and rejects enabling chat/audio (or any other unavailable adapter). The host's settings payload cannot declare its own installed capabilities. Defaults keep chat and audio off until real transports are installed.
 
 - The shared contracts now distinguish room creation/join requests, answer/seen commands, host snapshots and participant snapshots. Host snapshots may contain privileged answer keys; participant snapshots carry only the current safe question and an answer reveal that is null until the room enters reveal. Participant identity is derived by the server and is not accepted from answer request bodies.
+
+- Participant reactions remain disabled in the resolved default room configuration and the setup UI until a private, authorized realtime reaction adapter is actually installed. The policy/rate-limit helper alone is not treated as a production capability. Chat and audio are likewise unavailable by default.
