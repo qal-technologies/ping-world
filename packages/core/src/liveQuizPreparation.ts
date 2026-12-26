@@ -3,6 +3,8 @@ import { quizHasBranching, type QuizDraftQuestion } from "./quizValidation";
 
 export interface LiveQuizSourceQuestion extends QuizDraftQuestion {
   id: string;
+  type: string;
+  text: string;
   category?: string;
 }
 
@@ -41,7 +43,8 @@ export type LiveQuizPreparationFailure =
   | "no_questions"
   | "branched_quiz_not_supported"
   | "invalid_question_id"
-  | "duplicate_question_id";
+  | "duplicate_question_id"
+  | "invalid_question_content";
 
 export type LiveQuizPreparationResult =
   | { ok: true; snapshot: PreparedLiveQuizSnapshot }
@@ -84,6 +87,16 @@ export function prepareQuizForLiveRoom(
     const id = String(question.id ?? "").trim();
     if (!id) return { ok: false, reason: "invalid_question_id" };
     if (seenIds.has(id)) return { ok: false, reason: "duplicate_question_id" };
+    if (
+      typeof question.type !== "string" ||
+      !question.type.trim() ||
+      question.type.length > 64 ||
+      typeof question.text !== "string" ||
+      !question.text.trim() ||
+      question.text.length > 20_000
+    ) {
+      return { ok: false, reason: "invalid_question_content" };
+    }
     seenIds.add(id);
   }
 
