@@ -77,7 +77,7 @@ test("replays conditional option branches and their false fallback", () => {
       questionOrder: ["q1", "q2", "q3", "q4"],
       answers: [{ questionId: "q1", answer: "a" }, { questionId: "q3", answer: "done" }],
     }),
-    ["q1", "q3"],
+    ["q1", "q3", "q4"],
   );
   const falseCondition = conditional.map((question) =>
     question.id === "q1"
