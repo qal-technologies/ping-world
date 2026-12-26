@@ -17,6 +17,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { isPathWithinPrefix, resolveSafeUrl } from '@ping-world/navigo/server';
 import type {
   BotClassification,
   BotDetectionResult,
@@ -104,19 +105,52 @@ const MALICIOUS_SCRAPERS: Record<string, RegExp> = {
   Havij: /havij/i,
 };
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character] || character);
+}
+
 export class NavigoServer {
   /**
-   * Constant-time string comparison preventing side-channel timing attacks.
+   * Performs a fixed-width digest comparison for bounded passkeys.
+   * WebCrypto is used so this does not depend on Node-only APIs in Edge runtimes.
+   * JavaScript cannot promise strict constant-time execution; use a mature
+   * server authentication system for high-value authorization.
    */
-  public static timingSafeCompare(a: string, b: string): boolean {
+  public static async timingSafeCompare(a: string, b: string): Promise<boolean> {
     if (typeof a !== 'string' || typeof b !== 'string') return false;
-    if (a.length !== b.length) return false;
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle) return false;
+    const encoder = new TextEncoder();
+    const left = encoder.encode(a);
+    const right = encoder.encode(b);
+    const maxBytes = 1024;
+    if (left.length > maxBytes || right.length > maxBytes) return false;
 
-    let result = 0;
-    for (let i = 0; i < a.length; i++) {
-      result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    const fixedWidth = (bytes: Uint8Array) => {
+      const buffer = new Uint8Array(maxBytes + 2);
+      buffer[0] = (bytes.length >>> 8) & 0xff;
+      buffer[1] = bytes.length & 0xff;
+      buffer.set(bytes, 2);
+      return buffer;
+    };
+
+    try {
+      const [leftDigest, rightDigest] = await Promise.all([
+        subtle.digest('SHA-256', fixedWidth(left)),
+        subtle.digest('SHA-256', fixedWidth(right)),
+      ]);
+      const leftHash = new Uint8Array(leftDigest);
+      const rightHash = new Uint8Array(rightDigest);
+      let difference = 0;
+      for (let index = 0; index < leftHash.length; index++) {
+        difference |= leftHash[index] ^ rightHash[index];
+      }
+      return difference === 0;
+    } catch {
+      return false;
     }
-    return result === 0;
   }
 
   /**
@@ -140,17 +174,16 @@ export class NavigoServer {
     const reasons: string[] = [];
     let anomalyScore = 0;
 
-    // 1. Anti-Bypass: Missing or whitespace-only User-Agent is immediately suspicious
+    // Missing User-Agent values are common in integrations and tests; they do not prove abuse.
     if (!userAgent || typeof userAgent !== 'string' || !userAgent.trim() || userAgent.trim() === '-') {
       return {
-        isBot: true,
-        classification: 'unauthorized_scraper',
-        botName: 'Empty/Anonymous User-Agent',
-        shouldIndex: false,
-        shouldFollow: false,
+        isBot: false,
+        classification: 'unknown_bot',
+        shouldIndex: true,
+        shouldFollow: true,
         isAiAgent: false,
-        anomalyScore: 100,
-        reasons: ['Missing or empty User-Agent header'],
+        anomalyScore: 0,
+        reasons: ['User-Agent is absent; no bot or authorization conclusion is made.'],
       };
     }
 
@@ -288,14 +321,9 @@ export class NavigoServer {
     options: ServerLockOptions = {}
   ): Promise<{ locked: boolean; response?: NextResponse }> {
     const userAgent = request.headers.get('user-agent') || '';
-    const botInfo = this.detectBot(userAgent, request.headers);
-
     const headerKey = options.keyHeaderName || 'x-navigo-key';
-    const providedKey =
-      request.headers.get(headerKey) ||
-      request.nextUrl.searchParams.get(headerKey) ||
-      request.nextUrl.searchParams.get('key') ||
-      '';
+    // Secrets in URLs leak through browser history, referrers, logs and analytics.
+    const providedKey = request.headers.get(headerKey) || '';
 
     // 1. Custom passkey verification callback
     if (options.verifyPasskey) {
@@ -311,19 +339,13 @@ export class NavigoServer {
     if (options.passKey && providedKey) {
       const allowedKeys = Array.isArray(options.passKey) ? options.passKey : [options.passKey];
       for (const validKey of allowedKeys) {
-        if (this.timingSafeCompare(providedKey, validKey)) {
+        if (await this.timingSafeCompare(providedKey, validKey)) {
           return { locked: false };
         }
       }
     }
 
-    // 3. Search engine & AI exceptions
-    if (options.allowSearchEngines && botInfo.classification === 'search_engine') {
-      return { locked: false };
-    }
-    if (options.allowAiCrawlers && botInfo.classification === 'ai_crawler') {
-      return { locked: false };
-    }
+    // User-Agent claims are spoofable and never bypass a route lock.
 
     const mode = options.mode || 'ghost';
 
@@ -332,8 +354,9 @@ export class NavigoServer {
       return {
         locked: true,
         response: new NextResponse(
-          options.customMessage ||
-            '<!DOCTYPE html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>',
+          options.customMessage
+            ? `<!DOCTYPE html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1><p>${escapeHtml(options.customMessage)}</p></body></html>`
+            : '<!DOCTYPE html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>',
           {
             status: 404,
             headers: {
@@ -368,8 +391,8 @@ export class NavigoServer {
 
     // Mode: 'redirect' - HTTP 307 Temporary Redirect
     if (mode === 'redirect') {
-      const url = request.nextUrl.clone();
-      url.pathname = options.redirectTo || '/';
+      const safeTarget = resolveSafeUrl(options.redirectTo || '/', request.nextUrl.origin) || '/';
+      const url = new URL(safeTarget, request.nextUrl.origin);
       return {
         locked: true,
         response: NextResponse.redirect(url),
@@ -566,7 +589,7 @@ ${options.documentationUrl ? `- Documentation: ${options.documentationUrl}` : ''
       const botInfo = NavigoServer.detectBot(userAgent, request.headers);
 
       // 2. Block unauthorized scrapers if enabled
-      if (config.blockScrapers !== false && botInfo.classification === 'unauthorized_scraper') {
+      if (config.blockScrapers === true && botInfo.classification === 'unauthorized_scraper') {
         return new NextResponse(
           JSON.stringify({
             error: 'Access denied: Automated scraper or security scanner detected.',
@@ -589,7 +612,7 @@ ${options.documentationUrl ? `- Documentation: ${options.documentationUrl}` : ''
       }
 
       // 4. Apply noindex header to configured private areas
-      const shouldNoIndex = (config.noIndexPaths || []).some((prefix) => pathname.startsWith(prefix));
+      const shouldNoIndex = (config.noIndexPaths || []).some((prefix) => isPathWithinPrefix(pathname, prefix));
 
       const response = NextResponse.next();
 
@@ -607,7 +630,7 @@ ${options.documentationUrl ? `- Documentation: ${options.documentationUrl}` : ''
         if (request.nextUrl.protocol === 'https:') {
           response.headers.set(
             'Strict-Transport-Security',
-            'max-age=63072000; includeSubDomains; preload'
+            'max-age=31536000'
           );
         }
       }
