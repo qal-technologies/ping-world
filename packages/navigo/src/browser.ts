@@ -22,6 +22,11 @@ export function createHistoryAdapter(
       else win.history.pushState(options.state ?? null, "", url);
       win.dispatchEvent(new CustomEvent("navigo:navigate", { detail: { url, replace: options.replace } }));
     },
+    subscribe(listener) {
+      const onPopState = () => listener(win.location.pathname + win.location.search + win.location.hash);
+      win.addEventListener("popstate", onPopState);
+      return () => win.removeEventListener("popstate", onPopState);
+    },
   };
 }
 
