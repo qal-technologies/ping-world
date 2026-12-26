@@ -5,7 +5,6 @@ export type LiveQuizLeaderboardVisibility = "hidden" | "participants" | "host_on
 
 export interface LiveQuizRoomConfigurationInput {
   purpose?: LiveQuizRoomPurpose;
-  features?: Partial<{ leaderboard: boolean; chat: boolean; reactions: boolean; audio: boolean; participantRequests: boolean }>;
   questionDurationSeconds?: number | null;
   revealPolicy?: LiveQuizRevealPolicy;
   advancePolicy?: LiveQuizAdvancePolicy;
