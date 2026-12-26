@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { getRequestUser, readJsonWithinLimit } from "@/lib/api-auth";
+import { getRequestUser, readJsonObjectWithinLimit } from "@/lib/api-auth";
 import { activeFlexibleEntitlements, resolveTier } from "@/lib/config/premium";
 
 export async function PATCH(
@@ -19,7 +19,7 @@ export async function PATCH(
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       return NextResponse.json({ error: "Invalid message." }, { status: 400 });
     }
-    const body = await readJsonWithinLimit(request, 2048) as Record<string, unknown>;
+    const body = await readJsonObjectWithinLimit(request, 2048);
     const admin = getSupabaseAdmin();
     let updates: Record<string, boolean>;
 
@@ -57,6 +57,9 @@ export async function PATCH(
   } catch (error) {
     if (error instanceof Error && error.message === "PAYLOAD_TOO_LARGE") {
       return NextResponse.json({ error: "Invalid message action." }, { status: 413 });
+    }
+    if (error instanceof Error && error.message === "INVALID_BODY") {
+      return NextResponse.json({ error: "Message action must be a JSON object." }, { status: 400 });
     }
     return NextResponse.json({ error: "Could not update this message." }, { status: 503 });
   }
