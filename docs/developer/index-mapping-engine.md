@@ -13,6 +13,10 @@ import {
   resolveSourceIndex,
   resolveItemKey,
   moveIndexGroup,
+  resolveGroupByKey,
+  resolveGroupIndex,
+  resolveGroupAtDisplayIndex,
+  resolveAdjacentGroup,
 } from "@ping-world/core/index-mapping";
 ```
 
@@ -63,6 +67,7 @@ Optional `groupOrder` places listed groups in the requested order, followed by u
 ## Returned mapping
 
 - `entries`: items in display order, with source/display indices and group boundaries.
+- `groups` / `groupKeyByIndex`: groups in current display order with stable keys, positions, start/end indices and sizes.
 - `sourceIndexByItemKey` / `displayIndexByItemKey`: stable-key lookup Maps.
 - `sourceIndexByDisplayIndex` / `displayIndexBySourceIndex`: bidirectional numeric maps.
 - `groupIndexByKey`, `groupStartIndexByKey`, `groupEndIndexByKey`, `groupSizeByKey`: group metadata Maps.
@@ -71,7 +76,7 @@ Maps are used instead of plain objects to safely support arbitrary string keys s
 
 ## Group navigation and edits
 
-Use stable group keys to navigate between groups. Use the group's start/end display positions to render boundaries, but resolve each displayed item through its entry before reading or mutating canonical data. Moving a group changes which group occupies the shared source slots; it does not compact or rewrite unrelated standalone records.
+Use stable group keys to navigate between groups. `resolveGroupByKey` finds a group by identity, `resolveGroupIndex` resolves a current group position, `resolveGroupAtDisplayIndex` identifies the group under a displayed item, and `resolveAdjacentGroup` supports previous/next group navigation. Use the group's start/end display positions to render boundaries, but resolve each displayed item through its entry before reading or mutating canonical data. Moving a group changes which group occupies the shared source slots; it does not compact or rewrite unrelated standalone records.
 
 After adding/removing a member, regrouping or moving a group, rebuild the mapping from the updated canonical array. This automatically recalculates group sizes and all subsequent display indices. Existing item identity and item-specific state should be keyed by stable item key, not by index.
 
