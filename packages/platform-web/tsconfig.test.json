@@ -28,7 +28,6 @@
     "src/videoEditing.ts",
     "../core/src/mediaFileRouting.ts",
     "src/domCapture.ts",
-    "src/types/html2canvas-pro.d.ts",
     "src/imageEditorEngine.ts",
     "src/mediaLimits.ts"
   ]
