@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { replayQuizBranchPath } = require("../../../.pw-core-tests/core/src/quizRouting.js");
-const { MAX_QUIZ_ATTEMPT_QUESTIONS, validateQuizAttemptQuestionOrder } = require("../../../.pw-core-tests/core/src/quizAttempts.js");
+const { MAX_QUIZ_ATTEMPT_QUESTIONS, isQuizAttemptQuestionOrderUnchanged, validateQuizAttemptQuestionOrder } = require("../../../.pw-core-tests/core/src/quizAttempts.js");
 
 const questions = [
   { id: "q1", type: "multiple", options: [{ id: "a", text: "A", skipTo: "q3" }, { id: "b", text: "B" }] },
@@ -228,4 +228,13 @@ test("attempt order validation enforces the shared 500-question safety bound", (
     validateQuizAttemptQuestionOrder(questions.map((question) => question.id), questions),
     { valid: false, reason: "invalid_question_set" },
   );
+});
+
+test("an existing attempt cannot change, shorten or reorder its canonical question sequence", () => {
+  const canonical = ["q1", "q2", "q3"];
+  assert.equal(isQuizAttemptQuestionOrderUnchanged(["q1", "q2", "q3"], canonical), true);
+  assert.equal(isQuizAttemptQuestionOrderUnchanged(["q1", "q2"], canonical), false);
+  assert.equal(isQuizAttemptQuestionOrderUnchanged(["q2", "q1", "q3"], canonical), false);
+  assert.equal(isQuizAttemptQuestionOrderUnchanged(["q1", "q1", "q3"], canonical), false);
+  assert.equal(isQuizAttemptQuestionOrderUnchanged(["q1", 2, "q3"], canonical), false);
 });
