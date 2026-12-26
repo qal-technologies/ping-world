@@ -357,7 +357,7 @@ export async function POST(request: NextRequest) {
     let pathSource: unknown[];
     if (allQuestionsInPath) {
       pathSource = canonicalQuestionOrder;
-    } else if (quizHasBranching(questions as any[])) {
+    } else if (quizHasBranching(Array.from(questionMap.values()) as any[])) {
       // Do not treat the participant's visited-ID list as proof of a valid
       // branch path. Reconstruct the path from the server-stored answers using
       // the same branch resolver as the taker UI. This also excludes answers
