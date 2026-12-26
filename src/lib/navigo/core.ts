@@ -41,6 +41,25 @@ import type {
  * Storage tier types supported by SafeStorage.
  */
 /**
+ * Conservative field-name heuristics for data that must never be preserved.
+ * Applications can extend this list and mark individual controls with
+ * data-navigo-ignore/data-sensitive for domain-specific private values.
+ */
+const SENSITIVE_INPUT_REGEXES: RegExp[] = [
+  /pass(word)?/i,
+  /secret/i,
+  /token/i,
+  /api[-_]?key/i,
+  /credit[-_]?card/i,
+  /cc[-_]?number/i,
+  /cvv|cvc/i,
+  /ssn|national[-_]?id/i,
+  /pin/i,
+  /auth[-_]?code/i,
+  /one[-_]?time[-_]?code|otp/i,
+];
+
+/**
  * Session-scoped storage with an in-memory fallback.
  *
  * Navigo deliberately does not fall back to localStorage, cookies or window.name:
@@ -130,7 +149,6 @@ export class NavigoCore {
   private historyStack: string[] = [];
   private prefetchedUrls: Set<string> = new Set();
   private prefetchedQueue: string[] = [];
-  private prefetchedNodes: Map<string, HTMLElement> = new Map();
   private prefetchedNodes: Map<string, HTMLElement> = new Map();
   private broadcastChannel: BroadcastChannel | null = null;
   private storageListener: ((event: StorageEvent) => void) | null = null;
