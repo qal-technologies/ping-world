@@ -128,7 +128,9 @@ export function resolveQuizBranch(
   }
 
   const questions = context.questions ?? [];
-  if (target && target.toLowerCase() !== "end") {
+  if (target?.toLowerCase() === "end") {
+    target = "end";
+  } else if (target) {
     target = resolvePipedText(target, context, false, "").trim() || undefined;
     if (target && !questions.some((item) => item.id === target)) {
       target = undefined;
