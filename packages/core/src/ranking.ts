@@ -1,0 +1,224 @@
+/**
+ * Framework-agnostic ranking primitives for leaderboards, tournaments,
+ * analytics, scoreboards and other ordered collections.
+ */
+export type RankingValue = string | number | boolean | Date | null | undefined;
+export type RankingDirection = "asc" | "desc";
+export type RankingTieMode = "dense" | "competition" | "ordinal";
+export type RankingNullPlacement = "first" | "last";
+
+export interface RankingCriterion<T> {
+  /** Stable name used in result metadata and diagnostics. */
+  id: string;
+  /** Extract a comparable value. Return null/undefined for an unranked value. */
+  select: (item: T) => RankingValue;
+  direction?: RankingDirection;
+  nulls?: RankingNullPlacement;
+  /** Optional tolerance for numeric equality (e.g. floating-point scores). */
+  tolerance?: number;
+  /** Optional criterion-specific comparison. Return negative/zero/positive. */
+  compare?: (left: RankingValue, right: RankingValue) => number;
+}
+
+export interface RankingOptions<T> {
+  criteria: readonly RankingCriterion<T>[];
+  tieMode?: RankingTieMode;
+  /** Stable final ordering only; it does not create a ranking tie-break. */
+  stableKey?: (item: T) => string | number;
+  offset?: number;
+  limit?: number;
+  maxResults?: number;
+}
+
+export interface RankedItem<T> {
+  item: T;
+  rank: number;
+  /** Unique one-based position in the sorted list. */
+  position: number;
+  /** One-based position inside the tie group. */
+  tiePosition: number;
+  tieCount: number;
+  /** Zero-based tie group identifier. */
+  groupIndex: number;
+}
+
+function validateValue(value: RankingValue, criterionId: string): void {
+  if (
+    value instanceof Date ? !Number.isFinite(value.getTime())
+      : typeof value === "number" ? !Number.isFinite(value)
+        : !["string", "boolean", "undefined"].includes(typeof value) && value !== null
+  ) {
+    throw new TypeError(`Ranking criterion "${criterionId}" returned an unsupported value.`);
+  }
+}
+
+function compareValues<T>(
+  left: RankingValue,
+  right: RankingValue,
+  criterion: RankingCriterion<T>,
+): number {
+  const leftNull = left === null || left === undefined;
+  const rightNull = right === null || right === undefined;
+  if (leftNull || rightNull) {
+    if (leftNull && rightNull) return 0;
+    const nulls = criterion.nulls ?? "last";
+    return leftNull
+      ? (nulls === "first" ? -1 : 1)
+      : (nulls === "first" ? 1 : -1);
+  }
+
+  let result: number;
+  if (criterion.compare) {
+    result = criterion.compare(left, right);
+  } else if (left instanceof Date && right instanceof Date) {
+    result = left.getTime() - right.getTime();
+  } else if (typeof left === "number" && typeof right === "number") {
+    const tolerance = criterion.tolerance ?? 0;
+    result = Math.abs(left - right) <= tolerance ? 0 : left - right;
+  } else if (typeof left === "string" && typeof right === "string") {
+    result = left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
+  } else if (typeof left === "boolean" && typeof right === "boolean") {
+    result = Number(left) - Number(right);
+  } else {
+    throw new TypeError(`Ranking criterion "${criterion.id}" contains mixed value types.`);
+  }
+  if (!Number.isFinite(result)) {
+    throw new TypeError(`Ranking criterion "${criterion.id}" returned an invalid comparison.`);
+  }
+  return result === 0 ? 0 : result < 0 ? -1 : 1;
+}
+
+function compareItems<T>(
+  left: T,
+  right: T,
+  leftValues: readonly RankingValue[],
+  rightValues: readonly RankingValue[],
+  criteria: readonly RankingCriterion<T>[],
+): number {
+  for (let index = 0; index < criteria.length; index += 1) {
+    const criterion = criteria[index];
+    const compared = compareValues(leftValues[index], rightValues[index], criterion);
+    if (compared !== 0) return criterion.direction === "asc" ? compared : -compared;
+  }
+  return 0;
+}
+
+function compareStableKeys<T>(
+  left: T,
+  right: T,
+  stableKey?: (item: T) => string | number,
+): number {
+  if (!stableKey) return 0;
+  const a = stableKey(left);
+  const b = stableKey(right);
+  if (typeof a !== typeof b || !["string", "number"].includes(typeof a)) {
+    throw new TypeError("Ranking stable keys must consistently return strings or numbers.");
+  }
+  if (typeof a === "number" && (!Number.isFinite(a) || !Number.isFinite(b as number))) {
+    throw new TypeError("Ranking stable numeric keys must be finite.");
+  }
+  return typeof a === "number"
+    ? a - (b as number)
+    : (a as string).localeCompare(b as string, undefined, { numeric: true });
+}
+
+/**
+ * Ranks a collection using one or more ordered criteria.
+ *
+ * Dense ranking is the default: 1, 1, 2. Competition ranking gives 1, 1, 3;
+ * ordinal ranking gives every item a unique rank. Stable keys only order tied
+ * rows visually and never affect their rank.
+ */
+export function rankItems<T>(
+  items: readonly T[],
+  options: RankingOptions<T>,
+): RankedItem<T>[] {
+  const criteria = options.criteria;
+  if (!criteria.length) throw new RangeError("At least one ranking criterion is required.");
+  const ids = new Set<string>();
+  for (const criterion of criteria) {
+    if (!criterion.id || ids.has(criterion.id) || typeof criterion.select !== "function") {
+      throw new TypeError("Ranking criteria must have unique IDs and selector functions.");
+    }
+    ids.add(criterion.id);
+    if (criterion.tolerance !== undefined && (!Number.isFinite(criterion.tolerance) || criterion.tolerance < 0)) {
+      throw new RangeError("Ranking tolerance must be a non-negative finite number.");
+    }
+  }
+
+  const offset = options.offset ?? 0;
+  const limit = options.limit ?? 100;
+  const maxResults = options.maxResults ?? 5_000;
+  if (!Number.isInteger(offset) || offset < 0) throw new RangeError("Ranking offset must be a non-negative integer.");
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxResults || limit > 5_000) {
+    throw new RangeError("Ranking limit must be between 1 and the configured maximum (up to 5000).");
+  }
+  if (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > 5_000) {
+    throw new RangeError("Ranking maximum results must be between 1 and 5000.");
+  }
+  const tieMode = options.tieMode ?? "dense";
+  if (!["dense", "competition", "ordinal"].includes(tieMode)) {
+    throw new TypeError("Unsupported ranking tie mode.");
+  }
+
+  const rows = items.map((item, originalIndex) => {
+    const values = criteria.map((criterion) => {
+      const value = criterion.select(item);
+      validateValue(value, criterion.id);
+      return value;
+    });
+    return { item, values, originalIndex };
+  });
+
+  rows.sort((left, right) =>
+    compareItems(left.item, right.item, left.values, right.values, criteria) ||
+    compareStableKeys(left.item, right.item, options.stableKey) ||
+    left.originalIndex - right.originalIndex
+  );
+
+  const ranked: RankedItem<T>[] = [];
+  let groupIndex = -1;
+  let previousValues: readonly RankingValue[] | null = null;
+  let rank = 0;
+  let tiePosition = 0;
+  let tieCount = 0;
+
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    const tied = previousValues !== null &&
+      criteria.every((criterion, criterionIndex) =>
+        compareValues(previousValues![criterionIndex], row.values[criterionIndex], criterion) === 0
+      );
+    if (!tied) {
+      groupIndex += 1;
+      tiePosition = 1;
+      tieCount = 1;
+      rank = tieMode === "ordinal"
+        ? index + 1
+        : tieMode === "competition"
+          ? index + 1
+          : groupIndex + 1;
+      // Count group members in one pass so each row carries useful tie metadata.
+      while (
+        index + tieCount < rows.length &&
+        criteria.every((criterion, criterionIndex) =>
+          compareValues(row.values[criterionIndex], rows[index + tieCount].values[criterionIndex], criterion) === 0
+        )
+      ) tieCount += 1;
+    } else {
+      tiePosition += 1;
+      if (tieMode === "ordinal") rank = index + 1;
+    }
+    ranked.push({
+      item: row.item,
+      rank,
+      position: index + 1,
+      tiePosition,
+      tieCount,
+      groupIndex,
+    });
+    previousValues = row.values;
+  }
+
+  return ranked.slice(offset, offset + limit);
+}
