@@ -425,6 +425,43 @@ test("quiz draft validation detects loops through normal progression and categor
   assert.ok(categoryLoop.issues.some((issue) => issue.code === "branch-cycle"));
 });
 
+test("quiz flow analysis reports reachable edges and unreachable questions", () => {
+  const analysis = quizValidation.analyzeQuizFlow([
+    { id: "q1", type: "input", text: "Start", options: [] },
+    {
+      id: "q2",
+      type: "multiple_choice",
+      text: "Route",
+      options: [
+        { id: "a", text: "Continue", skipTo: "q4" },
+        { id: "b", text: "Other", skipTo: "q3" },
+      ],
+    },
+    { id: "q3", type: "input", text: "Third", options: [] },
+    { id: "q4", type: "input", text: "Fourth", options: [] },
+    { id: "q5", type: "input", text: "Orphan", options: [], skipTo: "end" },
+  ]);
+
+  assert.equal(analysis.entryQuestionId, "q1");
+  assert.equal(analysis.hasCycle, false);
+  assert.deepEqual(analysis.unreachableQuestionIds, ["q5"]);
+  assert.ok(analysis.edges.some((edge) => edge.from === "q2" && edge.to === "q4" && edge.kind === "branch"));
+  assert.ok(analysis.edges.some((edge) => edge.from === "q1" && edge.to === "q2" && edge.kind === "next"));
+});
+
+test("quiz validation blocks questions that cannot be reached", () => {
+  const validation = quizValidation.validateQuizDraft({
+    title: "Unreachable question",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "input", text: "First", options: [], skipTo: "end" },
+      { id: "q2", type: "input", text: "Never reached", options: [] },
+    ],
+  });
+
+  assert.ok(validation.issues.some((issue) => issue.code === "unreachable-questions"));
+});
+
 test("quiz draft validation accepts a forward category route without a loop", () => {
   const valid = quizValidation.validateQuizDraft({
     title: "Category route",
