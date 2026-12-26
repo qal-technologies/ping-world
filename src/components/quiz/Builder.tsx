@@ -6,7 +6,7 @@ import type {
   InputBranchRule,
   QuizOption,
   QuestionType,
-} from '@/app/(main)/quiz';
+} from '@ping-world/contracts';
 import { type AppFileDescriptor } from '../shared/AppFileViewer';
 import { useAppContext } from '@/context/AppContext';
 import { usePageLayout } from '../layout';
