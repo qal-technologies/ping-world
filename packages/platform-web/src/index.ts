@@ -152,13 +152,13 @@ export { decryptText, encryptText, generateSecurePassphrase } from "./secureEncr
 export { optimizeImageForStorage } from "./imageOptimization";
 export type { ImageStorageOptimizationOptions } from "./imageOptimization";
 
-export { AudioEditingEngine, applyAudioFades } from "./audioEditing";
+export { AudioEditingEngine, applyAudioFades, normalizeAudioChannels } from "./audioEditing";
 export type { WaveType, ToneResult, AudioMetadata, AudioNote, NoteResult, ScaleResult, ChordResult, AudioSegmentRange, AudioTrimOptions } from "./audioEditing";
 
 export { parseHexColor, applyColorKeyToPixels, removeColorBackground, cropImageToCanvas, canvasToBlob, getAlphaBounds, trimTransparentCanvas } from "./imageCanvasEngine";
 export type { ImageCropRect, RgbColor, PixelBounds } from "./imageCanvasEngine";
 
-export { VideoEditingEngine, isSupportedVideoFile, selectSupportedVideoMimeType, validateVideoTrimRange } from "./videoEditing";
+export { VideoEditingEngine, isSupportedVideoFile, selectSupportedVideoMimeType, validateVideoTrimRange, validateVideoPlaybackRate, validateVideoOutputDuration } from "./videoEditing";
 export type { VideoTrimRange, VideoTrimOptions } from "./videoEditing";
 
 
