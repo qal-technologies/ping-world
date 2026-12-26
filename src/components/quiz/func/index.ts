@@ -1,4 +1,4 @@
-import type { Question, Quiz } from '@/app/(main)/quiz';
+import type { Question, Quiz } from '@ping-world/contracts';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 export { decodeStoredCorrectAnswer };
 import { resolvePipedText } from '@ping-world/core';
