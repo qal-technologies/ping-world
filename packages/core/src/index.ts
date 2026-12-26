@@ -25,3 +25,5 @@ export * from "./quizPiping";
 export * from "./quizRouting";
 
 export * from "./anonymousMessageFilters";
+
+export * from "./quizAnalytics";
