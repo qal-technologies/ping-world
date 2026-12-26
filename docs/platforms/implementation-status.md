@@ -351,3 +351,16 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Add regression coverage for interleaved legacy groups, source/display index mapping, stable question identity, group boundaries and group movement.
 - [ ] Wire the shared index projection into the normal taker and the dedicated Live Room question renderer; preserve ID-based branch destinations and answer association.
 - [ ] Create the dedicated /quiz/live workspace and connect the quiz-card Go Live action to the authenticated room-creation API. Branched assessments must be excluded from Go Live.
+
+
+### Generic index mapping engine
+
+- [x] Extract the source/display/group index mapping into a reusable framework-independent core engine at `packages/core/src/indexMapping.ts`.
+- [x] Expose stable item-key lookup, source-to-display and display-to-source maps, group indices/boundaries/sizes, safe key handling and duplicate-key validation.
+- [x] Add configurable group ordering and whole-group movement while preserving member order.
+- [x] Adapt Quiz grouped question mapping and group movement to the generic engine.
+- [x] Export the engine through `@ping-world/core/index-mapping` and the core root entry point.
+- [x] Add a developer-facing API guide at `docs/developer/index-mapping-engine.md`.
+- [x] Add dedicated generic engine regression tests and retain Quiz adapter regression tests.
+- [ ] Confirm the new tests and all application typechecks in GitHub Actions; no successful run is claimed yet.
+- [ ] Integrate the mapping into normal quiz-taking and the dedicated Live Room question projection.
