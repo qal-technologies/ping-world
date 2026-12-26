@@ -33,3 +33,26 @@ test("router adapter rejects malformed callback ports and honors pre-aborted sig
     /aborted/i,
   );
 });
+
+
+test("router adapter uses the explicit hard-navigation callback", async () => {
+  const calls = [];
+  const adapter = createRouterAdapter({
+    getCurrentUrl: () => "/",
+    push: () => { calls.push("push"); },
+    replace: () => { calls.push("replace"); },
+    hardNavigate: async (url, options) => calls.push(["hard", url, options.replace]),
+  });
+  await adapter.navigate("/external-document", { replace: true, hard: true });
+  assert.deepEqual(calls, [["hard", "/external-document", true]]);
+
+  const withoutHard = createRouterAdapter({
+    getCurrentUrl: () => "/",
+    push: () => {},
+    replace: () => {},
+  });
+  await assert.rejects(
+    withoutHard.navigate("/hard", { replace: false, hard: true }),
+    /does not support hard navigation/i,
+  );
+});
