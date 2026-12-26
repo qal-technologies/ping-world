@@ -138,10 +138,9 @@ function takerIdentifier(
   responsesTotalCount: number,
   responseCount: number,
 ): string {
-  const number = Math.max(
-    1,
-    asFiniteNumber(response.takerNumber, responsesTotalCount - index || responseCount - index),
-  );
+  const suppliedNumber = asFiniteNumber(response.takerNumber);
+  const fallbackNumber = responsesTotalCount - index || responseCount - index;
+  const number = Math.max(1, suppliedNumber || fallbackNumber);
   const fallback = `Taker #${number}`;
   const data = response.userData;
   if (data === undefined || data === null) return fallback;
@@ -238,7 +237,7 @@ export function calculateQuizAnalytics(input: QuizAnalyticsInput): QuizAnalytics
       }
     }
 
-    const answers = response.answers ?? [];
+    const answers = Array.isArray(response.answers) ? response.answers : [];
     const answeredQuestionIds = new Set(
       answers.map((answer) => answer.questionId),
     );
