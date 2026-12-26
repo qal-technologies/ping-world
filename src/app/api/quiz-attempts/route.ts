@@ -8,7 +8,7 @@ import {
   readJsonWithinLimit,
 } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
-import { MAX_QUIZ_ATTEMPT_QUESTIONS, parseQuizAttemptAction, validateQuizAttemptQuestionOrder } from '@ping-world/core';
+import { MAX_QUIZ_ATTEMPT_QUESTIONS, isQuizAttemptQuestionOrderUnchanged, parseQuizAttemptAction, validateQuizAttemptQuestionOrder } from '@ping-world/core';
 
 export const dynamic = 'force-dynamic';
 
@@ -331,12 +331,10 @@ export async function POST(request: NextRequest) {
             ),
           );
           if (
-            submittedOrder.some(
-              (id: unknown) =>
-                typeof id !== 'string' ||
-                !(attempt.question_order || []).includes(id),
+            !isQuizAttemptQuestionOrderUnchanged(
+              submittedOrder,
+              attempt.question_order || [],
             ) ||
-            new Set(submittedOrder).size !== submittedOrder.length ||
             Object.entries(answers).length > questionIds.size ||
             Object.entries(answers).some(
               ([id, value]) =>
@@ -773,18 +771,7 @@ export async function POST(request: NextRequest) {
         body.questionOrder.slice(0, MAX_QUIZ_ATTEMPT_QUESTIONS)
       : attempt.question_order || [];
     const questionOrder: string[] = attempt.question_order || [];
-    if (
-      submittedOrder.some(
-        (id: unknown) => typeof id !== 'string' || !questionOrder.includes(id),
-      ) ||
-      new Set(submittedOrder).size !== submittedOrder.length ||
-      submittedOrder.some(
-        (id: string, index: number) =>
-          index > 0 &&
-          questionOrder.indexOf(id) <=
-            questionOrder.indexOf(submittedOrder[index - 1]),
-      )
-    ) {
+    if (!isQuizAttemptQuestionOrderUnchanged(submittedOrder, questionOrder)) {
       return NextResponse.json(
         { error: 'Invalid question order.' },
         { status: 400 },
