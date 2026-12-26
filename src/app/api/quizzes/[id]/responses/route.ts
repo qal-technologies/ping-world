@@ -590,10 +590,24 @@ async function listQuizResponses(
         answers = answers.filter((answer: any) =>
           activePathSet.has(String(answer?.questionId || '')),
         );
-        const branchHistory =
-          Array.isArray(snapshot.__branchHistory) ?
-            snapshot.__branchHistory
-          : [];
+        const branchHistory = (
+          Array.isArray(snapshot.__branchHistory)
+            ? snapshot.__branchHistory
+            : []
+        )
+          .filter((entry: any) =>
+            entry &&
+            typeof entry.fromQuestionId === 'string' &&
+            activePathSet.has(entry.fromQuestionId),
+          )
+          .map((entry: any) => ({
+            ...entry,
+            questionIds: Array.isArray(entry.questionIds)
+              ? entry.questionIds
+                  .map(String)
+                  .filter((questionId: string) => activePathSet.has(questionId))
+              : [],
+          }));
         const storedQuestionIndex = Math.max(
           0,
           Math.min(
