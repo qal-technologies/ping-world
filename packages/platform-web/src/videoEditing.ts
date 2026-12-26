@@ -1,7 +1,7 @@
 import { classifyMediaFile } from "../../core/src/mediaFileRouting";
-import { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from "./mediaLimits";
+import { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_EXPORT_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from "./mediaLimits";
 
-export { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS };
+export { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_EXPORT_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS };
 
 export interface VideoTrimRange {
   startTime: number;
@@ -83,7 +83,7 @@ export class VideoEditingEngine {
       throw new Error("This browser does not provide a supported local video encoder.");
     }
 
-    const maxOutputBytes = options.maxOutputBytes ?? 250 * 1024 * 1024;
+    const maxOutputBytes = options.maxOutputBytes ?? MAX_VIDEO_EXPORT_BYTES;
     if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes <= 0) {
       throw new RangeError("The video export size limit must be a positive safe integer.");
     }
