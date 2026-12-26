@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { replayQuizBranchPath } = require("../../../.pw-core-tests/core/src/quizRouting.js");
+const { validateQuizAttemptQuestionOrder } = require("../../../.pw-core-tests/core/src/quizAttempts.js");
 
 const questions = [
   { id: "q1", type: "multiple", options: [{ id: "a", text: "A", skipTo: "q3" }, { id: "b", text: "B" }] },
@@ -139,5 +140,74 @@ test("stops immediately when a branch explicitly ends the assessment", () => {
       answers: [{ questionId: "q1", answer: "end" }],
     }),
     ["q1"],
+  );
+});
+
+test("attempt order validation rejects missing, duplicate and unknown question IDs", () => {
+  const source = [{ id: "a" }, { id: "b" }];
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(["a"], source),
+    { valid: false, reason: "invalid_question_set" },
+  );
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(["a", "a"], source),
+    { valid: false, reason: "invalid_question_set" },
+  );
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(["a", "unknown"], source),
+    { valid: false, reason: "invalid_question_set" },
+  );
+});
+
+test("attempt order validation preserves canonical group and standalone ordering", () => {
+  const source = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+    { id: "a2", category: "A" },
+    { id: "b2", category: "B" },
+  ];
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(
+      ["b1", "b2", "loose", "a1", "a2"],
+      source,
+      { groupOrder: ["B", "A"] },
+    ),
+    { valid: true },
+  );
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(
+      ["a1", "loose", "a2", "b1", "b2"],
+      source,
+      { groupOrder: ["A", "B"], allowRandomization: true },
+    ),
+    { valid: false, reason: "split_group" },
+  );
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(
+      ["b1", "b2", "loose", "a1", "a2"],
+      source,
+      { groupOrder: ["A", "B"] },
+    ),
+    { valid: false, reason: "invalid_group_order" },
+  );
+});
+
+test("randomized attempts may shuffle standalone and in-group questions without splitting groups", () => {
+  const source = [
+    { id: "a1", category: "A" },
+    { id: "a2", category: "A" },
+    { id: "b1", category: "B" },
+    { id: "b2", category: "B" },
+    { id: "loose1" },
+    { id: "loose2" },
+  ];
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(
+      ["loose2", "loose1", "a2", "a1", "b2", "b1"],
+      source,
+      { groupOrder: ["A", "B"], allowRandomization: true },
+    ),
+    { valid: true },
   );
 });
