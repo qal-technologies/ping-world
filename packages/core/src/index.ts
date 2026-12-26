@@ -36,3 +36,4 @@ export * from "./sharePayload";
 export * from "./liveQuizRuntime";
 export * from "./liveQuizLeaderboard";
 export * from "./liveQuizPolicies";
+export * from "./liveQuizRoomConfiguration";
