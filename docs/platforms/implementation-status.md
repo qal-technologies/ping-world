@@ -341,7 +341,9 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [ ] Add chat transport, moderation and retention only when ready; chat contracts exist but the feature remains unavailable until a secured adapter is installed.
 - [ ] Add WebRTC/SFU audio as a separately permissioned capability.
 - [x] Shared-core tests and full application TypeScript check passed in GitHub Actions run `51962666636` (Node 22.18.0).
-- [ ] Run the complete `npm test` package matrix, production build and end-to-end security/load validation.
+- [x] Run the complete `npm test` package matrix and application typecheck in Quiz quality workflow `51987188919`.
+- [x] Run the root Next.js production build and desktop static export in platform workflow `51987188839`.
+- [ ] Run end-to-end security, abuse, concurrency and load validation for Quiz and Live Rooms.
 
 
 ### Grouped quiz question ordering
@@ -349,7 +351,9 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Add a shared stable question index mapping that separates persisted source indices from contiguous display/taking indices and exposes question/group lookup maps.
 - [x] Preserve internal question order when moving an entire group as one unit; group movement is bounded and leaves ungrouped questions as independent ordered units.
 - [x] Add regression coverage for interleaved legacy groups, source/display index mapping, stable question identity, group boundaries and group movement.
-- [ ] Wire the shared index projection into the normal taker and the dedicated Live Room question renderer; preserve ID-based branch destinations and answer association.
+- [x] Wire the shared index projection into normal quiz-taking; restore the active question by stable ID and retain ID-based answer/branch associations.
+- [x] Use the same persisted group order in the Live Room preparation snapshot and its shared sequence preview.
+- [ ] Build the dedicated Live Room session question renderer; room preparation is not a running live session.
 - [ ] Create the dedicated /quiz/live workspace and connect the quiz-card Go Live action to the authenticated room-creation API. Branched assessments must be excluded from Go Live.
 
 
@@ -362,7 +366,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Export the engine through `@ping-world/core/index-mapping` and the core root entry point.
 - [x] Add a developer-facing API guide at `docs/developer/index-mapping-engine.md`.
 - [x] Add dedicated generic engine regression tests and retain Quiz adapter regression tests.
-- [ ] Confirm the new tests and all application typechecks in GitHub Actions; no successful run is claimed yet.
+- [x] Confirm the generic index-mapping and Quiz adapter regression tests, application typecheck and production build in GitHub Actions run `51987188919` / `51987188839`; the current follow-up run also passed Quiz quality after the live group-order propagation fix.
 - [ ] Integrate the mapping into normal quiz-taking and the dedicated Live Room question projection.
 
 ### Live quiz preparation and grouped taking
