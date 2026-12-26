@@ -216,3 +216,5 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - AnonLink public boards now expose only explicitly approved messages and include non-expiring messages. Inbox owners can approve/unapprove messages; the owner inbox preserves explicit false moderation state when merging local and remote records.
 
 - Updated `html2canvas-pro` to 2.7.0 in the root app and shared web adapter; profile, business-card and other DOM capture paths use the shared renderer.
+
+- Added root `npm run typecheck`, `npm run test:core`, `npm run test:platform-web` and combined `npm test` commands so shared logic tests have a repeatable entry point.
