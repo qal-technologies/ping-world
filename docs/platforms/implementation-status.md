@@ -148,6 +148,7 @@ The website audit and tool-quality phase is now proceeding in parallel with rema
 - Upload answers are checked against the current quiz/attempt/question path and verified against the response storage bucket before they can earn credit. Per-question size limits are checked at signing and again against stored object metadata.
 - Save-time validation blocks malformed drafts and detected route cycles.
 - Branch-aware submission scoring now reconstructs the progressive path on the server from the immutable attempt question snapshots and server-stored answers, using the shared branch resolver. Participant-supplied visited IDs are no longer treated as proof of the active branch path at final scoring. Full high-stakes/proctored readiness still requires adversarial E2E coverage, stronger identity controls and abuse monitoring.
+- The all-branches scoring mode is now frozen from server-owned quiz settings at attempt creation; save requests cannot switch the scoring denominator by submitting a client-controlled flag.
 
 - [x] Recompute progressive branch paths from server-stored attempt answers and immutable question snapshots before final scoring; exclude abandoned-branch answers from the verified scoring path.
 - [ ] Add adversarial API tests for tampered visited IDs, stale branch answers, edited quiz definitions and conditional/piped branch expressions.
