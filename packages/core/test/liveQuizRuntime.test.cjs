@@ -189,4 +189,8 @@ test("rejects invalid or active-question-removing live order changes", () => {
     () => startLiveQuizQuestion(createLiveQuizRuntime(), { questionCount: 2, questionIds: ["q-a"] }, 0),
     /match the question count/i,
   );
+  assert.throws(
+    () => reconcileLiveQuizQuestionOrder({ ...active, currentQuestionId: null }, ["q-b", "q-a"]),
+    /stable current question ID/i,
+  );
 });
