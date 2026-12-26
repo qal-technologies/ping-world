@@ -203,10 +203,9 @@ export class NavigationEngine {
       return { ok: false, reason: "invalid-target" };
     }
 
-    const navigationState = this.sanitizeNavigationState(options.state);
-    if (options.state !== undefined && navigationState === null) {
-      return { ok: false, reason: "invalid-target" };
-    }
+    const navigationStateResult = this.sanitizeNavigationState(options.state);
+    if (navigationStateResult === null) return { ok: false, reason: "invalid-target" };
+    const navigationState = navigationStateResult;
     const from = this.adapter ? this.safeCurrentUrl() : this.defaultRoute;
     const controller = new AbortController();
     this.activeNavigation?.abort("Superseded by a newer navigation.");
