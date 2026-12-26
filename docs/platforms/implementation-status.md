@@ -444,3 +444,10 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Add a live editable-state initializer that validates 1–500 uniquely identified questions, records initial revisions/history and chooses the first grouped question by stable ID.
 - [x] Validate question IDs, types and text at initialization.
 - [x] Add tests for grouped initial ordering, revision history and invalid collections.
+
+### Normal quiz group navigation
+
+- [x] Add group navigation controls to the normal question-by-question taker for non-branched, non-scroll assessments.
+- [x] Show per-group answered progress and use the shared mapping for group start/end positions.
+- [x] Permit returning only to groups already reached, respect `canGoBack`, and restore the selected question's saved answer state by stable question ID.
+- [ ] Validate group navigation and answer restoration in browser E2E, including mobile widths, legacy interleaved groups and offline draft resume.
