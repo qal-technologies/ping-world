@@ -891,3 +891,49 @@ test("quiz end and group route keywords are case-insensitive", () => {
   assert.equal(groupResult.issues.some((issue) => issue.code === "unknown-branch-category"), false);
   assert.equal(groupResult.issues.some((issue) => issue.code === "unreachable-questions"), false);
 });
+
+test("quiz builder grouping and movement preserve unrelated question slots", () => {
+  const engine = require("../../../.pw-core-tests/core/src/quizBuilder.js");
+  const questions = [
+    { id: "a1", category: "A" },
+    { id: "loose-1" },
+    { id: "a2", category: "A" },
+    { id: "b1", category: "B" },
+    { id: "loose-2" },
+  ];
+
+  const groups = engine.groupQuizQuestions(questions);
+  assert.deepEqual(groups.uncategorized.map((item) => item.question.id), ["loose-1", "loose-2"]);
+  assert.deepEqual(groups.categories.map((group) => group.name), ["A", "B"]);
+  assert.deepEqual(groups.categories[0].questions.map((item) => item.index), [0, 2]);
+
+  const moved = engine.moveQuizQuestion(questions, 0, "down", "A");
+  assert.deepEqual(moved.questions.map((question) => question.id), ["a2", "loose-1", "a1", "b1", "loose-2"]);
+  assert.equal(moved.activeIndex, 2);
+
+  const edge = engine.moveQuizQuestionToEdge(questions, 2, "top", "A");
+  assert.deepEqual(edge.questions.map((question) => question.id), ["a2", "loose-1", "a1", "b1", "loose-2"]);
+
+  const movedCategory = engine.moveQuizCategory(questions, "B", "up");
+  assert.deepEqual(movedCategory.map((question) => question.id), ["b1", "loose-1", "a1", "a2", "loose-2"]);
+
+  const disbanded = engine.disbandQuizCategory(questions, "A");
+  assert.deepEqual(disbanded.map((question) => question.category), [undefined, undefined, undefined, "B", undefined]);
+});
+
+test("quiz builder category assignment inserts into existing group without losing order", () => {
+  const engine = require("../../../.pw-core-tests/core/src/quizBuilder.js");
+  const questions = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+  ];
+  const assigned = engine.setQuizQuestionCategory(questions, "loose", "A");
+  assert.deepEqual(assigned.questions.map((question) => question.id), ["a1", "loose", "b1"]);
+  assert.equal(assigned.questions[1].category, "A");
+  assert.equal(assigned.activeIndex, 1);
+
+  const ungrouped = engine.setQuizQuestionCategory(assigned.questions, "loose");
+  assert.equal(ungrouped.questions[1].category, undefined);
+  assert.equal(ungrouped.activeIndex, null);
+});
