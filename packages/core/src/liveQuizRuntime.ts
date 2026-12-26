@@ -215,6 +215,9 @@ export function reconcileLiveQuizQuestionOrder(
   if (state.phase === "finished" || state.phase === "cancelled") {
     throw new Error("A terminal live room cannot change its question order.");
   }
+  if (state.phase !== "lobby" && !state.currentQuestionId) {
+    throw new Error("An active live room requires a stable current question ID before reordering.");
+  }
   const activeQuestionId =
     state.currentQuestionId ?? questionIds[state.currentQuestionIndex];
   if (!activeQuestionId) throw new Error("The active question identity is unavailable.");
