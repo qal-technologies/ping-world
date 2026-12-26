@@ -1,4 +1,4 @@
-import { BILLING, type FlexibleToolId, type PremiumTier } from '@ping-world/config';
+import { BILLING, type FlexibleToolId, type PremiumTier } from '@ping-world/config/billing';
 export type { FlexibleToolId, PremiumTier };
 
 /**
