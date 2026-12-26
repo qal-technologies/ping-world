@@ -69,17 +69,17 @@ export function normalizePreferences(input: unknown): UserPreferences {
       transparency: oneOf(appearance.transparency, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.transparency),
       proStyle: oneOf(
         appearance.proStyle,
-        BILLING.proExperience.styles.map((style) => style.id as ProInterfaceStyle),
+        PRO_APPEARANCE.styles.map((style) => style.id as ProInterfaceStyle),
         DEFAULT_PREFERENCES.appearance.proStyle,
       ),
       navigationStyle: oneOf(
         appearance.navigationStyle,
-        BILLING.proExperience.navigationStyles.map((style) => style.id as ProNavigationStyle),
+        PRO_APPEARANCE.navigationStyles.map((style) => style.id as ProNavigationStyle),
         DEFAULT_PREFERENCES.appearance.navigationStyle,
       ),
       effectStyle: oneOf(
         appearance.effectStyle,
-        BILLING.proExperience.effectStyles.map((style) => style.id as ProEffectStyle),
+        PRO_APPEARANCE.effectStyles.map((style) => style.id as ProEffectStyle),
         DEFAULT_PREFERENCES.appearance.effectStyle,
       ),
       backgroundImageDataUrl:
