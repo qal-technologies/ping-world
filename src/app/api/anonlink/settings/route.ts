@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getRequestUser, readJsonWithinLimit } from "@/lib/api-auth";
+import { getRequestUser, readJsonObjectWithinLimit } from "@/lib/api-auth";
 import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { activeFlexibleEntitlements, PREMIUM_TIERS, resolveTier } from "@/lib/config/premium";
@@ -13,7 +13,7 @@ export async function PATCH(request: NextRequest) {
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
   try {
-    const body = await readJsonWithinLimit(request, 4096) as Record<string, unknown>;
+    const body = await readJsonObjectWithinLimit(request, 4096);
     const admin = getSupabaseAdmin();
     const [{ data: profile, error: profileError }, { data: auth, error: authError }] = await Promise.all([
       admin.from("profiles").select("tier,custom_link_id").eq("id", user.id).maybeSingle(),
@@ -104,6 +104,9 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     if (error instanceof Error && error.message === "PAYLOAD_TOO_LARGE") {
       return NextResponse.json({ error: "Settings request is too large." }, { status: 413 });
+    }
+    if (error instanceof Error && error.message === "INVALID_BODY") {
+      return NextResponse.json({ error: "Settings request must be a JSON object." }, { status: 400 });
     }
     return NextResponse.json({ error: "Could not save your AnonLink settings." }, { status: 503 });
   }
