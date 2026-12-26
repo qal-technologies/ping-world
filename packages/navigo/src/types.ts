@@ -52,6 +52,8 @@ export interface NavigationAdapter {
     url: string,
     options: { readonly replace: boolean; readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal },
   ): void | Promise<void>;
+  /** Optional location subscription for browser back/forward and host-router changes. */
+  subscribe?(listener: (url: string) => void): () => void;
 }
 
 /** Storage interface; implementations must be scoped and best-effort. */
