@@ -882,130 +882,150 @@ export class NavigoCore {
    * 1. Uses routerAdapter (Next.js/React Router) if registered.
    * 2. Falls back instantly to window.location.replace/assign (zero provider config needed!).
    */
-  public async navigate (target: NavigationTarget, options: NavigationOptions = {}): Promise<boolean> {
-    const rawTarget = typeof target === 'string' ? target : target.toString();
-    const destination = this.sanitizeUrl(rawTarget);
-    const origin = typeof window !== 'undefined'
-      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
-      : '/';
+  public async navigate(target: NavigationTarget, options: NavigationOptions = {}): Promise<boolean> {
+    return this.navigateInternal(target, options, 0);
+  }
 
-    // 1. Ad-hoc guard evaluation
-    if(options.guard !== undefined) {
-      let adHocAllowed = false;
-      if(typeof options.guard === 'boolean') {
-        adHocAllowed = options.guard;
-      } else if(typeof options.guard === 'function') {
-        adHocAllowed = await options.guard();
+  /**
+   * Executes navigation with a bounded redirect depth. Redirects caused by a
+   * denied route are evaluated once more; a denied fallback never recursively
+   * redirects forever.
+   */
+  private async navigateInternal(
+    target: NavigationTarget,
+    options: NavigationOptions,
+    redirectDepth: number
+  ): Promise<boolean> {
+    if (typeof window === 'undefined') return false;
+
+    const destination = this.sanitizeUrl(target);
+    const origin = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (options.guard !== undefined) {
+      let allowed = false;
+      try {
+        allowed = typeof options.guard === 'boolean' ? options.guard : await options.guard();
+      } catch {
+        // Guard failures are denied; callers must not accidentally gain access.
+        allowed = false;
       }
 
-      if(!adHocAllowed) {
-        const fallback = options.fallback || this.config.defaultHomeRoute;
-        if(fallback !== origin) {
-          await this.navigate(fallback, {replace: true});
+      if (!allowed) {
+        const fallback = this.sanitizeUrl(options.fallback || this.config.defaultHomeRoute);
+        if (redirectDepth === 0 && fallback !== destination && fallback !== origin) {
+          await this.navigateInternal(fallback, { replace: true }, redirectDepth + 1);
         }
         return false;
       }
     }
 
-    // 2. Global route rules evaluation
-    const access = await this.evaluateRouteAccess(destination, origin);
-    if(!access.allowed) {
-      if(options.saveOrigin !== false) {
-        this.saveOrigin(origin);
+    let access: { allowed: boolean; redirect?: string };
+    try {
+      access = await this.evaluateRouteAccess(destination, origin);
+    } catch {
+      access = { allowed: false, redirect: this.config.defaultLoginRoute };
+    }
+
+    if (!access.allowed) {
+      if (options.saveOrigin !== false) this.saveOrigin(origin);
+      const redirect = this.sanitizeUrl(access.redirect || this.config.defaultLoginRoute);
+      if (redirectDepth === 0 && redirect !== destination && redirect !== origin) {
+        await this.navigateInternal(redirect, { replace: true }, redirectDepth + 1);
       }
-      const redirect = access.redirect || this.config.defaultLoginRoute;
-      await this.navigate(redirect, {replace: true});
       return false;
     }
 
-    // 3. Optional form input preservation before departing
-    if(options.preserveForm || this.config.preserveFormInputs) {
-      this.saveFormState();
-    }
-
-    // 4. Execute pre-navigation interceptors (`beforeEach`)
-    for(const hook of this.beforeHooks) {
+    for (const hook of this.beforeHooks) {
       try {
         const canProceed = await hook(destination, origin, options);
-        if(canProceed === false) {
-          return false;
-        }
-      } catch(err) {
-        console.error('[Navigo] Error in beforeEach hook:', err);
+        if (canProceed === false) return false;
+      } catch {
+        // An interceptor may enforce unsaved-change or policy checks. Fail closed.
+        return false;
       }
     }
 
-    // 5. Append query params if specified
+    if (options.preserveForm || this.config.preserveFormInputs) {
+      this.saveFormState();
+    }
+
     let finalUrl = destination;
-    if(options.params && Object.keys(options.params).length > 0) {
-      const qs = this.buildQueryString(options.params);
-      finalUrl += destination.includes('?') ? `&${qs.replace(/^\?/, '')}` : qs;
+    if (options.params && Object.keys(options.params).length > 0) {
+      try {
+        const base =
+          typeof window !== 'undefined'
+            ? window.location.origin
+            : this.config.siteDomain;
+        const parsed = new URL(destination, base);
+        for (const [key, value] of Object.entries(options.params)) {
+          if (value === undefined || value === null) continue;
+          parsed.searchParams.delete(key);
+          if (Array.isArray(value)) {
+            for (const item of value) {
+              if (item !== undefined && item !== null) parsed.searchParams.append(key, String(item));
+            }
+          } else {
+            parsed.searchParams.set(key, String(value));
+          }
+        }
+        finalUrl = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+      } catch {
+        return false;
+      }
     }
 
-    // 6. Record return origin if requested
-    if(options.saveOrigin) {
-      this.saveOrigin(origin);
-    }
+    if (options.saveOrigin) this.saveOrigin(origin);
+    if (this.config.rememberLastLocation) this.trackLastLocation();
 
-    // 7. Track last location if enabled
-    if(this.config.rememberLastLocation) {
-      this.trackLastLocation();
-    }
+    this.pushToHistoryStack(finalUrl);
 
-    // 8. Execute actual client navigation
-    if(typeof window !== 'undefined') {
-      // Record to internal session history stack
-      this.pushToHistoryStack(finalUrl);
-
-      // Scroll behavior
-      if(options.scroll !== false) {
+    if (options.scroll !== false) {
+      try {
         window.scrollTo({
           top: 0,
           left: 0,
           behavior: typeof options.scroll === 'string' ? options.scroll : 'auto',
         });
+      } catch {
+        // Scroll restoration is progressive enhancement and must not block routing.
       }
+    }
 
-      // Dispatch custom DOM event
+    try {
       window.dispatchEvent(
         new CustomEvent('navigo_navigate', {
-          detail: {to: finalUrl, from: origin, options},
+          detail: { to: finalUrl, from: origin, options },
         })
       );
-
-      // REAL BROWSER EXECUTION
-      if(this.routerAdapter && !options.hard) {
-        try {
-          if(options.replace) {
-            await this.routerAdapter.replace(finalUrl);
-          } else {
-            await this.routerAdapter.push(finalUrl);
-          }
-          return true;
-        } catch {
-          // Fall back to window.location if router adapter fails
-        }
-      }
-
-      // Default browser navigation fallback (zero config required!)
-      if(options.replace) {
-        window.location.replace(finalUrl);
-      } else {
-        window.location.assign(finalUrl);
-      }
-      return true;
+    } catch {
+      // Event dispatch is optional for non-standard browser hosts.
     }
 
-    // 9. Execute post-navigation interceptors (`afterEach`)
-    for(const hook of this.afterHooks) {
+    if (this.routerAdapter && !options.hard) {
       try {
-        await hook(finalUrl, origin, options);
-      } catch(err) {
-        console.error('[Navigo] Error in afterEach hook:', err);
+        if (options.replace) await this.routerAdapter.replace(finalUrl);
+        else await this.routerAdapter.push(finalUrl);
+
+        for (const hook of this.afterHooks) {
+          try {
+            await hook(finalUrl, origin, options);
+          } catch {
+            // Post-navigation observers cannot roll back a committed navigation.
+          }
+        }
+        return true;
+      } catch {
+        // Adapter failure falls back to a full browser navigation below.
       }
     }
 
-    return true;
+    try {
+      if (options.replace) window.location.replace(finalUrl);
+      else window.location.assign(finalUrl);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
