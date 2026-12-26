@@ -1,33 +1,74 @@
 import type { StoragePort } from "./types.js";
 
-/** Small bounded in-memory storage for SSR, private browsing and unavailable storage APIs. */
+/**
+ * Small LRU-bounded in-memory storage for SSR, private browsing and blocked
+ * browser storage. Values are intentionally ephemeral and never sent to a server.
+ */
 export class MemoryStorage implements StoragePort {
   private readonly values = new Map<string, string>();
-  constructor(private readonly maxEntries = 128, private readonly maxValueLength = 64_000) {}
-  getItem(key: string): string | null { return this.values.get(key) ?? null; }
+
+  constructor(
+    private readonly maxEntries = 128,
+    private readonly maxValueLength = 64_000,
+  ) {
+    if (!Number.isSafeInteger(maxEntries) || maxEntries < 1) {
+      throw new RangeError("MemoryStorage maxEntries must be a positive safe integer.");
+    }
+    if (!Number.isSafeInteger(maxValueLength) || maxValueLength < 1) {
+      throw new RangeError("MemoryStorage maxValueLength must be a positive safe integer.");
+    }
+  }
+
+  /** Returns a stored value, or null when absent. */
+  getItem(key: string): string | null {
+    const value = this.values.get(key);
+    if (value === undefined) return null;
+    this.values.delete(key);
+    this.values.set(key, value);
+    return value;
+  }
+
+  /** Stores a bounded value and evicts the least-recently-used entry if necessary. */
   setItem(key: string, value: string): boolean {
-    if (!key || typeof value !== "string" || value.length > this.maxValueLength) return false;
-    if (!this.values.has(key) && this.values.size >= this.maxEntries) {
+    if (typeof key !== "string" || !key || key.length > 512 ||
+        typeof value !== "string" || value.length > this.maxValueLength) return false;
+    this.values.delete(key);
+    if (this.values.size >= this.maxEntries) {
       const oldest = this.values.keys().next().value as string | undefined;
       if (oldest !== undefined) this.values.delete(oldest);
     }
     this.values.set(key, value);
     return true;
   }
-  removeItem(key: string): void { this.values.delete(key); }
-  clear(): void { this.values.clear(); }
+
+  /** Removes a stored value. */
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+
+  /** Clears every stored value. */
+  clear(): void {
+    this.values.clear();
+  }
+
+  /** Returns the number of currently stored entries. */
+  get size(): number {
+    return this.values.size;
+  }
 }
 
 /**
- * Creates a tab-scoped storage port. It deliberately does not fall back to
- * localStorage, cookies or window.name: these can persist/share form data
- * beyond the intended tab and cookies are sent with network requests.
+ * Creates a tab-scoped storage port. It deliberately avoids localStorage,
+ * cookies and window.name because those stores can expose form data to longer
+ * sessions, other tabs or HTTP requests. Any storage exception permanently
+ * downgrades this adapter instance to the supplied bounded memory fallback.
  */
 export function createSessionStoragePort(
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">,
   fallback: StoragePort = new MemoryStorage(),
 ): StoragePort {
   let selected: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null = storage ?? null;
+
   if (!selected && typeof window !== "undefined") {
     try {
       const candidate = window.sessionStorage;
@@ -35,20 +76,36 @@ export function createSessionStoragePort(
       candidate.setItem(probe, "1");
       candidate.removeItem(probe);
       selected = candidate;
-    } catch { selected = null; }
+    } catch {
+      selected = null;
+    }
   }
-  if (!selected) return fallback;
+
+  const useFallback = () => { selected = null; };
   return {
+    /** Reads session storage or safely falls back to memory. */
     getItem(key) {
-      try { return selected!.getItem(key); } catch { selected = null; return fallback.getItem(key); }
+      if (selected) {
+        try { return selected.getItem(key); }
+        catch { useFallback(); }
+      }
+      try { return fallback.getItem(key); } catch { return null; }
     },
+    /** Writes to exactly one active storage tier. */
     setItem(key, value) {
-      try { selected!.setItem(key, value); return true; }
-      catch { selected = null; return fallback.setItem(key, value); }
+      if (selected) {
+        try { selected.setItem(key, value); return true; }
+        catch { useFallback(); }
+      }
+      try { return fallback.setItem(key, value); } catch { return false; }
     },
+    /** Removes from the active tier and fallback to prevent stale fallback values. */
     removeItem(key) {
-      try { selected?.removeItem(key); } catch { /* best effort */ }
-      fallback.removeItem(key);
+      if (selected) {
+        try { selected.removeItem(key); }
+        catch { useFallback(); }
+      }
+      try { fallback.removeItem(key); } catch { /* best-effort cleanup */ }
     },
   };
 }
