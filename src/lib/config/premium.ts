@@ -75,7 +75,7 @@ export function readFlexibleTools(metadata: Record<string, unknown> | null | und
 /** Per-tool paid periods. Legacy flexible accounts are mapped to their existing
  * shared period until each tool is next renewed or separately purchased. */
 export function readFlexibleEntitlements(
-  metadata: Record<string, any> | null | undefined,
+  metadata: Record<string, unknown> | null | undefined,
 ): FlexibleToolEntitlement[] {
   if (!metadata) return [];
   let raw: unknown = metadata.flexible_entitlements;
@@ -121,7 +121,7 @@ export function readFlexibleEntitlements(
 }
 
 export function activeFlexibleEntitlements(
-  metadata: Record<string, any> | null | undefined,
+  metadata: Record<string, unknown> | null | undefined,
   now = Date.now(),
 ): FlexibleToolEntitlement[] {
   return readFlexibleEntitlements(metadata).filter((entry) => Date.parse(entry.expiresAt) > now);
