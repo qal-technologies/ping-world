@@ -209,6 +209,20 @@ export class NavigoCore {
    */
   public configure(customConfig: Partial<NavigoConfig>): void {
     const merged = { ...this.config, ...customConfig };
+    const normalizePath = (value: unknown, fallback: string): string => {
+      if (typeof value !== 'string') return fallback;
+      const path = value.trim();
+      if (
+        !path.startsWith('/') ||
+        path.startsWith('//') ||
+        path.includes(String.fromCharCode(92)) ||
+        Array.from(path).some((character) => {
+          const code = character.charCodeAt(0);
+          return code <= 0x1f || code === 0x7f;
+        })
+      ) return fallback;
+      return path;
+    };
     const maxStackDepth = Number.isFinite(merged.maxStackDepth)
       ? Math.min(500, Math.max(1, Math.floor(merged.maxStackDepth)))
       : 50;
@@ -228,16 +242,34 @@ export class NavigoCore {
       ? merged.sensitiveInputPatterns.filter((pattern): pattern is RegExp => pattern instanceof RegExp)
       : SENSITIVE_INPUT_REGEXES;
 
+    let siteDomain = 'https://example.com';
+    try {
+      const candidate = new URL(typeof merged.siteDomain === 'string' ? merged.siteDomain : siteDomain);
+      if (
+        (candidate.protocol === 'http:' || candidate.protocol === 'https:') &&
+        !candidate.username &&
+        !candidate.password
+      ) siteDomain = candidate.origin;
+    } catch {
+      // Keep the safe default for malformed site domains.
+    }
+
+    const safeKey = (value: unknown, fallback: string) =>
+      typeof value === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(value) ? value : fallback;
+
     this.config = {
       ...merged,
+      defaultLoginRoute: normalizePath(merged.defaultLoginRoute, '/login'),
+      defaultRegisterRoute: normalizePath(merged.defaultRegisterRoute, '/register'),
+      defaultHomeRoute: normalizePath(merged.defaultHomeRoute, '/'),
       maxStackDepth,
       prefetchMaxEntries,
       authRoutes,
       sensitiveInputPatterns,
-      storagePrefix:
-        typeof merged.storagePrefix === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(merged.storagePrefix)
-          ? merged.storagePrefix
-          : 'navigo_',
+      storagePrefix: safeKey(merged.storagePrefix, 'navigo_'),
+      lastLocationStorageKey: safeKey(merged.lastLocationStorageKey, 'navigo_last_loc'),
+      formStateStorageKey: safeKey(merged.formStateStorageKey, 'navigo_form_state'),
+      siteDomain,
     };
   }
 
