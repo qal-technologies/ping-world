@@ -104,6 +104,60 @@ export function buildLiveQuizEditQuestionIndex<T extends LiveQuizEditableQuestio
   };
 }
 
+
+export interface CreateLiveQuizEditableStateInput<
+  T extends LiveQuizEditableQuestion,
+  S extends object,
+  F extends Record<string, boolean>,
+> {
+  questions: readonly T[];
+  settings: S;
+  features: F;
+  status?: LiveQuizEditRoomStatus;
+  now?: string;
+}
+
+/** Initialize versioned live question records and a stable grouped cursor. */
+export function createLiveQuizEditableState<
+  T extends LiveQuizEditableQuestion,
+  S extends object,
+  F extends Record<string, boolean>,
+>(
+  input: CreateLiveQuizEditableStateInput<T, S, F>,
+): LiveQuizEditableState<T, S, F> {
+  const now = input.now ?? new Date().toISOString();
+  if (!Number.isFinite(Date.parse(now))) throw new TypeError("A valid initialization timestamp is required.");
+  if (!Array.isArray(input.questions) || input.questions.length < 1 || input.questions.length > 500) {
+    throw new RangeError("A live room must contain between 1 and 500 questions.");
+  }
+  const mapping = createIndexMapping(input.questions, {
+    getItemKey: (question) => question.id,
+    getGroupKey: (question) => String(question.category ?? "").trim() || null,
+  });
+  for (const question of input.questions) {
+    if (!question.type || question.type.length > 64 || !question.text?.trim() || question.text.length > 20_000) {
+      throw new TypeError("Every live question must have a valid type and text.");
+    }
+  }
+  const questions = input.questions.map((question) => ({
+    id: question.id,
+    revision: 1,
+    question,
+    history: [{ revision: 1, changedAt: now, question, impactPolicy: "created" as const }],
+  }));
+  return {
+    status: input.status ?? "waiting",
+    currentQuestionIndex: 0,
+    currentQuestionId: mapping.entries[0]?.item.id,
+    contentRevision: 1,
+    settingsRevision: 1,
+    questions,
+    settings: { ...input.settings },
+    features: { ...input.features },
+    appliedCommandIds: [],
+  };
+}
+
 function resolveActiveQuestionId<
   T extends LiveQuizEditableQuestion,
   S extends object,
