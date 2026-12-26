@@ -22,6 +22,8 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
   const [muteAudio, setMuteAudio] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
+  const outputDuration = Math.max(0, trimEnd - trimStart) / playbackRate;
+  const exceedsOutputLimit = outputDuration > MAX_VIDEO_TRIM_DURATION_SECONDS;
   const videoRef = useRef<HTMLVideoElement>(null);
   const mountedRef = useRef(true);
   const engineRef = useRef(new VideoEditingEngine());
@@ -207,16 +209,21 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
               Mute audio in exported video
             </label>
           </div>
+            {exceedsOutputLimit && (
+              <p role="alert" className="text-xs text-amber-300">
+                This speed would exceed the 10-minute browser export limit. Shorten the clip or choose a faster speed.
+              </p>
+            )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-pw-muted">
-              {duration ? `${(trimEnd - trimStart).toFixed(2)}s selected · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : 'Reading video metadata…'}
+              {duration ? `${(trimEnd - trimStart).toFixed(2)}s selected · ${outputDuration.toFixed(2)}s output · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : 'Reading video metadata…'}
             </span>
             {exporting ? (
               <Button variant="outline" onClick={handleCancelExport} className="gap-2">
                 Cancel export
               </Button>
             ) : (
-              <Button onClick={handleExport} disabled={!duration || trimEnd <= trimStart} className="gap-2">
+              <Button onClick={handleExport} disabled={!duration || trimEnd <= trimStart || exceedsOutputLimit} className="gap-2">
                 <Download className="h-4 w-4" />
                 Export trimmed WebM
               </Button>
