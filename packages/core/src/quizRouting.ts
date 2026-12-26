@@ -160,7 +160,7 @@ export interface QuizBranchPathEntry {
   fromQuestionId: string;
   targetQuestionId?: string;
   category?: string;
-  questionIds: readonly string[];
+  questionIds: string[];
   at: string;
 }
 
