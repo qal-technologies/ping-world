@@ -704,6 +704,19 @@ test("shared quiz routing resolves option, input and logic branches", () => {
   );
 });
 
+test("shared quiz routing normalizes case-insensitive end targets", () => {
+  const question = {
+    id: "q1",
+    type: "multiple_choice",
+    options: [{ id: "stop", text: "Stop", skipTo: "END" }],
+  };
+  const context = { questions: [{ id: "q1", type: "multiple_choice" }] };
+  assert.deepEqual(
+    quizRouting.resolveQuizBranch(question, question.options, "stop", "", context),
+    { targetQuestionId: "end" },
+  );
+});
+
 test("shared quiz routing safely rejects missing branch targets", () => {
   const question = {
     id: "q1",
