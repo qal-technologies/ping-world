@@ -67,10 +67,48 @@ test("audio fades reject durations longer than the selected segment", () => {
 
 test("audio engine decodes once and exports multiple selected segments", async () => {
   const originalWindow = global.window;
+  const originalDocument = global.document;
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
   const channels = [
     Float32Array.from([0, 0.25, 0.5, 0.75]),
     Float32Array.from([1, 0.75, 0.5, 0.25]),
   ];
+  const listeners = new Map();
+  const audioElement = {
+    duration: 4,
+    preload: "",
+    _src: "",
+    set src(value) { this._src = value; },
+    get src() { return this._src; },
+    addEventListener(name, listener) {
+      const entries = listeners.get(name) || new Set();
+      entries.add(listener);
+      listeners.set(name, entries);
+    },
+    removeEventListener(name, listener) {
+      listeners.get(name)?.delete(listener);
+    },
+    removeAttribute(name) {
+      if (name === "src") this._src = "";
+    },
+    load() {
+      if (this._src) {
+        queueMicrotask(() => {
+          for (const listener of listeners.get("loadedmetadata") || []) {
+            listener();
+          }
+        });
+      }
+    },
+  };
+  Object.defineProperty(global, "document", {
+    configurable: true,
+    writable: true,
+    value: { createElement: (tag) => tag === "audio" ? audioElement : null },
+  });
+  URL.createObjectURL = () => "blob:audio-test";
+  URL.revokeObjectURL = () => {};
   class MockAudioContext {
     state = "running";
     async decodeAudioData() {
@@ -109,6 +147,14 @@ test("audio engine decodes once and exports multiple selected segments", async (
       writable: true,
       value: originalWindow,
     });
+    if (originalDocument === undefined) delete global.document;
+    else Object.defineProperty(global, "document", {
+      configurable: true,
+      writable: true,
+      value: originalDocument,
+    });
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
   }
 });
 
