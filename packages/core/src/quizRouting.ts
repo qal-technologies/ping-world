@@ -161,7 +161,7 @@ export interface QuizBranchPathEntry {
   targetQuestionId?: string;
   category?: string;
   questionIds: readonly string[];
-  at?: string;
+  at: string;
 }
 
 export interface ReconciledQuizBranchPath {
