@@ -1297,6 +1297,7 @@ export class NavigoCore {
    * @param options - Additional options (key, fromRoute)
    */
   private isSafeBroadcastData(value: unknown, depth = 0): boolean {
+    if (value === undefined) return true;
     if (depth > 6) return false;
     if (value === null || typeof value === 'boolean') return true;
     if (typeof value === 'string') return value.length <= 4096;
