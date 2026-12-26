@@ -19,7 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
-import { quizHasBranching } from '@ping-world/core';
+import { quizHasBranching, resolveQuizBranch } from '@ping-world/core';
 import {
   quizHaptic,
   type Question,
@@ -2448,122 +2448,7 @@ function Taker() {
     const isScrollShow = quiz?.quizLayout === 'scroll_show';
 
     let didBranch = false;
-    let skipQuestionFallback = false;
     if (q && (q.type === 'logic' || !isScrollLayout || isScrollShow)) {
-      let branchTarget: string | undefined = undefined;
-      let branchCat: string | undefined = undefined;
-
-      // 1. Input Question Branching
-      if (q.type === 'logic') {
-        const condition = String(q.logicExpression || '').trim();
-        const matches =
-          condition ?
-            evaluateQuizCondition(condition, {
-              userData,
-              userAnswers: answersToSave,
-              questions: activeQuestions,
-              score: routeScore.earned,
-              scorePossible: routeScore.possible,
-              totalQuestions: routePathIds.length,
-            })
-          : false;
-        const route = String(
-          matches ? q.logicTrueRoute || '' : q.logicFalseRoute || '',
-        ).trim();
-        if (route.toLowerCase() === 'end') branchTarget = 'end';
-        else if (route.toLowerCase().startsWith('group:'))
-          branchCat = route.slice(6).trim() || undefined;
-        else if (route) branchTarget = route;
-      } else if (q.type === 'input') {
-        const savedInput = answersToSave.find(
-          (answer) => answer.questionId === q.id,
-        )?.answer;
-        const userText = String(
-          formatDetailVars(savedInput ?? content ?? ''),
-        ).trim();
-        if (q.inputBranchRules && q.inputBranchRules.length > 0) {
-          const matchedRule = q.inputBranchRules.find((rule) => {
-            if (!rule.keyword) return false;
-            const kw = resolvePipedText(
-              rule.keyword,
-              {
-                userData,
-                userAnswers: answersToSave,
-                questions: activeQuestions,
-                score: routeScore.earned,
-                scorePossible: routeScore.possible,
-                totalQuestions: routePathIds.length,
-              },
-              false,
-              rule.keyword,
-            ).trim();
-            return rule.caseSensitive ?
-                userText.includes(kw)
-              : userText.toLowerCase().includes(kw.toLowerCase());
-          });
-          if (matchedRule) {
-            if (matchedRule.skipTo) branchTarget = matchedRule.skipTo;
-            if (matchedRule.skipToCat) branchCat = matchedRule.skipToCat;
-          } else {
-            // Else fallback rules
-            if ((q as any).elseSkipTo) branchTarget = (q as any).elseSkipTo;
-            if ((q as any).elseSkipToCat) branchCat = (q as any).elseSkipToCat;
-          }
-        }
-      } else {
-        // 2. Choice-level Branching
-        const currentChoice =
-          chosenOptionVal !== undefined ? chosenOptionVal
-          : quiz?.quizScroll ? scrollAnswers[q.id]
-          : selectedOption;
-
-        if (currentChoice !== null && currentChoice !== undefined) {
-          const currentOpts = shuffledOptions[q.id] || q.options || [];
-          const foundOpt = currentOpts.find((opt: any, oIdx: number) => {
-            if (opt && typeof opt === 'object') {
-              return (
-                opt.id === currentChoice ||
-                String(oIdx) === String(currentChoice) ||
-                opt.text === currentChoice
-              );
-            }
-            return (
-              String(oIdx) === String(currentChoice) ||
-              String(opt) === String(currentChoice)
-            );
-          });
-
-          if (foundOpt && typeof foundOpt === 'object') {
-            const conditionPassed =
-              !foundOpt.branchCondition ||
-              evaluateQuizCondition(foundOpt.branchCondition, {
-                userData,
-                userAnswers: answersToSave,
-                questions: activeQuestions,
-                score: routeScore.earned,
-                scorePossible: routeScore.possible,
-                totalQuestions: routePathIds.length,
-              });
-            if (foundOpt.branchCondition) skipQuestionFallback = true;
-            if (conditionPassed) {
-              if (foundOpt.skipTo) branchTarget = foundOpt.skipTo;
-              if (foundOpt.skipToCat) branchCat = foundOpt.skipToCat;
-            } else {
-              if (foundOpt.elseSkipTo) branchTarget = foundOpt.elseSkipTo;
-              if (foundOpt.elseSkipToCat) branchCat = foundOpt.elseSkipToCat;
-            }
-          }
-        }
-      }
-
-      // 3. Question-level fallback routing
-      if (!branchTarget && !branchCat && !skipQuestionFallback) {
-        if (q.skipTo) branchTarget = q.skipTo;
-        if (q.skipToCat) branchCat = q.skipToCat;
-      }
-
-      // Resolve piped targets at runtime. Invalid or empty targets deliberately
-      // fall through to the ordinary in-group/next-question progression.
       const pipingContext = {
         userData,
         userAnswers: answersToSave,
@@ -2572,33 +2457,22 @@ function Taker() {
         scorePossible: routeScore.possible,
         totalQuestions: routePathIds.length,
       };
-      if (branchTarget && branchTarget !== 'end') {
-        branchTarget =
-          resolvePipedText(branchTarget, pipingContext, false, '').trim() ||
-          undefined;
-        if (
-          branchTarget &&
-          !activeQuestions.some((question) => question.id === branchTarget)
-        ) {
-          branchTarget = undefined;
-        }
-      }
-      if (branchCat) {
-        branchCat =
-          resolvePipedText(branchCat, pipingContext, false, '').trim() ||
-          undefined;
-        if (
-          branchCat &&
-          branchCat.toLowerCase() !== 'end' &&
-          !activeQuestions.some(
-            (question) =>
-              question.category?.trim().toLowerCase() ===
-              branchCat?.toLowerCase(),
-          )
-        ) {
-          branchCat = undefined;
-        }
-      }
+      const currentChoice =
+        chosenOptionVal !== undefined ? chosenOptionVal
+        : quiz?.quizScroll ? scrollAnswers[q.id]
+        : selectedOption;
+      const savedInput = answersToSave.find(
+        (answer) => answer.questionId === q.id,
+      )?.answer;
+      const branch = resolveQuizBranch(
+        q,
+        shuffledOptions[q.id] || q.options || [],
+        currentChoice,
+        String(formatDetailVars(savedInput ?? content ?? '')).trim(),
+        pipingContext,
+      );
+      const branchTarget = branch.targetQuestionId;
+      const branchCat = branch.category;
 
       // 4. Evaluate explicit routing target with 3x Loop Limiter Protection
       if (branchTarget === 'end' || branchCat?.toLowerCase() === 'end') {
