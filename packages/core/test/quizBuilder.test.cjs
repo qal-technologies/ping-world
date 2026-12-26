@@ -72,3 +72,61 @@ test("disbanding a category preserves question order and content", () => {
   assert.equal(result[1].category, "History");
   assert.equal(result[2].category, undefined);
 });
+
+
+const {
+  buildQuizQuestionIndex,
+  resolveQuizDisplayIndex,
+} = require("../../../.pw-core-tests/core/src/quizBuilder.js");
+
+test("index mapping keeps grouped questions contiguous and preserves source indices", () => {
+  const questions = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+    { id: "a2", category: "A" },
+    { id: "b2", category: "B" },
+  ];
+  const index = buildQuizQuestionIndex(questions);
+  assert.deepEqual(index.entries.map((entry) => entry.question.id), [
+    "a1", "a2", "loose", "b1", "b2",
+  ]);
+  assert.deepEqual(index.sourceIndexByDisplayIndex, [0, 3, 1, 2, 4]);
+  assert.equal(index.displayIndexByQuestionId.a2, 1);
+  assert.equal(index.sourceIndexByQuestionId.a2, 3);
+  assert.equal(index.entries[1].groupStartIndex, 0);
+  assert.equal(index.entries[1].groupEndIndex, 1);
+  assert.equal(index.entries[1].indexWithinGroup, 1);
+  assert.equal(index.entries[1].groupQuestionCount, 2);
+});
+
+test("display index resolution rejects invalid positions and resolves stable IDs", () => {
+  const index = buildQuizQuestionIndex([{ id: "q1" }, { id: "q2" }]);
+  assert.equal(resolveQuizDisplayIndex(index, 1).questionId, "q2");
+  assert.equal(resolveQuizDisplayIndex(index, -1), null);
+  assert.equal(resolveQuizDisplayIndex(index, 4), null);
+  assert.equal(resolveQuizDisplayIndex(index, 1.5), null);
+});
+
+test("moving a group moves the complete group without changing its internal order", () => {
+  const questions = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+    { id: "a2", category: "A" },
+    { id: "b2", category: "B" },
+  ];
+  const moved = moveQuizCategory(questions, "B", "up");
+  assert.deepEqual(moved.map((question) => question.id), [
+    "b1", "b2", "a1", "a2", "loose",
+  ]);
+  assert.deepEqual(moved.filter((question) => question.category === "B").map((question) => question.id), ["b1", "b2"]);
+  assert.deepEqual(moved.filter((question) => question.category === "A").map((question) => question.id), ["a1", "a2"]);
+});
+
+test("group movement is bounded by the ordered group/question units", () => {
+  const questions = [{ id: "a", category: "A" }, { id: "b", category: "B" }];
+  assert.equal(moveQuizCategory(questions, "A", "up"), null);
+  assert.equal(moveQuizCategory(questions, "B", "down"), null);
+  assert.equal(moveQuizCategory(questions, "missing", "up"), null);
+});
