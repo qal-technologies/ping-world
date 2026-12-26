@@ -31,13 +31,18 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   const [segments, setSegments] = useState<AudioSegmentRange[]>([]);
   const [segmentExports, setSegmentExports] = useState<Array<{ name: string; url: string }>>([]);
   const [isBatchExporting, setIsBatchExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
   const playbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const analysisAbortRef = useRef<AbortController | null>(null);
+  const exportAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => {
     if (playbackTimerRef.current) clearTimeout(playbackTimerRef.current);
+    analysisAbortRef.current?.abort();
+    exportAbortRef.current?.abort();
     trimPreviewCleanupRef.current?.();
     audioPreviewRef.current?.pause();
     engineRef.current.dispose();
@@ -87,11 +92,15 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       return;
     }
 
+    analysisAbortRef.current?.abort();
+    const controller = new AbortController();
+    analysisAbortRef.current = controller;
     setUploadedFile(file);
     setAudioMetadata(null);
-    toast.info('Decoding uploaded audio locally...');
+    toast.info('Inspecting and decoding audio locally...');
     try {
-      const meta = await engineRef.current.analyzeUploadedAudio(file);
+      const meta = await engineRef.current.analyzeUploadedAudio(file, controller.signal);
+      if (controller.signal.aborted) return;
       if (!Number.isFinite(meta.duration) || meta.duration <= 0) {
         throw new Error('Audio duration could not be read.');
       }
@@ -104,9 +113,12 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       setSegmentExports([]);
       toast.success('Audio analysis complete!');
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
       setUploadedFile(null);
       setAudioMetadata(null);
       toast.error(error instanceof Error ? error.message : 'This audio file could not be decoded by your browser.');
+    } finally {
+      if (analysisAbortRef.current === controller) analysisAbortRef.current = null;
     }
   }, []);
 
@@ -188,7 +200,11 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
     const ranges = segments.length
       ? segments
       : [{ startTime: trimStart, endTime: trimEnd }];
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
     setIsBatchExporting(true);
+    setExportProgress(0);
     try {
       audioPreviewRef.current?.pause();
       const maxBatchFadeSeconds = Math.min(
@@ -197,18 +213,29 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       const blobs = await engineRef.current.trimAudioSegments(uploadedFile, ranges, {
         fadeInSeconds: Math.min(fadeInSeconds, maxBatchFadeSeconds),
         fadeOutSeconds: Math.min(fadeOutSeconds, maxBatchFadeSeconds),
+        signal: controller.signal,
+        onProgress: (progress) => {
+          if (exportAbortRef.current === controller) setExportProgress(Math.round(progress));
+        },
       });
-      const baseName = uploadedFile.name.replace(/\\.[^/.]+$/, '') || 'audio';
+      if (controller.signal.aborted) return;
+      const baseName = uploadedFile.name.replace(/\.[^/.]+$/, '') || 'audio';
       const outputs = blobs.map((blob, index) => ({
-        name: `${baseName}-segment-${index + 1}.wav`,
+        name: baseName + '-segment-' + (index + 1) + '.wav',
         url: URL.createObjectURL(blob),
       }));
       setSegmentExports(outputs);
-      toast.success(`${outputs.length} audio segment(s) are ready to download.`);
+      toast.success(String(outputs.length) + ' audio segment(s) are ready to download.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Batch audio export failed.');
+      if (error instanceof Error && error.name === 'AbortError') {
+        toast.info('Audio export cancelled.');
+      } else {
+        toast.error(error instanceof Error ? error.message : 'Batch audio export failed.');
+      }
     } finally {
+      if (exportAbortRef.current === controller) exportAbortRef.current = null;
       setIsBatchExporting(false);
+      setExportProgress(0);
     }
   };
 
@@ -236,6 +263,11 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       return;
     }
 
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+    setIsBatchExporting(true);
+    setExportProgress(0);
     toast.info('Trimming audio and exporting WAV...');
     try {
       const maxFadeSeconds = Math.max(0, (trimEnd - trimStart) / 2);
@@ -247,16 +279,31 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
         {
           fadeInSeconds: Math.min(fadeInSeconds, maxFadeSeconds),
           fadeOutSeconds: Math.min(fadeOutSeconds, maxFadeSeconds),
+          signal: controller.signal,
+          onProgress: (progress) => {
+            if (exportAbortRef.current === controller) setExportProgress(Math.round(progress));
+          },
         },
       );
+      if (controller.signal.aborted) return;
       const finalBlob = await tagWavBlob(trimmedBlob);
       const baseName = uploadedFile.name.replace(/\.[^/.]+$/, '') || 'audio';
-      downloadBlob(finalBlob, `trimmed_${baseName}.wav`);
+      downloadBlob(finalBlob, 'trimmed_' + baseName + '.wav');
       toast.success('Trimmed WAV exported successfully.');
-    } catch {
-      toast.error('Audio export failed. Your original file is unchanged.');
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        toast.info('Audio export cancelled.');
+      } else {
+        toast.error(error instanceof Error ? error.message : 'Audio export failed. Your original file is unchanged.');
+      }
+    } finally {
+      if (exportAbortRef.current === controller) exportAbortRef.current = null;
+      setIsBatchExporting(false);
+      setExportProgress(0);
     }
   };
+
+  const handleCancelExport = () => exportAbortRef.current?.abort();
 
   const maxFadeSeconds = Math.max(0, (trimEnd - trimStart) / 2);
 
@@ -566,6 +613,20 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                   >
                     {isBatchExporting ? 'Preparing segments…' : `Prepare ${segments.length || 1} WAV segment(s)`}
                   </Button>
+                  {isBatchExporting && (
+                    <div className="space-y-2 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                      <div className="flex items-center justify-between text-[10px] text-pw-muted">
+                        <span>Processing locally</span>
+                        <span className="font-mono">{exportProgress}%</span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <div className="h-full rounded-full bg-pw-primary transition-[width]" style={{ width: exportProgress + '%' }} />
+                      </div>
+                      <Button type="button" variant="outline" onClick={handleCancelExport} className="h-8 w-full text-xs">
+                        Cancel export
+                      </Button>
+                    </div>
+                  )}
                   {segmentExports.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {segmentExports.map((item, index) => (
@@ -594,10 +655,11 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                   </Button>
                   <Button
                     onClick={handleExportTrimmed}
+                    disabled={!uploadedFile || isBatchExporting}
                     className="h-10 btn-primary font-bold text-xs flex-1 gap-1.5"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Export WAV
+                    {isBatchExporting ? 'Exporting…' : 'Export WAV'}
                   </Button>
                 </div>
               </div>
