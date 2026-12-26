@@ -2,6 +2,12 @@ export type LiveQuizRoomPurpose = "competition" | "teaching" | "examination";
 export type LiveQuizRevealPolicy = "host" | "timer" | "all_answered";
 export type LiveQuizAdvancePolicy = "host" | "all_seen" | "after_delay";
 export type LiveQuizLeaderboardVisibility = "hidden" | "participants" | "host_only" | "after_finish";
+export type LiveQuizFeatureKey = "leaderboard" | "chat" | "reactions" | "audio" | "participantRequests";
+
+export interface LiveQuizRoomConfigurationOptions {
+  /** Server-supplied capabilities; never accept this list from the room host request. */
+  availableFeatures?: readonly LiveQuizFeatureKey[];
+}
 
 export interface LiveQuizRoomConfigurationInput {
   purpose?: LiveQuizRoomPurpose;
@@ -37,6 +43,7 @@ export interface ResolvedLiveQuizRoomConfiguration {
  */
 export function resolveLiveQuizRoomConfiguration(
   input: LiveQuizRoomConfigurationInput = {},
+  options: LiveQuizRoomConfigurationOptions = {},
 ): ResolvedLiveQuizRoomConfiguration {
   const purpose = input.purpose ?? "competition";
   if (!["competition", "teaching", "examination"].includes(purpose)) {
@@ -103,6 +110,22 @@ export function resolveLiveQuizRoomConfiguration(
 
   const reactionsEnabled = input.features?.reactions ?? input.allowReactions ?? purpose !== "examination";
   const chatEnabled = input.features?.chat ?? input.chatSettings?.enabled ?? false;
+  const audioEnabled = input.features?.audio ?? false;
+  const availableFeatures = new Set<LiveQuizFeatureKey>(
+    options.availableFeatures ?? ["leaderboard", "reactions", "participantRequests"],
+  );
+  const requestedFeatures: Record<LiveQuizFeatureKey, boolean> = {
+    leaderboard: input.features?.leaderboard ?? leaderboardVisibility !== "hidden",
+    chat: chatEnabled,
+    reactions: reactionsEnabled,
+    audio: audioEnabled,
+    participantRequests: input.features?.participantRequests ?? purpose !== "examination",
+  };
+  for (const feature of Object.keys(requestedFeatures) as LiveQuizFeatureKey[]) {
+    if (requestedFeatures[feature] && !availableFeatures.has(feature)) {
+      throw new Error(`The ${feature} feature has no installed room adapter.`);
+    }
+  }
   const slowModeSeconds = input.chatSettings?.slowModeSeconds ?? 3;
   const maxMessageLength = input.chatSettings?.maxMessageLength ?? 1_000;
   if (!Number.isInteger(slowModeSeconds) || slowModeSeconds < 0 || slowModeSeconds > 60) {
@@ -131,7 +154,7 @@ export function resolveLiveQuizRoomConfiguration(
       leaderboard: input.features?.leaderboard ?? leaderboardVisibility !== "hidden",
       chat: chatEnabled,
       reactions: reactionsEnabled,
-      audio: input.features?.audio ?? false,
+      audio: audioEnabled,
       participantRequests: input.features?.participantRequests ?? purpose !== "examination",
     },
     chatSettings: {
