@@ -462,3 +462,10 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Reconcile the runtime cursor after group/order changes without changing the active question or timer deadline.
 - [x] Reject invalid order changes and attempts to remove the active question.
 - [ ] Integrate this reconciliation into the same transaction as persisted host edits and room sequence updates.
+
+### Live feature adapter gating
+
+- [x] Gate initial room feature flags against a server-supplied installed-adapter set.
+- [x] Reject chat/audio activation until their adapters are actually installed; keep both disabled by default.
+- [x] Test default rejection and explicit server capability enablement.
+- [ ] Add the chat adapter only after moderation, retention and private room authorization are implemented; audio remains a reserved WebRTC/SFU capability.
