@@ -542,7 +542,7 @@ export const Navigo = {
     for (const pattern of patterns) {
       if (typeof pattern !== 'string' || !accepted.has(pattern)) continue;
       const expanded = { ...rule, pattern };
-      registeredRules.set(pattern, expanded);
+      if (typeof window !== 'undefined' || engineStack.length > 0) registeredRules.set(pattern, expanded);
       for (const engine of engineStack) installRule(engine, expanded, pattern);
     }
   },
