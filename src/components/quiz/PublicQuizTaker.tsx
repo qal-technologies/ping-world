@@ -2763,10 +2763,9 @@ function Taker() {
       let activeAnswer = rawAnswer;
       if (q.type === 'range' || q.type === 'rating') {
         activeAnswer =
-          savedForCurrent?.answer ??
-          scrollAnswers[q.id] ??
-          (content !== '' ? content : undefined) ??
-          selectedOption;
+          quiz?.quizScroll
+            ? scrollAnswers[q.id] ?? savedForCurrent?.answer
+            : selectedOption ?? (content !== '' ? content : savedForCurrent?.answer);
         if (
           q.type === 'range' &&
           (activeAnswer === undefined || activeAnswer === null || activeAnswer === '')
