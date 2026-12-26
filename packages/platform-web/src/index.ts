@@ -164,3 +164,5 @@ export type { VideoTrimRange, VideoTrimOptions } from "./videoEditing";
 
 export * from "./imageEditorEngine";
 export * from "./mediaLimits";
+
+export { encodeImageAsWebP } from "./imageOptimization";
