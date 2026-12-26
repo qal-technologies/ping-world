@@ -7,15 +7,15 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
  * Resolves a navigation target to a same-origin URL string.
  * Rejects credentials, protocol-relative URLs, dangerous schemes and malformed paths.
  */
-export function resolveSafeUrl(target: NavigationTarget, origin: string, fallback = "/"): string | null {
+export function resolveSafeUrl(target: NavigationTarget, origin: string): string | null {
   if (typeof origin !== "string" || !origin.trim()) return null;
   let base: URL;
   try { base = new URL(origin); } catch { return null; }
   const raw = target instanceof URL ? target.href : target;
   if (typeof raw !== "string") return null;
   const value = raw.trim();
-  if (!value || CONTROL_CHARS.test(value) || DANGEROUS_PROTOCOL.test(value) || value.startsWith("//") || value.startsWith("\\\\")) return null;
-  if (value.includes("\\\\")) return null;
+  if (!value || CONTROL_CHARS.test(value) || DANGEROUS_PROTOCOL.test(value) || value.startsWith("//") || value.startsWith("\\")) return null;
+  if (value.includes("\\")) return null;
   try {
     const resolved = new URL(value, base.origin + (base.pathname.endsWith("/") ? base.pathname : base.pathname + "/"));
     if (resolved.origin !== base.origin || resolved.username || resolved.password) return null;
