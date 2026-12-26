@@ -71,13 +71,17 @@ export function NavigoProvider({ children, config }: NavigoProviderProps) {
   const core = NavigoCore.getInstance(config);
 
   useEffect(() => {
-    core.setAdapter({
-      push: (url) => router.push(url),
-      replace: (url) => router.replace(url),
-    });
+    const previousAdapter = core.getAdapter();
+    const adapter = {
+      push: (url: string) => router.push(url),
+      replace: (url: string) => router.replace(url),
+    };
+    core.setAdapter(adapter);
 
     return () => {
-      core.setAdapter(null);
+      // Do not clear an adapter installed by another provider during this
+      // provider's lifetime; restore the adapter that was active beforehand.
+      if (core.getAdapter() === adapter) core.setAdapter(previousAdapter);
     };
   }, [core, router]);
 
@@ -559,6 +563,9 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     onClick,
     onMouseEnter,
     onTouchStart,
+    target,
+    download,
+    rel,
     children,
     ...rest
   },
@@ -608,7 +615,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     // Preserve native browser semantics for downloads, named/new-window targets,
     // fragments and external URLs. Navigo only intercepts same-origin page links.
     if (
-      download !== undefined ||
+      (download !== undefined && download !== false) ||
       (target !== undefined && target !== '' && target !== '_self') ||
       href.startsWith('#') ||
       !getInternalNavigoPathname(href) ||
@@ -644,6 +651,10 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
         }
       }}
       href={href}
+      target={target}
+      download={download}
+      rel={target === '_blank' ? Array.from(new Set([...(rel || '').split(/\s+/).filter(Boolean), 'noopener', 'noreferrer'])).join(' ') : rel}
+      aria-current={isActive ? 'page' : rest['aria-current']}
       className={combinedClassName}
       onClick={handleClick}
       onMouseEnter={(e) => {
