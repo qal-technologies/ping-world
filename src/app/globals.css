@@ -1181,3 +1181,15 @@ button,
 *:disabled, *:-moz-user-disabled {
   cursor: not-allowed !important;
 }
+
+
+/* Self-hosted brand typefaces; no build-time Google Fonts requests. */
+.font-display {
+  --font-display: "Syne Variable", "Syne", ui-sans-serif, system-ui, sans-serif;
+}
+.font-body {
+  --font-body: "Space Grotesk Variable", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+}
+.font-mono {
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+}
