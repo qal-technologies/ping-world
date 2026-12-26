@@ -291,17 +291,38 @@ test("shared quiz branching detection covers logic, input and option fallback ro
   ]), false);
 });
 
-test("preferences normalize Pro appearance to the safe default when invalid", () => {
+test("preferences normalize Pro appearance, navigation and effects safely", () => {
   const defaults = preferences.normalizePreferences({});
   assert.equal(defaults.appearance.proStyle, "classic");
+  assert.equal(defaults.appearance.navigationStyle, "standard");
+  assert.equal(defaults.appearance.effectStyle, "none");
+  assert.equal(defaults.appearance.backgroundImageDataUrl, null);
+
   const selected = preferences.normalizePreferences({
-    appearance: { proStyle: "cyan" },
+    appearance: {
+      proStyle: "cyan",
+      navigationStyle: "bottom",
+      effectStyle: "glitter",
+      backgroundImageDataUrl: "data:image/webp;base64,AAAA",
+    },
   });
   assert.equal(selected.appearance.proStyle, "cyan");
+  assert.equal(selected.appearance.navigationStyle, "bottom");
+  assert.equal(selected.appearance.effectStyle, "glitter");
+  assert.equal(selected.appearance.backgroundImageDataUrl, "data:image/webp;base64,AAAA");
+
   const invalid = preferences.normalizePreferences({
-    appearance: { proStyle: "javascript:alert(1)" },
+    appearance: {
+      proStyle: "javascript:alert(1)",
+      navigationStyle: "fixed-overlay",
+      effectStyle: "url(javascript:alert(1))",
+      backgroundImageDataUrl: "data:image/svg+xml,<svg onload=alert(1)>",
+    },
   });
   assert.equal(invalid.appearance.proStyle, "classic");
+  assert.equal(invalid.appearance.navigationStyle, "standard");
+  assert.equal(invalid.appearance.effectStyle, "none");
+  assert.equal(invalid.appearance.backgroundImageDataUrl, null);
 });
 
 test("shared quiz scoring ignores keyless essays and untrusted client correctness flags", () => {
