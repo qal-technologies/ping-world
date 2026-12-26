@@ -51,7 +51,7 @@ export const FLEXIBLE_FEATURES: FlexibleFeature[] =
   BILLING.flexibleFeatures.map((feature) => ({ ...feature })) as FlexibleFeature[];
 
 /** Read only explicitly purchased flexible tools from trusted account metadata. */
-export function readFlexibleTools(metadata: Record<string, any> | null | undefined): string[] {
+export function readFlexibleTools(metadata: Record<string, unknown> | null | undefined): string[] {
   if (!metadata) return [];
   const raw: unknown = metadata.flexibleTools ?? metadata.purchased_tools;
   let values: unknown[];
