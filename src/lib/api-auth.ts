@@ -89,3 +89,15 @@ export async function readJsonWithinLimit(request: Request, maxBytes: number) {
     throw new Error('INVALID_JSON');
   }
 }
+
+/** Read a bounded JSON object and reject arrays, primitives and null. */
+export async function readJsonObjectWithinLimit(
+  request: Request,
+  maxBytes: number,
+): Promise<Record<string, unknown>> {
+  const value: unknown = await readJsonWithinLimit(request, maxBytes);
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("INVALID_BODY");
+  }
+  return value as Record<string, unknown>;
+}
