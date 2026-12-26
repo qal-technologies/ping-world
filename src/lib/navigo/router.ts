@@ -156,9 +156,14 @@ export const Navigo = {
   ): Promise<boolean> {
     if (!activeEngine) return getCore().navigate(route, options);
 
-    if (options.saveOrigin) getCore().saveOrigin();
-    if (options.preserveForm || getCore().getConfig().preserveFormInputs) {
-      getCore().saveFormState();
+    const legacyCore = getCore();
+    const from = typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : '/';
+    if (options.saveOrigin) legacyCore.saveOrigin();
+    if (legacyCore.getConfig().rememberLastLocation) legacyCore.trackLastLocation();
+    if (options.preserveForm || legacyCore.getConfig().preserveFormInputs) {
+      legacyCore.saveFormState();
     }
 
     const result = await activeEngine.navigate(route, {
@@ -177,10 +182,17 @@ export const Navigo = {
     if (!result.ok && result.reason === 'blocked' && options.fallback) {
       await activeEngine.navigate(options.fallback, { replace: true });
     }
-    if (result.ok && options.restoreForm && typeof window !== 'undefined') {
-      const restore = () => getCore().restoreFormState();
-      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(restore);
-      else window.setTimeout(restore, 0);
+    if (result.ok && typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('navigo_navigate', {
+          detail: { to: result.url, from, options },
+        }));
+      } catch { /* DOM event bridge is optional */ }
+      if (options.restoreForm) {
+        const restore = () => legacyCore.restoreFormState();
+        if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(restore);
+        else window.setTimeout(restore, 0);
+      }
     }
     return result.ok;
   },
