@@ -15,6 +15,13 @@ const nextConfig: NextConfig = {
       ...(config.resolve.alias || {}),
       html2canvas: "html2canvas-pro",
     };
+    // Navigo's NodeNext ESM source uses .js specifiers so its published build
+    // works in Node. Resolve those specifiers to TypeScript source while the
+    // monorepo app transpiles the package directly.
+    config.resolve.extensionAlias = {
+      ...(config.resolve.extensionAlias || {}),
+      ".js": [".ts", ".tsx", ".js"],
+    };
     return config;
   },
 };
