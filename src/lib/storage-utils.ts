@@ -1710,12 +1710,15 @@ async function insertQuizResponse(quizId: string, response: any) {
     await HybridStorage.saveQuizAttemptDraft(quizId, draft);
   }
   const { data: authSession } = await supabase.auth.getSession();
+  const accessToken = authSession.session?.access_token || '';
   const result = await fetch('/api/quiz-responses', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
     body: JSON.stringify({
       quizId,
-      accessToken: authSession.session?.access_token || '',
       response: {
         ...response,
         answers,
