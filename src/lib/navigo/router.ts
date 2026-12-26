@@ -26,6 +26,7 @@ import type {
   NavigoBreadcrumb,
   NavigoConfig,
   NavigoRouterAdapter,
+  NavigationHook,
   NavigationOptions,
   NavigationTarget,
   QueryParams,
@@ -182,15 +183,16 @@ export const Navigo = {
       legacyCore.saveFormState();
     }
 
+    const navigationGuard = options.guard;
     const result = await activeEngine.navigate(route, {
       replace: options.replace === true,
       state: options.state,
       params: options.params,
-      guard: options.guard === undefined
+      guard: navigationGuard === undefined
         ? undefined
-        : typeof options.guard === 'function'
-          ? () => options.guard!()
-          : options.guard,
+        : async () => typeof navigationGuard === 'function'
+          ? await navigationGuard()
+          : navigationGuard,
       scroll: options.scroll ?? true,
       hard: options.hard === true,
       meta: { ...options.meta, __navigoOptions: options },
