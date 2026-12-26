@@ -247,3 +247,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - `createLiveQuizEditableState` initializes revisioned question records and sets the first active question by stable ID in grouped display order. The live edit reducer uses the same mapping when evaluating active/completed/future restrictions and after category changes.
 
 - Live-room preparation deep-copies the JSON-backed question data into its host snapshot so later edits to the live copy cannot mutate the original saved quiz. Non-serializable question data is rejected rather than silently producing a partial snapshot.
+
+- The live room runtime also carries `currentQuestionId` alongside the current display index. `reconcileLiveQuizQuestionOrder` maps the active stable ID into a newly grouped order, increments the room sequence and refuses an edit that removes the active question. Timer deadlines remain unchanged during an order-only reconciliation.
