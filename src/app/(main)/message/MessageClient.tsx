@@ -219,7 +219,7 @@ export default function MessageLandingPage() {
   };
 
   const addBlockedWord = () => {
-    const word = newBlockedWord.normalize('NFKC').trim().replace(/\\s+/g, ' ').toLowerCase();
+    const word = newBlockedWord.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
     if (!word) return;
     if (word.length > 48) {
       toast.error('Each filter can be up to 48 characters.');
