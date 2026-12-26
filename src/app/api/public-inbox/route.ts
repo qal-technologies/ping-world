@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getClientIp, isRateLimited } from "@/lib/rate-limiter";
+import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import {
   activeFlexibleEntitlements,
@@ -7,11 +7,12 @@ import {
 } from "@/lib/config/premium";
 
 export async function GET(request: NextRequest) {
-  const ip = getClientIp(request);
-  if (isRateLimited(ip, "api:public-inbox-read", 60, 60_000).limited) {
+  const rateLimit = await checkSharedRateLimit(request, "api:public-inbox-read", 60, 60_000);
+  if (rateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((rateLimit.reset - Date.now()) / 1000));
     return NextResponse.json(
-      { isPublic: false, messages: [], error: "Please slow down and try again." },
-      { status: 429, headers: { "Cache-Control": "no-store" } },
+      { isPublic: false, messages: [], error: "Please slow down and try again.", retryAfter },
+      { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } },
     );
   }
 
