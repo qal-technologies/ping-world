@@ -17,7 +17,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { isPathWithinPrefix, resolveSafeUrl } from '@ping-world/navigo/server';
+import { isPathWithinPrefix } from '@ping-world/navigo/server';
+import { resolveSafeUrl } from '@ping-world/navigo/url';
 import type {
   BotClassification,
   BotDetectionResult,
@@ -106,9 +107,10 @@ const MALICIOUS_SCRAPERS: Record<string, RegExp> = {
 };
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({
+  const entities: Record<string, string> = {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[character] || character);
+  };
+  return value.replace(/[&<>"']/g, (character) => entities[character] ?? character);
 }
 
 export class NavigoServer {
@@ -320,7 +322,6 @@ export class NavigoServer {
     request: NextRequest,
     options: ServerLockOptions = {}
   ): Promise<{ locked: boolean; response?: NextResponse }> {
-    const userAgent = request.headers.get('user-agent') || '';
     const headerKey = options.keyHeaderName || 'x-navigo-key';
     // Secrets in URLs leak through browser history, referrers, logs and analytics.
     const providedKey = request.headers.get(headerKey) || '';
