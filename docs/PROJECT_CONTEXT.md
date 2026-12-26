@@ -167,4 +167,13 @@ Ping World's tools are not considered complete merely because their pages exist.
 - Quiz question grouping, movement within groups, category reordering, category assignment and category disbanding now live in `packages/core/src/quizBuilder.ts`. The web builder delegates these operations to the shared engine.
 - Category reordering now preserves unrelated question slots while swapping the relative order of the two category groups.
 - The config package has its own TypeScript compilation/test target, included in the root `npm test` command.
+## Latest configuration, Quiz and export pass — 26 December 2026
+
+- The monolithic `packages/config/product.json` has been removed. Product, identity, billing and appearance data are separate JSON domains, with typed domain modules, one aggregate import and package subpath exports.
+- Billing benefit copy is shared data, not duplicated in the pricing page. UI-only icon components and Tailwind colour classes remain renderer concerns.
+- Desktop's identity verification script now reads the product and identity domain files separately.
+- Desktop `html2canvas-pro` is aligned to 2.7.0, matching the root web dependency.
+- Quiz builder grouping, category assignment, question movement, category movement and disbanding are now reusable core operations. The web builder delegates to these helpers.
+- The question explanation dialog is extracted from the oversized builder. Its save operation now uses one functional state update, avoiding a stale-state overwrite that could discard the explanation text.
+- CI now runs root typecheck and all shared tests, plus the dedicated config tests in desktop validation.
 
