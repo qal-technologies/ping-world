@@ -7,8 +7,8 @@
  * - Express & Connect Middleware (`(req, res, next) => void` - Express, NestJS, Koa)
  *
  * Capabilities:
- * - Anti-Bypass Bot Detection & Scraper Classification
- * - Constant-Time Timing-Safe Passkey Verification (prevents timing side-channel attacks)
+ * - Advisory User-Agent classification (never used as verified identity)
+ * - Bounded WebCrypto passkey comparison (not a substitute for application authentication)
  * - Stealth Ghost Mode (Indistinguishable 404 decoy preventing resource enumeration)
  * - Enterprise Security Headers (COOP, HSTS, XFO, Nosniff, Referrer-Policy)
  * - Dynamic Discovery File Generation (`/robots.txt`, `/llms.txt`, `/.well-known/a-catalog.json`)
@@ -480,9 +480,9 @@ Sitemap: ${sitemap}
     const desc = cleanDiscoveryText(options.appDescription, 'Application powered by Navigo.', 1000);
     const tools = safePublicTools(options, origin);
     const toolsSection = tools.length
-      ? `\\n## Tools & Endpoints\\n\\n${tools.map(tool =>
+      ? `\n## Tools & Endpoints\n\n${tools.map(tool =>
           `- [${tool.name}](${tool.route}): ${tool.description}`
-        ).join('\\n')}`
+        ).join('\n')}`
       : '';
     const docs = safeDiscoveryUrl(options.documentationUrl, origin);
     return `# ${name}
@@ -684,7 +684,7 @@ ${docs ? `- Documentation: ${docs}` : ''}
       const userAgent = req.headers['user-agent'] || '';
       const botInfo = NavigoServer.detectBot(userAgent, req.headers);
 
-      if (config.blockScrapers !== false && botInfo.classification === 'unauthorized_scraper') {
+      if (config.blockScrapers === true && botInfo.classification === 'unauthorized_scraper') {
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
         res.status(403).send(JSON.stringify({ error: 'Access denied: Automated scraper detected.' }));
