@@ -179,3 +179,46 @@ test("resolves positions within a group independently from source indices", () =
   assert.equal(resolveGroupItem(mapping, "A", 2), null);
   assert.equal(resolveGroupItem(mapping, "missing", 0), null);
 });
+
+test("explicit group order reorders only group slots and keeps standalone positions", () => {
+  const items = [
+    { id: "a1", group: "A" },
+    { id: "standalone" },
+    { id: "b1", group: "B" },
+    { id: "a2", group: "A" },
+    { id: "b2", group: "B" },
+  ];
+  const mapping = createIndexMapping(items, {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+    groupOrder: ["B", "A"],
+  });
+  assert.deepEqual(mapping.entries.map((entry) => entry.item.id), [
+    "b1", "b2", "standalone", "a1", "a2",
+  ]);
+  assert.equal(mapping.groupStartIndexByKey.get("B"), 0);
+  assert.equal(mapping.groupStartIndexByKey.get("A"), 3);
+  assert.deepEqual(mapping.sourceIndexByDisplayIndex, [2, 4, 1, 0, 3]);
+});
+
+test("group movement honors persisted group order even when source first-seen order differs", () => {
+  const items = [
+    { id: "a1", group: "A" },
+    { id: "standalone" },
+    { id: "b1", group: "B" },
+    { id: "a2", group: "A" },
+    { id: "b2", group: "B" },
+  ];
+  const moved = moveIndexGroup(items, "A", "up", (item) => item.group, ["B", "A"]);
+  assert.deepEqual(moved.map((item) => item.id), [
+    "a1", "standalone", "a2", "b1", "b2",
+  ]);
+  const mapping = createIndexMapping(moved, {
+    getItemKey: (item) => item.id,
+    getGroupKey: (item) => item.group,
+    groupOrder: ["A", "B"],
+  });
+  assert.deepEqual(mapping.entries.map((entry) => entry.item.id), [
+    "a1", "a2", "standalone", "b1", "b2",
+  ]);
+});
