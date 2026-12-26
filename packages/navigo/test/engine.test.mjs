@@ -267,3 +267,18 @@ test("honors configured URL length limits above the safe default", async () => {
   assert.equal(log[0].url, longPath);
   engine.dispose();
 });
+
+
+test("route registration rejects malformed wildcard and parameter patterns", () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
+  for (const pattern of ["/files/**/edit", "/files/*tail", "/users/:id/:id", "/users/:__proto__", "//external/path"]) {
+    assert.throws(() => engine.registerRule({ pattern, guard: () => true }), /route|pattern/i, pattern);
+  }
+  engine.dispose();
+});
+
+test("adapter and navigation limits reject malformed runtime options", () => {
+  const engine = new NavigationEngine({ origin: "https://example.com" });
+  assert.throws(() => engine.setAdapter({ getCurrentUrl: () => "/" }), /adapter/i);
+  engine.dispose();
+});
