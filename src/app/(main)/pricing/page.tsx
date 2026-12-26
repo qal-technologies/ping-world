@@ -91,62 +91,29 @@ export function remainingPlanLabel(
   return `${parts.join(', ') || 'Less than a day'} remaining till ${autoRenew ? 'renewal' : 'expiry'}.`;
 }
 
-const TOOL_BENEFITS = [
-  {
-    id: 'quiz',
-    title: 'Quizzable Pro',
-    icon: Brain,
-    textColor: 'text-pw-primary',
-    free: 'Create 5 quizzes with up to 4 options/question.',
-    premium:
-      'Unlock unlimited questions, more than 4 options, full responsive background images, local logo uploads, and 30-day lifespans.',
-  },
-  {
-    id: 'composer',
-    title: 'Creator Hub (Post Composer)',
-    icon: Sparkles,
-    textColor: 'text-pw-secondary',
-    free: 'Basic writing with platform previews.',
-    premium:
-      'Unlock AI suggestions, translation, branding overlays, draggable logos, and unlimited post draft history syncing.',
-  },
-  {
-    id: 'anonlink',
-    title: 'Anonymous Feedback Link',
-    icon: MessageCircle,
-    textColor: 'text-pw-success',
-    free: 'Standard inbox, 2-day lifespan limit.',
-    premium:
-      'Custom link-id alias, personalized questions, 30-day lifespan, and guest-read Public Message Boards.',
-  },
-  {
-    id: 'pdf',
-    title: 'PDF Tool Studio',
-    icon: FileText,
-    textColor: 'text-pw-warning',
-    free: 'Basic document compilation.',
-    premium:
-      'Chapter-to-page book flow, automatic metrics, title & footer editing, and true textual stream extraction converters.',
-  },
-  {
-    id: 'text-editor',
-    title: 'Rich Notes & Editor Pro',
-    icon: Type,
-    textColor: 'text-pw-cyan',
-    free: 'Local markdown & rich document creation with basic exports.',
-    premium:
-      'Cloud synchronization & backup across devices, unlimited categorized notes, postcard creation, and custom filename exports.',
-  },
-  {
-    id: 'images',
-    title: 'Media Editor & Bizzcard Pro',
-    icon: ImageIcon,
-    textColor: 'text-pw-primary',
-    free: 'Standard media manipulation with watermark.',
-    premium:
-      'Unlocks all luxury business card architectures, watermark removal, custom object vector overlays, and 300 DPI ultra-high-res exports.',
-  },
-];
+const TOOL_BENEFIT_ICONS = {
+  quiz: Brain,
+  composer: Sparkles,
+  anonlink: MessageCircle,
+  pdf: FileText,
+  'text-editor': Type,
+  images: ImageIcon,
+} as const;
+
+const TOOL_BENEFIT_COLORS: Record<string, string> = {
+  quiz: 'text-pw-primary',
+  composer: 'text-pw-secondary',
+  anonlink: 'text-pw-success',
+  pdf: 'text-pw-warning',
+  'text-editor': 'text-pw-cyan',
+  images: 'text-pw-primary',
+};
+
+const TOOL_BENEFITS = BILLING.featureBenefits.map((benefit) => ({
+  ...benefit,
+  icon: TOOL_BENEFIT_ICONS[benefit.id as keyof typeof TOOL_BENEFIT_ICONS],
+  textColor: TOOL_BENEFIT_COLORS[benefit.id] ?? 'text-pw-primary',
+}));
 
 export default function PricingPage() {
   const { premiumTier, refresh, user, isLoggedIn } = useAppContext();
