@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import { readJsonObjectWithinLimit } from '@/lib/api-auth';
-import { validateQuizDraft } from '@ping-world/core';
+import { validateQuizDraft, type QuizDraftQuestion } from '@ping-world/core';
 import { getRequestUser } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
 import {
@@ -235,7 +235,7 @@ export async function PUT(
     const validation = validateQuizDraft({
       title: typeof body.title === 'string' ? body.title : '',
       type,
-      questions: questions as never[],
+      questions: questions as QuizDraftQuestion[],
     });
     if (!validation.valid) {
       return NextResponse.json(
