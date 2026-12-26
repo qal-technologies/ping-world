@@ -53,6 +53,8 @@ export function buildLiveQuizLeaderboard(
     throw new RangeError("Leaderboard limit must be between 1 and 500.");
   }
 
+  const limit = options.limit ?? 100;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new RangeError("Leaderboard limit must be between 1 and 500.");
   const seen = new Set<string>();
   const normalized = records.map((record) => {
     if (!record.participantId || seen.has(record.participantId)) {
