@@ -73,7 +73,16 @@ export function applyLiveQuizHostEdit<
 >(
   state: LiveQuizEditableState<T, S, F>,
   command: LiveQuizEditCommand<T, S, F>,
-  actor: { role: "host" | "participant" },
+  actor: {
+    role: "host" | "participant";
+    capabilities: {
+      editQuestions: boolean;
+      addQuestions: boolean;
+      removeQuestions: boolean;
+      editSettings: boolean;
+      manageFeatures: boolean;
+    };
+  },
   now = new Date().toISOString(),
 ): LiveQuizEditResult<T, S, F> {
   const reject = (status: "conflict" | "rejected", reason: string) => ({
@@ -101,6 +110,7 @@ export function applyLiveQuizHostEdit<
   const operation = command.operation;
 
   if (operation.type === "question.add") {
+    if (!actor.capabilities.editQuestions || !actor.capabilities.addQuestions) return reject("rejected", "Live question addition is disabled for this host session.");
     if (state.questions.length >= 500) return reject("rejected", "A live room cannot contain more than 500 questions.");
     const question = operation.question;
     if (!question?.id || question.id.length > 128 || !question.type || !question.text?.trim()) {
@@ -126,6 +136,7 @@ export function applyLiveQuizHostEdit<
   }
 
   if (operation.type === "question.update") {
+    if (!actor.capabilities.editQuestions) return reject("rejected", "Live question editing is disabled for this host session.");
     const index = state.questions.findIndex((entry) => entry.id === operation.question.id);
     if (index < 0) return reject("rejected", "The question does not exist in this room.");
     const existing = state.questions[index];
@@ -173,6 +184,7 @@ export function applyLiveQuizHostEdit<
   }
 
   if (operation.type === "question.remove") {
+    if (!actor.capabilities.editQuestions || !actor.capabilities.removeQuestions) return reject("rejected", "Live question removal is disabled for this host session.");
     const index = state.questions.findIndex((entry) => entry.id === operation.questionId);
     if (index < 0) return reject("rejected", "The question does not exist in this room.");
     if (index <= state.currentQuestionIndex) {
@@ -196,6 +208,8 @@ export function applyLiveQuizHostEdit<
     };
   }
 
+  if (operation.type === "settings.update" && !actor.capabilities.editSettings) return reject("rejected", "Live settings editing is disabled for this host session.");
+  if (operation.type === "feature.set" && !actor.capabilities.manageFeatures) return reject("rejected", "Live feature management is disabled for this host session.");
   if (command.expectedSettingsRevision !== state.settingsRevision) {
     return reject("conflict", "Room settings changed. Refresh the host workspace before retrying.");
   }
