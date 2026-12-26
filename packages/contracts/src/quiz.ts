@@ -126,32 +126,48 @@ export type LiveQuizRevealPolicy = "host" | "timer" | "all_answered";
 export type LiveQuizAdvancePolicy = "host" | "all_seen" | "after_delay";
 export type LiveQuizLeaderboardVisibility = "hidden" | "participants" | "host_only" | "after_finish";
 export type LiveQuizReactionKind = "clap" | "celebrate" | "thinking" | "support";
+export type LiveQuizRoomFeatureKey = "leaderboard" | "chat" | "reactions" | "audio" | "participantRequests";
+export type LiveQuizFeatureName = LiveQuizRoomFeatureKey;
+export type LiveQuizFeatureRequestStatus = "pending" | "approved" | "denied" | "withdrawn";
+
+export interface LiveQuizRoomFeatureSettings {
+  leaderboard: boolean;
+  chat: boolean;
+  reactions: boolean;
+  /** Reserved for a future WebRTC/SFU transport. */
+  audio: boolean;
+  participantRequests: boolean;
+}
+export type LiveQuizRoomFeatureFlags = LiveQuizRoomFeatureSettings;
+
+export interface LiveQuizChatSettings {
+  enabled: boolean;
+  audience: "participants" | "everyone";
+  slowModeSeconds: number;
+  maxMessageLength: number;
+}
 
 export interface QuizLiveRoomSettings {
   enabled: boolean;
   mode: "hosted" | "timed_reveal";
-  /** Optional: questions may be untimed. A timer is recommended for paced rooms. */
   questionDurationSeconds?: number | null;
   revealAnswerAfterTimeout: boolean;
   showExplanationAfterReveal?: boolean;
   purpose?: LiveQuizRoomPurpose;
   revealPolicy?: LiveQuizRevealPolicy;
   advancePolicy?: LiveQuizAdvancePolicy;
-  /** Used only when advancePolicy is after_delay. */
   revealDelaySeconds?: number;
   leaderboardVisibility?: LiveQuizLeaderboardVisibility;
-  /** Competition default can be enabled; examinations should default this off. */
   allowReactions?: boolean;
-  /** Only use answer speed as a tie-break when explicitly enabled. */
   rankBySpeedOnTie?: boolean;
-  /** Feature switches are controlled by the host; chat is opt-in and disabled by default. */
+  /** Host-controlled optional capabilities; chat/audio remain disabled by default. */
   features?: Partial<LiveQuizRoomFeatureSettings>;
+  /** Future chat configuration; no chat transport is implied by this setting. */
   chatSettings?: LiveQuizChatSettings;
 }
 
 export type LiveQuizRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
 
-/** Sanitized room state safe to return to authorized room members. Never include join secrets or host account IDs. */
 export interface LiveQuizRoomSnapshot {
   id: string;
   status: LiveQuizRoomStatus;
@@ -160,14 +176,18 @@ export interface LiveQuizRoomSnapshot {
   questionEndsAt: string | null;
   answerRevealedAt: string | null;
   sequence: number;
+  contentRevision: number;
+  settingsRevision: number;
   participantCount: number;
   currentQuestionId?: string | null;
   updatedAt: string;
+  features: LiveQuizRoomFeatureSettings;
 }
 
-/** Question presentation returned to participants; answer keys are intentionally absent. */
+/** Participant-safe question projection; answer keys are withheld until reveal. */
 export interface LiveQuizRoomQuestionView {
   id: string;
+  revision: number;
   type: QuestionType;
   text: string;
   required?: boolean;
@@ -176,88 +196,57 @@ export interface LiveQuizRoomQuestionView {
   options: Array<{ id: string; text: string; uploadUrl?: string; uploadType?: "image" | "video" | "audio" }>;
 }
 
-/** Returned only after the server has committed the answer-reveal transition. */
 export interface LiveQuizAnswerReveal {
   questionId: string;
+  questionRevision: number;
   correctAnswer: unknown;
   explanation?: string;
 }
 
 export interface LiveQuizRoomCreationResult {
   room: LiveQuizRoomSnapshot;
-  /** Bearer-style invite code returned only to the host at room creation. */
+  /** Bearer-style invite code returned only to the host at creation. */
   joinCode: string;
-}
-
-
-/** Host-controlled optional capabilities; these can be toggled while a room is running. */
-export interface LiveQuizRoomFeatureFlags {
-  leaderboard: boolean;
-  chat: boolean;
-  reactions: boolean;
-  participantRequests: boolean;
-  /** Reserved for a future WebRTC/SFU audio integration. */
-  audio: boolean;
-}
-
-export type LiveQuizFeatureName = keyof LiveQuizRoomFeatureFlags;
-export type LiveQuizFeatureRequestStatus = "pending" | "approved" | "denied" | "withdrawn";
-
-export interface LiveQuizParticipantFeatureRequest {
-  id: string;
-  participantId: string;
-  feature: LiveQuizFeatureName;
-  status: LiveQuizFeatureRequestStatus;
-  requestedAt: string;
-  resolvedAt?: string;
 }
 
 export interface LiveQuizRoomContentRevision {
   revision: number;
   questionId: string;
   changedAt: string;
-  /** Question data is host-only; never broadcast answer keys to participants. */
+  /** Full question version is host/server-only; never broadcast answer keys. */
   question: Question;
   impactPolicy: "reopen" | "regrade" | "preserve_existing_answers";
 }
 
 export type LiveQuizRoomEditOperation =
   | { type: "question.add"; question: Question }
-  | { type: "question.update"; question: Question; impactPolicy: "reopen" | "regrade" | "preserve_existing_answers" }
-  | { type: "question.remove"; questionId: string }
+  | {
+      type: "question.update";
+      question: Question;
+      expectedQuestionRevision: number;
+      impactPolicy: "reopen" | "regrade" | "preserve_existing_answers";
+    }
+  | { type: "question.remove"; questionId: string; expectedQuestionRevision: number }
   | { type: "settings.update"; patch: Partial<QuizLiveRoomSettings> }
-  | { type: "feature.set"; feature: LiveQuizFeatureName; enabled: boolean };
+  | { type: "feature.set"; feature: LiveQuizRoomFeatureKey; enabled: boolean };
 
+/** Host-only command; the API must authenticate the host and enforce revisions atomically. */
 export interface LiveQuizRoomEditCommand {
-  /** Optimistic concurrency guard; server rejects stale host edits. */
   expectedRevision: number;
-  /** Unique per host action; server persists to prevent duplicate additions/edits. */
   idempotencyKey: string;
   operation: LiveQuizRoomEditOperation;
 }
 
-/** A future chat contract; no chat message storage or transport is implied yet. */
-export interface LiveQuizRoomChatSettings {
-  enabled: boolean;
-  participantPosting: boolean;
-  hostOnly: boolean;
-  slowModeSeconds: number;
-  maxMessageLength: number;
-  moderationMode: "host_review" | "open" | "restricted";
-}
-
-export interface LiveQuizRoomChatMessage {
+export interface LiveQuizParticipantRequest {
   id: string;
-  roomId: string;
-  senderParticipantId: string;
-  senderDisplayName: string;
-  body: string;
+  participantId: string;
+  feature: LiveQuizRoomFeatureKey;
+  status: LiveQuizFeatureRequestStatus;
   createdAt: string;
-  status: "visible" | "pending" | "removed";
-  replyToMessageId?: string;
+  resolvedAt?: string | null;
 }
+export type LiveQuizParticipantFeatureRequest = LiveQuizParticipantRequest;
 
-/** Host and participant clients receive different capability sets from the server. */
 export interface LiveQuizHostCapabilities {
   editQuestions: true;
   editSettings: true;
@@ -278,27 +267,29 @@ export interface LiveQuizParticipantCapabilities {
   viewLeaderboard: boolean;
 }
 
+export interface LiveQuizRoomEventEnvelope {
+  roomId: string;
+  sequence: number;
+  at: string;
+}
+
 export type LiveQuizRoomEvent =
-  | { type: "room.started"; roomId: string; sequence: number; at: string }
-  | { type: "participant.joined"; roomId: string; sequence: number; participantId: string; at: string }
-  | { type: "question.started"; roomId: string; sequence: number; questionId: string; questionIndex: number; endsAt: string | null }
-  | { type: "participant.answered"; roomId: string; sequence: number; participantId: string; questionId: string; at: string }
-  | { type: "participant.seen"; roomId: string; sequence: number; participantId: string; questionId: string; at: string }
-  | { type: "answer.revealed"; roomId: string; sequence: number; questionId: string; at: string }
-  | { type: "reaction.created"; roomId: string; sequence: number; participantId: string; targetParticipantId?: string; reaction: LiveQuizReactionKind; at: string }
-  | { type: "leaderboard.changed"; roomId: string; sequence: number; at: string }
-  | { type: "question.updated"; roomId: string; sequence: number; questionId: string; revision: number; at: string }
-  | { type: "questions.appended"; roomId: string; sequence: number; questionIds: string[]; revision: number; at: string }
-  | { type: "settings.updated"; roomId: string; sequence: number; changedKeys: string[]; revision: number; at: string }
-  | { type: "feature.updated"; roomId: string; sequence: number; feature: LiveQuizRoomFeatureKey; enabled: boolean; revision: number; at: string }
-  | { type: "participant.requested_feature"; roomId: string; sequence: number; requestId: string; feature: LiveQuizRoomFeatureKey; at: string }
-  | { type: "participant.request_resolved"; roomId: string; sequence: number; requestId: string; status: "approved" | "denied"; at: string }
-  | { type: "chat.message.created"; roomId: string; sequence: number; message: LiveQuizChatMessage; at: string }
-  | { type: "question.added" | "question.updated" | "question.removed"; roomId: string; sequence: number; revision: number; questionId: string; at: string }
-  | { type: "room.settings.updated" | "room.feature.updated"; roomId: string; sequence: number; revision: number; at: string }
-  | { type: "participant.feature_requested"; roomId: string; sequence: number; requestId: string; feature: LiveQuizFeatureName; at: string }
-  | { type: "chat.message.created"; roomId: string; sequence: number; messageId: string; at: string }
-  | { type: "room.paused" | "room.resumed" | "room.finished" | "room.cancelled"; roomId: string; sequence: number; at: string };
+  | (LiveQuizRoomEventEnvelope & { type: "room.started" })
+  | (LiveQuizRoomEventEnvelope & { type: "participant.joined"; participantId: string })
+  | (LiveQuizRoomEventEnvelope & { type: "question.started"; questionId: string; questionIndex: number; endsAt: string | null })
+  | (LiveQuizRoomEventEnvelope & { type: "participant.answered"; participantId: string; questionId: string })
+  | (LiveQuizRoomEventEnvelope & { type: "participant.seen"; participantId: string; questionId: string })
+  | (LiveQuizRoomEventEnvelope & { type: "answer.revealed"; questionId: string; questionRevision: number })
+  | (LiveQuizRoomEventEnvelope & { type: "reaction.created"; participantId: string; targetParticipantId?: string; reaction: LiveQuizReactionKind })
+  | (LiveQuizRoomEventEnvelope & { type: "leaderboard.changed" })
+  | (LiveQuizRoomEventEnvelope & { type: "question.added" | "question.updated" | "question.removed"; questionId: string; revision: number; impactPolicy?: "reopen" | "regrade" | "preserve_existing_answers" })
+  | (LiveQuizRoomEventEnvelope & { type: "settings.updated"; revision: number; changedKeys: string[] })
+  | (LiveQuizRoomEventEnvelope & { type: "feature.updated"; feature: LiveQuizRoomFeatureKey; enabled: boolean; revision: number })
+  | (LiveQuizRoomEventEnvelope & { type: "participant.requested_feature"; requestId: string; participantId: string; feature: LiveQuizRoomFeatureKey })
+  | (LiveQuizRoomEventEnvelope & { type: "participant.request_resolved"; requestId: string; status: "approved" | "denied" })
+  | (LiveQuizRoomEventEnvelope & { type: "chat.message.created"; messageId: string })
+  | (LiveQuizRoomEventEnvelope & { type: "chat.message.moderated"; messageId: string; status: "visible" | "hidden" | "deleted" })
+  | (LiveQuizRoomEventEnvelope & { type: "room.paused" | "room.resumed" | "room.finished" | "room.cancelled" });
 
 export interface Quiz {
   id: string;
@@ -378,52 +369,19 @@ export interface Quiz {
   accessGranted?: boolean;
 }
 
-export type LiveQuizRoomFeatureKey =
-  | "leaderboard"
-  | "chat"
-  | "reactions"
-  | "audio"
-  | "participantRequests";
-
-export interface LiveQuizRoomFeatureSettings {
-  leaderboard: boolean;
-  chat: boolean;
-  reactions: boolean;
-  audio: boolean;
-  participantRequests: boolean;
-}
-
-/** Host-only settings and moderation controls. Never send this object to participants. */
-export interface LiveQuizRoomHostSnapshot {
+/** Host-only room state; never serialize this object to participant clients. */
+export interface LiveQuizHostSnapshot {
   room: LiveQuizRoomSnapshot;
   settings: QuizLiveRoomSettings;
   features: LiveQuizRoomFeatureSettings;
   pendingRequests: LiveQuizParticipantRequest[];
 }
 
-/** Participant-safe room view; no host-only settings, answer keys or pending moderation details. */
+/** Participant-safe snapshot omits host controls, answer keys and moderation queues. */
 export interface LiveQuizRoomParticipantSnapshot {
   room: LiveQuizRoomSnapshot;
   currentQuestion: LiveQuizRoomQuestionView | null;
   features: Pick<LiveQuizRoomFeatureSettings, "leaderboard" | "chat" | "reactions" | "audio">;
-}
-
-/** A participant can request a capability; only the host can approve or deny it. */
-export interface LiveQuizParticipantRequest {
-  id: string;
-  participantId: string;
-  feature: LiveQuizRoomFeatureKey;
-  status: "pending" | "approved" | "denied" | "withdrawn";
-  createdAt: string;
-  resolvedAt?: string | null;
-}
-
-/** Future chat contract. Chat remains disabled until a separately secured transport is installed. */
-export interface LiveQuizChatSettings {
-  enabled: boolean;
-  audience: "participants" | "everyone";
-  slowModeSeconds: number;
-  maxMessageLength: number;
 }
 
 export interface LiveQuizChatMessage {
@@ -433,12 +391,12 @@ export interface LiveQuizChatMessage {
   displayName: string;
   text: string;
   createdAt: string;
+  status: "visible" | "pending" | "removed";
+  replyToMessageId?: string;
 }
 
+/** Future chat transport; it must use its own authenticated and moderated channel. */
 export interface LiveQuizChatPort {
   send(message: { roomId: string; text: string; idempotencyKey: string }): Promise<LiveQuizChatMessage>;
-  subscribe(
-    roomId: string,
-    listener: (message: LiveQuizChatMessage) => void,
-  ): () => void;
+  subscribe(roomId: string, listener: (message: LiveQuizChatMessage) => void): () => void;
 }
