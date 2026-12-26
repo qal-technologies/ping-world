@@ -29,3 +29,4 @@ export * from "./anonymousMessageFilters";
 export * from "./quizAnalytics";
 
 export * from "./quizBuilder";
+export * from "./serializedWriteQueue";
