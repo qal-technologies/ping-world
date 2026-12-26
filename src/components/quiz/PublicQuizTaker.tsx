@@ -20,12 +20,8 @@ import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
 import { quizHasBranching, resolveQuizBranch } from '@ping-world/core';
-import {
-  quizHaptic,
-  type Question,
-  type Quiz,
-  type QuizOption,
-} from '@/app/(main)/quiz';
+import { quizHaptic } from '@/app/(main)/quiz';
+import type { Question, Quiz, QuizOption } from '@ping-world/contracts';
 import { useParams, useRouter } from 'next/navigation';
 import { usePageLayout } from '@/components/layout';
 import { useAppContext } from '@/context/AppContext';
