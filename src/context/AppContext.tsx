@@ -312,12 +312,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ?? BILLING.proExperience.styles[0];
         root.dataset.pwProStyle = style;
         root.dataset.pwProDensity = styleConfig.density;
+        root.dataset.pwProLayout = styleConfig.layout;
         root.style.setProperty('--pw-primary', styleConfig.primary);
         root.style.setProperty('--pw-secondary', styleConfig.secondary);
       }).catch(() => {
         if (!active) return;
         document.documentElement.dataset.pwProStyle = 'classic';
         document.documentElement.dataset.pwProDensity = 'comfortable';
+        document.documentElement.dataset.pwProLayout = 'balanced';
         document.documentElement.style.setProperty('--pw-primary', '#985cff');
         document.documentElement.style.setProperty('--pw-secondary', '#2255fd');
       });
