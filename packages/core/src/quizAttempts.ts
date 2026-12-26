@@ -159,3 +159,21 @@ export function validateQuizAttemptQuestionOrder<
 
   return { valid: true };
 }
+
+
+/**
+ * Confirm that an existing attempt keeps the exact question sequence fixed at
+ * creation. Progress saves may update answers and the active position, never
+ * the server-owned sequence or its index mapping.
+ */
+export function isQuizAttemptQuestionOrderUnchanged(
+  submittedOrder: readonly unknown[],
+  canonicalOrder: readonly string[],
+): boolean {
+  return (
+    submittedOrder.length === canonicalOrder.length &&
+    submittedOrder.every(
+      (id, index) => typeof id === "string" && id === canonicalOrder[index],
+    )
+  );
+}
