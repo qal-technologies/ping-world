@@ -88,3 +88,48 @@ export function canSendLiveQuizReaction(
   ) return false;
   return lastSentAt === null || now - lastSentAt >= cooldownMs;
 }
+
+export interface LiveQuizAutomationInput {
+  phase: "lobby" | "question" | "reveal" | "paused" | "finished" | "cancelled";
+  revealPolicy: LiveQuizRevealPolicy;
+  advancePolicy: LiveQuizAdvancePolicy;
+  now: number;
+  questionEndsAt: number | null;
+  revealStartedAt: number | null;
+  revealDelayMs?: number;
+  answeredCount: number;
+  seenCount: number;
+  participantCount: number;
+}
+
+export type LiveQuizAutomationAction = "reveal" | "advance" | null;
+
+/**
+ * Select the next automatic server transition for the current phase.
+ * The caller must still perform the transition under a room-row lock and
+ * expected-sequence check; this function never mutates or authorizes state.
+ */
+export function getLiveQuizAutomationAction(
+  input: LiveQuizAutomationInput,
+): LiveQuizAutomationAction {
+  if (input.phase === "question") {
+    return shouldRevealLiveQuizAnswer({
+      policy: input.revealPolicy,
+      now: input.now,
+      questionEndsAt: input.questionEndsAt,
+      answeredCount: input.answeredCount,
+      participantCount: input.participantCount,
+    }) ? "reveal" : null;
+  }
+  if (input.phase === "reveal") {
+    return shouldAdvanceLiveQuizQuestion({
+      policy: input.advancePolicy,
+      now: input.now,
+      revealStartedAt: input.revealStartedAt,
+      revealDelayMs: input.revealDelayMs,
+      seenCount: input.seenCount,
+      participantCount: input.participantCount,
+    }) ? "advance" : null;
+  }
+  return null;
+}
