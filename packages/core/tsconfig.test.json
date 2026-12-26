@@ -5,8 +5,9 @@
     "moduleResolution": "Node",
     "strict": true,
     "skipLibCheck": true,
-    "rootDir": "./src",
-    "outDir": "../../.pw-core-tests"
+    "rootDir": "..",
+    "outDir": "../../.pw-core-tests",
+    "resolveJsonModule": true
   },
   "include": [
     "src/**/*.ts",
