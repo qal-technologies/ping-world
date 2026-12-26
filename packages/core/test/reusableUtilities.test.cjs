@@ -44,6 +44,7 @@ const anonymousMessages = require("../../../.pw-core-tests/core/src/anonymousMes
 const quizResponseMedia = require("../../../.pw-core-tests/core/src/quizResponseMedia.js");
 const quizPiping = require("../../../.pw-core-tests/core/src/quizPiping.js");
 const quizRouting = require("../../../.pw-core-tests/core/src/quizRouting.js");
+const anonymousFilters = require("../../../.pw-core-tests/core/src/anonymousMessageFilters.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -733,5 +734,28 @@ test("shared quiz routing tolerates legacy primitive options", () => {
   assert.deepEqual(
     quizRouting.resolveQuizBranch(question, question.options, "Continue", "", context),
     {},
+  );
+});
+
+test("anonymous inbox word filters normalize and match whole words or phrases", () => {
+  const filters = anonymousFilters.normalizeAnonymousMessageFilter([
+    "  Spoiler  ",
+    "spoiler",
+    "bad phrase",
+    "  ",
+    123,
+  ]);
+  assert.deepEqual(filters, ["spoiler", "bad phrase"]);
+  assert.equal(
+    anonymousFilters.matchesAnonymousMessageFilter("This contains a SPOILER.", filters),
+    true,
+  );
+  assert.equal(
+    anonymousFilters.matchesAnonymousMessageFilter("This is notspoilered.", filters),
+    false,
+  );
+  assert.equal(
+    anonymousFilters.matchesAnonymousMessageFilter("Please avoid the bad phrase here.", filters),
+    true,
   );
 });
