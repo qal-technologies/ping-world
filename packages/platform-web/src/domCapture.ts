@@ -47,6 +47,42 @@ export function resolveDomCaptureDimensions(
   return { width: outputWidth, height: outputHeight, pixels };
 }
 
+/**
+ * Reduce an oversized requested scale to the largest safe scale for the
+ * current pixel budget. This keeps high-DPI card/avatar exports usable on
+ * smaller devices instead of failing after the user presses Export.
+ */
+export function resolveDomCaptureScale(
+  width: number,
+  height: number,
+  requestedScale = 1,
+  maxPixels = 16_000_000,
+): number {
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    !Number.isFinite(requestedScale) ||
+    requestedScale <= 0 ||
+    requestedScale > 8 ||
+    !Number.isSafeInteger(maxPixels) ||
+    maxPixels <= 0
+  ) {
+    throw new RangeError("The requested DOM capture scale is invalid.");
+  }
+
+  const basePixels = Math.ceil(width) * Math.ceil(height);
+  if (!Number.isSafeInteger(basePixels) || basePixels > maxPixels) {
+    throw new RangeError("This content is too large to export safely on the current device.");
+  }
+
+  const maxScale = Math.sqrt(maxPixels / (width * height));
+  // Keep a small margin for rounding and renderer-specific fractional bounds.
+  const safeScale = Math.min(requestedScale, maxScale * 0.995);
+  return Math.max(0.5, Math.floor(safeScale * 100) / 100);
+}
+
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
     const error = new Error("Image export was cancelled.");
@@ -68,10 +104,21 @@ export async function renderElementToCanvas(
     throw new Error("The element to export is not available in the document.");
   }
 
-  const scale = options.scale ?? 1;
+  const requestedScale = options.scale ?? 1;
   const maxPixels = options.maxPixels ?? 16_000_000;
   const bounds = element.getBoundingClientRect();
-  const dimensions = resolveDomCaptureDimensions(bounds.width, bounds.height, scale, maxPixels);
+  const scale = resolveDomCaptureScale(
+    bounds.width,
+    bounds.height,
+    requestedScale,
+    maxPixels,
+  );
+  const dimensions = resolveDomCaptureDimensions(
+    bounds.width,
+    bounds.height,
+    scale,
+    maxPixels,
+  );
   throwIfAborted(options.signal);
 
   // Load the DOM renderer only when a capture is requested. This keeps the
