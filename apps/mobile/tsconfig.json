@@ -15,6 +15,12 @@
       "@ping-world/core": [
         "../../packages/core/src/index.ts"
       ],
+      "@ping-world/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@ping-world/contracts/*": [
+        "../../packages/contracts/src/*"
+      ],
       "@ping-world/config/*": [
         "../../packages/config/src/*"
       ]
