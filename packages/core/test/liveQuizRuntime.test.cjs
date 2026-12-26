@@ -8,6 +8,7 @@ const {
   pauseLiveQuizQuestion,
   resumeLiveQuizQuestion,
   getLiveQuizRemainingMs,
+  shouldApplyLiveQuizEvent,
 } = require("../../../.pw-core-tests/core/src/liveQuizRuntime.js");
 
 const config = { questionCount: 2, questionDurationMs: 30_000 };
@@ -80,4 +81,12 @@ test("rejects a per-question timer list that does not match the question count",
     }, 0),
     /match the question count/i,
   );
+});
+
+test("accepts only newer ordered live room events", () => {
+  assert.equal(shouldApplyLiveQuizEvent(4, 5), true);
+  assert.equal(shouldApplyLiveQuizEvent(5, 5), false);
+  assert.equal(shouldApplyLiveQuizEvent(5, 4), false);
+  assert.equal(shouldApplyLiveQuizEvent(-1, 1), false);
+  assert.equal(shouldApplyLiveQuizEvent(1, Number.NaN), false);
 });
