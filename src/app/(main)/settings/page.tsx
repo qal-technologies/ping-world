@@ -21,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
 import type { UserPreferences, ProInterfaceStyle, ProNavigationStyle, ProEffectStyle } from '@ping-world/core';
-import { BILLING } from '@ping-world/config';
+import { PRO_APPEARANCE } from '@ping-world/config';
 import { resolveTier, tierAtLeast } from '@/lib/config/premium';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import { encodeImageAsWebP } from '@ping-world/platform-web';
@@ -41,7 +41,8 @@ import {
 
 function SettingsContent() {
   const { user, username, refresh, premiumTier } = useAppContext();
-  const hasProAppearance = tierAtLeast(premiumTier, resolveTier(BILLING.proExperience.minimumTier));
+  const isPremium = tierAtLeast(premiumTier, resolveTier('flexible'));
+  const hasProAppearance = tierAtLeast(premiumTier, resolveTier(PRO_APPEARANCE.minimumTier));
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showConfirm, showPrompt } = useAppModal();
@@ -92,6 +93,7 @@ function SettingsContent() {
   const [inAppHaptics, setInAppHaptics] = useState(true);
   const preferencesPort = useMemo(() => createBrowserPreferencesPort(), []);
   const [platformPreferences, setPlatformPreferences] = useState<UserPreferences>(() => normalizePreferences(DEFAULT_PREFERENCES));
+  const selectedProStyle = PRO_APPEARANCE.styles.find((style) => style.id === platformPreferences.appearance.proStyle) ?? PRO_APPEARANCE.styles[0];
   const [isUpdatingPush, setIsUpdatingPush] = useState(false);
   const [pushPermission, setPushPermission] =
     useState<NotificationPermission>('default');
@@ -770,7 +772,7 @@ function SettingsContent() {
                 onChange={(event) => void persistProStyle(event.target.value as ProInterfaceStyle)}
                 disabled={!hasProAppearance}
                 className='min-w-0 flex-1 rounded-xl border border-white/10 bg-pw-surface/70 px-3 py-2.5 text-sm text-pw-text disabled:cursor-not-allowed disabled:opacity-50'>
-                {BILLING.proExperience.styles.map((style) => (
+                {PRO_APPEARANCE.styles.map((style) => (
                   <option key={style.id} value={style.id}>{style.name}</option>
                 ))}
               </select>
@@ -794,7 +796,7 @@ function SettingsContent() {
                   onChange={(event) => void persistProAppearance({ navigationStyle: event.target.value as ProNavigationStyle })}
                   disabled={!hasProAppearance}
                   className='w-full rounded-xl border border-white/10 bg-pw-surface/70 px-3 py-2.5 text-sm text-pw-text disabled:opacity-50'>
-                  {BILLING.proExperience.navigationStyles.map((style) => (
+                  {PRO_APPEARANCE.navigationStyles.map((style) => (
                     <option key={style.id} value={style.id}>{style.name}</option>
                   ))}
                 </select>
@@ -807,7 +809,7 @@ function SettingsContent() {
                   onChange={(event) => void persistProAppearance({ effectStyle: event.target.value as ProEffectStyle })}
                   disabled={!hasProAppearance}
                   className='w-full rounded-xl border border-white/10 bg-pw-surface/70 px-3 py-2.5 text-sm text-pw-text disabled:opacity-50'>
-                  {BILLING.proExperience.effectStyles.map((style) => (
+                  {PRO_APPEARANCE.effectStyles.map((style) => (
                     <option key={style.id} value={style.id}>{style.name}</option>
                   ))}
                 </select>
@@ -1051,10 +1053,6 @@ function SettingsContent() {
 }
 
 export default function SettingsPage() {
-  const selectedProStyle =
-    BILLING.proExperience.styles.find((style) => style.id === platformPreferences.appearance.proStyle) ??
-    BILLING.proExperience.styles[0];
-
   return (
     <Suspense
       fallback={
