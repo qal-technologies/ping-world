@@ -489,3 +489,12 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Tighten capability gating so participant reactions remain disabled until a real realtime adapter is installed; do not treat the policy helper alone as a shipped feature.
 - [x] Disable the reactions control in the initial setup workspace and explain the adapter dependency.
 - [x] Add tests proving reactions cannot be enabled without a server-supplied capability.
+
+### Grouped question navigation and scoring parity
+
+- [x] Add regression coverage for rebuilding source/display maps after grouped questions are inserted or removed.
+- [x] Add regression coverage for moving between groups while restoring the selected question by stable ID.
+- [x] Keep the normal taker and live-room preparation on the same generic group projection, preserving within-group order.
+- [x] Align live answer scoring with the full shared Quiz scoring engine, including option weights, checkbox partial credit, uploads and server-resolved piped input.
+- [ ] Validate normal and live question navigation in browser E2E, including restored drafts, branch navigation and group edits.
+- [ ] Persist live-room state and expose these engines through authenticated APIs before building the dedicated Live Room subpage.
