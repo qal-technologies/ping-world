@@ -90,3 +90,40 @@ test("accepts only newer ordered live room events", () => {
   assert.equal(shouldApplyLiveQuizEvent(-1, 1), false);
   assert.equal(shouldApplyLiveQuizEvent(1, Number.NaN), false);
 });
+
+test("supports untimed questions with explicit host reveal", () => {
+  const untimed = { questionCount: 2, questionDurationMs: null };
+  let state = startLiveQuizQuestion(createLiveQuizRuntime(), untimed, 100);
+  assert.equal(state.phase, "question");
+  assert.equal(state.questionEndsAt, null);
+  assert.equal(getLiveQuizRemainingMs(state, 10_000), null);
+  assert.throws(() => revealLiveQuizAnswer(state, 10_000), /untimed question requires an explicit reveal/i);
+  state = revealLiveQuizAnswer(state, 10_000, true);
+  assert.equal(state.phase, "reveal");
+  state = advanceLiveQuizQuestion(state, untimed, 11_000);
+  assert.equal(state.questionEndsAt, null);
+});
+
+test("pauses and resumes an untimed question without inventing a deadline", () => {
+  const untimed = { questionCount: 1, questionDurationMs: null };
+  let state = startLiveQuizQuestion(createLiveQuizRuntime(), untimed, 100);
+  state = pauseLiveQuizQuestion(state, 5_000);
+  assert.equal(state.phase, "paused");
+  assert.equal(state.pausedRemainingMs, null);
+  state = resumeLiveQuizQuestion(state, 10_000);
+  assert.equal(state.phase, "question");
+  assert.equal(state.questionEndsAt, null);
+});
+
+test("allows selected questions to be untimed in a mixed room", () => {
+  const mixed = {
+    questionCount: 2,
+    questionDurationMs: 30_000,
+    questionDurationsMs: [null, 15_000],
+  };
+  let state = startLiveQuizQuestion(createLiveQuizRuntime(), mixed, 0);
+  assert.equal(state.questionEndsAt, null);
+  state = revealLiveQuizAnswer(state, 2_000, true);
+  state = advanceLiveQuizQuestion(state, mixed, 3_000);
+  assert.equal(state.questionEndsAt, 18_000);
+});
