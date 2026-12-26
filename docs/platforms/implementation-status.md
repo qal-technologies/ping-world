@@ -204,3 +204,5 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - The web audio/video limits are intentionally conservative. Desktop-grade media processing and a native multi-track timeline remain future work.
 - Do not mark Quiz, Media or AnonLink as fully mature based on the presence of their interfaces. They remain under functional parity and end-to-end validation.
 - CI must confirm the current branch after these changes. No build or test result is claimed by this documentation update.
+
+- Removed the root layout's build-time `next/font/google` dependency. Syne, Space Grotesk and JetBrains Mono are now bundled from pinned Fontsource variable packages while retaining Ping World's existing CSS font-variable contract.
