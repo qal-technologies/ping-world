@@ -4,7 +4,7 @@ import { Navbar, Footer, usePageLayout } from '@/components/layout';
 import { cn } from '@/lib/utils';
 import { useEffect } from 'react';
 import { useAppContext } from '@/context/AppContext';
-import { BILLING } from '@ping-world/config';
+import { PRO_APPEARANCE } from '@ping-world/config';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import { resolveTier, tierAtLeast } from '@/lib/config/premium';
 import { applyProAppearanceToDocument } from '@/lib/platform/pro-appearance';
@@ -17,7 +17,7 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
   const { premiumTier } = useAppContext();
   const hasProAppearance = tierAtLeast(
     premiumTier,
-    resolveTier(BILLING.proExperience.minimumTier),
+    resolveTier(PRO_APPEARANCE.minimumTier),
   );
 
   useEffect(() => {
