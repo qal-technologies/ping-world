@@ -314,6 +314,13 @@ export interface ServerLockOptions {
  */
 export interface NavigoConfig {
   /**
+   * Application mount path used by the standalone navigation engine.
+   * Destinations are normalized beneath this path exactly once.
+   * @default '/'
+   */
+  basePath?: string;
+
+  /**
    * Default login route for authentication redirects.
    * @default '/login'
    */
