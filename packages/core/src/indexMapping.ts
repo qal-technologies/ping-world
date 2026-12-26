@@ -240,6 +240,13 @@ export function resolveItemKey<
 }
 
 /** Move a complete group as one unit, preserving the order of its members. */
+/**
+ * Move a group one position among the other groups.
+ *
+ * Only the source slots occupied by the moving group and its adjacent group
+ * are exchanged. Standalone items and unrelated groups retain their canonical
+ * source slots, while the order of members inside both groups is preserved.
+ */
 export function moveIndexGroup<
   T,
   TGroupKey extends IndexMappingKey,
@@ -249,28 +256,36 @@ export function moveIndexGroup<
   direction: "up" | "down",
   getGroupKey: (item: T, sourceIndex: number) => TGroupKey | null | undefined,
 ): T[] | null {
-  const units: Array<{ groupKey: TGroupKey | null; items: T[] }> = [];
-  const groupedUnits = new Map<TGroupKey, { groupKey: TGroupKey; items: T[] }>();
+  const groupKeys: TGroupKey[] = [];
+  const groupItems = new Map<TGroupKey, T[]>();
   for (let sourceIndex = 0; sourceIndex < items.length; sourceIndex += 1) {
-    const item = items[sourceIndex];
-    const key = getGroupKey(item, sourceIndex);
-    if (key == null) {
-      units.push({ groupKey: null, items: [item] });
-      continue;
+    const key = getGroupKey(items[sourceIndex], sourceIndex);
+    if (key == null) continue;
+    let members = groupItems.get(key);
+    if (!members) {
+      members = [];
+      groupItems.set(key, members);
+      groupKeys.push(key);
     }
-    let unit = groupedUnits.get(key);
-    if (!unit) {
-      unit = { groupKey: key, items: [] };
-      groupedUnits.set(key, unit);
-      units.push(unit);
-    }
-    unit.items.push(item);
+    members.push(items[sourceIndex]);
   }
 
-  const currentPosition = units.findIndex((unit) => unit.groupKey === groupKey);
+  const currentPosition = groupKeys.findIndex((key) => key === groupKey);
   const targetPosition = currentPosition + (direction === "up" ? -1 : 1);
-  if (currentPosition < 0 || targetPosition < 0 || targetPosition >= units.length) return null;
-  const [unit] = units.splice(currentPosition, 1);
-  units.splice(targetPosition, 0, unit);
-  return units.flatMap((entry) => entry.items);
+  if (currentPosition < 0 || targetPosition < 0 || targetPosition >= groupKeys.length) return null;
+
+  const targetKey = groupKeys[targetPosition];
+  const reorderedMembers =
+    direction === "up"
+      ? [...groupItems.get(groupKey)!, ...groupItems.get(targetKey)!]
+      : [...groupItems.get(targetKey)!, ...groupItems.get(groupKey)!];
+  const next = [...items];
+  let memberIndex = 0;
+  for (let sourceIndex = 0; sourceIndex < items.length; sourceIndex += 1) {
+    const key = getGroupKey(items[sourceIndex], sourceIndex);
+    if (key === groupKey || key === targetKey) {
+      next[sourceIndex] = reorderedMembers[memberIndex++];
+    }
+  }
+  return next;
 }
