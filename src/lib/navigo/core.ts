@@ -1364,47 +1364,64 @@ export class NavigoCore {
   // 10. ROUTE PATTERN MATCHING & PARAMETER EXTRACTION
   // ─────────────────────────────────────────────────────────────────────────────
 
-  public matchRoutePattern (
+  /**
+   * Matches exact paths, named single-segment parameters and terminal wildcards.
+   * Malformed percent-encoding or invalid patterns fail closed instead of
+   * throwing through a navigation event.
+   */
+  public matchRoutePattern(
     pattern: string,
     pathname: string
-  ): {matches: boolean; params: RouteParams;} {
-    const cleanPattern = pattern.split('?')[0].split('#')[0];
-    const cleanPath = pathname.split('?')[0].split('#')[0];
-
-    if(cleanPattern === cleanPath) {
-      return {matches: true, params: {}};
+  ): { matches: boolean; params: RouteParams } {
+    if (typeof pattern !== 'string' || typeof pathname !== 'string' || !pattern.startsWith('/')) {
+      return { matches: false, params: {} };
     }
 
-    if(cleanPattern.endsWith('/*')) {
-      const prefix = cleanPattern.slice(0, -2);
-      if(cleanPath === prefix || cleanPath.startsWith(`${prefix}/`)) {
-        return {matches: true, params: {}};
+    const cleanPattern = pattern.split(/[?#]/, 1)[0].replace(/\\/+$/, '') || '/';
+    const cleanPath = pathname.split(/[?#]/, 1)[0].replace(/\\/+$/, '') || '/';
+
+    let decodedPattern: string;
+    let decodedPath: string;
+    try {
+      decodedPattern = decodeURI(cleanPattern);
+      decodedPath = decodeURI(cleanPath);
+    } catch {
+      return { matches: false, params: {} };
+    }
+
+    if (decodedPattern === decodedPath) return { matches: true, params: {} };
+
+    if (decodedPattern.endsWith('/*')) {
+      const prefix = decodedPattern.slice(0, -2);
+      if (decodedPath === prefix || decodedPath.startsWith(`${prefix}/`)) {
+        return { matches: true, params: {} };
       }
     }
 
-    const patternSegments = cleanPattern.split('/').filter(Boolean);
-    const pathSegments = cleanPath.split('/').filter(Boolean);
-
-    if(patternSegments.length !== pathSegments.length) {
-      return {matches: false, params: {}};
+    const patternSegments = decodedPattern.split('/').filter(Boolean);
+    const pathSegments = decodedPath.split('/').filter(Boolean);
+    if (patternSegments.length !== pathSegments.length) {
+      return { matches: false, params: {} };
     }
 
     const params: RouteParams = {};
+    for (let index = 0; index < patternSegments.length; index++) {
+      const patternSegment = patternSegments[index];
+      const pathSegment = pathSegments[index];
 
-    for(let i = 0; i < patternSegments.length; i++) {
-      const pSeg = patternSegments[i];
-      const uSeg = pathSegments[i];
-
-      if(pSeg.startsWith(':')) {
-        params[pSeg.slice(1)] = decodeURIComponent(uSeg);
-      } else if(pSeg === '*') {
+      if (patternSegment === '*') continue;
+      if (patternSegment.startsWith(':')) {
+        const name = patternSegment.slice(1);
+        if (!name || Object.prototype.hasOwnProperty.call(params, name)) {
+          return { matches: false, params: {} };
+        }
+        params[name] = pathSegment;
         continue;
-      } else if(pSeg !== uSeg) {
-        return {matches: false, params: {}};
       }
+      if (patternSegment !== pathSegment) return { matches: false, params: {} };
     }
 
-    return {matches: true, params};
+    return { matches: true, params };
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
