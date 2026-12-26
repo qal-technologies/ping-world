@@ -5,7 +5,7 @@ import {
   readJsonWithinLimit,
 } from '@/lib/api-auth';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
+import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { calculateQuizScore, evaluateQuizAnswer } from '@ping-world/core';
 
@@ -99,11 +99,13 @@ async function listQuizResponses(
   params: Promise<{ id: string }>,
   resolveUser: () => ReturnType<typeof getRequestUser>,
 ) {
-  if (
-    isRateLimited(getClientIp(request), 'api:quiz-response-list', 30, 60_000)
-      .limited
-  ) {
-    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
+  const listRateLimit = await checkSharedRateLimit(request, 'api:quiz-response-list', 30, 60_000);
+  if (listRateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((listRateLimit.reset - Date.now()) / 1000));
+    return NextResponse.json(
+      { error: 'Too many requests.', retryAfter },
+      { status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' } },
+    );
   }
   const user = await resolveUser();
   if (!user)
@@ -990,11 +992,13 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  if (
-    isRateLimited(getClientIp(request), 'api:quiz-response-delete', 30, 60_000)
-      .limited
-  ) {
-    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
+  const deleteRateLimit = await checkSharedRateLimit(request, 'api:quiz-response-delete', 30, 60_000);
+  if (deleteRateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((deleteRateLimit.reset - Date.now()) / 1000));
+    return NextResponse.json(
+      { error: 'Too many requests.', retryAfter },
+      { status: 429, headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' } },
+    );
   }
   const user = await getRequestUser(request);
   if (!user)
