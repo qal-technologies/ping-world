@@ -48,3 +48,23 @@ test("route matching normalizes duplicate/trailing slashes and rejects unsafe ca
   assert.equal(matchRoutePattern("/users/:__proto__", "/users/x").matches, false);
   assert.equal(matchRoutePattern("/users/:id", "/users/a%2Fb").matches, false);
 });
+
+
+test("rejects non-origin bases and encoded or normalized traversal segments", () => {
+  assert.equal(resolveSafeUrl("/safe", "https://example.com/app"), null);
+  for (const value of [
+    "/%2e%2e/admin",
+    "/%252e%252e/admin",
+    "/safe/%252fadmin",
+    "/safe/%255cadmin",
+    "/safe/%00value",
+    "https://example.com/a/../admin",
+  ]) {
+    assert.equal(resolveSafeUrl(value, "https://example.com"), null, value);
+  }
+});
+
+test("bounds query keys and serialized query output", () => {
+  assert.throws(() => buildQueryString({ ["bad\nkey"]: "value" }), /key/i);
+  assert.throws(() => buildQueryString({ q: "x".repeat(4096), r: "y".repeat(4096) }), /too long/i);
+});
