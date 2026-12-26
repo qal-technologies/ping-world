@@ -51,6 +51,38 @@ interface MessageRow {
   pre_reply?: string;
 }
 
+const messageApiRequest = async (
+  endpoint: string,
+  init: RequestInit = {},
+): Promise<Record<string, any>> => {
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) {
+    throw new Error('Your session has expired. Sign in again.');
+  }
+  const headers = new Headers(init.headers);
+  headers.set('Authorization', `Bearer ${session.access_token}`);
+  if (init.body) headers.set('Content-Type', 'application/json');
+  const response = await fetch(endpoint, {
+    ...init,
+    headers,
+    cache: 'no-store',
+  });
+  const result = await response.json().catch(() => null) as
+    | Record<string, any>
+    | null;
+  if (!response.ok) {
+    throw new Error(
+      typeof result?.error === 'string'
+        ? result.error
+        : 'The message request could not be completed.',
+    );
+  }
+  return result ?? {};
+};
+
 import { useAppContext } from '@/context/AppContext';
 import { cn } from '@/lib/utils';
 import { PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
@@ -88,38 +120,6 @@ export default function MessageLandingPage() {
     : 0;
 
   const [loading, setLoading] = useState(false);
-
-  const messageApiRequest = async (
-    endpoint: string,
-    init: RequestInit = {},
-  ): Promise<Record<string, any>> => {
-    const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession();
-    if (sessionError || !session?.access_token) {
-      throw new Error('Your session has expired. Sign in again.');
-    }
-    const headers = new Headers(init.headers);
-    headers.set('Authorization', `Bearer ${session.access_token}`);
-    if (init.body) headers.set('Content-Type', 'application/json');
-    const response = await fetch(endpoint, {
-      ...init,
-      headers,
-      cache: 'no-store',
-    });
-    const result = await response.json().catch(() => null) as
-      | Record<string, any>
-      | null;
-    if (!response.ok) {
-      throw new Error(
-        typeof result?.error === 'string'
-          ? result.error
-          : 'The message request could not be completed.',
-      );
-    }
-    return result ?? {};
-  };
 
   // Load username & messages
   useEffect(() => {
@@ -339,6 +339,10 @@ export default function MessageLandingPage() {
         },
       );
 
+      await HybridStorage.updateLocal(id, 'message', {
+        is_approved: approved,
+        isApproved: approved,
+      });
       setMessages((current) =>
         current.map((message) =>
           message.id === id
