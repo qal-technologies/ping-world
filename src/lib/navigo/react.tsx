@@ -68,7 +68,8 @@ export function NavigoProvider({ children, config }: NavigoProviderProps) {
     const adapter = createNextNavigationAdapter(router);
     const runtime = new NavigationEngine({
       origin: window.location.origin,
-      defaultRoute: current,
+      defaultRoute: config?.defaultHomeRoute ?? '/',
+      basePath: config?.basePath ?? '/',
       storage: createBrowserStoragePort(),
       storagePrefix: config?.storagePrefix ?? 'navigo:',
       maxHistoryEntries: config?.maxStackDepth ?? 50,
@@ -83,7 +84,7 @@ export function NavigoProvider({ children, config }: NavigoProviderProps) {
       runtime.dispose();
       adapter.dispose();
     };
-  }, [router, config?.maxStackDepth, config?.storagePrefix]);
+  }, [router, config?.basePath, config?.defaultHomeRoute, config?.maxStackDepth, config?.storagePrefix]);
 
   useEffect(() => {
     if (!engine) return;
