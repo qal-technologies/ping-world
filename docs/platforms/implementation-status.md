@@ -405,3 +405,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Add payload-size bounds and regression tests for stale questions, late answers, inactive participants, duplicate submissions and seen acknowledgement lifecycle.
 - [ ] Persist participation state and score projections transactionally in the live room database schema.
 - [ ] Connect the pure participation engine to authenticated answer/seen API routes and private Broadcast events.
+
+- [x] Add a phase-aware live automation decision helper for timer/all-answered reveal and all-seen/delayed advance policies; host-only policies never auto-transition.
+- [x] Test that automatic transitions are phase-specific and never progress lobby, paused or finished rooms.
+- [ ] Run the latest full CI suite after the automation-policy additions.
