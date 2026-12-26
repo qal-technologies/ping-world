@@ -485,3 +485,7 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Define separate host and participant snapshot contracts, including explicit host-only question content and participant-safe question/reveal projections.
 - [x] Define a shared leaderboard projection contract for participant snapshots.
 - [ ] Implement authenticated API routes and persistence adapters against these contracts.
+
+- [x] Tighten capability gating so participant reactions remain disabled until a real realtime adapter is installed; do not treat the policy helper alone as a shipped feature.
+- [x] Disable the reactions control in the initial setup workspace and explain the adapter dependency.
+- [x] Add tests proving reactions cannot be enabled without a server-supplied capability.
