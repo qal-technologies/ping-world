@@ -691,14 +691,14 @@ test("quiz draft validation rejects unsupported question types and empty branch 
   assert.ok(emptyBranch.issues.some((issue) => issue.code === "empty-input-branch-keyword"));
 });
 
-test("preference style defaults and validation derive from shared billing config", () => {
+test("preference style defaults and validation derive from shared appearance config", () => {
   assert.equal(
     preferences.DEFAULT_PREFERENCES.appearance.proStyle,
     config.PRO_APPEARANCE.defaultStyle,
   );
   assert.equal(
     preferences.normalizePreferences({ appearance: { proStyle: "unknown-style" } }).appearance.proStyle,
-    config.BILLING.proExperience.defaultStyle,
+    config.PRO_APPEARANCE.defaultStyle,
   );
 });
 
