@@ -75,16 +75,13 @@ import { countQuestions, seedTemplateStorageKey } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
 import { validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
-import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
+import { generateQuizId, isQuizExpired as isExpired, normalizeQuizExpiryDate } from '@/lib/quiz/quiz-utils';
 
 const seedTemplateStorageKey = () => `pw_quiz_template_v1`;
 
 // Helper: compute a capped expiry date max 3 days out
 export function computeQuizExpiry(daysUntilExpiry: number): string {
-  const capped = Math.min(Math.max(daysUntilExpiry, 1), 3);
-  const d = new Date();
-  d.setDate(d.getDate() + capped);
-  return d.toISOString();
+  return normalizeQuizExpiryDate(daysUntilExpiry, 3);
 }
 
 // Helper: human-readable countdown from now to expiry
