@@ -21,16 +21,16 @@ export type BillingConfig = typeof BILLING;
 export type ProAppearanceConfig = typeof PRO_APPEARANCE;
 
 /** Supported Pro appearance identifiers shared across platforms. */
-export type ProInterfaceStyle = (typeof PRO_APPEARANCE.styles)[number]["id"];
+export type ProInterfaceStyle = "classic" | "violet" | "cyan" | "amber" | "compact";
 
 /** Canonical subscription tier identifiers shared across platforms. */
-export type PremiumTier = (typeof BILLING.tierOrder)[number];
+export type PremiumTier = "free" | "flexible" | "standard" | "pro";
 
 /** Canonical individually purchasable tool entitlements. */
-export type FlexibleToolId = (typeof BILLING.flexibleFeatures)[number]["id"];
+export type FlexibleToolId = "composer" | "quiz" | "pdf" | "anonlink" | "text-editor" | "images";
 
 /** Supported Pro navigation arrangements shared by all clients. */
-export type ProNavigationStyle = (typeof PRO_APPEARANCE.navigationStyles)[number]["id"];
+export type ProNavigationStyle = "standard" | "pill" | "bottom" | "sidebar";
 
 /** Supported Pro visual effects shared by all clients. */
-export type ProEffectStyle = (typeof PRO_APPEARANCE.effectStyles)[number]["id"];
+export type ProEffectStyle = "none" | "shadow" | "glow" | "glitter";
