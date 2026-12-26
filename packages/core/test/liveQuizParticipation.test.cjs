@@ -4,6 +4,7 @@ const {
   recordLiveQuizAnswer,
   acknowledgeLiveQuizAnswerSeen,
   getLiveQuizQuestionProgress,
+  gradeLiveQuizAnswer,
 } = require("../../../.pw-core-tests/core/src/liveQuizParticipation.js");
 
 function state(overrides = {}) {
@@ -91,4 +92,46 @@ test("rejects oversized or non-serializable answer payloads", () => {
   const circular = {};
   circular.self = circular;
   assert.equal(recordLiveQuizAnswer(state(), submission({ answer: circular }), 5_000).status, "rejected");
+});
+
+test("grades live answers with the shared quiz evaluator and weighted checkbox rules", () => {
+  const multipleChoice = {
+    id: "q1",
+    type: "multiple_choice",
+    options: [{ id: "a", text: "A" }, { id: "b", text: "B" }],
+  };
+  assert.deepEqual(gradeLiveQuizAnswer(multipleChoice, "a", "a"), {
+    graded: true,
+    correct: true,
+    pointsEarned: 1,
+    pointsPossible: 1,
+  });
+  assert.equal(gradeLiveQuizAnswer(multipleChoice, "b", "a").correct, false);
+
+  const checkbox = {
+    id: "q2",
+    type: "checkbox",
+    options: [
+      { id: "a", text: "A", scoreWeight: 2 },
+      { id: "b", text: "B", scoreWeight: 1 },
+    ],
+  };
+  assert.deepEqual(gradeLiveQuizAnswer(checkbox, ["a"], ["a"]), {
+    graded: true,
+    correct: true,
+    pointsEarned: 2,
+    pointsPossible: 2,
+  });
+  assert.equal(gradeLiveQuizAnswer(checkbox, ["b"], ["a"]).correct, false);
+});
+
+test("keeps free-response questions ungraded when no answer key exists", () => {
+  const input = { id: "q3", type: "input", caseSensitive: false };
+  assert.deepEqual(gradeLiveQuizAnswer(input, "hello", null), {
+    graded: false,
+    correct: null,
+    pointsEarned: 0,
+    pointsPossible: 0,
+  });
+  assert.equal(gradeLiveQuizAnswer(input, "HELLO", "hello").correct, true);
 });
