@@ -452,6 +452,29 @@ test("shared quiz conditions support text and numeric comparisons", () => {
   assert.equal(quizPiping.evaluateQuizCondition("@score < 5", context), false);
 });
 
+test("unkeyed written quiz responses remain ungraded", () => {
+  const question = {
+    id: "essay-1",
+    type: "input",
+    text: "Explain your answer",
+    options: [],
+    correctIndex: null,
+  };
+  assert.equal(
+    quizEvaluation.evaluateQuizAnswer(question, "A detailed response", null),
+    undefined,
+  );
+  assert.deepEqual(
+    quizEvaluation.calculateQuizScore(
+      [question],
+      [{ questionId: "essay-1", answer: "A detailed response" }],
+      {},
+      ["essay-1"],
+    ),
+    { earned: 0, possible: 0 },
+  );
+});
+
 test("quiz upload scoring requires a file reference, not a filename", () => {
   const question = { id: "upload-1", type: "upload", options: [] };
   assert.equal(
