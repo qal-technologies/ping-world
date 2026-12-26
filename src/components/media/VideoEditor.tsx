@@ -5,7 +5,7 @@ import { Download, Film, Upload, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { isSupportedVideoFile, VideoEditingEngine, MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from '@ping-world/platform-web/video-editing';
+import { isSupportedVideoFile, VideoEditingEngine, MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_EXPORT_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from '@ping-world/platform-web/video-editing';
 import { downloadBlob } from '@/lib/image/download-blob';
 
 interface VideoEditorProps {
@@ -106,7 +106,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       const output = await engineRef.current.trimVideo(video, {
         startTime: trimStart,
         endTime: trimEnd,
-        maxOutputBytes: 250 * 1024 * 1024,
+        maxOutputBytes: MAX_VIDEO_EXPORT_BYTES,
         signal: controller.signal,
         onProgress: (value) => {
           if (mountedRef.current) setProgress(value);
