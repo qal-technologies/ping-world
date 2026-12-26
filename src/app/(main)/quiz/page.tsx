@@ -2083,6 +2083,7 @@ export default function QuizPage() {
             exit={{ opacity: 0, scale: 0.8, filter: 'blur(0px)' }}
             className='min-w-[100%] h-screen flex items-start justify-center flex-1 p-0 overflow-hidden'>
             <QuizBuilder
+              key={activeQuiz!.id}
               quiz={activeQuiz!}
               onSave={handleSaveQuiz}
               isSaving={isSavingQuiz}
