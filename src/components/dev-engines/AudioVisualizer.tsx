@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { tagWavBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { classifyMediaFile } from '@ping-world/core';
+import { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_SEGMENTS } from '@ping-world/platform-web/audio-editing';
 
 export default function AudioVisualizer({ initialFile = null }: { initialFile?: File | null }) {
   const [freq, setFreq] = useState(440);
@@ -81,8 +82,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       toast.error('Choose a supported audio file.');
       return;
     }
-    if (file.size > 100 * 1024 * 1024) {
-      toast.error('Choose an audio file under 100 MB for local editing.');
+    if (file.size > MAX_AUDIO_UPLOAD_BYTES) {
+      toast.error(`Choose an audio file under ${Math.round(MAX_AUDIO_UPLOAD_BYTES / (1024 * 1024))} MB for local editing.`);
       return;
     }
 
@@ -102,10 +103,10 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       setSegments([]);
       setSegmentExports([]);
       toast.success('Audio analysis complete!');
-    } catch {
+    } catch (error) {
       setUploadedFile(null);
       setAudioMetadata(null);
-      toast.error('This audio file could not be decoded by your browser.');
+      toast.error(error instanceof Error ? error.message : 'This audio file could not be decoded by your browser.');
     }
   }, []);
 
@@ -172,8 +173,8 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
       toast.error('Choose a valid audio range first.');
       return;
     }
-    if (segments.length >= 50) {
-      toast.error('A batch can contain at most 50 segments.');
+    if (segments.length >= MAX_AUDIO_SEGMENTS) {
+      toast.error(`A batch can contain at most ${MAX_AUDIO_SEGMENTS} segments.`);
       return;
     }
     setSegments((current) => [
