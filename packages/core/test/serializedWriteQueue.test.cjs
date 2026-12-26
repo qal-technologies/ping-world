@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createSerializedWriteQueue } = require("../../../.pw-core-tests/src/serializedWriteQueue.js");
+const { createSerializedWriteQueue } = require("../../../.pw-core-tests/core/src/serializedWriteQueue.js");
 
 function deferred() {
   let resolve;
