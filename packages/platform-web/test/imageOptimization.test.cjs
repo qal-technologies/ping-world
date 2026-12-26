@@ -60,6 +60,7 @@ const { applyAudioFades, normalizeAudioChannels } = require("../../../.pw-platfo
 const {
   selectSupportedVideoMimeType,
   validateVideoTrimRange,
+  validateVideoPlaybackRate,
 } = require("../../../.pw-platform-tests/platform-web/src/videoEditing.js");
 
 test("audio fades are non-mutating and preserve the selected channel shape", () => {
@@ -103,4 +104,11 @@ test("audio normalization returns normalized copies without mutating input", () 
   assert.ok(Math.abs(normalized[1] + 0.36) < 1e-6);
   assert.deepEqual(Array.from(source), [0.1, -0.2, 0.5]);
   assert.throws(() => normalizeAudioChannels([source], 1.2), RangeError);
+});
+
+test("video playback speed validation rejects unsafe rates", () => {
+  assert.doesNotThrow(() => validateVideoPlaybackRate(0.5));
+  assert.doesNotThrow(() => validateVideoPlaybackRate(2));
+  assert.throws(() => validateVideoPlaybackRate(0.25), RangeError);
+  assert.throws(() => validateVideoPlaybackRate(2.5), RangeError);
 });
