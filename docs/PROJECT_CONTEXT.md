@@ -156,7 +156,7 @@ Ping World's tools are not considered complete merely because their pages exist.
 - Audio and video processing remain separate reusable engines in packages/platform-web, with browser-side size, duration, cancellation and output limits. This is bounded web editing, not yet full desktop-grade timeline editing.
 - Quiz validation, scoring, routing, piping, analytics and response-media path checks are shared in packages/core. Route/category matching must remain case-insensitive where the taker engine is case-insensitive.
 - AnonLink custom-link IDs are stored on profiles and resolved by the public inbox API. The SQL migration also contains atomic inbox capacity and quiz quota enforcement; apply and validate migrations before deployment.
-- The canonical product JSON already includes product identity, billing tiers, flexible entitlements and Pro appearance presets. The tool catalogue already has typed short and detailed descriptions, keywords, icon/accent, platform readiness, access and execution metadata. Extend these sources rather than adding competing configuration files.
+- Shared configuration is split by domain under packages/config/data: product metadata, platform identity, billing and Pro appearance. The tool catalogue separately owns typed short and detailed descriptions, keywords, icon/accent, platform readiness, access and execution metadata. Extend these sources rather than adding competing configuration files.
 - Pro appearance settings already support theme styles, navigation layouts, visual effects and locally WebP-compressed background images. Keep entitlement checks and preferences in shared configuration/contracts.
 ## Configuration domains and Quiz builder extraction — 26 December 2026
 
