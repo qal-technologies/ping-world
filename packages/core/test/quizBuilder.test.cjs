@@ -47,7 +47,7 @@ test("moving a question to an edge preserves unrelated question positions", () =
   assert.equal(result.activeIndex, 2);
 });
 
-test("category reordering preserves unrelated category slots", () => {
+test("category reordering preserves every group's internal question order", () => {
   const questions = [
     { id: "a1", category: "Science" },
     { id: "c1", category: "Arts" },
@@ -56,7 +56,7 @@ test("category reordering preserves unrelated category slots", () => {
     { id: "a2", category: "Science" },
   ];
   const moved = moveQuizCategory(questions, "History", "up");
-  assert.deepEqual(moved.map((question) => question.id), ["a1", "b1", "c1", "c2", "a2"]);
+  assert.deepEqual(moved.map((question) => question.id), ["a1", "a2", "b1", "c1", "c2"]);
   assert.equal(moveQuizCategory(questions, "Science", "up"), null);
 });
 
