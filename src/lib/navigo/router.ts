@@ -45,21 +45,64 @@ const getCore = () => browserCore ?? NavigoCore.create();
 let activeEngine: NavigationEngine | null = null;
 const engineStack: NavigationEngine[] = [];
 const registeredRules = new Map<string, SecureRouteRule>();
-const registeredBeforeHooks = new Set<(to: string, from: string, options?: NavigationOptions) => void | boolean | Promise<void | boolean>>();
-const registeredAfterHooks = new Set<(to: string, from: string, options?: NavigationOptions) => void | Promise<void>>();
+const beforeHooks = new Set<NavigationHook>();
+const afterHooks = new Set<NavigationHook>();
+const beforeHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
+const afterHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
 
-function registerRuleOnEngine(engine: NavigationEngine, rule: SecureRouteRule & { pattern: string }): void {
+function installRule(engine: NavigationEngine, rule: SecureRouteRule, pattern: string): void {
   engine.registerRule({
-    pattern: rule.pattern,
+    pattern,
     guard: async context => {
-      const allowed = typeof rule.guard === 'boolean'
+      const decision = typeof rule.guard === 'boolean'
         ? rule.guard
         : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
-      if (allowed !== true) rule.onDenied?.(context.to, context.from);
-      return allowed;
+      if (decision !== true) rule.onDenied?.(context.to, context.from);
+      return decision;
     },
     fallback: rule.fallback,
   });
+}
+
+function installHooks(engine: NavigationEngine): void {
+  let before = beforeHookUnsubs.get(engine);
+  if (!before) { before = new Map(); beforeHookUnsubs.set(engine, before); }
+  for (const hook of beforeHooks) {
+    if (!before.has(hook)) {
+      before.set(hook, engine.beforeEach(context => hook(context.to, context.from, { meta: context.meta })));
+    }
+  }
+
+  let after = afterHookUnsubs.get(engine);
+  if (!after) { after = new Map(); afterHookUnsubs.set(engine, after); }
+  for (const hook of afterHooks) {
+    if (!after.has(hook)) {
+      after.set(hook, engine.afterEach(context => hook(context.to, context.from, { meta: context.meta })));
+    }
+  }
+}
+
+function removeEngineHooks(engine: NavigationEngine): void {
+  for (const unsubscribe of beforeHookUnsubs.get(engine)?.values() ?? []) unsubscribe();
+  for (const unsubscribe of afterHookUnsubs.get(engine)?.values() ?? []) unsubscribe();
+  beforeHookUnsubs.delete(engine);
+  afterHookUnsubs.delete(engine);
+}
+
+function installEngineState(engine: NavigationEngine): void {
+  for (const [pattern, rule] of registeredRules) installRule(engine, rule, pattern);
+  installHooks(engine);
+}
+
+function removeHookFromEngines(
+  hook: NavigationHook,
+  registry: Map<NavigationEngine, Map<NavigationHook, () => void>>,
+): void {
+  for (const [engine, hooks] of registry) {
+    hooks.get(hook)?.();
+    hooks.delete(hook);
+    if (hooks.size === 0) registry.delete(engine);
+  }
 }
 
 /**
@@ -462,9 +505,10 @@ export const Navigo = {
     getCore().registerRule(rule);
     const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
     for (const pattern of patterns) {
+      if (typeof pattern !== 'string') continue;
       const expanded = { ...rule, pattern };
       registeredRules.set(pattern, expanded);
-      for (const engine of engineStack) registerRuleOnEngine(engine, expanded);
+      for (const engine of engineStack) installRule(engine, expanded, pattern);
     }
   },
 
@@ -601,12 +645,12 @@ export const Navigo = {
     ) => void | boolean | Promise<void | boolean>,
   ): () => void {
     const offLegacy = getCore().beforeEach(hook);
-    registeredBeforeHooks.add(hook);
-    const offEngines = engineStack.map(engine => engine.beforeEach(context => hook(context.to, context.from, { meta: context.meta })));
+    beforeHooks.add(hook);
+    for (const engine of engineStack) installHooks(engine);
     return () => {
       offLegacy();
-      registeredBeforeHooks.delete(hook);
-      for (const unsubscribe of offEngines) unsubscribe();
+      beforeHooks.delete(hook);
+      removeHookFromEngines(hook, beforeHookUnsubs);
     };
   },
 
@@ -630,12 +674,12 @@ export const Navigo = {
     ) => void | Promise<void>,
   ): () => void {
     const offLegacy = getCore().afterEach(hook);
-    registeredAfterHooks.add(hook);
-    const offEngines = engineStack.map(engine => engine.afterEach(context => hook(context.to, context.from, { meta: context.meta })));
+    afterHooks.add(hook);
+    for (const engine of engineStack) installHooks(engine);
     return () => {
       offLegacy();
-      registeredAfterHooks.delete(hook);
-      for (const unsubscribe of offEngines) unsubscribe();
+      afterHooks.delete(hook);
+      removeHookFromEngines(hook, afterHookUnsubs);
     };
   },
 
@@ -648,7 +692,9 @@ export const Navigo = {
       const index = engineStack.lastIndexOf(expected);
       if (index < 0) return;
       engineStack.splice(index, 1);
+      if (!engineStack.includes(expected)) removeEngineHooks(expected);
     } else if (!engine) {
+      for (const existing of engineStack) removeEngineHooks(existing);
       engineStack.length = 0;
     }
 
@@ -656,16 +702,7 @@ export const Navigo = {
       const existingIndex = engineStack.indexOf(engine);
       if (existingIndex >= 0) engineStack.splice(existingIndex, 1);
       engineStack.push(engine);
-      for (const rule of registeredRules.values()) {
-        try { registerRuleOnEngine(engine, rule as SecureRouteRule & { pattern: string }); }
-        catch { /* Invalid legacy rules cannot weaken the new engine. */ }
-      }
-      for (const hook of registeredBeforeHooks) {
-        engine.beforeEach(context => hook(context.to, context.from, { meta: context.meta }));
-      }
-      for (const hook of registeredAfterHooks) {
-        engine.afterEach(context => hook(context.to, context.from, { meta: context.meta }));
-      }
+      installEngineState(engine);
     }
     activeEngine = engineStack.at(-1) ?? null;
   },
