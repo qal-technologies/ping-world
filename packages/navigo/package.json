@@ -46,6 +46,11 @@
       "types": "./dist/server-types.d.ts",
       "import": "./dist/server-types.js",
       "default": "./dist/server-types.js"
+    },
+    "./adapters": {
+      "types": "./dist/adapters.d.ts",
+      "import": "./dist/adapters.js",
+      "default": "./dist/adapters.js"
     }
   },
   "files": [
