@@ -1180,6 +1180,42 @@ async function syncFromRemote(
     // Prevent anonymous full-table scans for private data
     if (!session) return;
 
+    if (!session.user.email_confirmed_at) return;
+
+    if (type === 'quiz') {
+      const rows: any[] = [];
+      let offset = 0;
+      while (true) {
+        const response = await fetch(
+          `/api/quizzes?offset=${offset}&limit=500`,
+          {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            cache: 'no-store',
+          },
+        );
+        if (!response.ok) {
+          console.warn('[HybridStorage] Could not load quiz library through the API:', response.status);
+          return;
+        }
+        const payload = await response.json() as {
+          quizzes?: unknown[];
+          nextOffset?: number | null;
+        };
+        if (!Array.isArray(payload.quizzes)) return;
+        rows.push(...payload.quizzes);
+        if (
+          typeof payload.nextOffset !== 'number' ||
+          payload.nextOffset <= offset
+        ) break;
+        offset = payload.nextOffset;
+        if (activeStorageUserId !== cacheOwner) return;
+      }
+      if (activeStorageUserId !== cacheOwner) return;
+      const merged = await mergeIntoLocal('quiz', rows, cacheOwner);
+      onUpdate?.(flattenItems(merged));
+      return;
+    }
+
     const rows: any[] = [];
     let offset = 0;
     let remoteReadComplete = false;
@@ -2050,9 +2086,33 @@ export const HybridStorage = {
         ) + attempts
       );
     }
+    if (type === 'quiz' && isOnline()) {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.access_token && session.user.email_confirmed_at) {
+          const response = await fetch('/api/quizzes?count=1', {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            cache: 'no-store',
+          });
+          if (response.ok) {
+            const payload = await response.json() as { totalCount?: unknown };
+            if (typeof payload.totalCount === 'number') {
+              const pendingLocal = (
+                await readLocal('quiz', activeStorageUserId)
+              ).filter((item) => !item.is_synced && (!id || item.id === id)).length;
+              return payload.totalCount + pendingLocal;
+            }
+          }
+        }
+      } catch {
+        /* Fall back to the local cache when the quiz API is unavailable. */
+      }
+    }
     const localMatch = (item: StorageItem) => !id || item.id === id;
     const table = storageNames[type].table;
-    if (table && !LOCAL_ONLY_TYPES.includes(type) && isOnline()) {
+    if (type !== 'quiz' && table && !LOCAL_ONLY_TYPES.includes(type) && isOnline()) {
       try {
         const {
           data: { session },
