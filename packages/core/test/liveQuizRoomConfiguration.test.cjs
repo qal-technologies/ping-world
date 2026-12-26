@@ -53,3 +53,20 @@ test("validates timer and reveal delay boundaries", () => {
     30,
   );
 });
+
+test("resolves live feature defaults by room purpose and accepts host overrides", () => {
+  const competition = resolveLiveQuizRoomConfiguration();
+  assert.deepEqual(competition.features, {
+    leaderboard: true, chat: false, reactions: true, audio: false, participantRequests: true,
+  });
+  const examination = resolveLiveQuizRoomConfiguration({ purpose: "examination" });
+  assert.deepEqual(examination.features, {
+    leaderboard: false, chat: false, reactions: false, audio: false, participantRequests: true,
+  });
+  const custom = resolveLiveQuizRoomConfiguration({
+    features: { leaderboard: false, chat: true, participantRequests: false },
+  });
+  assert.equal(custom.features.chat, true);
+  assert.equal(custom.features.leaderboard, false);
+  assert.equal(custom.features.participantRequests, false);
+});
