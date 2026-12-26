@@ -46,3 +46,13 @@ test("rejects duplicate identities and invalid score/progress values", () => {
   assert.throws(() => buildLiveQuizLeaderboard([{ ...records[0], score: 12 }]), /invalid/i);
   assert.throws(() => buildLiveQuizLeaderboard([{ ...records[0], answeredCount: 11 }]), /invalid/i);
 });
+
+test("does not use speed to rank a score group when any duration is missing", () => {
+  const incomplete = [
+    { ...records[0], participantId: "timed", score: 9, durationMs: 20_000 },
+    { ...records[1], participantId: "unknown-time", durationMs: null },
+    { ...records[2], participantId: "other-time", score: 9, durationMs: 10_000 },
+  ];
+  const result = buildLiveQuizLeaderboard(incomplete, { tieBreak: "score_then_time" });
+  assert.deepEqual(result.map((row) => row.rank), [1, 1, 3]);
+});
