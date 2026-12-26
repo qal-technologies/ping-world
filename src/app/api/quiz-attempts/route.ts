@@ -8,7 +8,7 @@ import {
   readJsonWithinLimit,
 } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
-import { parseQuizAttemptAction, validateQuizAttemptQuestionOrder } from '@ping-world/core';
+import { MAX_QUIZ_ATTEMPT_QUESTIONS, parseQuizAttemptAction, validateQuizAttemptQuestionOrder } from '@ping-world/core';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,7 +68,7 @@ function sanitizeSnapshotValue(value: unknown, depth = 0): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .filter(([key]) => !/(?:base64|dataurl|bloburl|rawbytes)/i.test(key))
-        .slice(0, 200)
+        .slice(0, MAX_QUIZ_ATTEMPT_QUESTIONS)
         .flatMap(([key, entry]) => {
           const sanitized = sanitizeSnapshotValue(entry, depth + 1);
           return sanitized === undefined ?
@@ -104,7 +104,7 @@ function validIds(values: unknown, knownIds: Set<string>) {
 
 function normalizeBranchHistory(value: unknown, knownIds: Set<string>) {
   if (!Array.isArray(value)) return [] as Array<Record<string, unknown>>;
-  return value.slice(-200).flatMap((entry: any) => {
+  return value.slice(-MAX_QUIZ_ATTEMPT_QUESTIONS).flatMap((entry: any) => {
     if (
       !entry ||
       typeof entry !== 'object' ||
