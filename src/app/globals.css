@@ -67,8 +67,28 @@
 
 /* Compact Pro density adjusts shared radius tokens; accent colours are
    read directly from the cross-platform product configuration. */
-:root[data-pw-pro-style="compact"] {
+:root[data-pw-pro-density="comfortable"] {
+  --radius: 0.75rem;
+  --pw-pro-panel-padding: 1rem;
+}
+
+:root[data-pw-pro-density="compact"] {
   --radius: 0.45rem;
+  --pw-pro-panel-padding: 0.75rem;
+}
+
+:root[data-pw-pro-layout="compact"] .card-glow,
+:root[data-pw-pro-layout="compact"] .glass {
+  padding: var(--pw-pro-panel-padding, 0.75rem);
+}
+
+:root[data-pw-pro-layout="compact"] .container {
+  max-width: 96rem;
+}
+
+:root[data-pw-pro-density="compact"] .btn-primary,
+:root[data-pw-pro-density="compact"] .btn-secondary {
+  min-height: 2.25rem;
 }
 
 /* ─── Tailwind Theme Extension ──────────────────────────────── */
