@@ -2,6 +2,7 @@
 export const MAX_IMAGE_UPLOAD_BYTES = 25 * 1024 * 1024;
 export const MAX_AUDIO_UPLOAD_BYTES = 50 * 1024 * 1024;
 export const MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024;
+export const MAX_VIDEO_EXPORT_BYTES = MAX_VIDEO_UPLOAD_BYTES;
 
 /** Browser audio decoding expands compressed files into large PCM buffers. */
 export const MAX_AUDIO_DURATION_SECONDS = 5 * 60;
