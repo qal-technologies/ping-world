@@ -26,11 +26,26 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = getSupabaseAdmin();
-    const { data: profile, error: profileError } = await admin
+    const { data: usernameProfile, error: usernameError } = await admin
       .from("profiles")
       .select("id, tier")
       .eq("username", username)
       .maybeSingle();
+    if (usernameError) {
+      return NextResponse.json(
+        { isPublic: false, messages: [], error: "This public board could not be found." },
+        { status: 404, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    const { data: customLinkProfile, error: customLinkError } = usernameProfile
+      ? { data: null, error: null }
+      : await admin
+          .from("profiles")
+          .select("id, tier")
+          .eq("custom_link_id", username)
+          .maybeSingle();
+    const profile = usernameProfile || customLinkProfile;
+    const profileError = customLinkError;
 
     if (profileError || !profile) {
       return NextResponse.json(
