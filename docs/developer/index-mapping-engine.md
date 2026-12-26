@@ -62,7 +62,7 @@ const stableEntry = resolveItemKey(mapping, recordId);
 5. A group can move one position among groups with `moveIndexGroup`; it exchanges the source slots occupied by it and the adjacent group, preserving each group's member order and leaving standalone items and unrelated groups in their original source slots.
 6. Every time the source collection changes (insert, delete, regroup or reorder), rebuild the mapping. The engine is immutable and does not retain stale state.
 
-Optional `groupOrder` places listed groups in the requested order, followed by unlisted groups in first-seen order. `compareGroups` provides custom group ordering and takes precedence over `groupOrder`. Explicit group ordering places grouped units before standalone units; standalone relative order is preserved.
+Optional `groupOrder` places listed groups in the requested order, followed by unlisted groups in first-seen order. `compareGroups` provides custom group ordering and takes precedence over `groupOrder`. Explicit group ordering reorders only group slots. Standalone items keep their exact display slots and relative order.
 
 ## Returned mapping
 
@@ -90,3 +90,6 @@ The engine is suitable for quiz/question banks, document sections, media playlis
 ## Standalone package
 
 The engine source now lives in `packages/index-mapping`, with independent package metadata, TypeScript declarations configuration, build/test scripts and a package README. Its intended public import is `@ping-world/index-mapping`. It is deliberately marked private in the monorepo until package build, API review, license selection and release checks are complete. `@ping-world/core/index-mapping` remains as a backwards-compatible facade for Ping World consumers.
+
+
+When the group order is persisted by a consuming application, pass it as `groupOrder` to `createIndexMapping` and as the optional fifth argument to `moveIndexGroup`. This keeps logical group order stable when the first item in a group is removed or when the source array's first-seen group order no longer matches the user's chosen order. `moveIndexGroup` then rearranges only grouped source slots; standalone items remain in their original slots.
