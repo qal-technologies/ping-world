@@ -21,3 +21,9 @@ export type PremiumTier = "free" | "flexible" | "standard" | "pro";
 
 /** Canonical individually purchasable tool entitlements. */
 export type FlexibleToolId = "composer" | "quiz" | "pdf" | "anonlink" | "text-editor" | "images";
+
+/** Supported Pro navigation arrangements shared by all clients. */
+export type ProNavigationStyle = "standard" | "pill" | "bottom" | "sidebar";
+
+/** Supported Pro visual effects shared by all clients. */
+export type ProEffectStyle = "none" | "shadow" | "glow" | "glitter";
