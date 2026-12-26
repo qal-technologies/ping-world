@@ -390,6 +390,8 @@ export interface Quiz {
   type: 'quiz' | 'survey';
   surveyType?: 'research' | 'form' | 'poll'; // Poll uses survey responses, question-level branching, and live option tallies.
   questions: Question[];
+  /** Stable display order for question groups; question IDs remain canonical. */
+  questionGroupOrder?: string[];
   canGoBack?: boolean;
   showScore?: boolean;
   category?: {
