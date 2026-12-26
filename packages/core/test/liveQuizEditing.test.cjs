@@ -15,7 +15,11 @@ const initial = () => ({
   features: { leaderboard: true, chat: false, reactions: true, audio: false, participantRequests: true },
   appliedCommandIds: [],
 });
-const host = { role: "host", capabilities: { editQuestions: true, addQuestions: true, removeQuestions: true, editSettings: true, manageFeatures: true } };
+const host = { role: "host", capabilities: {
+  editQuestions: true, addQuestions: true, removeQuestions: true, editSettings: true, manageFeatures: true,
+  availableFeatures: ["leaderboard", "chat", "reactions", "participantRequests"],
+  allowedSettingsKeys: ["questionDurationSeconds", "revealPolicy", "leaderboardVisibility", "chatSettings", "hostControls"],
+} };
 const run = (state, operation, extra = {}) => applyLiveQuizHostEdit(
   state,
   { commandId: "cmd-" + Math.random().toString(36).slice(2), expectedRevision: state.contentRevision, operation, ...extra },
@@ -115,4 +119,13 @@ test("does not remove the final remaining question", () => {
     operation: { type: "question.remove", questionId: "q1", expectedQuestionRevision: 1 },
   }, host, "2026-12-26T12:00:00.000Z");
   assert.equal(result.status, "rejected");
+});
+
+test("does not enable features without an installed adapter or accept unlisted settings", () => {
+  const state = initial();
+  const audio = { commandId: "unavailable-audio", expectedRevision: 4, expectedSettingsRevision: 2, operation: { type: "feature.set", feature: "audio", enabled: true } };
+  assert.equal(applyLiveQuizHostEdit(state, audio, host).status, "rejected");
+
+  const unsafe = { commandId: "unlisted-setting", expectedRevision: 4, expectedSettingsRevision: 2, operation: { type: "settings.update", patch: { features: { audio: true } } } };
+  assert.equal(applyLiveQuizHostEdit(state, unsafe, host).status, "rejected");
 });
