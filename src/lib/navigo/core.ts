@@ -657,6 +657,24 @@ export class NavigoCore {
     return document.body || null;
   }
 
+  private isSafeFormFieldKey(key: string): boolean {
+    return key.length > 0 &&
+      key.length <= 128 &&
+      key !== '__proto__' &&
+      key !== 'prototype' &&
+      key !== 'constructor' &&
+      !/[\\u0000-\\u001f\\u007f]/.test(key);
+  }
+
+  private isSafeFormFieldValue(value: unknown): value is FormStateRecord[string] {
+    if (typeof value === 'string') return value.length <= 4096;
+    if (typeof value === 'boolean') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    return Array.isArray(value) &&
+      value.length <= 100 &&
+      value.every(item => typeof item === 'string' && item.length <= 4096);
+  }
+
   /**
    * Captures a bounded, one-tab form snapshot. Values are kept only in
    * sessionStorage (or memory when storage is unavailable); they are never
@@ -674,7 +692,7 @@ export class NavigoCore {
     ).filter((el) => {
       if (this.isSensitiveInput(el) || el.disabled) return false;
       const key = el.getAttribute('data-navigo-id') || el.id || el.name;
-      return Boolean(key);
+      return Boolean(key) && this.isSafeFormFieldKey(key);
     });
 
     const groups = new Map<string, Array<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>>();
@@ -685,14 +703,15 @@ export class NavigoCore {
       groups.set(key, group);
     }
 
-    const fields: FormStateRecord = {};
+    const fields = Object.create(null) as FormStateRecord;
     for (const [key, group] of groups) {
+      if (Object.keys(fields).length >= 200) break;
       const first = group[0];
       if (first instanceof HTMLInputElement && first.type === 'radio') {
         const selected = group.find(
           (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.checked
         );
-        if (selected) fields[key] = selected.value;
+        if (selected && selected.value.length <= 4096) fields[key] = selected.value;
         continue;
       }
 
@@ -703,7 +722,8 @@ export class NavigoCore {
         if (checkboxes.length === 1) {
           fields[key] = checkboxes[0].checked;
         } else {
-          fields[key] = checkboxes.filter((el) => el.checked).map((el) => el.value);
+          const selected = checkboxes.filter((el) => el.checked).map((el) => el.value);
+          if (selected.length <= 100 && selected.every(value => value.length <= 4096)) fields[key] = selected;
         }
         continue;
       }
@@ -714,15 +734,21 @@ export class NavigoCore {
 
       const el = first;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
-        fields[key] = el.value;
+        if (el.value.length <= 4096) fields[key] = el.value;
       } else if (el instanceof HTMLSelectElement) {
-        fields[key] = el.multiple
+        const value = el.multiple
           ? Array.from(el.selectedOptions).map((option) => option.value)
           : el.value;
+        if (typeof value === 'string' ? value.length <= 4096 : value.length <= 100 && value.every(item => item.length <= 4096)) {
+          fields[key] = value;
+        }
       }
     }
 
-    if (Object.keys(fields).length === 0) return false;
+    if (Object.keys(fields).length === 0) {
+      this.clearFormState();
+      return false;
+    }
 
     const record: PreservedFormState = {
       route: window.location.pathname,
@@ -732,7 +758,10 @@ export class NavigoCore {
     const serialized = JSON.stringify(record);
     // Keep this convenience feature small and bounded; large form payloads
     // belong in application-owned persistence with explicit consent.
-    if (serialized.length > 32 * 1024) return false;
+    if (serialized.length > 32 * 1024) {
+      this.clearFormState();
+      return false;
+    }
 
     this.storage.setItem(this.formStateKey, serialized);
     return true;
@@ -747,6 +776,10 @@ export class NavigoCore {
     if (typeof window === 'undefined' || typeof document === 'undefined') return false;
     const raw = this.storage.getItem(this.formStateKey);
     if (!raw) return false;
+    if (raw.length > 32 * 1024) {
+      this.clearFormState();
+      return false;
+    }
 
     let record: PreservedFormState;
     try {
@@ -766,7 +799,11 @@ export class NavigoCore {
       now - record.timestamp > maxAge ||
       !record.fields ||
       typeof record.fields !== 'object' ||
-      Array.isArray(record.fields)
+      Array.isArray(record.fields) ||
+      Object.keys(record.fields).length > 200 ||
+      !Object.entries(record.fields).every(([key, value]) =>
+        this.isSafeFormFieldKey(key) && this.isSafeFormFieldValue(value)
+      )
     ) {
       this.clearFormState();
       return false;
@@ -780,7 +817,7 @@ export class NavigoCore {
         'input, textarea, select'
       )
     );
-    const remaining: FormStateRecord = {};
+    const remaining = Object.create(null) as FormStateRecord;
     let restoredCount = 0;
 
     const dispatchControlEvents = (
