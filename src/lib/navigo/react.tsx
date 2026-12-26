@@ -63,6 +63,7 @@ export function NavigoProvider({ children, config }: NavigoProviderProps) {
   const search = searchParams?.toString() ?? '';
 
   useEffect(() => {
+    Navigo.configure(config ?? {});
     const current =
       `${window.location.pathname}${window.location.search}${window.location.hash}`;
     const adapter = createNextNavigationAdapter(router);
