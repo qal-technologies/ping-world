@@ -1,6 +1,6 @@
-import { BILLING, type ProInterfaceStyle } from "../../config/src";
+import { BILLING, type ProInterfaceStyle, type ProNavigationStyle, type ProEffectStyle } from "../../config/src";
 
-export type { ProInterfaceStyle };
+export type { ProInterfaceStyle, ProNavigationStyle, ProEffectStyle };
 
 export type ThemePreference = "system" | "dark" | "light";
 export type DensityPreference = "system" | "compact" | "comfortable";
@@ -13,6 +13,9 @@ export interface UserPreferences {
     motion: MotionPreference;
     transparency: "system" | "reduced" | "full";
     proStyle: ProInterfaceStyle;
+    navigationStyle: ProNavigationStyle;
+    effectStyle: ProEffectStyle;
+    backgroundImageDataUrl: string | null;
   };
   feedback: {
     soundEnabled: boolean;
@@ -26,7 +29,7 @@ export interface UserPreferences {
 
 export const DEFAULT_PREFERENCES: Readonly<UserPreferences> = {
   version: 1,
-  appearance: { theme: "system", density: "system", motion: "system", transparency: "system", proStyle: BILLING.proExperience.defaultStyle as ProInterfaceStyle },
+  appearance: { theme: "system", density: "system", motion: "system", transparency: "system", proStyle: BILLING.proExperience.defaultStyle as ProInterfaceStyle, navigationStyle: "standard", effectStyle: "none", backgroundImageDataUrl: null },
   feedback: { soundEnabled: false, hapticsEnabled: true },
   privacy: { preferLocalProcessing: true, usageAnalytics: false },
 };
@@ -69,6 +72,22 @@ export function normalizePreferences(input: unknown): UserPreferences {
         BILLING.proExperience.styles.map((style) => style.id as ProInterfaceStyle),
         DEFAULT_PREFERENCES.appearance.proStyle,
       ),
+      navigationStyle: oneOf(
+        appearance.navigationStyle,
+        BILLING.proExperience.navigationStyles.map((style) => style.id as ProNavigationStyle),
+        DEFAULT_PREFERENCES.appearance.navigationStyle,
+      ),
+      effectStyle: oneOf(
+        appearance.effectStyle,
+        BILLING.proExperience.effectStyles.map((style) => style.id as ProEffectStyle),
+        DEFAULT_PREFERENCES.appearance.effectStyle,
+      ),
+      backgroundImageDataUrl:
+        typeof appearance.backgroundImageDataUrl === "string" &&
+        appearance.backgroundImageDataUrl.startsWith("data:image/webp;base64,") &&
+        appearance.backgroundImageDataUrl.length <= 700_000
+          ? appearance.backgroundImageDataUrl
+          : null,
     },
     feedback: {
       soundEnabled: booleanOr(feedback.soundEnabled, DEFAULT_PREFERENCES.feedback.soundEnabled),
