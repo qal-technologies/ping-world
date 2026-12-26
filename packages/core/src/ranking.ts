@@ -183,8 +183,20 @@ export function rankItems<T>(
     if (typeof groupKey === "number" && !Number.isFinite(groupKey)) {
       throw new TypeError("Ranking numeric group keys must be finite.");
     }
-    return { item, values, originalIndex, groupKey };
+    const stable = options.stableKey?.(item);
+    if (stable !== undefined && typeof stable !== "string" &&
+        (typeof stable !== "number" || !Number.isFinite(stable))) {
+      throw new TypeError("Ranking stable keys must be strings or finite numbers.");
+    }
+    return { item, values, originalIndex, groupKey, stable };
   });
+  if (options.stableKey && rows.some((row) => row.stable === undefined)) {
+    throw new TypeError("Ranking stable keys must be provided for every item.");
+  }
+  const stableTypes = new Set(rows.map((row) => typeof row.stable).filter((type) => type !== "undefined"));
+  if (stableTypes.size > 1) {
+    throw new TypeError("Ranking stable keys must consistently return strings or numbers.");
+  }
 
   const compareGroups = (left: string | number | null, right: string | number | null) => {
     if (left === right) return 0;
