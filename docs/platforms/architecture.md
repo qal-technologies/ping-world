@@ -120,3 +120,15 @@ DOM exports use the maintained `html2canvas-pro` fork through `packages/platform
 Audio and video editing are engine-backed rather than implemented as UI-only algorithms. Browser processing is deliberately bounded: audio analysis samples a capped number of frames and audio trimming exports PCM WAV; video export is a browser MediaRecorder workflow with file-size limits and cancellation. These are not yet substitutes for a native multitrack or frame-accurate desktop editing pipeline. A future desktop implementation can provide native processing behind the same domain contracts without changing the web UI.
 
 Pro interface preferences are stored through the shared preferences contract. The current web implementation applies configured accent palettes and an initial compact style; richer layout-specific Pro arrangements remain incremental work and must not be represented as complete until implemented and tested on each platform.
+
+
+## Shared tool registry, entitlements and media engines
+
+- `packages/catalogue/src/index.ts` is the canonical tool registry. It carries tool identity, short and detailed descriptions, category, icon/accent, keywords, related-tool IDs, access requirements, execution mode and supported capabilities.
+- `packages/config/product.json` is the canonical product/billing configuration for tier limits, flexible tool add-ons, pricing comparisons and Pro appearance presets. Web surfaces derive pricing and entitlements from this package rather than maintaining their own tier tables.
+- `packages/platform-web/src/mediaLimits.ts` is the canonical web processing budget. Uploaders and editors should consume its constants rather than duplicating limits in components.
+- Image export is a reusable platform-web engine. React components provide source images and editor state; the engine owns canvas validation, rendering, format selection and cleanup.
+- Audio and video processing live in reusable platform-web engines. Browser entry points enforce file size, duration, decoded-sample and output-size budgets, cancellation and cleanup. Other tools such as file previewers can reuse these engines without embedding editor logic.
+- The browser video engine currently provides bounded trim/export, not a full multi-track timeline. Desktop-grade processing should be implemented behind the same engine contract using a native Tauri media adapter when its binary/runtime dependencies are validated.
+- Quiz validation, answer normalization, weighted checkbox scoring, answer deduplication and piping are framework-independent core functions. Builders and server response routes should consume these shared functions rather than copy scoring rules into UI components.
+- AnonLink custom slugs and plan quotas are persisted and enforced at the database boundary. The route layer uses a service-role RPC for atomic inbox-capacity checks; raw IP addresses are not written to message records, while a one-way hash supports shared rate limiting.
