@@ -58,3 +58,15 @@ test("rejects duplicate stable identities", () => {
     /duplicate item key/i,
   );
 });
+
+test("rejects invalid group movement directions and keys", () => {
+  const items = [{ group: "A" }, { group: "B" }];
+  assert.throws(
+    () => engine.moveIndexGroup(items, "A", "left", (item) => item.group),
+    /direction must be up or down/i,
+  );
+  assert.throws(
+    () => engine.moveIndexGroup(items, {}, "up", (item) => item.group),
+    /group keys must be finite/i,
+  );
+});
