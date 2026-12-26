@@ -15,7 +15,7 @@ export interface NavigationLocation {
 /** Result returned by a navigation attempt. */
 export type NavigationResult =
   | { readonly ok: true; readonly url: string }
-  | { readonly ok: false; readonly reason: "invalid-target" | "blocked" | "adapter-unavailable" | "adapter-error"; readonly url?: string; readonly error?: unknown };
+  | { readonly ok: false; readonly reason: "invalid-target" | "blocked" | "adapter-unavailable" | "adapter-error"; readonly url?: string; readonly redirect?: string; readonly error?: unknown };
 
 /** Primitive query values supported by the URL builder. */
 export type QueryValue = string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
@@ -38,7 +38,7 @@ export type RouteGuard = (context: NavigationContext) => boolean | string | Prom
 /** Adapter supplied by a router/framework. Navigo never assumes a global router. */
 export interface NavigationAdapter {
   getCurrentUrl(): string;
-  navigate(url: string, options: { replace: boolean; state?: Readonly<Record<string, unknown>> }): void | Promise<void>;
+  navigate(url: string, options: { replace: boolean; state?: Readonly<Record<string, unknown>>; signal?: AbortSignal }): void | Promise<void>;
 }
 
 /** Storage interface; implementations must be scoped and best-effort. */
