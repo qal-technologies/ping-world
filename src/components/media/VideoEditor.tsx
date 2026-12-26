@@ -194,7 +194,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
             </div>
           )}
           <p className="text-[11px] leading-relaxed text-pw-muted">
-            Export records the selected playback range in real time. Output is WebM, with a maximum ${Math.round(MAX_VIDEO_TRIM_DURATION_SECONDS / 60)}-minute export segment. Browser support for local video capture varies by device.
+            Export records the selected playback range in real time. Output is WebM, with a maximum {Math.round(MAX_VIDEO_TRIM_DURATION_SECONDS / 60)}-minute export segment. Browser support for local video capture varies by device.
           </p>
         </>
       )}
