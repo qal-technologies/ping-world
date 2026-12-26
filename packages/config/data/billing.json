@@ -209,5 +209,43 @@
         "pro": true
       }
     }
+  ],
+  "featureBenefits": [
+    {
+      "id": "quiz",
+      "title": "Quizzable Pro",
+      "free": "Create 5 quizzes with up to 4 options/question.",
+      "premium": "Unlock unlimited questions, more than 4 options, full responsive background images, local logo uploads, and 30-day lifespans."
+    },
+    {
+      "id": "composer",
+      "title": "Creator Hub (Post Composer)",
+      "free": "Basic writing with platform previews.",
+      "premium": "Unlock AI suggestions, translation, branding overlays, draggable logos, and unlimited post draft history syncing."
+    },
+    {
+      "id": "anonlink",
+      "title": "Anonymous Feedback Link",
+      "free": "Standard inbox, 2-day lifespan limit.",
+      "premium": "Custom link-id alias, personalized questions, 30-day lifespan, and guest-read Public Message Boards."
+    },
+    {
+      "id": "pdf",
+      "title": "PDF Tool Studio",
+      "free": "Basic document compilation.",
+      "premium": "Chapter-to-page book flow, automatic metrics, title & footer editing, and true textual stream extraction converters."
+    },
+    {
+      "id": "text-editor",
+      "title": "Rich Notes & Editor Pro",
+      "free": "Local markdown & rich document creation with basic exports.",
+      "premium": "Cloud synchronization & backup across devices, unlimited categorized notes, postcard creation, and custom filename exports."
+    },
+    {
+      "id": "images",
+      "title": "Media Editor & Business Card Pro",
+      "free": "Standard media manipulation with watermark.",
+      "premium": "Unlocks all luxury business card architectures, watermark removal, custom object vector overlays, and 300 DPI ultra-high-res exports."
+    }
   ]
 }
