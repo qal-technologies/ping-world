@@ -1335,8 +1335,9 @@ export class NavigoCore {
       ('fromRoute' in payload && typeof payload.fromRoute !== 'string')
     ) return;
 
+    const payloadRecord = payload as Record<string, unknown>;
     let safeFromRoute: string | undefined;
-    let safeData: unknown = 'data' in payload ? payload.data : undefined;
+    let safeData: unknown = payloadRecord.data;
     try {
       if ('fromRoute' in payload) {
         if (typeof payload.fromRoute !== 'string') return;
@@ -1344,10 +1345,11 @@ export class NavigoCore {
         if (!safe) return;
         safeFromRoute = safe;
       }
-      if (payload.action === 'REDIRECT') {
-        if (!payload.data || typeof payload.data !== 'object' ||
-            !('target' in payload.data) || typeof payload.data.target !== 'string') return;
-        const safeTarget = this.sanitizeResumeTarget(payload.data.target);
+      if (payloadRecord.action === 'REDIRECT') {
+        const rawData = payloadRecord.data;
+        if (!rawData || typeof rawData !== 'object' ||
+            !('target' in rawData) || typeof rawData.target !== 'string') return;
+        const safeTarget = this.sanitizeResumeTarget(rawData.target);
         if (!safeTarget) return;
         safeData = { target: safeTarget };
       }
