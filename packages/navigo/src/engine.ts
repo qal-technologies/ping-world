@@ -465,7 +465,7 @@ export class NavigationEngine {
               replace: options.replace === true,
               state: options.state,
               signal: controller.signal,
-              scroll: options.scroll !== false,
+              scroll: options.scroll ?? true,
               hard: options.hard === true,
             })).then(
               () => finish({ kind: "committed" }),
