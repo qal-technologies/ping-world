@@ -2,15 +2,16 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const root = resolve(process.cwd(), "../..");
-const sharedPath = resolve(root, "packages/config/product.json");
+const productPath = resolve(root, "packages/config/data/product.json");
+const identityPath = resolve(root, "packages/config/data/identity.json");
 const desktopPath = resolve(root, "apps/desktop/src-tauri/tauri.conf.json");
 const mobilePath = resolve(root, "apps/mobile/app.json");
 
-const shared = JSON.parse(await readFile(sharedPath, "utf8"));
+const product = JSON.parse(await readFile(productPath, "utf8"));
+const platformIdentity = JSON.parse(await readFile(identityPath, "utf8"));
 const desktop = JSON.parse(await readFile(desktopPath, "utf8"));
 const mobile = JSON.parse(await readFile(mobilePath, "utf8"));
 
-const { product, platformIdentity } = shared;
 const desktopIdentity = platformIdentity.desktop;
 const mobileIdentity = platformIdentity.mobile;
 
@@ -39,4 +40,4 @@ await Promise.all([
   writeFile(mobilePath, `${JSON.stringify(mobile, null, 2)}\n`),
 ]);
 
-process.stdout.write("Desktop and mobile app identity synchronized from packages/config/product.json.\n");
+process.stdout.write("Desktop and mobile app identity synchronized from packages/config domain data.\n");
