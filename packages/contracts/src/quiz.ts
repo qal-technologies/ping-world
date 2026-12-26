@@ -127,6 +127,7 @@ export type LiveQuizAdvancePolicy = "host" | "all_seen" | "after_delay";
 export type LiveQuizLeaderboardVisibility = "hidden" | "participants" | "host_only" | "after_finish";
 export type LiveQuizReactionKind = "clap" | "celebrate" | "thinking" | "support";
 export type LiveQuizRoomFeatureKey = "leaderboard" | "chat" | "reactions" | "audio" | "participantRequests";
+export type LiveQuizRequestableFeature = "leaderboard" | "chat" | "reactions" | "audio";
 export type LiveQuizFeatureName = LiveQuizRoomFeatureKey;
 export type LiveQuizFeatureRequestStatus = "pending" | "approved" | "denied" | "withdrawn";
 
@@ -252,7 +253,7 @@ export interface LiveQuizRoomEditCommand {
 export interface LiveQuizParticipantRequest {
   id: string;
   participantId: string;
-  feature: LiveQuizRoomFeatureKey;
+  feature: LiveQuizRequestableFeature;
   status: LiveQuizFeatureRequestStatus;
   createdAt: string;
   resolvedAt?: string | null;
@@ -299,7 +300,7 @@ export type LiveQuizRoomEvent =
   | (LiveQuizRoomEventEnvelope & { type: "question.added" | "question.updated" | "question.removed"; questionId: string; revision: number; impactPolicy?: "reopen" | "regrade" | "preserve_existing_answers" })
   | (LiveQuizRoomEventEnvelope & { type: "settings.updated"; revision: number; changedKeys: string[] })
   | (LiveQuizRoomEventEnvelope & { type: "feature.updated"; feature: LiveQuizRoomFeatureKey; enabled: boolean; revision: number })
-  | (LiveQuizRoomEventEnvelope & { type: "participant.requested_feature"; requestId: string; participantId: string; feature: LiveQuizRoomFeatureKey })
+  | (LiveQuizRoomEventEnvelope & { type: "participant.requested_feature"; requestId: string; participantId: string; feature: LiveQuizRequestableFeature })
   | (LiveQuizRoomEventEnvelope & { type: "participant.request_resolved"; requestId: string; status: "approved" | "denied" })
   | (LiveQuizRoomEventEnvelope & { type: "chat.message.created"; messageId: string })
   | (LiveQuizRoomEventEnvelope & { type: "chat.message.moderated"; messageId: string; status: "visible" | "hidden" | "deleted" })
@@ -422,6 +423,6 @@ export type LiveQuizRoomHostCommand = LiveQuizRoomEditCommand;
 export type LiveQuizRoomParticipantAction =
   | { type: "answer.submit"; questionId: string; answer: unknown; idempotencyKey: string }
   | { type: "answer.seen"; questionId: string; idempotencyKey: string }
-  | { type: "feature.request"; feature: LiveQuizRoomFeatureKey; idempotencyKey: string }
+  | { type: "feature.request"; feature: LiveQuizRequestableFeature; idempotencyKey: string }
   | { type: "reaction.send"; reaction: LiveQuizReactionKind; targetParticipantId?: string; idempotencyKey: string }
   | { type: "chat.send"; text: string; idempotencyKey: string };
