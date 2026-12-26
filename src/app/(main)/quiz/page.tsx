@@ -2426,33 +2426,14 @@ export default function QuizPage() {
                               }>
                               <Share2 className='h-3.5 w-3.5' />
                             </button>
-                            {viewingResponses.responsesPublicId && (
-                              <button
-                                type='button'
-                                title={`Copy taker ${resp.takerNumber ?? 'response'} link`}
-                                aria-label={`Copy taker ${resp.takerNumber ?? 'response'} link`}
-                                className='h-8 w-8 rounded-xl flex items-center justify-center bg-transparent p-1 text-pw-cyan hover:bg-white/6'
-                                onClick={async () => {
-                                  try {
-                                    const publicId =
-                                      viewingResponses.responsesPublicId;
-                                    if (!publicId || !resp.id)
-                                      throw new Error(
-                                        'This response link is unavailable.',
-                                      );
-                                    const link = `${window.location.origin}/quiz/responses/${publicId}/taker?responseId=${encodeURIComponent(String(resp.id))}`;
-                                    await navigator.clipboard.writeText(link);
-                                    toast.success(
-                                      `Taker ${resp.takerNumber ?? 'response'} link copied.`,
-                                    );
-                                  } catch {
-                                    toast.error(
-                                      'Could not copy this response link.',
-                                    );
-                                  }
-                                }}>
-                                <Copy className='h-3.5 w-3.5' />
-                              </button>
+                            {viewingResponses.responsesPublicId && resp.id && (
+                              <ShareCopyButton
+                                value={`${window.location.origin}/quiz/responses/${viewingResponses.responsesPublicId}/taker?responseId=${encodeURIComponent(String(resp.id))}`}
+                                label={`Share taker ${resp.takerNumber ?? 'response'} link`}
+                                iconOnly
+                                showQrCode
+                                className='h-8 w-8 border-transparent bg-transparent p-1 text-pw-cyan hover:bg-white/6'
+                              />
                             )}
                           </div>
                         )}
