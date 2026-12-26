@@ -1,6 +1,6 @@
 'use client';
 
-import type { Quiz } from '@/app/(main)/quiz';
+import type { Quiz } from '@ping-world/contracts';
 import { Button } from '@/components/ui/button';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
 import { Brain, Info, Lock, MessageCircle, X } from 'lucide-react';
