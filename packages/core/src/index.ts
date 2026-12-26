@@ -43,3 +43,5 @@ export * from "./ranking";
 
 
 export * from "./liveRoomRequests";
+
+export * from "./indexMapping";
