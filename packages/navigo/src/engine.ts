@@ -1,487 +1,443 @@
 import type {
-  NavigationAdapter,
-  NavigationContext,
-  NavigationEngineOptions,
-  NavigationHook,
-  NavigationResult,
-  NavigationSnapshot,
-  NavigateOptions,
-  RouteRule,
-  StoragePort,
+  NavigationAdapter, NavigationContext, NavigationEngineOptions,
+  NavigationHook, NavigationResult, NavigateOptions, RouteRule, StoragePort,
 } from "./types.js";
-import { appendQueryParams, matchRoutePattern, resolveSafeUrl } from "./url.js";
+import { matchRoutePattern, resolveSafeUrl } from "./url.js";
 import { MemoryStorage } from "./storage.js";
 
-type Evaluation<T> =
-  | { readonly status: "resolved"; readonly value: T }
-  | { readonly status: "cancelled" | "timeout" | "error" };
-
 /**
- * Isolated navigation policy engine.
+ * Isolated navigation policy engine with explicit adapters, fail-closed guards,
+ * redirect-loop protection, cancellation, bounded history and disposal.
  *
- * It never reads browser globals or performs navigation implicitly. Each app
- * creates and disposes its own instance and supplies a platform router adapter.
- * Client guards are UX policy only: protected server resources must authorize
- * every request independently.
+ * Client guards are UX controls only. Protected data and APIs must authorize
+ * every request independently on the server.
  */
 export class NavigationEngine {
   private readonly origin: string;
+  private readonly basePath: string;
   private readonly prefix: string;
   private readonly defaultRoute: string;
   private readonly maxHistoryEntries: number;
-  private readonly maxRedirects: number;
   private readonly maxUrlLength: number;
+  private readonly maxRedirects: number;
   private readonly guardTimeoutMs: number;
   private readonly storage: StoragePort;
   private adapter: NavigationAdapter | undefined;
+  private adapterUnsubscribe: (() => void) | undefined;
   private readonly rules = new Map<string, RouteRule>();
   private readonly beforeHooks = new Set<NavigationHook>();
   private readonly afterHooks = new Set<NavigationHook>();
-  private history: string[] = [];
+  private readonly history: string[] = [];
+  private readonly listeners = new Set<() => void>();
   private disposed = false;
   private activeNavigation: AbortController | null = null;
-  private adapterUnsubscribe: (() => void) | null = null;
-  private commitTail: Promise<void> = Promise.resolve();
+  private pendingInternalUrl: string | null = null;
 
   constructor(options: NavigationEngineOptions) {
     if (!options || typeof options.origin !== "string") {
-      throw new TypeError("Navigo requires an absolute HTTP(S) origin.");
+      throw new TypeError("Navigo requires an HTTP or HTTPS origin.");
     }
-    let parsedOrigin: URL;
-    try { parsedOrigin = new URL(options.origin); }
-    catch { throw new TypeError("Navigo origin must be a valid absolute URL."); }
+    const parsedOrigin = new URL(options.origin);
     if (
       (parsedOrigin.protocol !== "https:" && parsedOrigin.protocol !== "http:") ||
-      parsedOrigin.username ||
-      parsedOrigin.password
+      parsedOrigin.username || parsedOrigin.password ||
+      parsedOrigin.pathname !== "/" || parsedOrigin.search || parsedOrigin.hash
     ) {
-      throw new TypeError("Navigo origin must use HTTP(S) and must not contain credentials.");
+      throw new TypeError("Navigo origin must be a credential-free HTTP(S) origin without path, query or fragment.");
     }
 
     this.origin = parsedOrigin.origin;
-    this.prefix = options.storagePrefix ?? "navigo:";
-    if (!this.prefix || this.prefix.length > 128) {
-      throw new TypeError("Navigo storagePrefix must contain 1–128 characters.");
-    }
-    const defaultRoute = resolveSafeUrl(options.defaultRoute ?? "/", this.origin);
+    this.basePath = this.normalizeBasePath(options.basePath ?? "/");
+    this.prefix = this.validatePrefix(options.storagePrefix ?? "navigo:");
+    this.maxHistoryEntries = this.boundedInteger(options.maxHistoryEntries, 50, 1, 500);
+    this.maxUrlLength = this.boundedInteger(options.maxUrlLength, 8192, 256, 32768);
+    this.maxRedirects = this.boundedInteger(options.maxRedirects, 8, 0, 32);
+    this.guardTimeoutMs = this.boundedInteger(options.guardTimeoutMs, 10000, 1, 120000);
+    this.storage = options.storage ?? new MemoryStorage();
+
+    const defaultRoute = this.resolve(options.defaultRoute ?? "/");
     if (!defaultRoute) throw new TypeError("Navigo defaultRoute must be a safe same-origin path.");
     this.defaultRoute = defaultRoute;
-    this.maxHistoryEntries = Number.isSafeInteger(options.maxHistoryEntries) && (options.maxHistoryEntries ?? 0) > 0
-      ? Math.min(options.maxHistoryEntries!, 500) : 50;
-    this.maxRedirects = Number.isSafeInteger(options.maxRedirects) && (options.maxRedirects ?? 0) >= 0
-      ? Math.min(options.maxRedirects!, 20) : 8;
-    this.maxUrlLength = Number.isSafeInteger(options.maxUrlLength) && (options.maxUrlLength ?? 0) > 0
-      ? Math.min(options.maxUrlLength!, 32_768) : 8_192;
-    this.guardTimeoutMs = Number.isFinite(options.guardTimeoutMs) && (options.guardTimeoutMs ?? 0) > 0
-      ? Math.min(options.guardTimeoutMs!, 60_000) : 10_000;
-    this.storage = options.storage ?? new MemoryStorage();
-    this.adapter = options.adapter;
     this.restoreHistory();
-    this.bindAdapter();
-    this.syncCurrentLocation();
+    this.setAdapter(options.adapter);
   }
 
-  /** Returns the configured origin. */
-  getOrigin(): string { return this.origin; }
+  /** Returns the canonical configured origin. */
+  getOrigin(): string { this.assertActive(); return this.origin; }
 
-  /** Updates the platform adapter without discarding registered policies or history. */
-  setAdapter(adapter?: NavigationAdapter | null): void {
+  /** Returns the normalized application mount path. */
+  getBasePath(): string { this.assertActive(); return this.basePath; }
+
+  /** Replaces the host adapter while retaining registered rules and history. */
+  setAdapter(adapter?: NavigationAdapter): void {
     this.assertActive();
     this.adapterUnsubscribe?.();
-    this.adapterUnsubscribe = null;
-    this.adapter = adapter ?? undefined;
-    this.bindAdapter();
-    this.syncCurrentLocation();
+    this.adapterUnsubscribe = undefined;
+    this.adapter = adapter;
+    if (adapter?.subscribe) {
+      try {
+        this.adapterUnsubscribe = adapter.subscribe((url) => this.recordExternalLocation(url));
+      } catch {
+        this.adapterUnsubscribe = undefined;
+      }
+    }
+    if (adapter) this.recordExternalLocation(this.safeCurrentUrl());
   }
 
-  /** Registers or replaces a route guard. Invalid patterns are rejected early. */
+  /** Registers or replaces a validated route guard. */
   registerRule(rule: RouteRule): void {
     this.assertActive();
-    if (!rule || typeof rule.pattern !== "string" || !rule.pattern.trim() || typeof rule.guard !== "function") {
-      throw new TypeError("A route rule requires a non-empty pattern and guard function.");
-    }
-    if (rule.pattern.includes("\\") || /[\u0000-\u001f\u007f]/.test(rule.pattern)) {
-      throw new TypeError("Route patterns cannot contain control characters or backslashes.");
-    }
-    this.rules.set(rule.pattern, Object.freeze({ ...rule }));
+    if (
+      !rule || typeof rule.pattern !== "string" || !rule.pattern.trim() ||
+      rule.pattern.length > 512 || /[\u0000-\u001f\u007f]/.test(rule.pattern) ||
+      typeof rule.guard !== "function"
+    ) throw new TypeError("A route rule requires a valid pattern and guard function.");
+    this.rules.set(rule.pattern, rule);
   }
 
-  /** Removes a route guard by its original pattern. */
+  /** Registers route guards in the supplied evaluation order. */
+  registerRules(rules: readonly RouteRule[]): void {
+    this.assertActive();
+    for (const rule of rules) this.registerRule(rule);
+  }
+
+  /** Removes a registered rule by its original pattern. */
   unregisterRule(pattern: string): boolean { this.assertActive(); return this.rules.delete(pattern); }
 
   /** Removes all registered route guards. */
   clearRules(): void { this.assertActive(); this.rules.clear(); }
 
-  /** Registers a before-navigation hook and returns an idempotent unsubscribe function. */
+  /** Registers a before-navigation hook and returns an idempotent unsubscribe. */
   beforeEach(hook: NavigationHook): () => void {
     this.assertActive();
     if (typeof hook !== "function") throw new TypeError("Navigation hook must be a function.");
     this.beforeHooks.add(hook);
     let active = true;
-    return () => {
-      if (!active) return;
-      active = false;
-      this.beforeHooks.delete(hook);
-    };
+    return () => { if (active) { active = false; this.beforeHooks.delete(hook); } };
   }
 
-  /** Registers an after-navigation hook and returns an idempotent unsubscribe function. */
+  /** Registers an after-navigation observer and returns an idempotent unsubscribe. */
   afterEach(hook: NavigationHook): () => void {
     this.assertActive();
     if (typeof hook !== "function") throw new TypeError("Navigation hook must be a function.");
     this.afterHooks.add(hook);
     let active = true;
-    return () => {
-      if (!active) return;
-      active = false;
-      this.afterHooks.delete(hook);
-    };
+    return () => { if (active) { active = false; this.afterHooks.delete(hook); } };
   }
 
-  /** Resolves a target against this engine's configured origin. */
+  /** Resolves a target to a safe same-origin path and applies basePath once. */
   resolve(target: string | URL): string | null {
-    if (typeof target === "string" && target.length > this.maxUrlLength) return null;
-    if (target instanceof URL && target.href.length > this.maxUrlLength) return null;
     const resolved = resolveSafeUrl(target, this.origin);
-    return resolved && resolved.length <= this.maxUrlLength ? resolved : null;
+    if (!resolved || resolved.length > this.maxUrlLength) return null;
+    if (this.basePath === "/") return resolved;
+    try {
+      const url = new URL(resolved, this.origin);
+      if (url.pathname === this.basePath || url.pathname.startsWith(this.basePath + "/")) return resolved;
+      const result = this.basePath + (url.pathname === "/" ? "" : url.pathname) + url.search + url.hash;
+      return result.length <= this.maxUrlLength ? result : null;
+    } catch { return null; }
   }
 
   /**
-   * Navigates through the configured adapter. Redirects are bounded and
-   * revalidated; guard and hook failures fail closed.
+   * Evaluates guards and hooks, following validated redirects up to maxRedirects.
+   * Latest navigation wins. Guards receive an AbortSignal and have a hard timeout.
    */
   async navigate(target: string | URL, options: NavigateOptions = {}): Promise<NavigationResult> {
     this.assertActive();
-    const safeTarget = this.resolve(target);
-    if (!safeTarget) return { ok: false, reason: "invalid-target" };
-
-    let destination: string;
+    let initial = this.resolve(target);
+    if (!initial) return { ok: false, reason: "invalid-target" };
     try {
-      destination = options.params ? appendQueryParams(safeTarget, options.params) : safeTarget;
-    } catch (error) {
-      return { ok: false, reason: "invalid-target", error };
-    }
-    if (destination.length > this.maxUrlLength || !this.resolve(destination)) {
-      return { ok: false, reason: "invalid-target" };
-    }
-    if (options.signal?.aborted) return { ok: false, reason: "cancelled", url: destination };
+      if (options.params) {
+        const url = new URL(initial, this.origin);
+        const entries = Object.entries(options.params);
+        if (entries.length > 100) return { ok: false, reason: "invalid-target" };
+        for (const [key, value] of entries) {
+          if (value == null) continue;
+          if (!key || key.length > 256) return { ok: false, reason: "invalid-target" };
+          if (Array.isArray(value)) {
+            if (value.length > 100) return { ok: false, reason: "invalid-target" };
+            for (const item of value) url.searchParams.append(key, String(item));
+          } else url.searchParams.set(key, String(value));
+        }
+        initial = url.pathname + url.search + url.hash;
+        if (initial.length > this.maxUrlLength) return { ok: false, reason: "invalid-target" };
+      }
+    } catch { return { ok: false, reason: "invalid-target" }; }
 
-    this.activeNavigation?.abort("Superseded by a newer navigation.");
+    const from = this.adapter ? this.safeCurrentUrl() : this.defaultRoute;
     const controller = new AbortController();
+    this.activeNavigation?.abort("Superseded by a newer navigation.");
     this.activeNavigation = controller;
-    const forwardAbort = () => controller.abort(options.signal?.reason);
-    options.signal?.addEventListener("abort", forwardAbort, { once: true });
+    const abortFromCaller = () => controller.abort(options.signal?.reason);
+    if (options.signal?.aborted) abortFromCaller();
+    else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
-    const from = this.safeCurrentUrl();
     const redirectChain: string[] = [];
-    const visited = new Set<string>([destination]);
-
+    let destination = initial;
     try {
-      for (let redirects = 0; redirects <= this.maxRedirects; redirects++) {
-        if (controller.signal.aborted) {
-          return { ok: false, reason: "cancelled", url: destination, redirectChain };
+      while (true) {
+        if (controller.signal.aborted) return { ok: false, reason: "cancelled", url: destination, redirectChain };
+        if (redirectChain.includes(destination)) {
+          return { ok: false, reason: "redirect-loop", url: destination, redirectChain };
         }
 
-        const evaluation = await this.evaluateDestination(destination, from, options, controller);
-        if (evaluation.status === "cancelled") {
-          return { ok: false, reason: "cancelled", url: destination, redirectChain };
-        }
-        if (evaluation.status === "timeout") {
-          return { ok: false, reason: "timeout", url: destination, redirectChain };
-        }
-        if (evaluation.status === "error") {
-          return { ok: false, reason: "blocked", url: destination, redirectChain };
-        }
-        if (!evaluation.allowed) {
-          return { ok: false, reason: "blocked", url: destination, redirectChain };
+        const pathname = new URL(destination, this.origin).pathname;
+        const routePath = this.basePath === "/" ? pathname :
+          pathname === this.basePath ? "/" :
+          pathname.startsWith(this.basePath + "/") ? pathname.slice(this.basePath.length) : pathname;
+        const baseContext: Omit<NavigationContext, "params"> = {
+          to: destination, from, signal: controller.signal, meta: options.meta,
+        };
+        let redirect: string | null = null;
+
+        if (options.guard !== undefined) {
+          const result = await this.evaluate(() =>
+            typeof options.guard === "boolean" ? options.guard : options.guard!(baseContext as NavigationContext),
+          controller.signal);
+          if (result.kind === "timeout") return { ok: false, reason: "timeout", url: destination, redirectChain };
+          if (result.kind === "cancelled") return { ok: false, reason: "cancelled", url: destination, redirectChain };
+          if (result.kind === "error") return { ok: false, reason: "blocked", url: destination, error: result.error, redirectChain };
+          if (result.value === false) return { ok: false, reason: "blocked", url: destination, redirectChain };
+          if (typeof result.value === "string") redirect = result.value;
         }
 
-        if (evaluation.redirectTo) {
-          const next = this.resolve(evaluation.redirectTo);
-          if (!next) return { ok: false, reason: "blocked", url: destination, redirectChain };
-          if (visited.has(next) || redirects === this.maxRedirects) {
-            return { ok: false, reason: "redirect-loop", url: destination, redirectChain: [...redirectChain, next] };
+        if (!redirect) {
+          for (const rule of this.rules.values()) {
+            const match = matchRoutePattern(rule.pattern, routePath);
+            if (!match.matches) continue;
+            const context: NavigationContext = { ...baseContext, params: match.params };
+            const result = await this.evaluate(() => rule.guard(context), controller.signal);
+            if (result.kind === "timeout") return { ok: false, reason: "timeout", url: destination, redirectChain };
+            if (result.kind === "cancelled") return { ok: false, reason: "cancelled", url: destination, redirectChain };
+            if (result.kind === "error") return { ok: false, reason: "blocked", url: destination, error: result.error, redirectChain };
+            if (result.value !== true) {
+              if (typeof result.value === "string") redirect = result.value;
+              else if (rule.fallback) redirect = rule.fallback;
+              else return { ok: false, reason: "blocked", url: destination, redirectChain };
+              break;
+            }
           }
+        }
+
+        if (controller.signal.aborted) return { ok: false, reason: "cancelled", url: destination, redirectChain };
+        if (redirect) {
+          if (redirectChain.length >= this.maxRedirects) {
+            return { ok: false, reason: "redirect-loop", url: destination, redirectChain };
+          }
+          const safeRedirect = this.resolve(redirect);
+          if (!safeRedirect) return { ok: false, reason: "invalid-target", url: destination, redirectChain };
           redirectChain.push(destination);
-          visited.add(next);
-          destination = next;
+          destination = safeRedirect;
           continue;
         }
 
-        if (!this.adapter) return { ok: false, reason: "adapter-unavailable", url: destination };
-        const context: NavigationContext = {
-          to: destination,
-          from,
-          signal: controller.signal,
-          meta: options.meta,
-        };
-        const committed = await this.commitNavigation(destination, options, controller);
-        if (committed.status === "cancelled") {
-          return { ok: false, reason: "cancelled", url: destination, redirectChain };
-        }
-        if (committed.status === "error") {
-          return { ok: false, reason: "adapter-error", url: destination, error: committed.error, redirectChain };
+        const context: NavigationContext = { ...baseContext };
+        for (const hook of this.beforeHooks) {
+          const result = await this.evaluate(() => hook(context), controller.signal);
+          if (result.kind === "timeout") return { ok: false, reason: "timeout", url: destination, redirectChain };
+          if (result.kind === "cancelled") return { ok: false, reason: "cancelled", url: destination, redirectChain };
+          if (result.kind === "error") return { ok: false, reason: "blocked", url: destination, error: result.error, redirectChain };
+          if (result.value === false) return { ok: false, reason: "blocked", url: destination, redirectChain };
         }
 
-        // The adapter has accepted the destination. Observer failures cannot
-        // roll back a committed navigation and are therefore isolated.
-        for (const hook of this.afterHooks) {
-          try { await hook(context); } catch { /* observer only */ }
+        if (controller.signal.aborted) return { ok: false, reason: "cancelled", url: destination, redirectChain };
+        if (!this.adapter) return { ok: false, reason: "adapter-unavailable", url: destination, redirectChain };
+        try {
+          this.pendingInternalUrl = destination;
+          await this.adapter.navigate(destination, {
+            replace: options.replace === true, state: options.state, signal: controller.signal,
+          });
+        } catch (error) {
+          return controller.signal.aborted
+            ? { ok: false, reason: "cancelled", url: destination, redirectChain }
+            : { ok: false, reason: "adapter-error", url: destination, error, redirectChain };
+        } finally {
+          this.pendingInternalUrl = null;
         }
-        return {
-          ok: true,
-          url: destination,
-          ...(redirectChain.length ? { redirectedFrom: [...redirectChain] } : {}),
-        };
+
+        if (controller.signal.aborted) return { ok: false, reason: "cancelled", url: destination, redirectChain };
+        this.pushHistory(destination, options.replace === true);
+        for (const hook of this.afterHooks) {
+          try { await hook(context); } catch { /* Observer errors cannot undo navigation. */ }
+        }
+        this.emitChange();
+        return { ok: true, url: destination, ...(redirectChain.length ? { redirectedFrom: [...redirectChain] } : {}) };
       }
-      return { ok: false, reason: "redirect-loop", url: destination, redirectChain };
     } finally {
-      options.signal?.removeEventListener("abort", forwardAbort);
+      options.signal?.removeEventListener("abort", abortFromCaller);
       if (this.activeNavigation === controller) this.activeNavigation = null;
     }
   }
 
-  /** Synchronizes the internal stack after a host router changes location externally. */
-  syncCurrentLocation(url?: string): void {
+  /** Navigates to the previous successful internal destination, or a safe fallback. */
+  async back(fallback?: string): Promise<NavigationResult> {
     this.assertActive();
-    const current = this.resolve(url ?? this.adapter?.getCurrentUrl() ?? "");
-    if (!current) return;
-    const previousIndex = this.history.lastIndexOf(current);
-    if (previousIndex >= 0) this.history = this.history.slice(0, previousIndex + 1);
-    else this.history.push(current);
-    if (this.history.length > this.maxHistoryEntries) {
-      this.history.splice(0, this.history.length - this.maxHistoryEntries);
+    if (this.history.length > 1) {
+      const current = this.history.pop();
+      const previous = this.history[this.history.length - 1];
+      if (!previous) {
+        if (current) this.history.push(current);
+        return { ok: false, reason: "blocked" };
+      }
+      const result = await this.navigate(previous, { replace: true });
+      if (!result.ok && current) this.history.push(current);
+      return result;
     }
-    this.persistHistory();
+    if (fallback) return this.navigate(fallback, { replace: true });
+    return { ok: false, reason: "blocked" };
   }
 
-  /** Returns a defensive copy of the bounded navigation history. */
-  getHistory(): readonly string[] { return [...this.history]; }
+  /** Returns a defensive copy of bounded navigation history. */
+  getHistory(): readonly string[] { this.assertActive(); return [...this.history]; }
 
-  /** Whether an earlier in-app location is available. */
-  canGoBack(): boolean { return this.history.length > 1; }
-
-  /** Returns a read-only diagnostic snapshot. */
-  getSnapshot(): NavigationSnapshot {
+  /** Returns a diagnostic snapshot without exposing stored data or credentials. */
+  getSnapshot(): Readonly<{ currentUrl: string; history: readonly string[]; canGoBack: boolean; disposed: boolean }> {
+    this.assertActive();
     return Object.freeze({
-      currentUrl: this.safeCurrentUrl(),
-      history: this.getHistory(),
-      canGoBack: this.canGoBack(),
-      disposed: this.disposed,
+      currentUrl: this.adapter ? this.safeCurrentUrl() : this.history.at(-1) ?? this.defaultRoute,
+      history: Object.freeze([...this.history]),
+      canGoBack: this.history.length > 1,
+      disposed: false,
     });
   }
 
-  /**
-   * Navigates to the previous internal location. If no prior location exists,
-   * the supplied safe fallback (or configured default route) is used.
-   */
-  async back(fallback?: string): Promise<NavigationResult> {
+  /** Subscribes to successful Navigo or adapter-originated location changes. */
+  subscribe(listener: () => void): () => void {
     this.assertActive();
-    const previousHistory = [...this.history];
-    let target = this.defaultRoute;
-    if (this.history.length > 1) {
-      this.history.pop();
-      target = this.history[this.history.length - 1] ?? this.defaultRoute;
-      this.persistHistory();
-    } else if (fallback) {
-      const safeFallback = this.resolve(fallback);
-      if (safeFallback) target = safeFallback;
-    }
-
-    const result = await this.navigate(target, { replace: true });
-    if (!result.ok && previousHistory.length) {
-      this.history = previousHistory;
-      this.persistHistory();
-    }
-    return result;
+    if (typeof listener !== "function") throw new TypeError("Navigation listener must be a function.");
+    this.listeners.add(listener);
+    let active = true;
+    return () => { if (active) { active = false; this.listeners.delete(listener); } };
   }
 
-  /** Clears history while retaining the current adapter location as its first entry. */
+  /** Clears history and removes its persisted snapshot. */
   clearHistory(): void {
     this.assertActive();
-    this.history = [];
-    this.seedCurrentLocation();
-    this.persistHistory();
+    this.history.length = 0;
+    try { this.storage.removeItem(this.prefix + "history"); } catch { /* optional storage */ }
+    this.emitChange();
   }
 
-  /** Clears transient state and prevents future calls. */
+  /** Aborts pending work and releases subscriptions, policies, hooks and adapter references. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.activeNavigation?.abort("Navigation engine disposed.");
     this.activeNavigation = null;
     this.adapterUnsubscribe?.();
-    this.adapterUnsubscribe = null;
+    this.adapterUnsubscribe = undefined;
     this.rules.clear();
     this.beforeHooks.clear();
     this.afterHooks.clear();
-    this.history = [];
+    this.listeners.clear();
+    this.history.length = 0;
     this.adapter = undefined;
   }
 
-  private async evaluateDestination(
-    destination: string,
-    from: string,
-    options: NavigateOptions,
-    controller: AbortController,
-  ): Promise<{ allowed: boolean; redirectTo?: string; status?: "cancelled" | "timeout" | "error" }> {
-    const run = <T>(operation: () => T | Promise<T>) =>
-      this.runWithDeadline(operation, controller.signal);
-    const context: NavigationContext = {
-      to: destination,
-      from,
-      signal: controller.signal,
-      meta: options.meta,
-    };
-
-    if (options.guard !== undefined) {
-      const result = await run(() =>
-        typeof options.guard === "boolean" ? options.guard : options.guard!(context),
-      );
-      if (result.status !== "resolved") return { allowed: false, status: result.status };
-      if (result.value === false) return { allowed: false };
-      if (typeof result.value === "string") return { allowed: true, redirectTo: result.value };
-    }
-
-    const matchingRules = [...this.rules.values()]
-      .map((rule) => ({ rule, match: matchRoutePattern(rule.pattern, destination) }))
-      .filter((entry) => entry.match.matches)
-      .sort((a, b) => this.ruleSpecificity(b.rule.pattern) - this.ruleSpecificity(a.rule.pattern));
-
-    for (const { rule, match } of matchingRules) {
-      const ruleContext: NavigationContext = { ...context, params: match.params };
-      const result = await run(() => rule.guard(ruleContext));
-      if (result.status !== "resolved") return { allowed: false, status: result.status };
-      if (result.value === false) {
-        return { allowed: false, ...(rule.fallback ? { redirectTo: rule.fallback } : {}) };
-      }
-      if (typeof result.value === "string") return { allowed: true, redirectTo: result.value };
-    }
-
-    for (const hook of this.beforeHooks) {
-      const result = await run(() => hook(context));
-      if (result.status !== "resolved") return { allowed: false, status: result.status };
-      if (result.value === false) return { allowed: false };
-    }
-    return { allowed: true };
-  }
-
-  private async commitNavigation(
-    destination: string,
-    options: NavigateOptions,
-    controller: AbortController,
-  ): Promise<{ status: "committed" } | { status: "cancelled" } | { status: "error"; error: unknown }> {
-    const adapter = this.adapter;
-    if (!adapter) return { status: "error", error: new Error("Navigation adapter is unavailable.") };
-
-    const commit = this.commitTail.then(async () => {
-      if (controller.signal.aborted || this.disposed) return { status: "cancelled" as const };
-      try {
-        await adapter.navigate(destination, {
-          replace: options.replace === true,
-          state: options.state,
-          signal: controller.signal,
-        });
-      } catch (error) {
-        if (controller.signal.aborted || this.disposed) return { status: "cancelled" as const };
-        return { status: "error" as const, error };
-      }
-      // Once an adapter has committed, report success even if a later request
-      // arrived while it was in flight. The following request is serialized.
-      this.recordHistory(destination, options.replace === true);
-      return { status: "committed" as const };
-    });
-    this.commitTail = commit.then(() => undefined, () => undefined);
-    return commit;
-  }
-
-  private async runWithDeadline<T>(
-    operation: () => T | Promise<T>,
+  private async evaluate<T>(
+    task: () => T | Promise<T>,
     signal: AbortSignal,
-  ): Promise<Evaluation<T>> {
-    if (signal.aborted) return { status: "cancelled" };
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    let abortHandler: (() => void) | undefined;
-    const interrupted = new Promise<Evaluation<T>>((resolve) => {
-      abortHandler = () => resolve({ status: "cancelled" });
-      signal.addEventListener("abort", abortHandler, { once: true });
-      timeoutId = setTimeout(() => resolve({ status: "timeout" }), this.guardTimeoutMs);
+  ): Promise<{ kind: "value"; value: T } | { kind: "error"; error: unknown } | { kind: "cancelled" } | { kind: "timeout" }> {
+    if (signal.aborted) return { kind: "cancelled" };
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (result: { kind: "value"; value: T } | { kind: "error"; error: unknown } | { kind: "cancelled" } | { kind: "timeout" }) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
+        resolve(result);
+      };
+      const onAbort = () => finish({ kind: "cancelled" });
+      const timer = setTimeout(() => finish({ kind: "timeout" }), this.guardTimeoutMs);
+      signal.addEventListener("abort", onAbort, { once: true });
+      try {
+        Promise.resolve(task()).then(
+          value => finish({ kind: "value", value }),
+          error => finish({ kind: "error", error }),
+        );
+      } catch (error) {
+        finish({ kind: "error", error });
+      }
     });
-    try {
-      const work = Promise.resolve().then(operation).then<Evaluation<T>>(
-        (value) => ({ status: "resolved", value }),
-        () => ({ status: "error" }),
-      );
-      return await Promise.race([work, interrupted]);
-    } finally {
-      if (timeoutId !== undefined) clearTimeout(timeoutId);
-      if (abortHandler) signal.removeEventListener("abort", abortHandler);
-    }
-  }
-
-  private ruleSpecificity(pattern: string): number {
-    return pattern.split("/").reduce((score, segment) => {
-      if (!segment || segment === "*" || segment === "**") return score;
-      return score + (segment.startsWith(":") ? 2 : 4);
-    }, pattern.length / 1000);
   }
 
   private safeCurrentUrl(): string {
-    if (!this.adapter) return this.history.at(-1) ?? this.defaultRoute;
-    try { return this.resolve(this.adapter.getCurrentUrl()) ?? this.history.at(-1) ?? this.defaultRoute; }
-    catch { return this.history.at(-1) ?? this.defaultRoute; }
+    try { return this.adapter ? this.resolve(this.adapter.getCurrentUrl()) ?? this.defaultRoute : this.defaultRoute; }
+    catch { return this.defaultRoute; }
+  }
+
+  private pushHistory(url: string, replace: boolean): void {
+    if (replace && this.history.length) this.history[this.history.length - 1] = url;
+    else if (this.history.at(-1) !== url) this.history.push(url);
+    this.trimAndPersistHistory();
+  }
+
+  private recordExternalLocation(rawUrl: string): void {
+    if (this.disposed || !rawUrl) return;
+    const url = this.resolve(rawUrl);
+    if (!url || url === this.pendingInternalUrl) return;
+    const previousIndex = this.history.lastIndexOf(url);
+    if (previousIndex >= 0) this.history.splice(previousIndex + 1);
+    else if (this.history.at(-1) !== url) this.history.push(url);
+    this.trimAndPersistHistory();
+    this.emitChange();
+  }
+
+  private trimAndPersistHistory(): void {
+    if (this.history.length > this.maxHistoryEntries) {
+      this.history.splice(0, this.history.length - this.maxHistoryEntries);
+    }
+    try { this.storage.setItem(this.prefix + "history", JSON.stringify(this.history)); }
+    catch { /* history persistence is optional and must never block navigation */ }
   }
 
   private restoreHistory(): void {
     try {
       const raw = this.storage.getItem(this.prefix + "history");
-      if (raw) {
-        const parsed: unknown = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          this.history = parsed
-            .filter((item): item is string => typeof item === "string")
-            .map((item) => this.resolve(item))
-            .filter((item): item is string => item !== null)
-            .slice(-this.maxHistoryEntries);
-        }
-      }
+      if (!raw || raw.length > 128_000) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      const safe = parsed.slice(-this.maxHistoryEntries)
+        .filter((entry): entry is string => typeof entry === "string")
+        .map(entry => this.resolve(entry))
+        .filter((entry): entry is string => entry !== null);
+      this.history.push(...safe);
     } catch {
-      this.history = [];
-      try { this.storage.removeItem(this.prefix + "history"); } catch { /* optional storage */ }
-    }
-    if (this.history.length === 0) this.seedCurrentLocation();
-  }
-
-  private seedCurrentLocation(): void {
-    if (!this.adapter) return;
-    try {
-      const current = this.resolve(this.adapter.getCurrentUrl());
-      if (current) this.history = [current];
-    } catch { /* adapter may not be mounted yet */ }
-  }
-
-  private bindAdapter(): void {
-    try {
-      this.adapterUnsubscribe = this.adapter?.subscribe?.((url) => {
-        if (!this.disposed) this.syncCurrentLocation(url);
-      }) ?? null;
-    } catch {
-      this.adapterUnsubscribe = null;
+      try { this.storage.removeItem(this.prefix + "history"); } catch { /* best-effort */ }
     }
   }
 
-  private recordHistory(url: string, replace: boolean): void {
-    if (replace && this.history.length) this.history[this.history.length - 1] = url;
-    else if (this.history.at(-1) !== url) this.history.push(url);
-    if (this.history.length > this.maxHistoryEntries) {
-      this.history.splice(0, this.history.length - this.maxHistoryEntries);
+  private normalizeBasePath(value: string): string {
+    if (typeof value !== "string" || value.length > 512 ||
+        /[\u0000-\u001f\u007f?#]/.test(value) || value.includes("\\")) {
+      throw new TypeError("Navigo basePath must be a safe absolute pathname.");
     }
-    this.persistHistory();
+    const path = "/" + value.split("/").filter(Boolean).join("/");
+    if (path === "/") return "/";
+    const safe = resolveSafeUrl(path, this.origin);
+    if (!safe || safe.includes("?") || safe.includes("#")) throw new TypeError("Navigo basePath is invalid.");
+    return safe.replace(/\/$/, "");
   }
 
-  private persistHistory(): void {
-    try { this.storage.setItem(this.prefix + "history", JSON.stringify(this.history)); }
-    catch { /* navigation must not fail because optional history storage is unavailable */ }
+  private validatePrefix(value: string): string {
+    if (typeof value !== "string" || !value.trim() || value.length > 128 ||
+        /[\u0000-\u001f\u007f]/.test(value)) {
+      throw new TypeError("Navigo storagePrefix must be non-empty and at most 128 characters.");
+    }
+    return value;
+  }
+
+  private boundedInteger(value: number | undefined, fallback: number, min: number, max: number): number {
+    if (value === undefined) return fallback;
+    if (!Number.isSafeInteger(value) || value < min) throw new RangeError("Navigo limits must be positive safe integers.");
+    return Math.min(value, max);
+  }
+
+  private emitChange(): void {
+    for (const listener of this.listeners) {
+      try { listener(); } catch { /* one observer cannot block others */ }
+    }
   }
 
   private assertActive(): void {
