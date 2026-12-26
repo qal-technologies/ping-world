@@ -43,6 +43,24 @@ export function validateVideoPlaybackRate(playbackRate: number): void {
   }
 }
 
+/** Keep slow-motion exports inside the same bounded browser output window. */
+export function validateVideoOutputDuration(
+  selectedDuration: number,
+  playbackRate: number,
+  maxDuration = MAX_VIDEO_TRIM_DURATION_SECONDS,
+): void {
+  validateVideoPlaybackRate(playbackRate);
+  if (
+    !Number.isFinite(selectedDuration) ||
+    selectedDuration <= 0 ||
+    !Number.isFinite(maxDuration) ||
+    maxDuration <= 0 ||
+    selectedDuration / playbackRate > maxDuration
+  ) {
+    throw new RangeError("The adjusted video duration exceeds the browser export limit.");
+  }
+}
+
 export function validateVideoTrimRange(
   range: VideoTrimRange,
   duration: number,
@@ -80,7 +98,7 @@ export class VideoEditingEngine {
     validateVideoTrimRange(options, video.duration);
     if (options.signal?.aborted) throw abortError();
     const playbackRate = options.playbackRate ?? 1;
-    validateVideoPlaybackRate(playbackRate);
+    validateVideoOutputDuration(options.endTime - options.startTime, playbackRate);
     if (typeof MediaRecorder === "undefined") {
       throw new Error("This browser does not support local video recording.");
     }
