@@ -50,6 +50,9 @@
       "@ping-world/platform-web": [
         "./packages/platform-web/src/index.ts"
       ],
+      "@ping-world/platform-web/*": [
+        "./packages/platform-web/src/*"
+      ],
       "@ping-world/platform-web/audio-editing": [
         "./packages/platform-web/src/audioEditing.ts"
       ],
