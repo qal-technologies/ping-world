@@ -497,7 +497,7 @@ export class NavigationEngine {
     if (typeof value !== "string" || value.length > 512 ||
         !value.startsWith("/") || value.startsWith("//") ||
         /[\u0000-\u001f\u007f?#]/.test(value) || value.includes("\\") ||
-        value.split("/").some(segment => segment === "." || segment === "..")) {
+        value.split("/").some(segment => segment === "." || segment === ".." || /%2e/i.test(segment))) {
       throw new TypeError("Navigo basePath must be a safe absolute pathname.");
     }
     const path = "/" + value.split("/").filter(Boolean).join("/");
