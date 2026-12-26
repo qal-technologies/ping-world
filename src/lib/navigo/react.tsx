@@ -21,11 +21,17 @@ import React, {
   useCallback,
   useRef,
   forwardRef,
+  createContext,
+  useContext,
   type AnchorHTMLAttributes,
   type ReactNode,
 } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { NavigoCore } from './core';
+import { NavigationEngine } from '@ping-world/navigo/engine';
+import { createBrowserStoragePort } from '@ping-world/navigo/browser';
+import { createNextNavigationAdapter } from './nextAdapter';
+import { Navigo } from './router';
 import type {
   BroadcastFilter,
   BroadcastPayload,
@@ -43,49 +49,55 @@ export interface NavigoProviderProps {
   config?: Partial<NavigoConfig>;
 }
 
+const NavigoEngineContext = createContext<NavigationEngine | null>(null);
+
 /**
- * Optional plug-and-play provider for Next.js and React apps.
- * Automatically binds Next.js router (`router.push` and `router.replace`) into Navigo's internal adapter.
- *
- * Note: If you do not use `<NavigoProvider>`, Navigo still works 100% out of the box using its built-in
- * window.location and history fallbacks.
- *
- * @example
- * ```tsx
- * // In src/app/layout.tsx:
- * import { NavigoProvider } from '@/lib/navigo';
- *
- * export default function RootLayout({ children }) {
- *   return (
- *     <html>
- *       <body>
- *         <NavigoProvider>{children}</NavigoProvider>
- *       </body>
- *     </html>
- *   );
- * }
- * ```
+ * Installs the framework-independent NavigationEngine with a commit-aware
+ * Next.js App Router adapter. The old facade remains available during migration.
  */
 export function NavigoProvider({ children, config }: NavigoProviderProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const core = NavigoCore.getInstance(config);
+  const [engine, setEngine] = useState<NavigationEngine | null>(null);
+  const search = searchParams?.toString() ?? '';
 
   useEffect(() => {
-    const previousAdapter = core.getAdapter();
-    const adapter = {
-      push: (url: string) => router.push(url),
-      replace: (url: string) => router.replace(url),
-    };
-    core.setAdapter(adapter);
+    const current =
+      `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const adapter = createNextNavigationAdapter(router);
+    const runtime = new NavigationEngine({
+      origin: window.location.origin,
+      defaultRoute: current,
+      storage: createBrowserStoragePort(),
+      storagePrefix: config?.storagePrefix ?? 'navigo:',
+      maxHistoryEntries: config?.maxStackDepth ?? 50,
+      adapter,
+    });
+
+    Navigo.setEngine(runtime);
+    setEngine(runtime);
 
     return () => {
-      // Do not clear an adapter installed by another provider during this
-      // provider's lifetime; restore the adapter that was active beforehand.
-      if (core.getAdapter() === adapter) core.setAdapter(previousAdapter);
+      Navigo.setEngine(null, runtime);
+      runtime.dispose();
+      adapter.dispose();
     };
-  }, [core, router]);
+  }, [router, config?.maxStackDepth, config?.storagePrefix]);
 
-  return <>{children}</>;
+  useEffect(() => {
+    if (!engine) return;
+    const currentPath = pathname || window.location.pathname;
+    const url = `${currentPath}${search ? `?${search}` : ''}${window.location.hash}`;
+    window.dispatchEvent(new CustomEvent('navigo:next-route-change', { detail: { url } }));
+  }, [engine, pathname, search]);
+
+  return (
+    <NavigoEngineContext.Provider value={engine}>
+      {children}
+    </NavigoEngineContext.Provider>
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -171,129 +183,89 @@ export interface UseNavigoReturn {
 * ```
 */
 export function useNavigo(): UseNavigoReturn {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const engine = useContext(NavigoEngineContext);
   const core = NavigoCore.getInstance();
-
   const [currentUrl, setCurrentUrl] = useState<string>(() =>
     typeof window !== 'undefined'
       ? `${window.location.pathname}${window.location.search}${window.location.hash}`
       : '/'
   );
+  const [, setHistoryRevision] = useState(0);
 
   useEffect(() => {
-    // Automatically bind router if not already bound
-    if (!core.getAdapter()) {
-      core.setAdapter({
-        push: (url) => router.push(url),
-        replace: (url) => router.replace(url),
-      });
-    }
-
     const handleNavigation = () => {
       setCurrentUrl(`${window.location.pathname}${window.location.search}${window.location.hash}`);
     };
-
     window.addEventListener('popstate', handleNavigation);
+    window.addEventListener('hashchange', handleNavigation);
+    window.addEventListener('navigo:next-route-change', handleNavigation);
     window.addEventListener('navigo_navigate', handleNavigation);
-
+    handleNavigation();
     return () => {
       window.removeEventListener('popstate', handleNavigation);
+      window.removeEventListener('hashchange', handleNavigation);
+      window.removeEventListener('navigo:next-route-change', handleNavigation);
       window.removeEventListener('navigo_navigate', handleNavigation);
     };
-  }, [core, router]);
+  }, [pathname, searchParams]);
+
+  useEffect(() => {
+    if (!engine) return;
+    return engine.subscribe(() => setHistoryRevision(revision => revision + 1));
+  }, [engine]);
 
   const navigate = useCallback(
-    async (to: string, options: NavigationOptions = {}) => {
-      return core.navigate(to, options);
-    },
-    [core]
+    async (to: string, options: NavigationOptions = {}) => Navigo.to(to, options),
+    []
   );
 
   const replace = useCallback(
-    async (to: string, options: NavigationOptions = {}) => {
-      return core.navigate(to, { ...options, replace: true });
-    },
-    [core]
+    async (to: string, options: NavigationOptions = {}) => Navigo.replace(to, options),
+    []
   );
 
   const back = useCallback(
-    async (fallback?: string) => {
-      await core.back(fallback);
-    },
-    [core]
+    async (fallback?: string) => { await Navigo.back(fallback); },
+    []
   );
 
   const saveOrigin = useCallback(
-    (customOrigin?: string) => {
-      core.saveOrigin(customOrigin || currentUrl);
-    },
-    [core, currentUrl]
+    (customOrigin?: string) => Navigo.saveOrigin(customOrigin || currentUrl),
+    [currentUrl]
   );
 
   const getOrigin = useCallback(
-    (fallback?: string) => {
-      return core.getOrigin(fallback);
-    },
-    [core]
+    (fallback?: string) => Navigo.getOrigin(fallback),
+    []
   );
 
   const resume = useCallback(
-    async (fallback?: string, options: NavigationOptions = {}) => {
-      await core.resume(fallback, options);
-    },
-    [core]
+    async (fallback?: string, options: NavigationOptions = {}) => { await Navigo.resume(fallback, options); },
+    []
   );
 
-  const clearOrigin = useCallback(() => {
-    core.clearOrigin();
-  }, [core]);
+  const clearOrigin = useCallback(() => Navigo.clearOrigin(), []);
 
-  const prefetch = useCallback(
-    (url: string) => {
-      core.prefetch(url);
-    },
-    [core]
-  );
+  const prefetch = useCallback((url: string) => core.prefetch(url), [core]);
 
   const saveFormState = useCallback(
-    (target?: string | HTMLElement) => {
-      return core.saveFormState(target);
-    },
+    (target?: string | HTMLElement) => core.saveFormState(target),
     [core]
   );
 
   const restoreFormState = useCallback(
-    (target?: string | HTMLElement) => {
-      return core.restoreFormState(target);
-    },
+    (target?: string | HTMLElement) => core.restoreFormState(target),
     [core]
   );
 
-  const clearFormState = useCallback(
-    (route?: string) => {
-      core.clearFormState(route);
-    },
-    [core]
-  );
-
-  const trackLastLocation = useCallback(() => {
-    core.trackLastLocation();
-  }, [core]);
-
-  const getLastLocation = useCallback(
-    (fallback?: string) => {
-      return core.getLastLocation(fallback);
-    },
-    [core]
-  );
-
+  const clearFormState = useCallback((route?: string) => core.clearFormState(route), [core]);
+  const trackLastLocation = useCallback(() => core.trackLastLocation(), [core]);
+  const getLastLocation = useCallback((fallback?: string) => core.getLastLocation(fallback), [core]);
   const resumeLastLocation = useCallback(
-    async (fallback?: string, options: NavigationOptions = {}) => {
-      return core.resumeLastLocation(fallback, options);
-    },
-    [core]
+    async (fallback?: string, options: NavigationOptions = {}) => Navigo.resumeLastLocation(fallback, options),
+    []
   );
 
   const broadcast = useCallback(
@@ -301,9 +273,7 @@ export function useNavigo(): UseNavigoReturn {
       actionOrPayload: string | Partial<BroadcastPayload<T>>,
       data?: T,
       options?: { key?: string; fromRoute?: string }
-    ) => {
-      core.broadcast(actionOrPayload, data, options);
-    },
+    ) => core.broadcast(actionOrPayload, data, options),
     [core]
   );
 
@@ -311,20 +281,16 @@ export function useNavigo(): UseNavigoReturn {
     <T = any>(
       filter: string | BroadcastFilter,
       callback: (message: BroadcastPayload<T>) => void
-    ) => {
-      return core.onBroadcast(filter, callback);
-    },
+    ) => core.onBroadcast(filter, callback),
     [core]
   );
 
   const broadcastAuth = useCallback(
-    (state: 'logged_in' | 'logged_out') => {
-      core.broadcastAuth(state);
-    },
+    (state: 'logged_in' | 'logged_out') => core.broadcastAuth(state),
     [core]
   );
 
-  const canGoBack = core.canGoBack();
+  const canGoBack = engine ? engine.getSnapshot().canGoBack : core.canGoBack();
   const breadcrumbs = core.generateBreadcrumbs(pathname || '/');
 
   return {
