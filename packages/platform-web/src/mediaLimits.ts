@@ -5,6 +5,8 @@ export const MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024;
 
 /** Browser audio decoding expands compressed files into large PCM buffers. */
 export const MAX_AUDIO_DURATION_SECONDS = 5 * 60;
+export const MAX_AUDIO_BATCH_EXPORT_SECONDS = 10 * 60;
+export const MAX_AUDIO_SEGMENTS = 50;
 export const MAX_DECODED_AUDIO_SAMPLES = 30_000_000;
 
 /** Web video capture is real-time, so bound the selected export segment. */
