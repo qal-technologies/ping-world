@@ -55,3 +55,43 @@ test("browser media limits are centralized and conservative", () => {
   assert.equal(mediaLimits.MAX_AUDIO_DURATION_SECONDS, 300);
   assert.equal(mediaLimits.MAX_VIDEO_TRIM_DURATION_SECONDS, 600);
 });
+
+const { applyAudioFades } = require("../../../.pw-platform-tests/platform-web/src/audioEditing.js");
+const {
+  selectSupportedVideoMimeType,
+  validateVideoTrimRange,
+} = require("../../../.pw-platform-tests/platform-web/src/videoEditing.js");
+
+test("audio fades are non-mutating and preserve the selected channel shape", () => {
+  const source = new Float32Array([1, 1, 1, 1, 1, 1, 1, 1]);
+  const [faded] = applyAudioFades([source], 4, {
+    fadeInSeconds: 0.5,
+    fadeOutSeconds: 0.5,
+  });
+  assert.deepEqual(Array.from(faded), [0, 1, 1, 1, 1, 1, 1, 0]);
+  assert.deepEqual(Array.from(source), [1, 1, 1, 1, 1, 1, 1, 1]);
+  assert.throws(
+    () => applyAudioFades([source], 4, { fadeInSeconds: 2, fadeOutSeconds: 2 }),
+    RangeError,
+  );
+});
+
+test("video trim validation enforces source duration and browser export window", () => {
+  assert.doesNotThrow(() => validateVideoTrimRange({ startTime: 0, endTime: 600 }, 900));
+  assert.throws(
+    () => validateVideoTrimRange({ startTime: 0, endTime: 601 }, 900),
+    RangeError,
+  );
+  assert.throws(
+    () => validateVideoTrimRange({ startTime: 10, endTime: 20 }, 15),
+    RangeError,
+  );
+});
+
+test("video codec selection safely falls through unsupported candidates", () => {
+  assert.equal(
+    selectSupportedVideoMimeType((mime) => mime === "video/webm"),
+    "video/webm",
+  );
+  assert.equal(selectSupportedVideoMimeType(() => false), null);
+});
