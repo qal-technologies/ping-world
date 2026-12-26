@@ -161,3 +161,6 @@ export type { ImageCropRect, RgbColor, PixelBounds } from "./imageCanvasEngine";
 export { VideoEditingEngine, isSupportedVideoFile, selectSupportedVideoMimeType, validateVideoTrimRange } from "./videoEditing";
 export type { VideoTrimRange, VideoTrimOptions } from "./videoEditing";
 
+
+export * from "./imageEditorEngine";
+export * from "./mediaLimits";
