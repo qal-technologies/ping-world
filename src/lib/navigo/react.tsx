@@ -467,6 +467,24 @@ export function useFormPreservation(options: UseFormPreservationOptions = {}) {
   return { save, restore, clear };
 }
 
+function isUnsafeNavigoHref(href: string): boolean {
+  return /^\\s*(?:javascript|vbscript|data|file):/i.test(href);
+}
+
+function getInternalNavigoPathname(href: string): string | null {
+  if (isUnsafeNavigoHref(href) || !href.trim() || href.startsWith('#')) return null;
+  if (href.startsWith('/') && !href.startsWith('//')) return href.split(/[?#]/, 1)[0] || '/';
+  if (typeof window === 'undefined') return null;
+  try {
+    const url = new URL(href, window.location.href);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === window.location.origin
+      ? url.pathname
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // <NavigoLink>
 // ─────────────────────────────────────────────────────────────────────────────
@@ -550,10 +568,11 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
   const internalRef = useRef<HTMLAnchorElement | null>(null);
   const core = NavigoCore.getInstance();
 
-  const isActive = pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`));
+  const internalPathname = getInternalNavigoPathname(href);
+  const isActive = Boolean(internalPathname && pathname && (pathname === internalPathname || (internalPathname !== '/' && pathname.startsWith(`${internalPathname}/`))));
 
   useEffect(() => {
-    if (!prefetchOnVisible || typeof IntersectionObserver === 'undefined') return;
+    if (!prefetchOnVisible || !internalPathname || typeof IntersectionObserver === 'undefined') return;
     const el = internalRef.current;
     if (!el) return;
 
@@ -569,10 +588,10 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [core, href, prefetchOnVisible]);
+  }, [core, href, internalPathname, prefetchOnVisible]);
 
   const handlePrefetch = () => {
-    if (prefetchOnHover) {
+    if (prefetchOnHover && getInternalNavigoPathname(href)) {
       core.prefetch(href);
     }
   };
@@ -581,9 +600,24 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     if (onClick) onClick(e);
     if (e.defaultPrevented) return;
 
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+    if (isUnsafeNavigoHref(href)) {
+      e.preventDefault();
       return;
     }
+
+    // Preserve native browser semantics for downloads, named/new-window targets,
+    // fragments and external URLs. Navigo only intercepts same-origin page links.
+    if (
+      download !== undefined ||
+      (target !== undefined && target !== '' && target !== '_self') ||
+      href.startsWith('#') ||
+      !getInternalNavigoPathname(href) ||
+      e.button !== 0 ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.altKey
+    ) return;
 
     e.preventDefault();
 
@@ -647,7 +681,8 @@ export interface NavigoGuardProps {
 }
 
 /**
- * Declarative route and component security wrapper.
+ * Client-side presentation guard. It improves navigation UX but is not an authorization boundary;
+ * protected data and routes must enforce access on the server as well.
  * Evaluates authorization or conditions before rendering children.
  * If unauthorized, saves origin and automatically redirects to fallback.
  *
@@ -677,31 +712,47 @@ export function NavigoGuard({
   listenAuthBroadcast = true,
   children,
 }: NavigoGuardProps) {
-  const router = useRouter();
   const [status, setStatus] = useState<'checking' | 'allowed' | 'denied'>('checking');
+  const checkGeneration = useRef(0);
+  const mounted = useRef(false);
   const core = NavigoCore.getInstance();
 
   const check = useCallback(async () => {
+    if (!mounted.current) return;
+    const generation = ++checkGeneration.current;
+    setStatus('checking');
     let allowed = false;
-    if (typeof isAllowed === 'boolean') {
-      allowed = isAllowed;
-    } else if (typeof isAllowed === 'function') {
-      allowed = await isAllowed();
+    try {
+      allowed = typeof isAllowed === 'boolean' ? isAllowed : await isAllowed();
+    } catch {
+      // Authorization checks fail closed; an unavailable check never unlocks UI.
+      allowed = false;
     }
+    if (!mounted.current || generation !== checkGeneration.current) return;
 
     if (allowed) {
       setStatus('allowed');
-    } else {
-      setStatus('denied');
-      if (redirectToFallback) {
+      return;
+    }
+
+    setStatus('denied');
+    if (redirectToFallback) {
+      try {
         core.saveOrigin();
         await core.navigate(fallback, { replace: true });
+      } catch {
+        // Keep the denied fallback visible if navigation itself is unavailable.
       }
     }
   }, [core, fallback, isAllowed, redirectToFallback]);
 
   useEffect(() => {
+    mounted.current = true;
     void check();
+    return () => {
+      mounted.current = false;
+      checkGeneration.current += 1;
+    };
   }, [check]);
 
   // Listen to cross-tab auth changes to auto-unlock without manual reload
