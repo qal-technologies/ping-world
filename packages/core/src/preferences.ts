@@ -1,4 +1,4 @@
-import { BILLING, type ProInterfaceStyle, type ProNavigationStyle, type ProEffectStyle } from "../../config/src";
+import { PRO_APPEARANCE, type ProInterfaceStyle, type ProNavigationStyle, type ProEffectStyle } from "../../config/src";
 
 export type { ProInterfaceStyle, ProNavigationStyle, ProEffectStyle };
 
@@ -29,7 +29,7 @@ export interface UserPreferences {
 
 export const DEFAULT_PREFERENCES: Readonly<UserPreferences> = {
   version: 1,
-  appearance: { theme: "system", density: "system", motion: "system", transparency: "system", proStyle: BILLING.proExperience.defaultStyle as ProInterfaceStyle, navigationStyle: "standard", effectStyle: "none", backgroundImageDataUrl: null },
+  appearance: { theme: "system", density: "system", motion: "system", transparency: "system", proStyle: PRO_APPEARANCE.defaultStyle as ProInterfaceStyle, navigationStyle: "standard", effectStyle: "none", backgroundImageDataUrl: null },
   feedback: { soundEnabled: false, hapticsEnabled: true },
   privacy: { preferLocalProcessing: true, usageAnalytics: false },
 };
