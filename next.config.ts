@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  transpilePackages: ["@ping-world/core", "@ping-world/platform-web"],
+  transpilePackages: ["@ping-world/core", "@ping-world/platform-web", "@ping-world/config", "@ping-world/catalogue"],
   // jsPDF dynamically imports the optional "html2canvas" package. Point that
   // import at the modern fork so PDF HTML exports don't pull in the old parser.
   turbopack: {
