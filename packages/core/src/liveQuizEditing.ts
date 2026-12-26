@@ -192,6 +192,7 @@ export function applyLiveQuizHostEdit<
       state: next,
       events: [{ type: "question.removed", questionId: operation.questionId, contentRevision }],
       rescoreQuestionIds: [],
+      reopenQuestionIds: [],
     };
   }
 
