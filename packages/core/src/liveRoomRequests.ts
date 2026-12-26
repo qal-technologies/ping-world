@@ -1,4 +1,11 @@
-import type { LiveRoomFeatureKey, LiveRoomFeatureSettings } from "./liveRoomEdits";
+export type LiveRoomFeatureKey = "leaderboard" | "chat" | "reactions" | "audio" | "participantRequests";
+export interface LiveRoomFeatureSettings {
+  leaderboard: boolean;
+  chat: boolean;
+  reactions: boolean;
+  audio: boolean;
+  participantRequests: boolean;
+}
 
 export interface LiveQuizParticipantRequestLike {
   id: string;
