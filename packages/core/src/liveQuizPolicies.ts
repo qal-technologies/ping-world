@@ -1,7 +1,7 @@
-import type {
-  LiveQuizAdvancePolicy,
-  LiveQuizRevealPolicy,
-} from "@ping-world/contracts/quiz";
+// Keep these unions aligned with @ping-world/contracts/quiz without making
+// the framework-agnostic core package depend on the contracts package.
+type LiveQuizRevealPolicy = "host" | "timer" | "all_answered";
+type LiveQuizAdvancePolicy = "host" | "all_seen" | "after_delay";
 
 export interface LiveQuizRevealDecisionInput {
   policy: LiveQuizRevealPolicy;
