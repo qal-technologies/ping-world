@@ -36,8 +36,12 @@ test("supports multiple criteria and explicit tie-breaks", () => {
     stableKey: (person) => person.id,
   });
   assert.deepEqual(result.map(({ item, rank }) => [item.id, rank]), [
-    ["b", 1], ["a", 1], ["c", 2], ["d", 3],
+    ["a", 1], ["b", 1], ["c", 2], ["d", 3],
   ]);
+  const inputStable = rankItems(people, {
+    criteria: [{ id: "score", select: (person) => person.score, direction: "desc" }],
+  });
+  assert.deepEqual(inputStable.slice(0, 2).map((row) => row.item.id), ["b", "a"]);
 });
 
 test("supports null placement and numeric tolerance", () => {
