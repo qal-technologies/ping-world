@@ -1,4 +1,4 @@
-import { calculateWeightedCheckboxScore, evaluateQuizAnswer, hasQuizAnswerValue, type QuizEvaluationQuestion } from "./quizEvaluation";
+import { calculateQuizScore, hasQuizAnswerValue, type ExpectedAnswerResolver, type QuizEvaluationQuestion } from "./quizEvaluation";
 
 export type LiveQuizParticipantStatus = "active" | "left" | "removed";
 
@@ -212,24 +212,53 @@ export interface LiveQuizAnswerGrade {
   pointsPossible: number;
 }
 
+export interface LiveQuizGradingContext {
+  resolveExpectedText?: ExpectedAnswerResolver;
+}
+
 /**
- * Grade one answer using the same shared evaluation rules as normal Quiz.
+ * Grade one answer using the exact shared scoring rules used by normal Quiz,
+ * including custom option weights, weighted checkbox partial credit, upload
+ * questions and optional server-side piped-text resolution.
+ *
  * The caller must supply a server-decoded answer key from the private host
- * snapshot; this result and the key must never be sent before answer reveal.
+ * snapshot; neither that key nor this grade result belongs in a participant
+ * projection before reveal.
  */
 export function gradeLiveQuizAnswer(
-  question: QuizEvaluationQuestion,
+  question: QuizEvaluationQuestion & { id: string },
   answer: unknown,
   decodedCorrectAnswer: unknown,
+  context: LiveQuizGradingContext = {},
 ): LiveQuizAnswerGrade {
+  const isUpload = question.type === "upload";
   if (
-    question.type !== "upload" &&
-    question.type !== "logic" &&
+    !isUpload &&
     !hasQuizAnswerValue(decodedCorrectAnswer)
   ) {
     return { graded: false, correct: null, pointsEarned: 0, pointsPossible: 0 };
   }
-  if (question.type === "checkbox") {
+
+  const answerRecord =
+    isUpload && answer && typeof answer === "object" && "fileUrl" in answer
+      ? { questionId: question.id, fileUrl: String((answer as { fileUrl?: unknown }).fileUrl ?? "") }
+      : { questionId: question.id, answer };
+
+  const score = calculateQuizScore(
+    [question],
+    [answerRecord],
+    { [question.id]: decodedCorrectAnswer },
+    [question.id],
+    context,
+  );
+
+  return {
+    graded: true,
+    correct: score.possible > 0 ? score.earned >= score.possible : null,
+    pointsEarned: score.earned,
+    pointsPossible: score.possible,
+  };
+}
     const weighted = calculateWeightedCheckboxScore(question, answer, decodedCorrectAnswer);
     return {
       graded: true,
