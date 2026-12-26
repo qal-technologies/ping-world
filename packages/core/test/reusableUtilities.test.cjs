@@ -1,10 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const dates = require("../../../.pw-core-tests/dateUtils.js");
-const math = require("../../../.pw-core-tests/mathUtils.js");
-const text = require("../../../.pw-core-tests/textUtils.js");
-const segments = require("../../../.pw-core-tests/textSegmentation.js");
-const preferences = require("../../../.pw-core-tests/preferences.js");
+const dates = require("../../../.pw-core-tests/core/src/dateUtils.js");
+const math = require("../../../.pw-core-tests/core/src/mathUtils.js");
+const text = require("../../../.pw-core-tests/core/src/textUtils.js");
+const segments = require("../../../.pw-core-tests/core/src/textSegmentation.js");
+const preferences = require("../../../.pw-core-tests/core/src/preferences.js");
+const config = require("../../../.pw-core-tests/config/src/index.js");
 
 test("date helpers reject invalid values and use calendar-day arithmetic", () => {
   assert.equal(dates.toValidDate("not-a-date"), null);
@@ -34,14 +35,14 @@ test("text helpers preserve unicode and enforce chunk bounds", () => {
   assert.deepEqual(text.splitTextIntoChunks("A😀BC", 2), ["A😀", "BC"]);
 });
 
-const images = require("../../../.pw-core-tests/imageProcessing.js");
-const qr = require("../../../.pw-core-tests/qrPayload.js");
-const mediaRouting = require("../../../.pw-core-tests/mediaFileRouting.js");
-const quizEvaluation = require("../../../.pw-core-tests/quizEvaluation.js");
-const quizValidation = require("../../../.pw-core-tests/quizValidation.js");
-const anonymousMessages = require("../../../.pw-core-tests/anonymousMessages.js");
-const quizResponseMedia = require("../../../.pw-core-tests/quizResponseMedia.js");
-const quizPiping = require("../../../.pw-core-tests/quizPiping.js");
+const images = require("../../../.pw-core-tests/core/src/imageProcessing.js");
+const qr = require("../../../.pw-core-tests/core/src/qrPayload.js");
+const mediaRouting = require("../../../.pw-core-tests/core/src/mediaFileRouting.js");
+const quizEvaluation = require("../../../.pw-core-tests/core/src/quizEvaluation.js");
+const quizValidation = require("../../../.pw-core-tests/core/src/quizValidation.js");
+const anonymousMessages = require("../../../.pw-core-tests/core/src/anonymousMessages.js");
+const quizResponseMedia = require("../../../.pw-core-tests/core/src/quizResponseMedia.js");
+const quizPiping = require("../../../.pw-core-tests/core/src/quizPiping.js");
 
 test("image planning preserves aspect ratio and processing releases decoded resources", async () => {
   assert.deepEqual(images.fitImageDimensions(4000, 2000, 1000, 1000), { width: 1000, height: 500 });
@@ -525,7 +526,7 @@ test("business card QR prefers a real website or mailto destination", () => {
 });
 
 test("quiz draft validation rejects unsupported question types and empty branch keywords", () => {
-  const validation = require("../../../.pw-core-tests/quizValidation.js");
+  const validation = require("../../../.pw-core-tests/core/src/quizValidation.js");
   const unsupported = validation.validateQuizDraft({
     title: "Assessment",
     type: "quiz",
@@ -549,4 +550,15 @@ test("quiz draft validation rejects unsupported question types and empty branch 
   });
   assert.equal(emptyBranch.valid, false);
   assert.ok(emptyBranch.issues.some((issue) => issue.code === "empty-input-branch-keyword"));
+});
+
+test("preference style defaults and validation derive from shared billing config", () => {
+  assert.equal(
+    preferences.DEFAULT_PREFERENCES.appearance.proStyle,
+    config.BILLING.proExperience.defaultStyle,
+  );
+  assert.equal(
+    preferences.normalizePreferences({ appearance: { proStyle: "unknown-style" } }).appearance.proStyle,
+    config.BILLING.proExperience.defaultStyle,
+  );
 });
