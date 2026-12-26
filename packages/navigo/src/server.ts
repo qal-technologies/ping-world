@@ -122,7 +122,7 @@ export function getWebSecurityHeaders(request: Request, options: NavigoServerOpt
   const headers = new Headers();
   const isNoIndex = options.noIndexPaths?.some(path => isPathWithinPrefix(url.pathname, path)) ?? false;
   const isAuthorizedPath = Boolean(options.authorize) &&
-    (!options.authorizePaths?.length || options.authorizePaths.some(path => isPathWithinPrefix(url.pathname, path)));
+    (options.authorizePaths === undefined || options.authorizePaths.some(path => isPathWithinPrefix(url.pathname, path)));
 
   if (isNoIndex) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   if (isNoIndex || isAuthorizedPath) {
@@ -175,6 +175,16 @@ export function createWebSecurityHandler(options: NavigoServerOptions = {}) {
     throw new TypeError("Navigo authorizePaths must contain only safe absolute path prefixes.");
   }
   if (
+    options.noIndexPaths !== undefined &&
+    (!Array.isArray(options.noIndexPaths) ||
+      options.noIndexPaths.some(path => normalizePolicyPath(path) === null))
+  ) {
+    throw new TypeError("Navigo noIndexPaths must contain only safe absolute path prefixes.");
+  }
+  if (options.authorize !== undefined && typeof options.authorize !== "function") {
+    throw new TypeError("Navigo authorize must be a function.");
+  }
+  if (
     options.blockedUserAgentPatterns !== undefined &&
     (!Array.isArray(options.blockedUserAgentPatterns) ||
       options.blockedUserAgentPatterns.some(pattern => !(pattern instanceof RegExp)))
@@ -192,7 +202,7 @@ export function createWebSecurityHandler(options: NavigoServerOptions = {}) {
     }
 
     if (!options.authorize) return null;
-    if (options.authorizePaths?.length &&
+    if (options.authorizePaths !== undefined &&
         !options.authorizePaths.some(path => isPathWithinPrefix(new URL(request.url).pathname, path))) {
       return null;
     }
@@ -222,7 +232,15 @@ export function createWebSecurityHandler(options: NavigoServerOptions = {}) {
     } finally {
       if (timeout) clearTimeout(timeout);
     }
-    if (decision instanceof Response) return decision;
+    if (decision instanceof Response) {
+      const headers = new Headers(decision.headers);
+      headers.set("Cache-Control", "private, no-store, max-age=0");
+      return new Response(decision.body, {
+        status: decision.status,
+        statusText: decision.statusText,
+        headers,
+      });
+    }
     if (!decision) {
       return new Response(options.deniedStatus === 404 ? "Not Found" : "Forbidden", {
         status: options.deniedStatus ?? 403,
