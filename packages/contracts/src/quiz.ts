@@ -121,12 +121,29 @@ export interface QuizTakerResponse {
   continent?: string; // Continent-level geo tag (free tier)
 }
 
+export type LiveQuizRoomPurpose = "competition" | "teaching" | "examination";
+export type LiveQuizRevealPolicy = "host" | "timer" | "all_answered";
+export type LiveQuizAdvancePolicy = "host" | "all_seen" | "after_delay";
+export type LiveQuizLeaderboardVisibility = "hidden" | "participants" | "host_only" | "after_finish";
+export type LiveQuizReactionKind = "clap" | "celebrate" | "thinking" | "support";
+
 export interface QuizLiveRoomSettings {
   enabled: boolean;
   mode: "hosted" | "timed_reveal";
-  questionDurationSeconds: number;
+  /** Optional: questions may be untimed. A timer is recommended for paced rooms. */
+  questionDurationSeconds?: number | null;
   revealAnswerAfterTimeout: boolean;
   showExplanationAfterReveal?: boolean;
+  purpose?: LiveQuizRoomPurpose;
+  revealPolicy?: LiveQuizRevealPolicy;
+  advancePolicy?: LiveQuizAdvancePolicy;
+  /** Used only when advancePolicy is after_delay. */
+  revealDelaySeconds?: number;
+  leaderboardVisibility?: LiveQuizLeaderboardVisibility;
+  /** Competition default can be enabled; examinations should default this off. */
+  allowReactions?: boolean;
+  /** Only use answer speed as a tie-break when explicitly enabled. */
+  rankBySpeedOnTie?: boolean;
 }
 
 export type LiveQuizRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
@@ -143,6 +160,7 @@ export interface LiveQuizRoomSnapshot {
   answerRevealedAt: string | null;
   sequence: number;
   participantCount: number;
+  currentQuestionId?: string | null;
   updatedAt: string;
 }
 
@@ -150,7 +168,11 @@ export type LiveQuizRoomEvent =
   | { type: "room.started"; roomId: string; sequence: number; at: string }
   | { type: "participant.joined"; roomId: string; sequence: number; participantId: string; at: string }
   | { type: "question.started"; roomId: string; sequence: number; questionId: string; questionIndex: number; endsAt: string }
+  | { type: "participant.answered"; roomId: string; sequence: number; participantId: string; questionId: string; at: string }
+  | { type: "participant.seen"; roomId: string; sequence: number; participantId: string; questionId: string; at: string }
   | { type: "answer.revealed"; roomId: string; sequence: number; questionId: string; at: string }
+  | { type: "reaction.created"; roomId: string; sequence: number; participantId: string; reaction: LiveQuizReactionKind; at: string }
+  | { type: "leaderboard.changed"; roomId: string; sequence: number; at: string }
   | { type: "room.paused" | "room.resumed" | "room.finished" | "room.cancelled"; roomId: string; sequence: number; at: string };
 
 export interface Quiz {
