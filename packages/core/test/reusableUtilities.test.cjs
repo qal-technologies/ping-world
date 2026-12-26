@@ -523,3 +523,30 @@ test("business card QR prefers a real website or mailto destination", () => {
     "mailto:ada@example.com",
   );
 });
+
+test("quiz draft validation rejects unsupported question types and empty branch keywords", () => {
+  const validation = require("../../../.pw-core-tests/quizValidation.js");
+  const unsupported = validation.validateQuizDraft({
+    title: "Assessment",
+    type: "quiz",
+    questions: [{ id: "q1", type: "unsupported", text: "Question", options: [] }],
+  });
+  assert.equal(unsupported.valid, false);
+  assert.ok(unsupported.issues.some((issue) => issue.code === "unsupported-question-type"));
+
+  const emptyBranch = validation.validateQuizDraft({
+    title: "Assessment",
+    type: "quiz",
+    questions: [
+      {
+        id: "q1",
+        type: "input",
+        text: "Enter a value",
+        options: [],
+        inputBranchRules: [{ keyword: "  ", skipTo: "end" }],
+      },
+    ],
+  });
+  assert.equal(emptyBranch.valid, false);
+  assert.ok(emptyBranch.issues.some((issue) => issue.code === "empty-input-branch-keyword"));
+});
