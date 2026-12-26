@@ -125,7 +125,11 @@ test("audio engine decodes once and exports multiple selected segments", async (
   Object.defineProperty(global, "window", {
     configurable: true,
     writable: true,
-    value: { AudioContext: MockAudioContext },
+    value: {
+      AudioContext: MockAudioContext,
+      setTimeout: global.setTimeout.bind(global),
+      clearTimeout: global.clearTimeout.bind(global),
+    },
   });
 
   try {
