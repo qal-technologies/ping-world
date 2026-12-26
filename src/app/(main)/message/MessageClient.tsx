@@ -234,41 +234,15 @@ export default function MessageLandingPage() {
         throw new Error('Custom link IDs must be 3–40 characters using lowercase letters, numbers, hyphens or underscores.');
       }
 
-      const previousLinkId =
-        typeof user.user_metadata?.custom_link_id === 'string'
-          ? user.user_metadata.custom_link_id
-          : null;
-      const { error: authUpdateError } = await supabase.auth.updateUser({
-        data: {
-          custom_question: safeQuestion || null,
-          message_expiry_days: safeExpiryDays,
-          is_public_inbox: isPublicInbox,
-          custom_link_id: safeLinkId || null,
-          is_anonymous: true,
-        },
+      await messageApiRequest('/api/anonlink/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          customQuestion: safeQuestion,
+          messageExpiryDays: safeExpiryDays,
+          isPublicInbox,
+          customLinkId: safeLinkId,
+        }),
       });
-      if (authUpdateError) throw authUpdateError;
-
-      const { data: profileUpdate, error: profileUpdateError } = await supabase
-        .from('profiles')
-        .update({ custom_link_id: safeLinkId || null })
-        .eq('id', user.id)
-        .select('id')
-        .maybeSingle();
-
-      if (profileUpdateError || !profileUpdate) {
-        await supabase.auth.updateUser({
-          data: { custom_link_id: previousLinkId },
-        });
-        const message = profileUpdateError?.message || 'Profile record not found.';
-        if (message.includes('CUSTOM_LINK_ID_TAKEN')) {
-          throw new Error('That custom link ID is already in use. Choose another one.');
-        }
-        if (message.includes('CUSTOM_LINK_ID_INVALID')) {
-          throw new Error('Use 3–40 lowercase letters, numbers, hyphens or underscores.');
-        }
-        throw new Error('The custom link could not be saved. Apply the AnonLink database update and try again.');
-      }
 
       setExpiryDays(safeExpiryDays);
       setMessageTitle(safeQuestion);
