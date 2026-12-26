@@ -13,7 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, tierAtLeast, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
 import { HybridStorage } from '@/lib/storage-utils';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
-import { PRO_APPEARANCE } from '@ping-world/config';
+import { PRO_APPEARANCE } from '@ping-world/config/appearance';
 import type { User } from '@supabase/supabase-js';
 
 // ─── Types ──────────────────────────────────────────────────────
