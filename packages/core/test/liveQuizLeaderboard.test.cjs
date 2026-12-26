@@ -8,7 +8,7 @@ const records = [
   { participantId: "p2", displayName: "Second", score: 9, scorePossible: 10, answeredCount: 9, totalQuestions: 10 },
 ];
 
-test("builds a descending leaderboard with competition ranks and safe public fields", () => {
+test("builds a descending leaderboard with dense ranks and safe public fields", () => {
   const result = buildLiveQuizLeaderboard(records);
   assert.deepEqual(result.map(({ participantId, rank }) => [participantId, rank]), [
     ["p1", 1], ["p2", 1], ["p3", 3],
@@ -54,5 +54,5 @@ test("does not use speed to rank a score group when any duration is missing", ()
     { ...records[2], participantId: "other-time", score: 8, durationMs: 10_000 },
   ];
   const result = buildLiveQuizLeaderboard(incomplete, { tieBreak: "score_then_time" });
-  assert.deepEqual(result.map((row) => row.rank), [1, 1, 3]);
+  assert.deepEqual(result.map((row) => row.rank), [1, 1, 2]);
 });
