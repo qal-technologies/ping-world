@@ -24,6 +24,9 @@ import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { HybridStorage } from '@/lib/storage-utils';
 import { supabase } from '@/lib/supabase';
+import { useAppContext } from '@/context/AppContext';
+import { cn } from '@/lib/utils';
+import { PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
 
 interface MessageStorageRecord {
   id: string;
@@ -54,7 +57,7 @@ interface MessageRow {
 const messageApiRequest = async (
   endpoint: string,
   init: RequestInit = {},
-): Promise<Record<string, any>> => {
+): Promise<Record<string, unknown>> => {
   const {
     data: { session },
     error: sessionError,
@@ -71,7 +74,7 @@ const messageApiRequest = async (
     cache: 'no-store',
   });
   const result = await response.json().catch(() => null) as
-    | Record<string, any>
+    | Record<string, unknown>
     | null;
   if (!response.ok) {
     throw new Error(
@@ -82,10 +85,6 @@ const messageApiRequest = async (
   }
   return result ?? {};
 };
-
-import { useAppContext } from '@/context/AppContext';
-import { cn } from '@/lib/utils';
-import { PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
 
 export default function MessageLandingPage() {
   const { premiumTier, user, isFeatureUnlocked, username } = useAppContext();
