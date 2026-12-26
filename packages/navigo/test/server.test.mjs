@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyUserAgent, createWebSecurityHandler, getWebSecurityHeaders, applyWebSecurityHeaders, withNavigoServer, isPathWithinPrefix } from "../dist/server.js";
+import { classifyUserAgent, createWebSecurityHandler, getWebSecurityHeaders, isPathWithinPrefix, applyWebSecurityHeaders, withNavigoServer, isPathWithinPrefix } from "../dist/server.js";
 
 test("user-agent classification is passive and does not verify crawler identity", () => {
   const absent = classifyUserAgent(null);
@@ -72,4 +72,31 @@ test("Fetch wrapper denies before invoking host handler", async () => {
   const response = await app(new Request("https://example.com/private"));
   assert.equal(response.status, 404);
   assert.equal(called, false);
+});
+
+
+test("path policies normalize harmless encoding and reject encoded separators", () => {
+  assert.equal(isPathWithinPrefix("/%73ettings/profile", "/settings"), true);
+  assert.equal(isPathWithinPrefix("/settings-old", "/settings"), false);
+  assert.equal(isPathWithinPrefix("/settings%2fadmin", "/settings"), false);
+  assert.equal(isPathWithinPrefix("/settings/%252e%252e/admin", "/settings"), false);
+  assert.equal(isPathWithinPrefix("/settings/profile", "/settings/"), true);
+});
+
+
+test("invalid authorization path configuration fails during handler creation", () => {
+  assert.throws(
+    () => createWebSecurityHandler({
+      authorize: () => true,
+      authorizePaths: ["settings"],
+    }),
+    /authorizePaths/i
+  );
+  assert.throws(
+    () => createWebSecurityHandler({
+      authorize: () => true,
+      authorizePaths: ["/private%2fadmin"],
+    }),
+    /authorizePaths/i
+  );
 });
