@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test:core": "tsc -p packages/core/tsconfig.test.json && node --test packages/core/test/*.test.cjs",
     "test:platform-web": "tsc -p packages/platform-web/tsconfig.test.json && node --test packages/platform-web/test/*.test.cjs",
-    "test": "npm run test:core && npm run test:platform-web"
+    "test": "npm run test:core && npm run test:platform-web && npm run test:config",
+    "test:config": "tsc -p packages/config/tsconfig.test.json && node --test packages/config/test/*.test.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
