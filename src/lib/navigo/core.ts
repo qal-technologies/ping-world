@@ -130,6 +130,8 @@ export class NavigoCore {
   private historyStack: string[] = [];
   private prefetchedUrls: Set<string> = new Set();
   private prefetchedQueue: string[] = [];
+  private prefetchedNodes: Map<string, HTMLElement> = new Map();
+  private prefetchedNodes: Map<string, HTMLElement> = new Map();
   private broadcastChannel: BroadcastChannel | null = null;
   private storageListener: ((event: StorageEvent) => void) | null = null;
   private popStateListener: (() => void) | null = null;
@@ -180,13 +182,24 @@ export class NavigoCore {
     }
   }
 
-  public static getInstance (customConfig?: NavigoConfig): NavigoCore {
-    if(!NavigoCore.instance) {
-      NavigoCore.instance = new NavigoCore(customConfig);
-    } else if(customConfig) {
-      NavigoCore.instance.configure(customConfig);
-    }
+  /**
+   * Returns the compatibility singleton. Prefer create() for isolated runtimes.
+   */
+  public static getInstance(customConfig?: NavigoConfig): NavigoCore {
+    if (!NavigoCore.instance) NavigoCore.instance = new NavigoCore(customConfig);
+    else if (customConfig) NavigoCore.instance.configure(customConfig);
     return NavigoCore.instance;
+  }
+
+  /** Creates an isolated runtime for tests, micro-frontends and embedded apps. */
+  public static create(customConfig: NavigoConfig = {}): NavigoCore {
+    return new NavigoCore(customConfig);
+  }
+
+  /** Disposes and resets the compatibility singleton. */
+  public static resetInstance(): void {
+    NavigoCore.instance?.dispose();
+    NavigoCore.instance = null;
   }
 
   /**
@@ -244,6 +257,32 @@ export class NavigoCore {
   /**
    * Registers a client router adapter (Next.js useRouter, React Router, etc.).
    */
+  /**
+   * Releases listeners, channels and speculative DOM nodes owned by this
+   * runtime. Session snapshots are retained for same-tab recovery.
+   */
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.broadcastChannel?.close();
+    this.broadcastChannel = null;
+    if (typeof window !== 'undefined') {
+      if (this.storageListener) window.removeEventListener('storage', this.storageListener);
+      if (this.popStateListener) window.removeEventListener('popstate', this.popStateListener);
+    }
+    this.storageListener = null;
+    this.popStateListener = null;
+    for (const node of this.prefetchedNodes.values()) node.remove();
+    this.prefetchedNodes.clear();
+    this.prefetchedQueue = [];
+    this.prefetchedUrls.clear();
+    this.broadcastListeners.clear();
+    this.beforeHooks.clear();
+    this.afterHooks.clear();
+    this.secureRules.clear();
+    this.routerAdapter = null;
+  }
+
   public setAdapter (adapter: NavigoRouterAdapter | null): void {
     this.routerAdapter = adapter;
   }
@@ -899,7 +938,7 @@ export class NavigoCore {
     options: NavigationOptions,
     redirectDepth: number
   ): Promise<boolean> {
-    if (typeof window === 'undefined') return false;
+    if (this.disposed || typeof window === 'undefined') return false;
 
     const destination = this.sanitizeUrl(target);
     const origin = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -1035,70 +1074,91 @@ export class NavigoCore {
   // 7. SPECULATION RULES & LEAK-FREE PREFETCHING (Data-Saver Aware)
   // ─────────────────────────────────────────────────────────────────────────────
 
-  public prefetch (url: string, eagerness: 'immediate' | 'moderate' | 'conservative' = 'moderate'): void {
-    if(typeof window === 'undefined' || !url) return;
+  /**
+   * Adds a same-origin URL to a bounded speculative-prefetch queue. Data Saver
+   * and slow connections are respected; evicted DOM rules are removed too.
+   */
+  public prefetch(
+    url: string,
+    eagerness: 'immediate' | 'moderate' | 'conservative' = 'moderate'
+  ): void {
+    if (this.disposed || typeof window === 'undefined' || typeof document === 'undefined' || !url) return;
+    if (this.config.prefetchMaxEntries <= 0) return;
 
-    if(this.config.prefetchDataSaverAware) {
-      const conn = (navigator as any).connection;
-      if(conn) {
-        if(conn.saveData === true) return;
-        if(conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g') return;
-      }
+    if (this.config.prefetchDataSaverAware) {
+      const connection = (window.navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }).connection;
+      if (
+        connection?.saveData === true ||
+        connection?.effectiveType === '2g' ||
+        connection?.effectiveType === 'slow-2g'
+      ) return;
     }
-
-    if(this.prefetchedUrls.has(url)) return;
-
-    if(this.prefetchedQueue.length >= this.config.prefetchMaxEntries) {
-      const oldest = this.prefetchedQueue.shift();
-      if(oldest) this.prefetchedUrls.delete(oldest);
-    }
-
-    this.prefetchedUrls.add(url);
-    this.prefetchedQueue.push(url);
 
     const safeUrl = this.sanitizeUrl(url);
-
-    if(
-      this.config.enableSpeculationRules &&
-      typeof HTMLScriptElement !== 'undefined' &&
-      HTMLScriptElement.supports &&
-      HTMLScriptElement.supports('speculationrules')
-    ) {
-      this.injectSpeculationRule(safeUrl, eagerness);
-      return;
-    }
-
+    let normalized: string;
     try {
-      const link = document.createElement('link');
-      link.rel = 'prefetch';
-      link.href = safeUrl;
-      link.as = 'document';
-      document.head.appendChild(link);
+      const parsed = new URL(safeUrl, window.location.origin);
+      if (parsed.origin !== window.location.origin) return;
+      parsed.hash = '';
+      normalized = `${parsed.pathname}${parsed.search}`;
+    } catch {
       return;
-    } catch { }
-
-    if(typeof window.requestIdleCallback === 'function') {
-      window.requestIdleCallback(() => {
-        void fetch(safeUrl, {priority: 'low' as any, credentials: 'include'}).catch(() => { });
-      });
     }
+
+    if (this.prefetchedUrls.has(normalized) || !document.head) return;
+
+    while (this.prefetchedQueue.length >= this.config.prefetchMaxEntries) {
+      const oldest = this.prefetchedQueue.shift();
+      if (!oldest) break;
+      this.prefetchedUrls.delete(oldest);
+      this.prefetchedNodes.get(oldest)?.remove();
+      this.prefetchedNodes.delete(oldest);
+    }
+
+    let node: HTMLElement | null = null;
+    try {
+      const supportsSpeculation =
+        this.config.enableSpeculationRules &&
+        typeof HTMLScriptElement !== 'undefined' &&
+        typeof HTMLScriptElement.supports === 'function' &&
+        HTMLScriptElement.supports('speculationrules');
+
+      if (supportsSpeculation) {
+        node = this.injectSpeculationRule(normalized, eagerness);
+      } else {
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.href = normalized;
+        link.as = 'document';
+        link.referrerPolicy = 'strict-origin-when-cross-origin';
+        document.head.appendChild(link);
+        node = link;
+      }
+    } catch {
+      return;
+    }
+
+    if (!node) return;
+    this.prefetchedUrls.add(normalized);
+    this.prefetchedQueue.push(normalized);
+    this.prefetchedNodes.set(normalized, node);
   }
 
-  private injectSpeculationRule (url: string, eagerness: string): void {
+  /** Injects a removable Speculation Rules element for one normalized URL. */
+  private injectSpeculationRule(url: string, eagerness: string): HTMLScriptElement | null {
     try {
       const script = document.createElement('script');
       script.type = 'speculationrules';
       script.textContent = JSON.stringify({
-        prerender: [
-          {
-            source: 'list',
-            urls: [url],
-            eagerness,
-          },
-        ],
+        prerender: [{ source: 'list', urls: [url], eagerness }],
       });
       document.head.appendChild(script);
-    } catch { }
+      return script;
+    } catch {
+      return null;
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
