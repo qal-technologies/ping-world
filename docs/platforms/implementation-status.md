@@ -418,3 +418,11 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Support weighted checkbox scoring and preserve manual-review status for answer types without a usable answer key.
 - [x] Add regression tests for multiple-choice, weighted checkbox and ungraded free-response behavior.
 - [ ] Connect live grading to persisted participant submissions and transactional leaderboard updates.
+
+### Live quiz privacy projections
+
+- [x] Add a participant-safe question projector that explicitly allowlists visible question and option fields.
+- [x] Strip answer keys, explanations, branch routing, hidden options and scoring metadata from participant question views.
+- [x] Add a separate answer reveal projector that requires the authoritative room phase to be `reveal`.
+- [x] Add regression tests proving secret fields are not copied into participant projections.
+- [ ] Wire the projection helpers into the authenticated room snapshot and answer-reveal APIs.
