@@ -620,10 +620,9 @@ export const Navigo = {
    * Convenience helper to broadcast authentication status changes (login / logout).
    *
    * @param state - 'logged_in' | 'logged_out'
-   * @param sessionData - Optional user or session payload
    */
-  broadcastAuth(state: 'logged_in' | 'logged_out', sessionData?: any): void {
-    core.broadcastAuth(state, sessionData);
+  broadcastAuth(state: 'logged_in' | 'logged_out'): void {
+    core.broadcastAuth(state);
   },
 
   /**
