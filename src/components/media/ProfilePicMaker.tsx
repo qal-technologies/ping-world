@@ -1,6 +1,7 @@
 'use client';
 
 import { ThemedSlider } from '@/components/ui/themed-slider';
+import { MAX_IMAGE_UPLOAD_BYTES } from '@ping-world/platform-web/media-limits';
 
 import React, { useState, useRef } from 'react';
 import Image from 'next/image';
@@ -112,8 +113,8 @@ export default function ProfilePicMaker() {
       toast.error('Choose an image file to create your profile picture.');
       return;
     }
-    if (file.size > 25 * 1024 * 1024) {
-      toast.error('Choose an image under 25 MB.');
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      toast.error('Choose an image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB.');
       return;
     }
 
