@@ -64,6 +64,7 @@ import {
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { exportQuizFeedbackPdf } from '@/lib/quiz/pdf-export';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
+import ShareCopyButton from '@/components/shared/ShareCopyButton';
 import { vibrate as quizHaptic } from '@ping-world/platform-web';
 import type { Quiz } from '@ping-world/contracts';
 import { supabase } from '@/lib/supabase';
@@ -2029,29 +2030,25 @@ export default function QuizPage() {
                             className='btn-primary flex-1 h-10 gap-2 min-w-[120px] disabled:opacity-50'>
                             <Play className='h-4 w-4' /> Start
                           </Button>
-                          <Button
-                            disabled={!isTemplate && !(quiz as any).is_synced}
-                            variant='outline'
-                            title={
-                              !isTemplate && !(quiz as any).is_synced ?
-                                `${(quiz as any).type || 'Assessment'} is not synchronized yet. `
-                              : 'Share Link'
-                            }
-                            onClick={() => {
-                              if (!isTemplate && !(quiz as any).is_synced)
-                                return;
-
-                              const route =
-                                quiz.customUrl && username ?
-                                  `/u/${encodeURIComponent(username)}/q/${encodeURIComponent(quiz.customUrl)}`
-                                : `/q/${encodeURIComponent(quiz.id)}`;
-                              const url = `${window.location.origin}${route}`;
-                              navigator.clipboard.writeText(url);
-                              toast.success('Short link copied to clipboard!');
-                            }}
-                            className='h-10 px-4 border-pw-primary/20 hover:bg-pw-primary/5 shrink-0 gap-2 disabled:opacity-50'>
-                            <Share2 className='h-4 w-4' />
-                          </Button>
+                          {(!isTemplate && !(quiz as any).is_synced) ? (
+                            <Button
+                              disabled
+                              variant='outline'
+                              title={`${(quiz as any).type || 'Assessment'} is not synchronized yet.`}
+                              className='h-10 w-10 shrink-0 border-pw-primary/20'>
+                              <Share2 className='h-4 w-4' />
+                            </Button>
+                          ) : (
+                            <ShareCopyButton
+                              value={`${window.location.origin}${quiz.customUrl && username
+                                ? `/u/${encodeURIComponent(username)}/q/${encodeURIComponent(quiz.customUrl)}`
+                                : `/q/${encodeURIComponent(quiz.id)}`}`}
+                              label='Share quiz link'
+                              iconOnly
+                              showQrCode
+                              className='h-10 w-10 shrink-0'
+                            />
+                          )}
                         </div>
                       </Card>
                     </motion.div>
