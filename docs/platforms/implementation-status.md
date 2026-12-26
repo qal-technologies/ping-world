@@ -305,3 +305,19 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - Added and tested a reusable active-path reconciliation primitive for progressive quizzes. It is intentionally not yet wired into the live taker: the current server attempt API merges visited IDs to protect required-question and scoring integrity. Client-only path replacement would make preview and persisted results disagree, so server-side branch-transition validation must land before this helper is enabled.
 - Added a shared Quiz attempt-action parser. Unsupported explicit actions now return HTTP 400 rather than silently falling through to the save path; omitted actions remain compatible with older clients.
 - Corrected core test imports to match the actual TypeScript test output tree. The previous paths in several core tests did not match `rootDir: ".."` and `outDir: "../../.pw-core-tests"`, so they could fail before exercising the code.
+
+
+## Quiz live-room foundation (in progress)
+
+- [x] Shared copy/share payload detection with optional QR output; local-only file references and oversized payloads are excluded from QR generation.
+- [x] Quiz and Anonymous Link copy/share entry points use the shared share button.
+- [x] Timed reveal runtime primitives support pause/resume, per-question durations, explicit host reveal and ordered room event sequences.
+- [x] Live-room contracts include competition, teaching and examination purposes; configurable reveal/advance policies; privacy visibility for leaderboards; reactions; and participant answered/seen event types.
+- [x] Shared leaderboard projection supports competition ranking, optional score-time tie-breaks, bounded output and a deliberately limited public data shape (no answer contents or contact data).
+- [x] Shared reveal/advance policy helpers cover host-controlled reveal, timer reveal, all-participants-answered reveal, host advance, all-seen advance and delayed advance.
+- [ ] Persisted room lifecycle, immutable question snapshots, host/participant authorization, join codes and participant session management.
+- [ ] Database-enforced private realtime channels, Broadcast/Presence authorization and reconnect/resync flow.
+- [ ] Host and participant live-room interfaces, answer submission/seen acknowledgement, score aggregation and reaction UI.
+- [ ] End-to-end security, idempotency, abuse/rate-limit and load tests.
+- [ ] Audio interaction (separate WebRTC/SFU capability; not part of the first release).
+- [ ] Quiz production-readiness remains incomplete until the outstanding assessment and live-room flows are implemented and verified.
