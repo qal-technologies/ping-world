@@ -1,4 +1,4 @@
-import type { LiveRoomFeatureSettings } from "./liveRoomEdits";
+import type { LiveRoomFeatureKey, LiveRoomFeatureSettings } from "./liveRoomEdits";
 
 export interface LiveQuizParticipantRequestLike {
   id: string;
