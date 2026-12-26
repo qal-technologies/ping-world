@@ -1,12 +1,14 @@
 import {
   MAX_AUDIO_UPLOAD_BYTES,
+  MAX_AUDIO_EXPORT_BYTES,
+  MAX_AUDIO_BATCH_EXPORT_BYTES,
   MAX_AUDIO_DURATION_SECONDS,
   MAX_AUDIO_BATCH_EXPORT_SECONDS,
   MAX_AUDIO_SEGMENTS,
   MAX_DECODED_AUDIO_SAMPLES,
 } from "./mediaLimits";
 
-export { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_DURATION_SECONDS, MAX_AUDIO_BATCH_EXPORT_SECONDS, MAX_AUDIO_SEGMENTS };
+export { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_EXPORT_BYTES, MAX_AUDIO_BATCH_EXPORT_BYTES, MAX_AUDIO_DURATION_SECONDS, MAX_AUDIO_BATCH_EXPORT_SECONDS, MAX_AUDIO_SEGMENTS };
 
 // ============================================================
 // Audio Editing Engine — For developers AND musicians
@@ -935,6 +937,7 @@ export class AudioEditingEngine {
         (_, channel) => decoded.getChannelData(channel),
       );
       const outputs: Blob[] = [];
+      let totalOutputBytes = 0;
 
       for (let segmentIndex = 0; segmentIndex < segments.length; segmentIndex += 1) {
         throwIfAudioAborted(options.signal);
@@ -955,6 +958,12 @@ export class AudioEditingEngine {
           throw new Error("One of the selected audio segments is too short.");
         }
 
+        const estimatedBytes =
+          44 + (endSample - startSample) * decoded.numberOfChannels * 2;
+        if (totalOutputBytes + estimatedBytes > MAX_AUDIO_BATCH_EXPORT_BYTES) {
+          throw new Error("The combined WAV export exceeds the browser memory limit. Export fewer or shorter segments.");
+        }
+
         // Slice once, then apply fades in-place to avoid a second full PCM copy.
         const channels = sourceChannels.map((channel) =>
           channel.slice(startSample, endSample),
@@ -969,6 +978,10 @@ export class AudioEditingEngine {
           options.signal,
           (progress) => options.onProgress?.(segmentBase + (progress / 100) * segmentSpan),
         );
+        totalOutputBytes += blob.size;
+        if (totalOutputBytes > MAX_AUDIO_BATCH_EXPORT_BYTES) {
+          throw new Error("The combined WAV export exceeds the browser memory limit. Export fewer or shorter segments.");
+        }
         outputs.push(blob);
       }
 
