@@ -58,7 +58,11 @@ function installRule(engine: NavigationEngine, rule: SecureRouteRule, pattern: s
         const decision = typeof rule.guard === 'boolean'
           ? rule.guard
           : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
-        if (decision !== true) rule.onDenied?.(context.to, context.from);
+        if (decision !== true) {
+        const navigationOptions = context.meta?.__navigoOptions as NavigationOptions | undefined;
+        if (navigationOptions?.saveOrigin !== false) getCore().saveOrigin(context.from);
+        rule.onDenied?.(context.to, context.from);
+      }
         return decision;
       },
       fallback: rule.fallback,
@@ -73,7 +77,11 @@ function installHooks(engine: NavigationEngine): void {
   if (!before) { before = new Map(); beforeHookUnsubs.set(engine, before); }
   for (const hook of beforeHooks) {
     if (!before.has(hook)) {
-      before.set(hook, engine.beforeEach(context => hook(context.to, context.from, { meta: context.meta })));
+      before.set(hook, engine.beforeEach(context => hook(
+        context.to,
+        context.from,
+        context.meta?.__navigoOptions as NavigationOptions | undefined,
+      )));
     }
   }
 
@@ -81,7 +89,11 @@ function installHooks(engine: NavigationEngine): void {
   if (!after) { after = new Map(); afterHookUnsubs.set(engine, after); }
   for (const hook of afterHooks) {
     if (!after.has(hook)) {
-      after.set(hook, engine.afterEach(context => hook(context.to, context.from, { meta: context.meta })));
+      after.set(hook, engine.afterEach(context => hook(
+        context.to,
+        context.from,
+        context.meta?.__navigoOptions as NavigationOptions | undefined,
+      )));
     }
   }
 }
@@ -181,9 +193,11 @@ export const Navigo = {
           : options.guard,
       scroll: options.scroll ?? true,
       hard: options.hard === true,
+      meta: { ...options.meta, __navigoOptions: options },
     });
 
     if (!result.ok && result.reason === 'blocked' && options.fallback) {
+      if (options.saveOrigin !== false) legacyCore.saveOrigin(from);
       await activeEngine.navigate(options.fallback, { replace: true });
     }
     if (result.ok && typeof window !== 'undefined') {
