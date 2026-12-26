@@ -10,9 +10,11 @@ export interface NavigoServerOptions {
   /** Paths to which the optional authorize callback applies. Omit to apply it to every request. */
   readonly authorizePaths?: readonly string[];
   /** Server-owned authorization policy. Never replace the host's session/authentication system. */
-  readonly authorize?: (request: Request) => boolean | Response | Promise<boolean | Response>;
-  /** Status used when authorization denies or cannot be evaluated. */
+  readonly authorize?: (request: Request, signal: AbortSignal) => boolean | Response | Promise<boolean | Response>;
+  /** Status used when authorization denies a request. */
   readonly deniedStatus?: 403 | 404;
+  /** Maximum time for the authorization callback; defaults to 5 seconds. */
+  readonly authorizationTimeoutMs?: number;
   /** Optional explicit user-agent patterns to block. No bot is blocked by default. */
   readonly blockedUserAgentPatterns?: readonly RegExp[];
 }
@@ -53,7 +55,7 @@ export function classifyUserAgent(userAgent: string | null | undefined): BotDete
   const ua = typeof userAgent === "string" ? userAgent.trim() : "";
   if (!ua) {
     return {
-      isBot: false, classification: "unknown_bot", shouldIndex: false, shouldFollow: false,
+      isBot: false, classification: "unknown_bot", shouldIndex: true, shouldFollow: true,
       isAiAgent: false, anomalyScore: 0, reasons: ["User-Agent is absent; no bot conclusion is made."],
     };
   }
@@ -118,9 +120,12 @@ export function isPathWithinPrefix(pathname: string, configured: string): boolea
 export function getWebSecurityHeaders(request: Request, options: NavigoServerOptions = {}): Headers {
   const url = new URL(request.url);
   const headers = new Headers();
+  const isNoIndex = options.noIndexPaths?.some(path => isPathWithinPrefix(url.pathname, path)) ?? false;
+  const isAuthorizedPath = Boolean(options.authorize) &&
+    (!options.authorizePaths?.length || options.authorizePaths.some(path => isPathWithinPrefix(url.pathname, path)));
 
-  if (options.noIndexPaths?.some(path => isPathWithinPrefix(url.pathname, path))) {
-    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  if (isNoIndex) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  if (isNoIndex || isAuthorizedPath) {
     headers.set("Cache-Control", "private, no-store, max-age=0");
   }
 
@@ -131,8 +136,15 @@ export function getWebSecurityHeaders(request: Request, options: NavigoServerOpt
     headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     if (options.strictTransportSecurity && url.protocol === "https:") {
       const hsts = options.strictTransportSecurity.trim();
-      if (/^max-age=(?:0|[1-9]\d{0,8})(?:; includeSubDomains)?(?:; preload)?$/i.test(hsts)) {
-        headers.set("Strict-Transport-Security", hsts);
+      const match = /^max-age=(\d+)(;\s*includeSubDomains)?(;\s*preload)?$/i.exec(hsts);
+      if (match) {
+        const maxAge = Number(match[1]);
+        const includesSubdomains = Boolean(match[2]);
+        const requestsPreload = Boolean(match[3]);
+        if (Number.isSafeInteger(maxAge) && maxAge <= 63072000 &&
+            (!requestsPreload || (includesSubdomains && maxAge >= 31536000))) {
+          headers.set("Strict-Transport-Security", hsts);
+        }
       }
     }
   }
@@ -142,8 +154,9 @@ export function getWebSecurityHeaders(request: Request, options: NavigoServerOpt
 /** Merges Navigo response headers while preserving the host response body and status. */
 export function applyWebSecurityHeaders(response: Response, request: Request, options: NavigoServerOptions = {}): Response {
   const headers = new Headers(response.headers);
-  for (const [key, value] of getWebSecurityHeaders(request, options)) {
-    if (!headers.has(key)) headers.set(key, value);
+  const policyHeaders = getWebSecurityHeaders(request, options);
+  for (const [key, value] of policyHeaders) {
+    if (key.toLowerCase() === "cache-control" || !headers.has(key)) headers.set(key, value);
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
@@ -184,14 +197,30 @@ export function createWebSecurityHandler(options: NavigoServerOptions = {}) {
       return null;
     }
 
+    const configuredTimeout = options.authorizationTimeoutMs ?? 5_000;
+    const timeoutMs = Number.isSafeInteger(configuredTimeout)
+      ? Math.max(100, Math.min(configuredTimeout, 30_000))
+      : 5_000;
+    const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     let decision: boolean | Response;
     try {
-      decision = await options.authorize(request);
+      decision = await Promise.race([
+        Promise.resolve(options.authorize(request, controller.signal)),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => {
+            controller.abort("Authorization timed out.");
+            reject(new Error("authorization-timeout"));
+          }, timeoutMs);
+        }),
+      ]);
     } catch {
       return new Response("Authorization could not be evaluated.", {
-        status: options.deniedStatus ?? 403,
-        headers: { "Cache-Control": "no-store" },
+        status: 503,
+        headers: { "Cache-Control": "no-store", "Retry-After": "5" },
       });
+    } finally {
+      if (timeout) clearTimeout(timeout);
     }
     if (decision instanceof Response) return decision;
     if (!decision) {
