@@ -394,170 +394,314 @@ export class NavigoCore {
     return `${this.config.storagePrefix}${this.config.formStateStorageKey}_${encodeURIComponent(path)}`;
   }
 
-  private isSensitiveInput (el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): boolean {
+  /**
+   * Determines whether a form control is too sensitive or unsuitable for
+   * automatic progress preservation. This is a convenience feature, not a
+   * secure vault; applications should still opt out fields containing private
+   * or regulated information with data-navigo-ignore.
+   */
+  private isSensitiveInput(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): boolean {
     const type = (el as HTMLInputElement).type?.toLowerCase() || '';
-    if(type === 'password' || type === 'file') return true;
+    if (
+      type === 'password' ||
+      type === 'file' ||
+      type === 'hidden' ||
+      type === 'submit' ||
+      type === 'reset' ||
+      type === 'button' ||
+      type === 'image'
+    ) return true;
 
-    const autocomplete = el.getAttribute('autocomplete')?.toLowerCase() || '';
-    if(
+    const autocomplete = (el.getAttribute('autocomplete') || '').toLowerCase();
+    if (
       autocomplete === 'new-password' ||
       autocomplete === 'current-password' ||
+      autocomplete === 'one-time-code' ||
       autocomplete === 'cc-number' ||
-      autocomplete === 'cc-csc'
-    ) {
-      return true;
+      autocomplete === 'cc-csc' ||
+      autocomplete === 'cc-exp' ||
+      autocomplete === 'cc-exp-month' ||
+      autocomplete === 'cc-exp-year' ||
+      autocomplete === 'transaction-amount'
+    ) return true;
+
+    if (
+      el.hasAttribute('data-navigo-ignore') ||
+      el.hasAttribute('data-private') ||
+      el.hasAttribute('data-sensitive')
+    ) return true;
+
+    const identifier = `${el.id} ${el.name} ${el.getAttribute('data-navigo-id') || ''} ${autocomplete}`;
+    for (const pattern of this.config.sensitiveInputPatterns) {
+      // Global/sticky RegExp instances mutate lastIndex; reset to make checks deterministic.
+      pattern.lastIndex = 0;
+      if (pattern.test(identifier)) return true;
     }
-
-    if(el.hasAttribute('data-navigo-ignore')) return true;
-
-    const identifier = `${el.id} ${el.name} ${el.getAttribute('data-navigo-id') || ''}`;
-    for(const pattern of this.config.sensitiveInputPatterns) {
-      if(pattern.test(identifier)) return true;
-    }
-
     return false;
   }
 
-  public saveFormState (target?: string | HTMLElement): boolean {
-    if(typeof window === 'undefined' || typeof document === 'undefined') return false;
-
-    let root: HTMLElement | null = null;
-    if(typeof target === 'string') {
-      root = document.querySelector(target);
-    } else if(target instanceof HTMLElement) {
-      root = target;
-    } else {
-      root = document.body;
-    }
-
-    if(!root) return false;
-
-    const elements = root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-      'input, textarea, select'
-    );
-
-    const fields: FormStateRecord = {};
-    let count = 0;
-
-    elements.forEach((el) => {
-      if(this.isSensitiveInput(el)) return;
-
-      const key = el.getAttribute('data-navigo-id') || el.id || el.name;
-      if(!key) return;
-
-      if(el instanceof HTMLInputElement) {
-        if(el.type === 'checkbox') {
-          fields[key] = el.checked;
-          count++;
-        } else if(el.type === 'radio') {
-          if(el.checked) {
-            fields[key] = el.value;
-            count++;
-          }
-        } else {
-          fields[key] = el.value;
-          count++;
-        }
-      } else if(el instanceof HTMLSelectElement) {
-        if(el.multiple) {
-          const selected = Array.from(el.selectedOptions).map((o) => o.value);
-          fields[key] = selected;
-          count++;
-        } else {
-          fields[key] = el.value;
-          count++;
-        }
-      } else if(el instanceof HTMLTextAreaElement) {
-        fields[key] = el.value;
-        count++;
+  /**
+   * Resolve a form root without allowing malformed selectors or non-browser
+   * runtimes to throw through the public API.
+   */
+  private resolveFormRoot(target?: string | HTMLElement): HTMLElement | null {
+    if (typeof document === 'undefined') return null;
+    if (typeof target === 'string') {
+      try {
+        return document.querySelector<HTMLElement>(target);
+      } catch {
+        return null;
       }
+    }
+    if (typeof HTMLElement !== 'undefined' && target instanceof HTMLElement) return target;
+    return document.body || null;
+  }
+
+  /**
+   * Captures a bounded, one-tab form snapshot. Values are kept only in
+   * sessionStorage (or memory when storage is unavailable); they are never
+   * copied into cookies, localStorage or window.name.
+   */
+  public saveFormState(target?: string | HTMLElement): boolean {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+    const root = this.resolveFormRoot(target);
+    if (!root) return false;
+
+    const controls = Array.from(
+      root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+        'input, textarea, select'
+      )
+    ).filter((el) => {
+      if (this.isSensitiveInput(el) || el.disabled) return false;
+      const key = el.getAttribute('data-navigo-id') || el.id || el.name;
+      return Boolean(key);
     });
 
-    if(count === 0) return false;
+    const groups = new Map<string, Array<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>>();
+    for (const el of controls) {
+      const key = el.getAttribute('data-navigo-id') || el.id || el.name;
+      const group = groups.get(key) || [];
+      group.push(el);
+      groups.set(key, group);
+    }
+
+    const fields: FormStateRecord = {};
+    for (const [key, group] of groups) {
+      const first = group[0];
+      if (first instanceof HTMLInputElement && first.type === 'radio') {
+        const selected = group.find(
+          (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.checked
+        );
+        if (selected) fields[key] = selected.value;
+        continue;
+      }
+
+      if (first instanceof HTMLInputElement && first.type === 'checkbox') {
+        const checkboxes = group.filter(
+          (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'checkbox'
+        );
+        if (checkboxes.length === 1) {
+          fields[key] = checkboxes[0].checked;
+        } else {
+          fields[key] = checkboxes.filter((el) => el.checked).map((el) => el.value);
+        }
+        continue;
+      }
+
+      // Duplicate identifiers for non-choice controls are ambiguous; do not
+      // silently restore one field into another.
+      if (group.length !== 1) continue;
+
+      const el = first;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+        fields[key] = el.value;
+      } else if (el instanceof HTMLSelectElement) {
+        fields[key] = el.multiple
+          ? Array.from(el.selectedOptions).map((option) => option.value)
+          : el.value;
+      }
+    }
+
+    if (Object.keys(fields).length === 0) return false;
 
     const record: PreservedFormState = {
       route: window.location.pathname,
       timestamp: Date.now(),
       fields,
     };
+    const serialized = JSON.stringify(record);
+    // Keep this convenience feature small and bounded; large form payloads
+    // belong in application-owned persistence with explicit consent.
+    if (serialized.length > 32 * 1024) return false;
 
-    this.storage.setItem(this.formStateKey, JSON.stringify(record));
+    this.storage.setItem(this.formStateKey, serialized);
     return true;
   }
 
-  public restoreFormState (target?: string | HTMLElement): boolean {
-    if(typeof window === 'undefined' || typeof document === 'undefined') return false;
-
+  /**
+   * Restores a valid snapshot into matching controls. Invalid, stale or
+   * cross-route records are discarded. Partially matched snapshots retain only
+   * unmatched fields so delayed form rendering can still recover them.
+   */
+  public restoreFormState(target?: string | HTMLElement): boolean {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
     const raw = this.storage.getItem(this.formStateKey);
-    if(!raw) return false;
+    if (!raw) return false;
 
     let record: PreservedFormState;
     try {
-      record = JSON.parse(raw);
+      record = JSON.parse(raw) as PreservedFormState;
     } catch {
       this.clearFormState();
       return false;
     }
 
-    if(!record || !record.fields || Object.keys(record.fields).length === 0) {
+    const now = Date.now();
+    const maxAge = 24 * 60 * 60 * 1000;
+    if (
+      !record ||
+      record.route !== window.location.pathname ||
+      !Number.isFinite(record.timestamp) ||
+      record.timestamp > now + 60_000 ||
+      now - record.timestamp > maxAge ||
+      !record.fields ||
+      typeof record.fields !== 'object' ||
+      Array.isArray(record.fields)
+    ) {
       this.clearFormState();
       return false;
     }
 
-    let root: HTMLElement | null = null;
-    if(typeof target === 'string') {
-      root = document.querySelector(target);
-    } else if(target instanceof HTMLElement) {
-      root = target;
-    } else {
-      root = document.body;
-    }
+    const root = this.resolveFormRoot(target);
+    if (!root) return false;
 
-    if(!root) return false;
-
+    const controls = Array.from(
+      root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+        'input, textarea, select'
+      )
+    );
+    const remaining: FormStateRecord = {};
     let restoredCount = 0;
 
-    for(const [key, val] of Object.entries(record.fields)) {
-      const el =
-        root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-          `#${CSS.escape(key)}, [data-navigo-id="${CSS.escape(key)}"], [name="${CSS.escape(key)}"]`
+    const dispatchControlEvents = (
+      el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    ) => {
+      const EventConstructor = el.ownerDocument.defaultView?.Event;
+      if (!EventConstructor) return;
+      el.dispatchEvent(new EventConstructor('input', { bubbles: true }));
+      el.dispatchEvent(new EventConstructor('change', { bubbles: true }));
+    };
+
+    const setValue = (
+      el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+      value: string
+    ) => {
+      const prototype = Object.getPrototypeOf(el);
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value');
+      if (descriptor?.set) descriptor.set.call(el, value);
+      else el.value = value;
+    };
+
+    for (const [key, value] of Object.entries(record.fields)) {
+      const matching = controls.filter((el) => {
+        if (this.isSensitiveInput(el) || el.disabled) return false;
+        return (
+          el.getAttribute('data-navigo-id') === key ||
+          el.id === key ||
+          el.name === key
         );
-
-      if(!el || this.isSensitiveInput(el)) continue;
-
-      if(el instanceof HTMLInputElement) {
-        if(el.type === 'checkbox') {
-          el.checked = Boolean(val);
-        } else if(el.type === 'radio') {
-          if(el.value === String(val)) {
-            el.checked = true;
-          }
-        } else {
-          el.value = String(val);
-        }
-      } else if(el instanceof HTMLSelectElement) {
-        if(el.multiple && Array.isArray(val)) {
-          Array.from(el.options).forEach((opt) => {
-            opt.selected = val.includes(opt.value);
-          });
-        } else {
-          el.value = String(val);
-        }
-      } else if(el instanceof HTMLTextAreaElement) {
-        el.value = String(val);
+      });
+      if (matching.length === 0) {
+        remaining[key] = value;
+        continue;
       }
 
-      el.dispatchEvent(new Event('input', {bubbles: true}));
-      el.dispatchEvent(new Event('change', {bubbles: true}));
+      const first = matching[0];
+      if (first instanceof HTMLInputElement && first.type === 'radio') {
+        if (typeof value !== 'string') {
+          remaining[key] = value;
+          continue;
+        }
+        let changed = false;
+        for (const el of matching) {
+          if (!(el instanceof HTMLInputElement) || el.type !== 'radio') continue;
+          el.checked = el.value === value;
+          if (el.checked) changed = true;
+        }
+        if (changed) {
+          matching.forEach((el) => dispatchControlEvents(el));
+          restoredCount++;
+        } else {
+          remaining[key] = value;
+        }
+        continue;
+      }
+
+      if (first instanceof HTMLInputElement && first.type === 'checkbox') {
+        const checkboxes = matching.filter(
+          (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'checkbox'
+        );
+        if (typeof value === 'boolean' && checkboxes.length === 1) {
+          checkboxes[0].checked = value;
+        } else if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+          for (const el of checkboxes) el.checked = value.includes(el.value);
+        } else {
+          remaining[key] = value;
+          continue;
+        }
+        checkboxes.forEach((el) => dispatchControlEvents(el));
+        restoredCount++;
+        continue;
+      }
+
+      if (matching.length !== 1) {
+        remaining[key] = value;
+        continue;
+      }
+
+      const el = first;
+      if (el instanceof HTMLSelectElement && el.multiple && Array.isArray(value)) {
+        if (!value.every((item) => typeof item === 'string')) {
+          remaining[key] = value;
+          continue;
+        }
+        const selected = new Set(value);
+        Array.from(el.options).forEach((option) => {
+          option.selected = selected.has(option.value);
+        });
+      } else if (
+        (el instanceof HTMLInputElement ||
+          el instanceof HTMLTextAreaElement ||
+          el instanceof HTMLSelectElement) &&
+        (typeof value === 'string' || typeof value === 'number')
+      ) {
+        setValue(el, String(value));
+      } else {
+        remaining[key] = value;
+        continue;
+      }
+
+      dispatchControlEvents(el);
       restoredCount++;
     }
 
-    // Confirmation cleanup: Once restored, clear storage immediately to avoid memory clog
-    this.clearFormState();
+    if (restoredCount > 0) {
+      if (Object.keys(remaining).length === 0) {
+        this.clearFormState();
+      } else {
+        this.storage.setItem(
+          this.formStateKey,
+          JSON.stringify({ ...record, fields: remaining })
+        );
+      }
+    }
     return restoredCount > 0;
   }
 
-  public clearFormState (route?: string): void {
+  /**
+   * Clears a saved form snapshot for the current route or an explicit route.
+   */
+  public clearFormState(route?: string): void {
     const path = route || (typeof window !== 'undefined' ? window.location.pathname : '/');
     const key = `${this.config.storagePrefix}${this.config.formStateStorageKey}_${encodeURIComponent(path)}`;
     this.storage.removeItem(key);
