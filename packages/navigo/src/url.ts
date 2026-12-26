@@ -2,68 +2,147 @@ import type { NavigationTarget, QueryParams, RouteParams } from "./types.js";
 
 const DANGEROUS_PROTOCOL = /^(?:javascript|vbscript|data|file|blob):/i;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const ENCODED_PATH_SEPARATOR_OR_CONTROL = /%(?:2f|5c|0[0-9a-f]|1[0-9a-f]|7f)/i;
+const MAX_QUERY_ENTRIES = 100;
+const MAX_QUERY_ARRAY_ITEMS = 100;
+const MAX_QUERY_VALUE_LENGTH = 4096;
+const MAX_QUERY_KEY_LENGTH = 256;
+const MAX_URL_LENGTH = 8192;
 
 /**
  * Resolves a navigation target to a same-origin URL string.
- * Rejects credentials, protocol-relative URLs, dangerous schemes and malformed paths.
+ * Rejects credentials, protocol-relative URLs, dangerous schemes, encoded path
+ * separators/control characters and malformed destinations.
  */
 export function resolveSafeUrl(target: NavigationTarget, origin: string): string | null {
   if (typeof origin !== "string" || !origin.trim()) return null;
   let base: URL;
   try { base = new URL(origin); } catch { return null; }
-  const raw = typeof target === "string" ? target : target.href;
+  if (
+    (base.protocol !== "https:" && base.protocol !== "http:") ||
+    base.username || base.password
+  ) return null;
+
+  const raw = target instanceof URL ? target.href : target;
   if (typeof raw !== "string") return null;
   const value = raw.trim();
-  if (!value || CONTROL_CHARS.test(value) || DANGEROUS_PROTOCOL.test(value) || value.startsWith("//") || value.startsWith("\\")) return null;
-  if (value.includes("\\")) return null;
+  if (
+    !value ||
+    value.length > MAX_URL_LENGTH ||
+    CONTROL_CHARS.test(value) ||
+    DANGEROUS_PROTOCOL.test(value) ||
+    value.startsWith("//") ||
+    value.startsWith("\\") ||
+    value.includes("\\")
+  ) return null;
+
   try {
-    const resolved = new URL(value, base.origin + (base.pathname.endsWith("/") ? base.pathname : base.pathname + "/"));
-    if (resolved.origin !== base.origin || resolved.username || resolved.password) return null;
-    if (resolved.protocol !== "http:" && resolved.protocol !== "https:") return null;
+    const basePath = base.pathname.endsWith("/") ? base.pathname : base.pathname + "/";
+    const resolved = new URL(value, base.origin + basePath);
+    if (
+      resolved.origin !== base.origin ||
+      resolved.username ||
+      resolved.password ||
+      (resolved.protocol !== "http:" && resolved.protocol !== "https:") ||
+      ENCODED_PATH_SEPARATOR_OR_CONTROL.test(resolved.pathname)
+    ) return null;
+
     const path = resolved.pathname || "/";
     if (!path.startsWith("/")) return null;
-    return path + resolved.search + resolved.hash;
+    const result = path + resolved.search + resolved.hash;
+    return result.length <= MAX_URL_LENGTH ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Validates and appends bounded query parameters without corrupting fragments. */
+export function appendQueryParams(path: string, params: QueryParams): string {
+  if (!params || typeof params !== "object" || Array.isArray(params)) {
+    throw new TypeError("Query parameters must be a plain record.");
+  }
+  const url = new URL(path, "https://navigo.invalid");
+  const entries = Object.entries(params);
+  if (entries.length > MAX_QUERY_ENTRIES) throw new RangeError("Too many query parameters.");
+
+  for (const [key, value] of entries) {
+    if (value === undefined || value === null) continue;
+    if (!key || key.length > MAX_QUERY_KEY_LENGTH) throw new RangeError("Invalid query parameter key.");
+    if (Array.isArray(value)) {
+      if (value.length > MAX_QUERY_ARRAY_ITEMS) throw new RangeError("Too many values for query parameter.");
+      for (const item of value) url.searchParams.append(key, normalizeQueryValue(item));
+    } else {
+      url.searchParams.set(key, normalizeQueryValue(value));
+    }
+  }
+  const result = url.pathname + url.search + url.hash;
+  if (result.length > MAX_URL_LENGTH) throw new RangeError("Resulting URL is too long.");
+  return result;
+}
+
+/** Serializes bounded query parameters using URLSearchParams semantics. */
+export function buildQueryString(params: QueryParams): string {
+  const query = new URLSearchParams();
+  if (!params || typeof params !== "object" || Array.isArray(params)) {
+    throw new TypeError("Query parameters must be a plain record.");
+  }
+  const entries = Object.entries(params);
+  if (entries.length > MAX_QUERY_ENTRIES) throw new RangeError("Too many query parameters.");
+  for (const [key, value] of entries) {
+    if (value === undefined || value === null) continue;
+    if (!key || key.length > MAX_QUERY_KEY_LENGTH) throw new RangeError("Invalid query parameter key.");
+    if (Array.isArray(value)) {
+      if (value.length > MAX_QUERY_ARRAY_ITEMS) throw new RangeError("Too many values for query parameter.");
+      value.forEach(item => query.append(key, normalizeQueryValue(item)));
+    } else {
+      query.set(key, normalizeQueryValue(value));
+    }
+  }
+  const result = query.toString();
+  return result ? "?" + result : "";
+}
+
+function normalizeQueryValue(value: unknown): string {
+  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+    throw new TypeError("Query values must be strings, finite numbers or booleans.");
+  }
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    throw new TypeError("Query numbers must be finite.");
+  }
+  const normalized = String(value);
+  if (normalized.length > MAX_QUERY_VALUE_LENGTH || CONTROL_CHARS.test(normalized)) {
+    throw new RangeError("Query value is invalid or too long.");
+  }
+  return normalized;
+}
+
+function decodePathSegment(segment: string): string | null {
+  try {
+    const decoded = decodeURIComponent(segment);
+    if (decoded.includes("/") || decoded.includes("\\") || CONTROL_CHARS.test(decoded)) return null;
+    return decoded;
   } catch {
     return null;
   }
 }
 
 /**
- * Adds query parameters without corrupting fragments or existing query strings.
- * Existing keys are preserved; new scalar values replace keys and arrays append.
- */
-export function appendQueryParams(path: string, params: QueryParams): string {
-  const url = new URL(path, "https://navigo.invalid");
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === null) continue;
-    if (Array.isArray(value)) {
-      for (const item of value) url.searchParams.append(key, String(item));
-    } else {
-      url.searchParams.set(key, String(value));
-    }
-  }
-  return url.pathname + url.search + url.hash;
-}
-
-/** Serializes query parameters using URLSearchParams semantics. */
-export function buildQueryString(params: QueryParams): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === null) continue;
-    if (Array.isArray(value)) value.forEach(item => query.append(key, String(item)));
-    else query.set(key, String(value));
-  }
-  const result = query.toString();
-  return result ? `?${result}` : "";
-}
-
-/**
- * Matches exact, named-segment (:id), single-segment (*) and catch-all (**)
- * patterns. Malformed percent-encoding never throws; it simply fails to match.
+ * Matches exact, named-segment (:id), single-segment (*) and terminal catch-all
+ * (**) patterns. Malformed encodings and unsafe parameter names never match.
  */
 export function matchRoutePattern(pattern: string, pathname: string): { matches: boolean; params: RouteParams } {
   const empty = { matches: false, params: {} as RouteParams };
-  if (!pattern || !pathname || CONTROL_CHARS.test(pattern) || CONTROL_CHARS.test(pathname)) return empty;
+  if (
+    typeof pattern !== "string" ||
+    typeof pathname !== "string" ||
+    !pattern ||
+    !pathname ||
+    pattern.length > 512 ||
+    pathname.length > MAX_URL_LENGTH ||
+    CONTROL_CHARS.test(pattern) ||
+    CONTROL_CHARS.test(pathname)
+  ) return empty;
+
   const clean = (value: string) => {
     const withoutQuery = value.split(/[?#]/, 1)[0] || "/";
     const normalized = "/" + withoutQuery.split("/").filter(Boolean).join("/");
@@ -74,18 +153,30 @@ export function matchRoutePattern(pattern: string, pathname: string): { matches:
   const expected = patternPath.split("/").filter(Boolean);
   const actual = actualPath.split("/").filter(Boolean);
   const params: Record<string, string> = {};
-  let i = 0;
-  for (; i < expected.length; i++) {
+
+  for (let i = 0; i < expected.length; i++) {
     const token = expected[i]!;
-    if (token === "**") return { matches: true, params };
+    if (token === "**") {
+      return i === expected.length - 1
+        ? { matches: true, params }
+        : empty;
+    }
     if (i >= actual.length) return empty;
-    const segment = actual[i]!;
+    const rawSegment = actual[i]!;
+    const segment = decodePathSegment(rawSegment);
+    if (segment === null) return empty;
+
     if (token === "*") continue;
     if (token.startsWith(":")) {
       const key = token.slice(1);
-      if (!key || Object.hasOwn(params, key)) return empty;
-      try { params[key] = decodeURIComponent(segment); } catch { return empty; }
-    } else if (token !== segment) return empty;
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) ||
+          key === "__proto__" || key === "prototype" || key === "constructor" ||
+          Object.hasOwn(params, key)) return empty;
+      params[key] = segment;
+    } else {
+      const expectedSegment = decodePathSegment(token);
+      if (expectedSegment === null || expectedSegment !== segment) return empty;
+    }
   }
-  return i === actual.length ? { matches: true, params } : empty;
+  return expected.length === actual.length ? { matches: true, params } : empty;
 }
