@@ -194,3 +194,8 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Audio is a separate optional room capability. Future implementation should use WebRTC with a managed SFU or self-hosted SFU; never route audio payloads through database rows or Realtime Broadcast.
 - Feature requests are participant-originated records. Only the host can approve/deny; participants can withdraw only their own pending requests. The host's feature toggle is the authority.
 - The shared ranking library is domain-neutral and supports multiple criteria, stable ordering, numeric tolerance buckets, null placement, pagination and dense/competition/ordinal tie policies. Dense ranking is the default (1, 1, 2); Quiz uses it unless a room explicitly selects another policy.
+
+- Keep content revisions, settings revisions and individual question revisions separate. Host APIs must validate all expected revisions and idempotency keys in the same transaction as the edit.
+- Host edit reducers receive capabilities derived by the server from the authenticated host and room settings. They also receive the server's installed-feature allowlist; a host cannot enable chat/audio merely by changing a flag before the corresponding adapter exists.
+- Participant feature requests are idempotent and rate-limited per participant. Approval must verify feature availability before enabling it; request creation never enables a capability.
+- The generic ranking primitive is exported as the `@ping-world/core/ranking` subpath. It is dependency-free and suitable for extraction into a separately publishable package later; do not couple its criteria or grouping model to Quiz response shapes.
