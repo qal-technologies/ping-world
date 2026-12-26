@@ -1071,7 +1071,7 @@ export default function BusinessCardMaker() {
       return;
     }
     if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
-      toast.error('Choose a logo image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB.');
+      toast.error(`Choose a logo image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB.`);
       return;
     }
     const reader = new FileReader();
