@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { BILLING } from '@ping-world/config';
+import { BILLING } from '@ping-world/config/billing';
 import {
   CheckCircle,
   X,
