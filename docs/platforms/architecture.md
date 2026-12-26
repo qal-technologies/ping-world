@@ -207,3 +207,12 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - The shared quiz builder index maps each question ID to its canonical source index and contiguous display index, and maps display positions back to source positions. Consumers must not use a display index as a persisted question index.
 - A category/group is an ordered unit. Questions retain their relative order within a group; moving a group moves the whole unit. Ungrouped questions remain individual ordered units.
 - Branch targets continue to resolve by stable question ID or category, never by a transient display index. Live-room sequencing must use the same normalized ordered projection for every participant.
+
+
+## Generic index mapping engine
+
+- `packages/core/src/indexMapping.ts` provides a framework-independent, reusable mapping engine for collections whose canonical source order differs from grouped/display order. It maps stable item keys, source indices, display indices and group metadata in both directions.
+- Group members are projected contiguously while preserving member order; standalone items remain individual units. Group movement is provided by `moveIndexGroup` and does not mutate the input collection.
+- Mapping lookups use `Map` to safely support arbitrary keys. Duplicate stable item keys and invalid key types are rejected. Consumers rebuild mappings after inserts, removals, regrouping or ordering changes; they must not use display indices as durable identity.
+- The engine is exported from `@ping-world/core/index-mapping` and the root core entry point. Quiz-specific grouped question indexing is now an adapter over this generic engine, rather than a separate mapping implementation.
+- Developer usage and API semantics are documented in `docs/developer/index-mapping-engine.md`.
