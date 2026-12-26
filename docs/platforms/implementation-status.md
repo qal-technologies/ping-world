@@ -515,3 +515,15 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Persist group order from the Quiz builder and use it in the normal taker and live-room preparation.
 - [x] Add regression tests for removing a group's first question, explicit group reordering and movement when source first-seen order differs from persisted order.
 - [ ] Validate group order persistence through cloud save/restore and browser E2E.
+
+
+### Quiz attempt sequence and branch-scoring hardening — 2026-12-26
+
+- [x] Validate attempt-start order on the server as a complete permutation: no omitted, duplicate or unknown question IDs.
+- [x] Enforce contiguous grouped questions and persisted group order; reject a client-supplied sequence that splits a group or reorders groups.
+- [x] Preserve supported randomization while validating its boundaries; when randomization is disabled, require the exact canonical group/standalone sequence.
+- [x] Derive logic-question exclusions for final scoring from immutable attempt question snapshots, preventing later edits to the current quiz from changing the attempt denominator.
+- [x] Expand branch replay regression coverage for conditional option routes, false fallbacks, logic questions, category routes, abandoned branches, explicit end routes and loop protection.
+- [x] Quiz quality workflow run 51990719959 on commit a2734d24c99e45fab72239ae62361bff4bf6ae05: npm test passed (221 core tests, 36 contracts tests, 5 index-mapping tests, 5 config tests; 267 total), and npm run typecheck passed.
+- [ ] Await platform client workflow run 51990719928 for the current commit, including the Next.js production build, desktop static export and native host checks.
+- [ ] Add database-backed API integration tests for attempt creation and final submission, including hostile sequence tampering and concurrent answer updates.
