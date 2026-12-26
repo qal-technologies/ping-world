@@ -48,6 +48,9 @@
       "@ping-world/platform-web": [
         "../../packages/platform-web/src/index.ts"
       ],
+      "@ping-world/platform-web/*": [
+        "../../packages/platform-web/src/*"
+      ],
       "@ping-world/config/*": [
         "../../packages/config/src/*"
       ]
