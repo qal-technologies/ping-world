@@ -233,6 +233,8 @@ export type LiveQuizRoomEditOperation =
 /** Host-only command; the API must authenticate the host and enforce revisions atomically. */
 export interface LiveQuizRoomEditCommand {
   expectedRevision: number;
+  /** Required for settings and feature changes; independent from question content revisions. */
+  expectedSettingsRevision?: number;
   idempotencyKey: string;
   operation: LiveQuizRoomEditOperation;
 }
