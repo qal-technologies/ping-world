@@ -311,7 +311,7 @@
           "primary": "#985cff",
           "density": "comfortable",
           "layout": "balanced",
-          "secondary": "#7c3aed"
+          "secondary": "#2255fd"
         },
         {
           "id": "cyan",
@@ -320,7 +320,7 @@
           "primary": "#22d4fd",
           "density": "comfortable",
           "layout": "balanced",
-          "secondary": "#0ea5e9"
+          "secondary": "#985cff"
         },
         {
           "id": "amber",
@@ -329,7 +329,7 @@
           "primary": "#f59e0b",
           "density": "comfortable",
           "layout": "balanced",
-          "secondary": "#d97706"
+          "secondary": "#f97316"
         },
         {
           "id": "compact",
