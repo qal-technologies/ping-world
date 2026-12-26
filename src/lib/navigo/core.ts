@@ -274,11 +274,17 @@ export class NavigoCore {
         value.includes('?') ||
         value.includes('#') ||
         value.includes(String.fromCharCode(92)) ||
-        /[\\u0000-\\u001f\\u007f]/.test(value) ||
-        value.split('/').some(segment => segment === '.' || segment === '..' || /%2e|%2f|%5c/i.test(segment))
+        value.includes('%') ||
+        Array.from(value).some((character) => {
+          const code = character.charCodeAt(0);
+          return code <= 0x1f || code === 0x7f;
+        }) ||
+        value.split('/').some(segment => segment === '.' || segment === '..')
       ) return '/';
       const normalized = '/' + value.split('/').filter(Boolean).join('/');
-      return normalized === '/' ? '/' : normalized.replace(/\\/$/, '');
+      return normalized === '/' || !normalized.endsWith('/')
+        ? normalized
+        : normalized.slice(0, -1);
     };
     const maxStackDepth = Number.isFinite(merged.maxStackDepth)
       ? Math.min(500, Math.max(1, Math.floor(merged.maxStackDepth)))
