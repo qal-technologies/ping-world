@@ -8,7 +8,7 @@ import {
   readJsonWithinLimit,
 } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
-import { parseQuizAttemptAction } from '@ping-world/core';
+import { parseQuizAttemptAction, validateQuizAttemptQuestionOrder } from '@ping-world/core';
 
 export const dynamic = 'force-dynamic';
 
@@ -197,7 +197,7 @@ export async function POST(request: NextRequest) {
     const admin = getSupabaseAdmin();
     const { data: quiz, error: quizError } = await admin
       .from('quizzes')
-      .select('id,user_id,questions,settings,expires_at,"canGoBack",allowRetry')
+      .select('id,user_id,questions,settings,expires_at,"canGoBack",allowRetry,"randomizeQuestions"')
       .eq('id', quizId)
       .maybeSingle();
     if (
@@ -541,14 +541,31 @@ export async function POST(request: NextRequest) {
       const questionIds = new Set(
         questionList.map((question: any) => String(question.id)),
       );
-      if (
-        questionOrder.some(
-          (id: unknown) => typeof id !== 'string' || !questionIds.has(id),
-        ) ||
-        new Set(questionOrder).size !== questionOrder.length
-      ) {
+      const orderValidation = validateQuizAttemptQuestionOrder(
+        questionOrder,
+        questionList.map((question: any) => ({
+          id: String(question.id),
+          category: typeof question.category === 'string' ? question.category : null,
+        })),
+        {
+          groupOrder: Array.isArray(quiz.settings?.questionGroupOrder)
+            ? quiz.settings.questionGroupOrder.map(String)
+            : [],
+          allowRandomization: quiz.randomizeQuestions === true,
+        },
+      );
+      if (!orderValidation.valid) {
         return NextResponse.json(
-          { error: 'Invalid question order.' },
+          {
+            error:
+              orderValidation.reason === 'invalid_question_set'
+                ? 'The attempt must include every question exactly once.'
+                : orderValidation.reason === 'invalid_group_order'
+                  ? 'Question groups must follow the saved group order.'
+                  : orderValidation.reason === 'split_group'
+                    ? 'Questions from the same group must remain together.'
+                    : 'Question order does not match this assessment.',
+          },
           { status: 400 },
         );
       }
