@@ -1,0 +1,59 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  createLiveQuizRuntime,
+  startLiveQuizQuestion,
+  revealLiveQuizAnswer,
+  advanceLiveQuizQuestion,
+  pauseLiveQuizQuestion,
+  resumeLiveQuizQuestion,
+  getLiveQuizRemainingMs,
+} = require("../../../.pw-core-tests/core/src/liveQuizRuntime.js");
+
+const config = { questionCount: 2, questionDurationMs: 30_000 };
+
+test("live quiz starts with a timed question and reveals only after timeout", () => {
+  const lobby = createLiveQuizRuntime();
+  const active = startLiveQuizQuestion(lobby, config, 1_000);
+  assert.equal(active.phase, "question");
+  assert.equal(active.questionEndsAt, 31_000);
+  assert.equal(getLiveQuizRemainingMs(active, 11_000), 20_000);
+  assert.throws(() => revealLiveQuizAnswer(active, 30_999), /timer has not elapsed/i);
+  const reveal = revealLiveQuizAnswer(active, 31_000);
+  assert.equal(reveal.phase, "reveal");
+  assert.equal(reveal.answerRevealedAt, 31_000);
+});
+
+test("host can reveal early explicitly, but normal reveal is guarded", () => {
+  const active = startLiveQuizQuestion(createLiveQuizRuntime(), config, 0);
+  assert.throws(() => revealLiveQuizAnswer(active, 5_000), /timer has not elapsed/i);
+  assert.equal(revealLiveQuizAnswer(active, 5_000, true).phase, "reveal");
+});
+
+test("next question begins after reveal and final question finishes the room", () => {
+  let state = startLiveQuizQuestion(createLiveQuizRuntime(), config, 100);
+  state = revealLiveQuizAnswer(state, 30_100);
+  state = advanceLiveQuizQuestion(state, config, 31_000);
+  assert.equal(state.phase, "question");
+  assert.equal(state.currentQuestionIndex, 1);
+  state = revealLiveQuizAnswer(state, 61_000);
+  state = advanceLiveQuizQuestion(state, config, 62_000);
+  assert.equal(state.phase, "finished");
+  assert.equal(state.currentQuestionIndex, 1);
+});
+
+test("pausing preserves remaining time and resuming restarts the deadline", () => {
+  let state = startLiveQuizQuestion(createLiveQuizRuntime(), config, 1_000);
+  state = pauseLiveQuizQuestion(state, 11_000);
+  assert.equal(state.phase, "paused");
+  assert.equal(getLiveQuizRemainingMs(state, 99_000), 20_000);
+  state = resumeLiveQuizQuestion(state, 50_000);
+  assert.equal(state.questionEndsAt, 70_000);
+  assert.equal(getLiveQuizRemainingMs(state, 55_000), 15_000);
+});
+
+test("rejects invalid durations and illegal lifecycle transitions", () => {
+  assert.throws(() => startLiveQuizQuestion(createLiveQuizRuntime(), { questionCount: 0, questionDurationMs: 10_000 }, 0), /at least one question/i);
+  assert.throws(() => startLiveQuizQuestion(createLiveQuizRuntime(), { questionCount: 2, questionDurationMs: 1_000 }, 0), /between 5 seconds/i);
+  assert.throws(() => advanceLiveQuizQuestion(createLiveQuizRuntime(), config, 0), /reveal the current answer/i);
+});
