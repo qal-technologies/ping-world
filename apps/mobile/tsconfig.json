@@ -3,11 +3,27 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@ping-world/catalogue": ["../../packages/catalogue/src/index.ts"],
-      "@ping-world/config": ["../../packages/config/src/index.ts"],
-      "@ping-world/tokens": ["../../packages/tokens/src/index.ts"],
-      "@ping-world/core": ["../../packages/core/src/index.ts"]
+      "@ping-world/catalogue": [
+        "../../packages/catalogue/src/index.ts"
+      ],
+      "@ping-world/config": [
+        "../../packages/config/src/index.ts"
+      ],
+      "@ping-world/tokens": [
+        "../../packages/tokens/src/index.ts"
+      ],
+      "@ping-world/core": [
+        "../../packages/core/src/index.ts"
+      ],
+      "@ping-world/config/*": [
+        "../../packages/config/src/*"
+      ]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
 }
