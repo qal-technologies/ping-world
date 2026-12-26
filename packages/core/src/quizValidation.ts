@@ -174,11 +174,26 @@ export function validateQuizDraft(quiz: QuizDraft): QuizValidationResult {
   }
 
   const ids = new Set<string>();
-  const categories = new Set(
-    questions
-      .map((question) => String(question.category ?? "").trim().toLowerCase())
-      .filter(Boolean),
-  );
+  const categoryLabels = new Map<string, string>();
+  const categories = new Set<string>();
+
+  for (const question of questions) {
+    const category = String(question.category ?? "").trim();
+    if (category) {
+      const normalizedCategory = category.toLowerCase();
+      categories.add(normalizedCategory);
+      const existingLabel = categoryLabels.get(normalizedCategory);
+      if (existingLabel && existingLabel !== category) {
+        issues.push({
+          code: "ambiguous-category-casing",
+          message: `Category "${category}" differs only by letter casing from "${existingLabel}". Use one consistent category name so branching and grouping resolve identically.`,
+          questionId: String(question.id ?? "").trim() || undefined,
+        });
+      } else if (!existingLabel) {
+        categoryLabels.set(normalizedCategory, category);
+      }
+    }
+  }
 
   for (const question of questions) {
     const id = String(question.id ?? "").trim();
