@@ -3161,7 +3161,7 @@ function Taker() {
                         type='button'
                         size='sm'
                         variant={isCurrent ? 'default' : 'outline'}
-                        disabled={!isReached || (isCurrent && currentQuestion === group.startIndex)}
+                        disabled={!isReached || !quiz?.canGoBack || (isCurrent && currentQuestion === group.startIndex)}
                         aria-current={isCurrent ? 'step' : undefined}
                         title={isReached ? `Return to group ${group.id}` : `Complete earlier questions before opening ${group.id}`}
                         onClick={() => jumpToQuestionGroup(group.startIndex)}
