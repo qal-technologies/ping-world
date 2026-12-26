@@ -393,3 +393,5 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Extract the generic index mapping engine into its own `packages/index-mapping` package with independent metadata, README and TypeScript declaration build configuration.
 - [x] Keep `@ping-world/core/index-mapping` as a compatibility facade and add the monorepo TypeScript path for `@ping-world/index-mapping`.
 - [ ] Complete standalone package build, API/license review and npm release preparation before making it public.
+
+- [x] Add independent package build and regression-test scripts, and include the standalone engine test suite in the repository-wide `npm test` command.
