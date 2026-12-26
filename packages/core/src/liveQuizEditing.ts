@@ -1,3 +1,5 @@
+import { createIndexMapping } from "./indexMapping";
+
 export type LiveQuizEditRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
 export type LiveQuizQuestionImpact = "reopen" | "regrade" | "preserve_existing_answers";
 
@@ -5,6 +7,7 @@ export interface LiveQuizEditableQuestion {
   id: string;
   type: string;
   text: string;
+  category?: string;
 }
 
 export interface LiveQuizQuestionVersion<T extends LiveQuizEditableQuestion> {
@@ -28,6 +31,8 @@ export interface LiveQuizEditableState<
 > {
   status: LiveQuizEditRoomStatus;
   currentQuestionIndex: number;
+  /** Stable cursor identity; numeric index is only its current display position. */
+  currentQuestionId?: string;
   contentRevision: number;
   settingsRevision: number;
   questions: readonly LiveQuizEditableQuestionRecord<T>[];
@@ -60,6 +65,77 @@ export type LiveQuizEditEvent =
 export type LiveQuizEditResult<T extends LiveQuizEditableQuestion, S extends object, F extends Record<string, boolean>> =
   | { status: "applied"; state: LiveQuizEditableState<T, S, F>; events: readonly LiveQuizEditEvent[]; rescoreQuestionIds: readonly string[]; reopenQuestionIds: readonly string[] }
   | { status: "duplicate" | "conflict" | "rejected"; state: LiveQuizEditableState<T, S, F>; events: readonly []; reason: string };
+
+
+export interface LiveQuizEditQuestionIndex {
+  orderedQuestionIds: string[];
+  sourceIndexByQuestionId: Record<string, number>;
+  displayIndexByQuestionId: Record<string, number>;
+  groupStartIndexById: Record<string, number>;
+  groupEndIndexById: Record<string, number>;
+  groupSizeById: Record<string, number>;
+}
+
+/** Build the current grouped display order without mutating persisted records. */
+export function buildLiveQuizEditQuestionIndex<T extends LiveQuizEditableQuestion>(
+  questions: readonly LiveQuizEditableQuestionRecord<T>[],
+): LiveQuizEditQuestionIndex {
+  const mapping = createIndexMapping(questions, {
+    getItemKey: (record) => record.id,
+    getGroupKey: (record) => String(record.question.category ?? "").trim() || null,
+  });
+  const sourceIndexByQuestionId: Record<string, number> = Object.create(null);
+  const displayIndexByQuestionId: Record<string, number> = Object.create(null);
+  const groupStartIndexById: Record<string, number> = Object.create(null);
+  const groupEndIndexById: Record<string, number> = Object.create(null);
+  const groupSizeById: Record<string, number> = Object.create(null);
+  for (const [key, value] of mapping.sourceIndexByItemKey) sourceIndexByQuestionId[key] = value;
+  for (const [key, value] of mapping.displayIndexByItemKey) displayIndexByQuestionId[key] = value;
+  for (const [key, value] of mapping.groupStartIndexByKey) groupStartIndexById[key] = value;
+  for (const [key, value] of mapping.groupEndIndexByKey) groupEndIndexById[key] = value;
+  for (const [key, value] of mapping.groupSizeByKey) groupSizeById[key] = value;
+  return {
+    orderedQuestionIds: mapping.entries.map((entry) => entry.item.id),
+    sourceIndexByQuestionId,
+    displayIndexByQuestionId,
+    groupStartIndexById,
+    groupEndIndexById,
+    groupSizeById,
+  };
+}
+
+function resolveActiveQuestionId<
+  T extends LiveQuizEditableQuestion,
+  S extends object,
+  F extends Record<string, boolean>,
+>(state: LiveQuizEditableState<T, S, F>): string | undefined {
+  if (state.currentQuestionId && state.questions.some((entry) => entry.id === state.currentQuestionId)) {
+    return state.currentQuestionId;
+  }
+  return buildLiveQuizEditQuestionIndex(state.questions).orderedQuestionIds[state.currentQuestionIndex];
+}
+
+function reconcileQuestionCursor<
+  T extends LiveQuizEditableQuestion,
+  S extends object,
+  F extends Record<string, boolean>,
+>(
+  state: LiveQuizEditableState<T, S, F>,
+  activeQuestionId: string | undefined,
+): LiveQuizEditableState<T, S, F> {
+  const index = buildLiveQuizEditQuestionIndex(state.questions);
+  const mappedIndex = activeQuestionId
+    ? index.displayIndexByQuestionId[activeQuestionId]
+    : undefined;
+  return {
+    ...state,
+    currentQuestionId: activeQuestionId,
+    currentQuestionIndex:
+      typeof mappedIndex === "number"
+        ? mappedIndex
+        : Math.min(Math.max(0, state.currentQuestionIndex), Math.max(0, index.orderedQuestionIds.length - 1)),
+  };
+}
 
 /**
  * Pure host-edit reducer. The server must derive role from the authenticated
@@ -128,7 +204,11 @@ export function applyLiveQuizHostEdit<
       history: [{ revision: 1, changedAt: now, question, impactPolicy: "created" }],
     };
     const contentRevision = state.contentRevision + 1;
-    const next = remember({ ...state, contentRevision, questions: [...state.questions, record] });
+    const activeQuestionId = resolveActiveQuestionId(state);
+    const next = remember(reconcileQuestionCursor(
+      { ...state, contentRevision, questions: [...state.questions, record] },
+      activeQuestionId,
+    ));
     return {
       status: "applied",
       state: next,
@@ -141,6 +221,10 @@ export function applyLiveQuizHostEdit<
     if (!actor.capabilities.editQuestions) return reject("rejected", "Live question editing is disabled for this host session.");
     const index = state.questions.findIndex((entry) => entry.id === operation.question.id);
     if (index < 0) return reject("rejected", "The question does not exist in this room.");
+    const questionIndex = buildLiveQuizEditQuestionIndex(state.questions);
+    const displayIndex = questionIndex.displayIndexByQuestionId[operation.question.id];
+    if (displayIndex === undefined) return reject("rejected", "The question is not in the current display order.");
+    const activeQuestionId = resolveActiveQuestionId(state);
     const existing = state.questions[index];
     if (existing.revision !== operation.expectedQuestionRevision) {
       return reject("conflict", "This question has a newer revision. Refresh before editing it again.");
@@ -151,10 +235,10 @@ export function applyLiveQuizHostEdit<
     if (!Number.isSafeInteger(operation.expectedQuestionRevision) || operation.expectedQuestionRevision < 1) {
       return reject("rejected", "A valid expected question revision is required.");
     }
-    if (operation.impactPolicy === "reopen" && index !== state.currentQuestionIndex) {
+    if (operation.impactPolicy === "reopen" && displayIndex !== state.currentQuestionIndex) {
       return reject("rejected", "Only the active question can be reopened; use regrade for a completed question.");
     }
-    if (index <= state.currentQuestionIndex && !operation.impactPolicy) {
+    if (displayIndex <= state.currentQuestionIndex && !operation.impactPolicy) {
       return reject("rejected", "Editing an active or completed question requires an explicit answer-impact policy.");
     }
     const revision = existing.revision + 1;
@@ -174,7 +258,10 @@ export function applyLiveQuizHostEdit<
     };
     const questions = state.questions.map((entry, entryIndex) => entryIndex === index ? updated : entry);
     const contentRevision = state.contentRevision + 1;
-    const next = remember({ ...state, contentRevision, questions });
+    const next = remember(reconcileQuestionCursor(
+      { ...state, contentRevision, questions },
+      activeQuestionId,
+    ));
     return {
       status: "applied",
       state: next,
@@ -195,7 +282,10 @@ export function applyLiveQuizHostEdit<
     if (!actor.capabilities.editQuestions || !actor.capabilities.removeQuestions) return reject("rejected", "Live question removal is disabled for this host session.");
     const index = state.questions.findIndex((entry) => entry.id === operation.questionId);
     if (index < 0) return reject("rejected", "The question does not exist in this room.");
-    if (index <= state.currentQuestionIndex) {
+    const questionIndex = buildLiveQuizEditQuestionIndex(state.questions);
+    const displayIndex = questionIndex.displayIndexByQuestionId[operation.questionId];
+    if (displayIndex === undefined) return reject("rejected", "The question is not in the current display order.");
+    if (displayIndex <= state.currentQuestionIndex) {
       return reject("rejected", "Active or completed questions cannot be removed; use an explicit skip or correction instead.");
     }
     if (state.questions.length <= 1) {
@@ -205,11 +295,12 @@ export function applyLiveQuizHostEdit<
       return reject("conflict", "This question has a newer revision. Refresh before removing it.");
     }
     const contentRevision = state.contentRevision + 1;
-    const next = remember({
+    const activeQuestionId = resolveActiveQuestionId(state);
+    const next = remember(reconcileQuestionCursor({
       ...state,
       contentRevision,
       questions: state.questions.filter((entry) => entry.id !== operation.questionId),
-    });
+    }, activeQuestionId));
     return {
       status: "applied",
       state: next,
