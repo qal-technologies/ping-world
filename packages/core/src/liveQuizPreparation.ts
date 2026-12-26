@@ -14,6 +14,7 @@ export interface LiveQuizSource {
   description?: string;
   type?: "quiz" | "survey" | string;
   questions: readonly LiveQuizSourceQuestion[];
+  questionGroupOrder?: readonly string[];
 }
 
 export interface PreparedLiveQuizGroup {
@@ -103,6 +104,7 @@ export function prepareQuizForLiveRoom(
   const mapping = createIndexMapping(quiz.questions, {
     getItemKey: (question) => question.id,
     getGroupKey: (question) => String(question.category ?? "").trim() || null,
+    ...(quiz.questionGroupOrder ? { groupOrder: quiz.questionGroupOrder } : {}),
   });
   const questions = mapping.entries.map((entry) => cloneQuizQuestion(entry.item));
   const sourceIndexByQuestionId: Record<string, number> = Object.create(null);
