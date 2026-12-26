@@ -1,4 +1,4 @@
-import type { Quiz } from '@/app/(main)/quiz/';
+import type { Quiz } from '@ping-world/contracts';
 import { packPingWorldMediaUrl } from './quiz-piping';
 
 // Sample tiny packed SVG icons for demonstration of option and question image attachments
