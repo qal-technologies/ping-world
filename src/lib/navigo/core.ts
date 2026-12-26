@@ -882,20 +882,29 @@ export class NavigoCore {
   // 5. SECURE ROUTING & ROUTE GUARDS (Bulk & Wildcard Support)
   // ─────────────────────────────────────────────────────────────────────────────
 
-  public registerRule (rule: SecureRouteRule): void {
+  /**
+   * Registers validated same-origin route patterns. Invalid patterns are ignored
+   * rather than being stored as rules that can never be interpreted safely.
+   */
+  public registerRule(rule: SecureRouteRule): void {
+    if (!rule || (typeof rule.guard !== 'boolean' && typeof rule.guard !== 'function')) return;
     const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
-    for(const pat of patterns) {
-      this.secureRules.set(pat, {
-        ...rule,
-        pattern: pat,
-      });
+    for (const pattern of patterns) {
+      if (
+        typeof pattern !== 'string' ||
+        !pattern.startsWith('/') ||
+        pattern.startsWith('//') ||
+        pattern.includes(String.fromCharCode(92)) ||
+        pattern.length > 512
+      ) continue;
+      this.secureRules.set(pattern, { ...rule, pattern });
     }
   }
 
-  public registerRules (rules: SecureRouteRule[]): void {
-    for(const rule of rules) {
-      this.registerRule(rule);
-    }
+  /** Registers each valid rule independently; one malformed item cannot abort the batch. */
+  public registerRules(rules: SecureRouteRule[]): void {
+    if (!Array.isArray(rules)) return;
+    for (const rule of rules) this.registerRule(rule);
   }
 
   public unregisterRule (pattern: string): void {
