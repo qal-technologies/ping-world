@@ -239,3 +239,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - The live runtime now has explicit early-finish and cancellation transitions. Both advance the monotonic sequence, clear active deadlines and keep cancellation from revealing the current answer. API authorization and transactional persistence remain outside the pure runtime.
 
 - Live answer grading composes the shared `quizEvaluation` engine, including weighted checkbox scoring and an explicit ungraded/manual-review result when a usable answer key is absent. The caller supplies a server-decoded answer key from the private host snapshot; grading output and keys are never included in participant projections before reveal.
+
+- `liveQuizProjection.ts` is the explicit privacy boundary between the privileged host snapshot and participant question/reveal views. The question projector copies only visible question content and visible options, stripping answer keys, explanations, branch routes, hidden options and scoring metadata. A separate answer-reveal projector refuses to emit answer data unless the room phase is `reveal`.
