@@ -31,6 +31,21 @@
       "types": "./dist/storage.d.ts",
       "import": "./dist/storage.js",
       "default": "./dist/storage.js"
+    },
+    "./engine": {
+      "types": "./dist/engine.d.ts",
+      "import": "./dist/engine.js",
+      "default": "./dist/engine.js"
+    },
+    "./types": {
+      "types": "./dist/types.d.ts",
+      "import": "./dist/types.js",
+      "default": "./dist/types.js"
+    },
+    "./server-types": {
+      "types": "./dist/server-types.d.ts",
+      "import": "./dist/server-types.js",
+      "default": "./dist/server-types.js"
     }
   },
   "files": [
@@ -39,8 +54,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/*.test.mjs && npm pack --dry-run --ignore-scripts",
-    "pack:dry-run": "npm pack --dry-run",
+    "test": "npm run build && node --test test/*.test.mjs && npm run pack:dry-run",
+    "pack:dry-run": "npm pack --dry-run --ignore-scripts",
     "prepack": "npm run build"
   },
   "engines": {
