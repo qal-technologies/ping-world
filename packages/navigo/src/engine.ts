@@ -74,6 +74,11 @@ export class NavigationEngine {
   /** Replaces the host adapter while retaining registered rules and history. */
   setAdapter(adapter?: NavigationAdapter): void {
     this.assertActive();
+    if (adapter && (
+      typeof adapter.getCurrentUrl !== "function" ||
+      typeof adapter.navigate !== "function" ||
+      (adapter.subscribe !== undefined && typeof adapter.subscribe !== "function")
+    )) throw new TypeError("Navigo adapter must provide getCurrentUrl and navigate functions.");
     try { this.adapterUnsubscribe?.(); } catch { /* adapter cleanup is best-effort */ }
     this.adapterUnsubscribe = undefined;
     this.adapter = adapter;
@@ -196,7 +201,6 @@ export class NavigationEngine {
           if (result.kind === "error") return { ok: false, reason: "blocked", url: destination, error: result.error, redirectChain };
           if (typeof result.value === "string") redirect = result.value;
           else if (result.value !== true) return { ok: false, reason: "blocked", url: destination, redirectChain };
-          if (typeof result.value === "string") redirect = result.value;
         }
 
         if (!redirect) {
