@@ -139,3 +139,8 @@ Ping World's tools are not considered complete merely because their pages exist.
 - Browser audio/video engines include bounded normalization, speed and mute operations; always preserve combined output-size and adjusted-duration limits.
 
 - Root scripts expose `npm run typecheck`, `npm run test:core`, `npm run test:platform-web` and `npm test` for repeatable validation of shared packages.
+
+- Reusable quiz routing now lives in packages/core and is called by the web taker. Continue using this engine for desktop/mobile and server-side path verification rather than duplicating branch logic in React.
+- Quiz saves use the authenticated /api/quizzes/[id] route; moderation flags and ownership are enforced server-side. Continue migrating repeated client database operations behind APIs while retaining local-first cache fallbacks.
+- AnonLink inbox reads and message actions are API-backed. Do not expose sender identity; public boards return approved messages only, and message moderation remains recipient-controlled.
+- Pro appearance preferences are stored in the shared preferences contract and product configuration. Web applies Pro-only navigation, visual effects and optional locally compressed WebP background images.
