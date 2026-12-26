@@ -144,3 +144,6 @@ Ping World's tools are not considered complete merely because their pages exist.
 - Quiz saves use the authenticated /api/quizzes/[id] route; moderation flags and ownership are enforced server-side. Continue migrating repeated client database operations behind APIs while retaining local-first cache fallbacks.
 - AnonLink inbox reads and message actions are API-backed. Do not expose sender identity; public boards return approved messages only, and message moderation remains recipient-controlled.
 - Pro appearance preferences are stored in the shared preferences contract and product configuration. Web applies Pro-only navigation, visual effects and optional locally compressed WebP background images.
+
+- AnonLink supports recipient-managed custom word/phrase filters through a shared core matcher and authenticated settings API. Matching submissions are not persisted; sender-facing copy discloses that recipient filters may apply.
+- Quiz library synchronization and counts are API-backed. HybridStorage keeps local-first reads but obtains remote quiz data through authenticated, paginated routes.
