@@ -98,6 +98,14 @@ export interface QuizTakerResponse {
   categoryScores?: Record<string, { correct: number; total: number }>;
   totalQuestions: number;
   answeredQuestions?: number;
+  currentQuestion?: {
+    id: string;
+    text: string;
+    type: string;
+    category?: string;
+    index: number;
+    total: number;
+  } | null;
   scorePossible?: number;
   currentPathQuestionIds?: string[];
   pathQuestionSnapshots?: any[];
