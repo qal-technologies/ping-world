@@ -86,6 +86,10 @@ export interface NavigateOptions {
   readonly replace?: boolean;
   readonly state?: Readonly<Record<string, unknown>>;
   readonly params?: QueryParams;
+  /** Ask the adapter to avoid its SPA router and perform a full-document navigation. */
+  readonly hard?: boolean;
+  /** Adapter-specific scroll behavior; false preserves the current position. */
+  readonly scroll?: boolean | ScrollBehavior;
   readonly guard?: boolean | ((context: NavigationContext) => boolean | string | Promise<boolean | string>);
   readonly signal?: AbortSignal;
   /** Whether the host should preserve scroll position. */
