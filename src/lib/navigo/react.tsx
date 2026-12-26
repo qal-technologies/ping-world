@@ -146,7 +146,7 @@ export interface UseNavigoReturn {
     filter: string | BroadcastFilter,
     callback: (message: BroadcastPayload<T>) => void,
   ) => () => void;
-  broadcastAuth: (state: 'logged_in' | 'logged_out', sessionData?: any) => void;
+  broadcastAuth: (state: 'logged_in' | 'logged_out') => void;
 }
 
 /**
@@ -318,8 +318,8 @@ export function useNavigo(): UseNavigoReturn {
   );
 
   const broadcastAuth = useCallback(
-    (state: 'logged_in' | 'logged_out', sessionData?: any) => {
-      core.broadcastAuth(state, sessionData);
+    (state: 'logged_in' | 'logged_out') => {
+      core.broadcastAuth(state);
     },
     [core]
   );
