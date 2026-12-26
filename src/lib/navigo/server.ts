@@ -136,8 +136,9 @@ function safePublicTools(options: NavigoDiscoveryOptions, origin: string) {
     return [{
       id: cleanDiscoveryText(tool.id, 'tool', 128),
       name: cleanDiscoveryText(tool.name, 'Tool', 128).replace(/[\[\]]/g, ''),
-      route,
-      description: cleanDiscoveryText(tool.description, '', 500),
+      route: route.replace(/[()]/g, character => encodeURIComponent(character)),
+      description: cleanDiscoveryText(tool.description, '', 500).replace(/[\\[\\]()_*#>|]/g, ''),
+
       ...(Array.isArray(tool.inputFormats) ? { inputFormats: tool.inputFormats.slice(0, 20).map(v => cleanDiscoveryText(v, '', 64)).filter(Boolean) } : {}),
       ...(Array.isArray(tool.outputFormats) ? { outputFormats: tool.outputFormats.slice(0, 20).map(v => cleanDiscoveryText(v, '', 64)).filter(Boolean) } : {}),
     }];
@@ -707,25 +708,31 @@ ${docs ? `- Documentation: ${docs}` : ''}
   // ─────────────────────────────────────────────────────────────────────────────
 
   public static generateCanonicalUrl(path: string, siteDomain = 'https://example.com'): string {
-    const base = siteDomain.replace(/\/+$/, '');
-    const cleanPath = path.split('?')[0].split('#')[0].replace(/^\/+/, '');
-    return `${base}/${cleanPath}`;
+    const origin = safeSiteOrigin(siteDomain);
+    const safePath = resolveSafeUrl(path, origin) || '/';
+    const pathname = new URL(safePath, origin).pathname;
+    return new URL(pathname, origin).href;
   }
 
   public static generateJsonLdBreadcrumbs(
     breadcrumbs: NavigoBreadcrumb[],
     siteDomain = 'https://example.com'
   ): Record<string, any> {
-    const base = siteDomain.replace(/\/+$/, '');
+    const origin = safeSiteOrigin(siteDomain);
+    const items = Array.isArray(breadcrumbs) ? breadcrumbs.slice(0, 50) : [];
     return {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
-      itemListElement: breadcrumbs.map((crumb, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        name: crumb.label,
-        item: `${base}${crumb.href.startsWith('/') ? crumb.href : `/${crumb.href}`}`,
-      })),
+      itemListElement: items.map((crumb, index) => {
+        const safePath = resolveSafeUrl(crumb?.href || '/', origin) || '/';
+        const pathname = new URL(safePath, origin).pathname;
+        return {
+          '@type': 'ListItem',
+          position: index + 1,
+          name: cleanDiscoveryText(crumb?.label, 'Page', 160),
+          item: new URL(pathname, origin).href,
+        };
+      }),
     };
   }
 }
