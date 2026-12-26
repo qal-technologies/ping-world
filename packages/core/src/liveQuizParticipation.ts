@@ -99,7 +99,7 @@ export function recordLiveQuizAnswer<TAnswer>(
     throw new RangeError("Live answer payload limit is invalid.");
   }
   if (!Number.isFinite(now) || now < 0) return reject("A valid server timestamp is required.");
-  if (state.participants.length > maxParticipants) return reject("This room has reached its participant limit.");
+  if (activeParticipants(state).length > maxParticipants) return reject("This room has reached its participant limit.");
   if (!input.participantId || !input.questionId || !/^[A-Za-z0-9_-]{12,128}$/.test(input.idempotencyKey)) {
     return reject("A valid participant, question and idempotency key are required.");
   }
@@ -107,7 +107,7 @@ export function recordLiveQuizAnswer<TAnswer>(
   if (!participant || participant.status !== "active") return reject("This participant is not active in the room.");
   if (state.phase !== "question" || !state.currentQuestionId) return reject("Answers are accepted only while a question is active.");
   if (input.questionId !== state.currentQuestionId) return reject("This answer belongs to a question that is no longer active.");
-  if (state.questionEndsAt !== null && now > state.questionEndsAt) return reject("The question timer has elapsed.");
+  if (state.questionEndsAt !== null && now >= state.questionEndsAt) return reject("The question timer has elapsed.");
   if (!validateAnswerPayload(input.answer, maxAnswerJsonCharacters)) return reject("The answer payload is invalid or too large.");
 
   const existingByKey = state.answers.find((answer) =>
