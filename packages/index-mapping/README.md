@@ -2,11 +2,17 @@
 
 Framework-independent TypeScript utilities for collections whose canonical source order differs from their grouped, display or navigation order.
 
-> This package is currently maintained inside the Ping World monorepo and is not published to npm yet.
+The package is prepared for independent npm distribution but has not been published yet.
 
 ## Install / import
 
-When published, the intended package entry point will be:
+Until release, monorepo consumers can import it through the @ping-world/index-mapping TypeScript path alias. After publication, install it with:
+
+```bash
+npm install @ping-world/index-mapping
+```
+
+Then import the public API:
 
 ```ts
 import {
@@ -55,7 +61,8 @@ const reorderedSource = moveIndexGroup(
 - Stable item keys are independent of source and display indices.
 - Source/display mappings are bidirectional.
 - Group members are displayed contiguously and retain their relative order.
-- Standalone items retain their exact source/display slots when groups are explicitly reordered.
+- Explicit group ordering reorders group units while standalone units retain their relative positions among those units.
+- Moving a group rearranges only source slots occupied by grouped items; standalone source slots remain unchanged.
 - Group metadata includes current index, start/end display positions and size.
 - Group navigation uses stable group keys and does not mutate the source.
 - Duplicate item keys and invalid key types are rejected.
@@ -66,3 +73,9 @@ Rebuild the mapping after insertions, removals, regrouping or reordering. Never 
 See `docs/developer/index-mapping-engine.md` in the monorepo for the full API guide and semantics.
 
 - Optional explicit group order preserves a user's logical group sequence even when membership changes; group movement can receive that order as its fifth argument.
+
+## Distribution notes
+
+- The package build emits ESM JavaScript and TypeScript declarations under dist/.
+- The npm package file allowlist includes only dist/ and this README; tests and monorepo internals are excluded.
+- Before the first release, choose and add an explicit license, confirm ownership/access to the @ping-world npm scope, and test the packed tarball in a separate consumer project.
