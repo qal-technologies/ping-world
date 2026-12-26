@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { applyLiveQuizHostEdit } = require("../../../.pw-core-tests/core/src/liveQuizEditing.js");
+const { applyLiveQuizHostEdit, buildLiveQuizEditQuestionIndex } = require("../../../.pw-core-tests/core/src/liveQuizEditing.js");
 
 const initial = () => ({
   status: "running",
@@ -128,4 +128,71 @@ test("does not enable features without an installed adapter or accept unlisted s
 
   const unsafe = { commandId: "unlisted-setting", expectedRevision: 4, expectedSettingsRevision: 2, operation: { type: "settings.update", patch: { features: { audio: true } } } };
   assert.equal(applyLiveQuizHostEdit(state, unsafe, host).status, "rejected");
+});
+
+test("live editing exposes stable source/display mappings for interleaved question groups", () => {
+  const state = initial();
+  state.questions = [
+    { id: "q1", revision: 1, question: { id: "q1", type: "input", text: "A1", category: "A" }, history: [] },
+    { id: "q2", revision: 1, question: { id: "q2", type: "input", text: "B1", category: "B" }, history: [] },
+    { id: "q3", revision: 1, question: { id: "q3", type: "input", text: "A2", category: "A" }, history: [] },
+  ];
+  const index = buildLiveQuizEditQuestionIndex(state.questions);
+  assert.deepEqual(index.orderedQuestionIds, ["q1", "q3", "q2"]);
+  assert.equal(index.sourceIndexByQuestionId.q3, 2);
+  assert.equal(index.displayIndexByQuestionId.q3, 1);
+  assert.equal(index.groupStartIndexById.A, 0);
+  assert.equal(index.groupEndIndexById.A, 1);
+  assert.equal(index.groupSizeById.A, 2);
+});
+
+test("live edits preserve the active question ID when category changes reorder display indices", () => {
+  const state = initial();
+  state.questions = [
+    { id: "q1", revision: 1, question: { id: "q1", type: "input", text: "A1", category: "A" }, history: [] },
+    { id: "q2", revision: 1, question: { id: "q2", type: "input", text: "B1", category: "B" }, history: [] },
+    { id: "q3", revision: 1, question: { id: "q3", type: "input", text: "A2", category: "A" }, history: [] },
+  ];
+  state.currentQuestionIndex = 1;
+  state.currentQuestionId = "q3";
+
+  const result = run(state, {
+    type: "question.update",
+    question: { id: "q1", type: "input", text: "A1 corrected", category: "B" },
+    expectedQuestionRevision: 1,
+    impactPolicy: "regrade",
+  });
+  assert.equal(result.status, "applied");
+  assert.equal(result.state.currentQuestionId, "q3");
+  assert.equal(result.state.currentQuestionIndex, 2);
+  assert.deepEqual(buildLiveQuizEditQuestionIndex(result.state.questions).orderedQuestionIds, ["q1", "q2", "q3"]);
+});
+
+test("adding and removing future grouped questions recalculates indices without moving the active identity", () => {
+  const state = initial();
+  state.questions = [
+    { id: "q1", revision: 1, question: { id: "q1", type: "input", text: "A1", category: "A" }, history: [] },
+    { id: "q2", revision: 1, question: { id: "q2", type: "input", text: "B1", category: "B" }, history: [] },
+    { id: "q3", revision: 1, question: { id: "q3", type: "input", text: "A2", category: "A" }, history: [] },
+  ];
+  state.currentQuestionIndex = 1;
+  state.currentQuestionId = "q3";
+
+  const added = run(state, {
+    type: "question.add",
+    question: { id: "q4", type: "input", text: "A3", category: "A" },
+  });
+  assert.equal(added.state.currentQuestionId, "q3");
+  assert.equal(added.state.currentQuestionIndex, 1);
+  assert.deepEqual(buildLiveQuizEditQuestionIndex(added.state.questions).orderedQuestionIds, ["q1", "q3", "q4", "q2"]);
+
+  const removed = run(added.state, {
+    type: "question.remove",
+    questionId: "q2",
+    expectedQuestionRevision: 1,
+  });
+  assert.equal(removed.status, "applied");
+  assert.equal(removed.state.currentQuestionId, "q3");
+  assert.equal(removed.state.currentQuestionIndex, 1);
+  assert.deepEqual(buildLiveQuizEditQuestionIndex(removed.state.questions).orderedQuestionIds, ["q1", "q3", "q4"]);
 });
