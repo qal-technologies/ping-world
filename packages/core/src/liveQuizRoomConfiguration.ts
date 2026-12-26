@@ -89,6 +89,18 @@ export function resolveLiveQuizRoomConfiguration(
     throw new RangeError("Examination rooms cannot show live participant rankings.");
   }
 
+  if (
+    (input.allowReactions !== undefined && typeof input.allowReactions !== "boolean") ||
+    (input.rankBySpeedOnTie !== undefined && typeof input.rankBySpeedOnTie !== "boolean") ||
+    (input.chatSettings?.enabled !== undefined && typeof input.chatSettings.enabled !== "boolean")
+  ) {
+    throw new TypeError("Live room reaction, ranking and chat enabled overrides must be booleans.");
+  }
+  const chatAudience = input.chatSettings?.audience ?? "participants";
+  if (chatAudience !== "participants" && chatAudience !== "everyone") {
+    throw new TypeError("Chat audience must be participants or everyone.");
+  }
+
   const reactionsEnabled = input.features?.reactions ?? input.allowReactions ?? purpose !== "examination";
   const chatEnabled = input.features?.chat ?? input.chatSettings?.enabled ?? false;
   const slowModeSeconds = input.chatSettings?.slowModeSeconds ?? 3;
@@ -124,7 +136,7 @@ export function resolveLiveQuizRoomConfiguration(
     },
     chatSettings: {
       enabled: chatEnabled,
-      audience: input.chatSettings?.audience ?? "participants",
+      audience: chatAudience,
       slowModeSeconds,
       maxMessageLength,
     },
