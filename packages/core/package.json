@@ -19,6 +19,7 @@
     "./text-segmentation": "./src/textSegmentation.ts",
     "./ranking": "./src/ranking.ts",
     "./live-quiz-editing": "./src/liveQuizEditing.ts",
-    "./live-room-requests": "./src/liveRoomRequests.ts"
+    "./live-room-requests": "./src/liveRoomRequests.ts",
+    "./index-mapping": "./src/indexMapping.ts"
   }
 }
