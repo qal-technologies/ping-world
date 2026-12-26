@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
-import { readJsonWithinLimit } from '@/lib/api-auth';
+import { readJsonObjectWithinLimit } from '@/lib/api-auth';
 import { validateQuizDraft } from '@ping-world/core';
 import { getRequestUser } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
@@ -221,7 +221,7 @@ export async function PUT(
       return NextResponse.json({ error: 'Invalid assessment.' }, { status: 400 });
     }
 
-    const body = await readJsonWithinLimit(request, 5 * 1024 * 1024) as Record<string, unknown>;
+    const body = await readJsonObjectWithinLimit(request, 5 * 1024 * 1024);
     if (body.id !== id) {
       return NextResponse.json({ error: 'Assessment identity does not match the request.' }, { status: 400 });
     }
@@ -326,6 +326,9 @@ export async function PUT(
   } catch (error) {
     if (error instanceof Error && error.message === 'PAYLOAD_TOO_LARGE') {
       return NextResponse.json({ error: 'Assessment is too large to save.' }, { status: 413 });
+    }
+    if (error instanceof Error && error.message === 'INVALID_BODY') {
+      return NextResponse.json({ error: 'Assessment request must be a JSON object.' }, { status: 400 });
     }
     console.error('[api/quizzes] Save failed:', error instanceof Error ? error.message.slice(0, 300) : 'unknown');
     return NextResponse.json({ error: 'Could not save this assessment.' }, { status: 503 });
