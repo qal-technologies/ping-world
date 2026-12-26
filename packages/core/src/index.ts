@@ -39,3 +39,5 @@ export * from "./liveQuizPolicies";
 export * from "./liveQuizRoomConfiguration";
 
 export * from "./ranking";
+
+export * from "./liveRoomEdits";
