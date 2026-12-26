@@ -148,6 +148,7 @@ function normalizeQueryValue(value: unknown): string {
 function decodePathSegment(segment: string): string | null {
   try {
     const decoded = decodeURIComponent(segment);
+    if (decoded === "." || decoded === "..") return null;
     if (
       decoded.includes("/") ||
       decoded.includes("\\") ||
