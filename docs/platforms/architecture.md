@@ -109,7 +109,7 @@ The existing Next.js application remains at the repository root. Do not move it 
 
 The serializable tool catalogue is maintained in `packages/catalogue/src/index.ts`. Each tool entry carries a stable ID, route, category, tag, icon key, accent, version/readiness, short and detailed descriptions, keywords, related tool IDs, access requirements and execution capabilities. Web-only icon components are mapped in `src/lib/platform/toolCatalogue.ts`; platform clients should consume the shared catalogue and map icon keys to native components rather than maintaining their own tool lists.
 
-Billing and Pro experience configuration lives in `packages/config/product.json` and is exposed through `@ping-world/config`. `src/lib/config/premium.ts` is the web compatibility layer for tier resolution, flexible entitlements and limits. Platform implementations should read this shared configuration rather than duplicating plan prices or entitlement rules.
+Product metadata, platform identity, billing and Pro appearance live in separate domain files under `packages/config/data` and are exposed through `@ping-world/config`. `src/lib/config/premium.ts` is the web compatibility layer for tier resolution, flexible entitlements and limits. Platform implementations should read this shared configuration rather than duplicating plan prices or entitlement rules.
 
 The shared core now owns quiz answer evaluation, weighted checkbox scoring, quiz draft validation, quiz piping/conditional evaluation, anonymous-message payload normalization and quiz response media path validation. Existing app imports are retained as compatibility adapters where needed. These modules are framework-independent and are intended for web, desktop and mobile consumers.
 
@@ -125,7 +125,7 @@ Pro interface preferences are stored through the shared preferences contract. Th
 ## Shared tool registry, entitlements and media engines
 
 - `packages/catalogue/src/index.ts` is the canonical tool registry. It carries tool identity, short and detailed descriptions, category, icon/accent, keywords, related-tool IDs, access requirements, execution mode and supported capabilities.
-- `packages/config/product.json` is the canonical product/billing configuration for tier limits, flexible tool add-ons, pricing comparisons and Pro appearance presets. Web surfaces derive pricing and entitlements from this package rather than maintaining their own tier tables.
+- `packages/config/data/product.json`, `identity.json`, `billing.json` and `appearance.json` are the canonical domain configuration files. Web surfaces derive pricing, entitlements and Pro appearance from this package rather than maintaining duplicate tier tables.
 - `packages/platform-web/src/mediaLimits.ts` is the canonical web processing budget. Uploaders and editors should consume its constants rather than duplicating limits in components.
 - Image export is a reusable platform-web engine. React components provide source images and editor state; the engine owns canvas validation, rendering, format selection and cleanup.
 - Audio and video processing live in reusable platform-web engines. Browser entry points enforce file size, duration, decoded-sample and output-size budgets, cancellation and cleanup. Other tools such as file previewers can reuse these engines without embedding editor logic.
