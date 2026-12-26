@@ -58,7 +58,7 @@ export type LiveQuizEditEvent =
   | { type: "feature.updated"; feature: string; enabled: boolean; settingsRevision: number };
 
 export type LiveQuizEditResult<T extends LiveQuizEditableQuestion, S extends object, F extends Record<string, boolean>> =
-  | { status: "applied"; state: LiveQuizEditableState<T, S, F>; events: readonly LiveQuizEditEvent[]; rescoreQuestionIds: readonly string[] }
+  | { status: "applied"; state: LiveQuizEditableState<T, S, F>; events: readonly LiveQuizEditEvent[]; rescoreQuestionIds: readonly string[]; reopenQuestionIds: readonly string[] }
   | { status: "duplicate" | "conflict" | "rejected"; state: LiveQuizEditableState<T, S, F>; events: readonly []; reason: string };
 
 /**
@@ -121,7 +121,7 @@ export function applyLiveQuizHostEdit<
       status: "applied",
       state: next,
       events: [{ type: "question.added", questionId: question.id, revision: 1, contentRevision }],
-      rescoreQuestionIds: [],
+      rescoreQuestionIds: [], reopenQuestionIds: [],
     };
   }
 
@@ -143,9 +143,15 @@ export function applyLiveQuizHostEdit<
       id: existing.id,
       revision,
       question: operation.question,
-      history: [...existing.history, {
-        revision, changedAt: now, question: operation.question, impactPolicy: operation.impactPolicy,
-      }].slice(-20),
+      history: [
+        ...(existing.history.length ? existing.history : [{
+          revision: existing.revision,
+          changedAt: now,
+          question: existing.question,
+          impactPolicy: "created" as const,
+        }]),
+        { revision, changedAt: now, question: operation.question, impactPolicy: operation.impactPolicy },
+      ].slice(-20),
     };
     const questions = state.questions.map((entry, entryIndex) => entryIndex === index ? updated : entry);
     const contentRevision = state.contentRevision + 1;
@@ -162,6 +168,7 @@ export function applyLiveQuizHostEdit<
         rescoreRequired: operation.impactPolicy === "regrade",
       }],
       rescoreQuestionIds: operation.impactPolicy === "regrade" ? [existing.id] : [],
+      reopenQuestionIds: operation.impactPolicy === "reopen" ? [existing.id] : [],
     };
   }
 
