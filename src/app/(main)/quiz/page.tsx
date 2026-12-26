@@ -163,6 +163,13 @@ export default function QuizPage() {
   };
 
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const savedAssessmentCount = useMemo(
+    () => quizzes.filter(
+      (item) => !item.isTemplate && item.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id,
+    ).length,
+    [quizzes],
+  );
+  const maxSavedAssessments = PREMIUM_TIERS[assessmentTier].maxQuizzes;
   const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(true);
   const [responseCounts, setResponseCounts] = useState<Record<string, number>>(
     {},
@@ -1167,6 +1174,13 @@ export default function QuizPage() {
   // Managed by HybridStorage exclusively
 
   const handleStartNew = () => {
+    if (savedAssessmentCount >= maxSavedAssessments) {
+      toast.error(
+        `Your ${PREMIUM_TIERS[assessmentTier].label} plan allows up to ${maxSavedAssessments} saved assessments. Delete one or upgrade to create another.`,
+      );
+      return;
+    }
+
     const newQuiz: Quiz = {
       id: generateQuizId(),
       title: '',
@@ -1195,13 +1209,9 @@ export default function QuizPage() {
       !isExistingAssessment &&
       !quiz.isTemplate &&
       quiz.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id;
-    const savedAssessmentCount = quizzes.filter(
-      (item) => !item.isTemplate && item.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id,
-    ).length;
-    const maxQuizzes = PREMIUM_TIERS[assessmentTier].maxQuizzes;
-    if (isNewAssessment && savedAssessmentCount >= maxQuizzes) {
+    if (isNewAssessment && savedAssessmentCount >= maxSavedAssessments) {
       toast.error(
-        `Your ${PREMIUM_TIERS[assessmentTier].label} plan allows up to ${maxQuizzes} saved assessments. Delete one or upgrade to create another.`,
+        `Your ${PREMIUM_TIERS[assessmentTier].label} plan allows up to ${maxSavedAssessments} saved assessments. Delete one or upgrade to create another.`,
       );
       return;
     }
@@ -1852,6 +1862,9 @@ export default function QuizPage() {
                   <Plus className='h-5 w-5' /> Create{' '}
                   <span className='hidden sm:inline-flex'> New Quiz</span>
                 </Button>
+                <span className='hidden sm:inline text-[10px] font-mono text-pw-muted'>
+                  {savedAssessmentCount} / {Number.isFinite(maxSavedAssessments) ? maxSavedAssessments : '∞'} saved
+                </span>
               </div>
             </div>
 
