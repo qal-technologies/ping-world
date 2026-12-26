@@ -15,7 +15,7 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: website.orientation as MetadataRoute.Manifest['orientation'],
     icons: [
       { src: website.logoPath, sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: website.logoPath, sizes: "512x512", type: "image/png", purpose: "any maskable" },
+      { src: website.logoPath, sizes: "512x512", type: "image/png", purpose: "any" },
     ],
   };
 }
