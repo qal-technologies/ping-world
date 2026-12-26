@@ -68,3 +68,11 @@ test("bounds query keys and serialized query output", () => {
   assert.throws(() => buildQueryString({ ["bad\nkey"]: "value" }), /key/i);
   assert.throws(() => buildQueryString({ q: "x".repeat(4096), r: "y".repeat(4096) }), /too long/i);
 });
+
+
+test("supports explicitly configured URL bounds without silently exceeding defaults", () => {
+  const longPath = "/" + "x".repeat(9000);
+  assert.equal(resolveSafeUrl(longPath, "https://example.com"), null);
+  assert.equal(resolveSafeUrl(longPath, "https://example.com", 10000), longPath);
+  assert.equal(resolveSafeUrl(longPath, "https://example.com", 9000), null);
+});
