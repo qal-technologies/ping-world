@@ -170,7 +170,7 @@ export default function ProfilePicMaker() {
 
   const handleExport = async () => {
     const source = previewRef.current;
-    if (!source) return;
+    if (!source || exporting) return;
     setExporting(true);
     try {
       const blob = await captureElementToBlob(source, {
@@ -185,8 +185,8 @@ export default function ProfilePicMaker() {
       }
       downloadBlob(attributedBlob, `pingworld-avatar-${Date.now()}.png`);
       toast.success('Profile avatar exported!');
-    } catch (e) {
-      toast.error(`Export failed. Please try again. ${e}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? `Export failed: ${error.message}` : 'Profile image export failed. Please try again.');
     } finally {
       setExporting(false);
     }
