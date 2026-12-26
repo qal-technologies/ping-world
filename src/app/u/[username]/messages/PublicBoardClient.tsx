@@ -166,9 +166,9 @@ export default function PublicBoardClient({ profile, username }: Props) {
             <div className='w-12 h-12 bg-white/5 rounded-full flex items-center justify-center mb-4'>
               <MessageSquare className='h-6 w-6 text-pw-muted' />
             </div>
-            <h3 className='text-base font-bold'>No public messages yet</h3>
+            <h3 className='text-base font-bold'>No approved messages yet</h3>
             <p className='text-xs text-pw-muted mt-2 max-w-xs'>
-              Guest messages will show up here as they are received.
+              Messages appear here only after the inbox owner approves them for public display.
             </p>
             <Link href={`/u/${profile.username}`}>
               <Button className='btn-primary mt-6 text-xs h-10 px-6 font-bold'>
