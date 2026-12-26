@@ -541,7 +541,7 @@ export default function ProfilePicMaker() {
                       className='flex flex-col items-center justify-center text-white/80 p-4 text-center bg-transparent border-none w-fit h-fit text-xs w-6 h-6 rounded-full bg-white/2 bkblur'
                       onClick={() => {
                         if(avatar) {
-                          setAvatar(null);
+                          clearAvatar();
                         } else {
                           document.getElementById('profile-upload-input')?.click();
                         }
