@@ -82,7 +82,8 @@ export async function GET(request: NextRequest) {
       .from("messages")
       .select("id, content, sender_tag, created_at, expires_at")
       .eq("recipient_id", profile.id)
-      .gt("expires_at", now)
+      .eq("is_approved", true)
+      .or(`expires_at.is.null,expires_at.gt.${now}`)
       .order("created_at", { ascending: false })
       .limit(100);
 
