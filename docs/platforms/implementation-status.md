@@ -264,4 +264,21 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - No successful current-head CI run is available yet. GitHub Actions returned no workflow run for the latest connector-created commits, and Vercel still reports a build-rate-limit failure.
 - Run `npm test`, `npm run typecheck` and `npm run build` in a full checkout before treating the refactor as verified.
 - Validate all config consumers across web, desktop and mobile after package linking in their actual workspace builds.
+## Latest configuration, Quiz and CI pass — 26 December 2026
+
+### Completed in this branch
+- Split product metadata, platform identity, billing and appearance into separate configuration domains; updated the aggregate package exports, package subpaths and web/desktop/mobile TypeScript aliases.
+- Moved pricing feature-benefit copy into shared billing configuration and removed the pricing page's duplicate copy array.
+- Updated desktop/mobile identity synchronization to read the separate product and identity files.
+- Aligned desktop `html2canvas-pro` to 2.7.0, matching web.
+- Extracted quiz grouping, question movement, category ordering, assignment and disbanding into the reusable core quiz builder engine.
+- Fixed category reordering to preserve unrelated question slots.
+- Extracted the question explanation dialog from QuizBuilder and fixed a stale-state overwrite in its save handler.
+- Added config package tests to root and desktop scripts. CI now runs root typecheck/tests and desktop config tests.
+- Confirmed Profile Pic Maker and Business Card Maker call the shared `captureElementToBlob` engine; Chat Editor uses the shared DOM capture renderer rather than its own html2canvas implementation.
+
+### Validation status
+- The latest PR head still has no recorded GitHub Actions workflow run. The only reported status is Vercel's build-rate-limit failure.
+- The workflow has been expanded to execute root typecheck/tests and desktop config tests, but its new steps remain unverified until an actual run completes.
+- Full browser export verification, Supabase migration testing and platform builds remain required.
 
