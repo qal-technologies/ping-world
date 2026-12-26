@@ -2,7 +2,7 @@
   "name": "@ping-world/navigo",
   "version": "0.1.0",
   "description": "Framework-agnostic navigation, URL safety, route policy and browser integration primitives.",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -50,7 +50,5 @@
     "typescript",
     "framework-agnostic"
   ],
-  "publishConfig": {
-    "access": "public"
-  }
+  "private": true
 }
