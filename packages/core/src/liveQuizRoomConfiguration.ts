@@ -39,6 +39,9 @@ export function resolveLiveQuizRoomConfiguration(
   input: LiveQuizRoomConfigurationInput = {},
 ): ResolvedLiveQuizRoomConfiguration {
   const purpose = input.purpose ?? "competition";
+  if (!["competition", "teaching", "examination"].includes(purpose)) {
+    throw new TypeError("Unsupported live room purpose.");
+  }
   const questionDurationSeconds = input.questionDurationSeconds ?? null;
   if (
     questionDurationSeconds !== null &&
@@ -51,19 +54,26 @@ export function resolveLiveQuizRoomConfiguration(
 
   const revealPolicy = input.revealPolicy ??
     (questionDurationSeconds === null ? "host" : "timer");
+  if (!["host", "timer", "all_answered"].includes(revealPolicy)) {
+    throw new TypeError("Unsupported live answer reveal policy.");
+  }
   if (revealPolicy === "timer" && questionDurationSeconds === null) {
     throw new RangeError("Timer reveal requires a question duration.");
   }
 
   const advancePolicy = input.advancePolicy ?? "host";
+  if (!["host", "all_seen", "after_delay"].includes(advancePolicy)) {
+    throw new TypeError("Unsupported live question advance policy.");
+  }
   const revealDelaySeconds = input.revealDelaySeconds ?? 10;
-  if (
-    advancePolicy === "after_delay" &&
-    (!Number.isInteger(revealDelaySeconds) ||
-      revealDelaySeconds < 1 ||
-      revealDelaySeconds > 120)
-  ) {
+  if (!Number.isInteger(revealDelaySeconds) || revealDelaySeconds < 1 || revealDelaySeconds > 120) {
     throw new RangeError("Reveal delay must be between 1 and 120 seconds.");
+  }
+  for (const [key, value] of Object.entries(input.features ?? {})) {
+    if (!["leaderboard", "chat", "reactions", "audio", "participantRequests"].includes(key) ||
+      typeof value !== "boolean") {
+      throw new TypeError("Live room feature overrides must contain supported boolean flags.");
+    }
   }
 
   const leaderboardVisibility = input.leaderboardVisibility ??
@@ -72,8 +82,28 @@ export function resolveLiveQuizRoomConfiguration(
       : purpose === "teaching"
         ? "host_only"
         : "hidden");
+  if (!["hidden", "participants", "host_only", "after_finish"].includes(leaderboardVisibility)) {
+    throw new TypeError("Unsupported leaderboard visibility policy.");
+  }
   if (purpose === "examination" && leaderboardVisibility === "participants") {
     throw new RangeError("Examination rooms cannot show live participant rankings.");
+  }
+
+  const reactionsEnabled = input.features?.reactions ?? input.allowReactions ?? purpose !== "examination";
+  const chatEnabled = input.features?.chat ?? input.chatSettings?.enabled ?? false;
+  const slowModeSeconds = input.chatSettings?.slowModeSeconds ?? 3;
+  const maxMessageLength = input.chatSettings?.maxMessageLength ?? 1_000;
+  if (!Number.isInteger(slowModeSeconds) || slowModeSeconds < 0 || slowModeSeconds > 60) {
+    throw new RangeError("Chat slow mode must be between 0 and 60 seconds.");
+  }
+  if (!Number.isInteger(maxMessageLength) || maxMessageLength < 1 || maxMessageLength > 2_000) {
+    throw new RangeError("Chat message length must be between 1 and 2000 characters.");
+  }
+  for (const [key, value] of Object.entries(input.hostControls ?? {})) {
+    if (!["liveEditingEnabled", "questionAdditionEnabled", "questionRemovalEnabled", "settingsEditingEnabled", "participantFeatureRequestsEnabled"].includes(key) ||
+      typeof value !== "boolean") {
+      throw new TypeError("Host control overrides must contain supported boolean flags.");
+    }
   }
 
   return {
@@ -83,20 +113,20 @@ export function resolveLiveQuizRoomConfiguration(
     advancePolicy,
     revealDelaySeconds,
     leaderboardVisibility,
-    allowReactions: input.allowReactions ?? purpose !== "examination",
+    allowReactions: reactionsEnabled,
     rankBySpeedOnTie: input.rankBySpeedOnTie ?? false,
     features: {
       leaderboard: input.features?.leaderboard ?? leaderboardVisibility !== "hidden",
-      chat: input.features?.chat ?? input.chatSettings?.enabled ?? false,
-      reactions: input.features?.reactions ?? (input.allowReactions ?? purpose !== "examination"),
+      chat: chatEnabled,
+      reactions: reactionsEnabled,
       audio: input.features?.audio ?? false,
       participantRequests: input.features?.participantRequests ?? purpose !== "examination",
     },
     chatSettings: {
-      enabled: input.chatSettings?.enabled ?? input.features?.chat ?? false,
+      enabled: chatEnabled,
       audience: input.chatSettings?.audience ?? "participants",
-      slowModeSeconds: Math.max(0, Math.min(60, Math.floor(input.chatSettings?.slowModeSeconds ?? 3))),
-      maxMessageLength: Math.max(1, Math.min(2_000, Math.floor(input.chatSettings?.maxMessageLength ?? 1_000))),
+      slowModeSeconds,
+      maxMessageLength,
     },
     hostControls: {
       liveEditingEnabled: input.hostControls?.liveEditingEnabled ?? true,
