@@ -9,7 +9,8 @@
     "./image-canvas": "./src/imageCanvasEngine.ts",
     "./video-editing": "./src/videoEditing.ts",
     "./preferences": "./src/preferences.ts",
-    "./dom-capture": "./src/domCapture.ts"
+    "./dom-capture": "./src/domCapture.ts",
+    "./media-limits": "./src/mediaLimits.ts"
   },
   "dependencies": {
     "html2canvas-pro": "2.6.9"
