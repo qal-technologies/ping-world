@@ -21,7 +21,7 @@ import { supabase } from '@/lib/supabase';
 import { useAppContext } from '@/context/AppContext';
 import ProfileAvatarDesigner from '@/components/profile/ProfileAvatarDesigner';
 import Image from 'next/image';
-import { remainingPlanLabel } from '@/app/(main)/pricing/page';
+import { remainingPlanLabel } from '@/lib/config/plan-expiry';
 
 interface AccountTabProps {
   displayName: string;
