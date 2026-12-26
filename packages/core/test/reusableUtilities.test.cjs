@@ -870,16 +870,24 @@ test("quiz category routes are case-insensitive across validation and flow analy
 
 test("quiz end and group route keywords are case-insensitive", () => {
   const quizValidation = require("../../../.pw-core-tests/core/src/quizValidation.js");
-  const questions = [
-    { id: "q1", type: "multiple_choice", text: "Continue?", category: "Start", options: [{ id: "yes", text: "Yes" }, { id: "no", text: "No" }], correctIndex: "yes", skipTo: "END" },
-    { id: "q2", type: "input", text: "Details", category: "Details", options: [], skipTo: "GROUP:start" },
-  ];
-  const result = quizValidation.validateQuizDraft({
-    title: "Case-insensitive route keywords",
+  const endResult = quizValidation.validateQuizDraft({
+    title: "End route",
     type: "quiz",
-    questions,
+    questions: [
+      { id: "q1", type: "multiple_choice", text: "Continue?", options: [{ id: "yes", text: "Yes" }, { id: "no", text: "No" }], correctIndex: "yes", skipTo: "END" },
+    ],
   });
-  assert.equal(result.issues.some((issue) => issue.code === "unknown-branch-target"), false);
-  assert.equal(result.issues.some((issue) => issue.code === "unknown-branch-category"), false);
-  assert.equal(result.issues.some((issue) => issue.code === "unreachable-questions"), false);
+  assert.equal(endResult.issues.some((issue) => issue.code === "unknown-branch-target"), false);
+
+  const groupResult = quizValidation.validateQuizDraft({
+    title: "Group route",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "multiple_choice", text: "Continue?", category: "Start", options: [{ id: "yes", text: "Yes" }, { id: "no", text: "No" }], correctIndex: "yes", skipTo: "GROUP:details" },
+      { id: "q2", type: "input", text: "Details", category: "Details", options: [], skipTo: "END" },
+    ],
+  });
+  assert.equal(groupResult.issues.some((issue) => issue.code === "unknown-branch-target"), false);
+  assert.equal(groupResult.issues.some((issue) => issue.code === "unknown-branch-category"), false);
+  assert.equal(groupResult.issues.some((issue) => issue.code === "unreachable-questions"), false);
 });
