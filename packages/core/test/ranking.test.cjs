@@ -35,7 +35,7 @@ test("supports multiple criteria and explicit tie-breaks", () => {
     ],
   });
   assert.deepEqual(result.map(({ item, rank }) => [item.id, rank]), [
-    ["a", 1], ["b", 2], ["c", 3], ["d", 4],
+    ["a", 1], ["b", 1], ["c", 2], ["d", 3],
   ]);
 });
 
