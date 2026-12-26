@@ -88,6 +88,7 @@ import {
   moveQuizQuestion,
   moveQuizQuestionToEdge,
   moveQuizCategory,
+  resolveQuizGroupOrder,
   disbandQuizCategory,
   setQuizQuestionCategory,
   createSerializedWriteQueue,
@@ -140,6 +141,7 @@ export default function QuizBuilder({
   const [editedQuiz, setEditedQuiz] = useState<Quiz>({
     ...quiz,
     questions: decodedQuestions,
+    questionGroupOrder: resolveQuizGroupOrder(decodedQuestions, quiz.questionGroupOrder),
   });
 
   const [showQuestionExplanation, setShowQuestionExplanation] = useState(false);
@@ -156,8 +158,8 @@ export default function QuizBuilder({
 
   // Pre-calculate groups for sidebar rendering
   const sidebarGroups = useMemo(
-    () => groupQuizQuestions(editedQuiz.questions),
-    [editedQuiz.questions],
+    () => groupQuizQuestions(editedQuiz.questions, editedQuiz.questionGroupOrder),
+    [editedQuiz.questions, editedQuiz.questionGroupOrder],
   );
 
   const draftSaveQueueRef = useRef(createSerializedWriteQueue());
@@ -298,9 +300,14 @@ export default function QuizBuilder({
 
   const moveCategory = (catName: string, direction: 'up' | 'down') => {
     const activeQuestionId = editedQuiz.questions[currentStep]?.id;
-    const questions = moveQuizCategory(editedQuiz.questions, catName, direction);
+    const groupOrder = resolveQuizGroupOrder(editedQuiz.questions, editedQuiz.questionGroupOrder);
+    const questions = moveQuizCategory(editedQuiz.questions, catName, direction, groupOrder);
     if (!questions) return;
-    setEditedQuiz({ ...editedQuiz, questions });
+    setEditedQuiz({
+      ...editedQuiz,
+      questions,
+      questionGroupOrder: resolveQuizGroupOrder(questions, groupOrder),
+    });
     const newActiveIndex = questions.findIndex(
       (question) => question.id === activeQuestionId,
     );
