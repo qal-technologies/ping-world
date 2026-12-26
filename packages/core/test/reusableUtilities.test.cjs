@@ -173,6 +173,23 @@ test("quiz draft validation catches incomplete questions and invalid routes", ()
   assert.ok(invalid.issues.some((issue) => issue.code === "unknown-branch-target"));
 });
 
+test("quiz draft validation rejects categories that differ only by letter casing", () => {
+  const result = quizValidation.validateQuizDraft({
+    title: "Ambiguous groups",
+    type: "quiz",
+    questions: [
+      { id: "q1", type: "input", text: "First", category: "Science", options: [] },
+      { id: "q2", type: "input", text: "Second", category: "science", options: [] },
+      { id: "q3", type: "input", text: "Third", category: "Science", options: [] },
+    ],
+  });
+  assert.equal(result.valid, false);
+  assert.equal(
+    result.issues.filter((issue) => issue.code === "ambiguous-category-casing").length,
+    1,
+  );
+});
+
 test("quiz draft validation accepts supported end and category routes", () => {
   const valid = quizValidation.validateQuizDraft({
     title: "Branching assessment",
