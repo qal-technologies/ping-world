@@ -319,3 +319,17 @@ test("replacing an adapter cancels its pending navigation and uses the new adapt
   assert.equal(newAdapter.getCurrentUrl(), "/new-adapter");
   engine.dispose();
 });
+
+
+test("passes hard-navigation and scroll preferences to platform adapters", async () => {
+  const log = [];
+  const engine = new NavigationEngine({
+    origin: "https://example.com",
+    adapter: makeAdapter(log),
+  });
+  const result = await engine.navigate("/document", { hard: true, scroll: false });
+  assert.equal(result.ok, true);
+  assert.equal(log[0].options.hard, true);
+  assert.equal(log[0].options.scroll, false);
+  engine.dispose();
+});
