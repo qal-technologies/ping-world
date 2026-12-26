@@ -14,16 +14,6 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await readJsonWithinLimit(request, 4096) as Record<string, unknown>;
-    const customLinkId = typeof body.customLinkId === "string" ? body.customLinkId.trim().toLowerCase() : "";
-    const customQuestion = typeof body.customQuestion === "string" ? body.customQuestion.trim().slice(0, 160) : "";
-    const isPublicInbox = body.isPublicInbox === true;
-    const blockedWords = normalizeAnonymousMessageFilter(body.blockedWords);
-    const requestedExpiry = Number(body.messageExpiryDays);
-
-    if (customLinkId && !/^[a-z0-9_-]{3,40}$/.test(customLinkId)) {
-      return NextResponse.json({ error: "Custom link IDs must be 3–40 lowercase letters, numbers, hyphens or underscores." }, { status: 422 });
-    }
-
     const admin = getSupabaseAdmin();
     const [{ data: profile, error: profileError }, { data: auth, error: authError }] = await Promise.all([
       admin.from("profiles").select("tier,custom_link_id").eq("id", user.id).maybeSingle(),
@@ -31,6 +21,34 @@ export async function PATCH(request: NextRequest) {
     ]);
     if (profileError || authError || !profile || !auth.user) {
       return NextResponse.json({ error: "Your AnonLink profile could not be loaded." }, { status: 503 });
+    }
+
+    // PATCH fields are optional so future desktop/mobile clients can update
+    // one preference without clearing settings they do not yet expose.
+    const previousMetadata = auth.user.user_metadata ?? {};
+    const rawCustomLink = body.customLinkId === undefined
+      ? profile.custom_link_id ?? previousMetadata.custom_link_id
+      : body.customLinkId;
+    const customLinkId = typeof rawCustomLink === "string"
+      ? rawCustomLink.trim().toLowerCase()
+      : "";
+    const customQuestion = body.customQuestion === undefined
+      ? String(previousMetadata.custom_question ?? "").slice(0, 160)
+      : typeof body.customQuestion === "string"
+        ? body.customQuestion.trim().slice(0, 160)
+        : "";
+    const isPublicInbox = typeof body.isPublicInbox === "boolean"
+      ? body.isPublicInbox
+      : previousMetadata.is_public_inbox === true;
+    const blockedWords = body.blockedWords === undefined
+      ? normalizeAnonymousMessageFilter(previousMetadata.blocked_words)
+      : normalizeAnonymousMessageFilter(body.blockedWords);
+    const requestedExpiry = body.messageExpiryDays === undefined
+      ? Number(previousMetadata.message_expiry_days)
+      : Number(body.messageExpiryDays);
+
+    if (customLinkId && !/^[a-z0-9_-]{3,40}$/.test(customLinkId)) {
+      return NextResponse.json({ error: "Custom link IDs must be 3–40 lowercase letters, numbers, hyphens or underscores." }, { status: 422 });
     }
 
     const tier = resolveTier(profile.tier);
@@ -46,7 +64,6 @@ export async function PATCH(request: NextRequest) {
       Number.isFinite(requestedExpiry) && requestedExpiry > 0 ? Math.round(requestedExpiry) : 1,
     ));
 
-    const previousMetadata = auth.user.user_metadata ?? {};
     const nextMetadata = {
       ...previousMetadata,
       custom_question: customQuestion || null,
