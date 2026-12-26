@@ -465,8 +465,6 @@ export class NavigationEngine {
               replace: options.replace === true,
               state: options.state,
               signal: controller.signal,
-              scroll: options.scroll,
-              hard: options.hard === true,
               scroll: options.scroll ?? true,
               hard: options.hard === true,
             })).then(
