@@ -28,6 +28,12 @@ export interface RankingOptions<T> {
   offset?: number;
   limit?: number;
   maxResults?: number;
+  /** Optional partitioning; ranks restart inside each group. */
+  groupBy?: (item: T) => string | number | null | undefined;
+  /** Include the remainder of the tie group crossing the page boundary. */
+  includeTiesAtLimit?: boolean;
+  /** Bound the in-memory input before sorting. */
+  maxItems?: number;
 }
 
 export interface RankedItem<T> {
@@ -40,6 +46,7 @@ export interface RankedItem<T> {
   tieCount: number;
   /** Zero-based tie group identifier. */
   groupIndex: number;
+  groupKey: string | number | null;
 }
 
 function validateValue(value: RankingValue, criterionId: string): void {
@@ -137,6 +144,13 @@ export function rankItems<T>(
   options: RankingOptions<T>,
 ): RankedItem<T>[] {
   const criteria = options.criteria;
+  const maxItems = options.maxItems ?? 10_000;
+  if (!Number.isInteger(maxItems) || maxItems < 1 || maxItems > 100_000) {
+    throw new RangeError("Ranking maxItems must be between 1 and 100000.");
+  }
+  if (items.length > maxItems) {
+    throw new RangeError(`Ranking input cannot exceed ${maxItems} items.`);
+  }
   if (!criteria.length) throw new RangeError("At least one ranking criterion is required.");
   const ids = new Set<string>();
   for (const criterion of criteria) {
@@ -170,10 +184,26 @@ export function rankItems<T>(
       validateValue(value, criterion.id);
       return value;
     });
-    return { item, values, originalIndex };
+    const groupKey = options.groupBy?.(item) ?? null;
+    if (groupKey !== null && typeof groupKey !== "string" && typeof groupKey !== "number") {
+      throw new TypeError("Ranking group keys must be strings, numbers or null.");
+    }
+    if (typeof groupKey === "number" && !Number.isFinite(groupKey)) {
+      throw new TypeError("Ranking numeric group keys must be finite.");
+    }
+    return { item, values, originalIndex, groupKey };
   });
 
+  const compareGroups = (left: string | number | null, right: string | number | null) => {
+    if (left === right) return 0;
+    if (left === null) return 1;
+    if (right === null) return -1;
+    if (typeof left === "number" && typeof right === "number") return left - right;
+    return String(left).localeCompare(String(right), undefined, { numeric: true });
+  };
+
   rows.sort((left, right) =>
+    compareGroups(left.groupKey, right.groupKey) ||
     compareItems(left.item, right.item, left.values, right.values, criteria) ||
     compareStableKeys(left.item, right.item, options.stableKey) ||
     left.originalIndex - right.originalIndex
@@ -185,10 +215,20 @@ export function rankItems<T>(
   let rank = 0;
   let tiePosition = 0;
   let tieCount = 0;
+  let previousGroupKey: string | number | null | undefined;
+  let groupPosition = 0;
 
   for (let index = 0; index < rows.length; index += 1) {
     const row = rows[index];
-    const tied = previousValues !== null &&
+    const newGroup = index === 0 || row.groupKey !== previousGroupKey;
+    if (newGroup) {
+      groupIndex = -1;
+      previousValues = null;
+      rank = 0;
+      groupPosition = 0;
+    }
+    groupPosition += 1;
+    const tied = !newGroup && previousValues !== null &&
       criteria.every((criterion, criterionIndex) =>
         compareValues(previousValues![criterionIndex], row.values[criterionIndex], criterion) === 0
       );
@@ -197,9 +237,9 @@ export function rankItems<T>(
       tiePosition = 1;
       tieCount = 1;
       rank = tieMode === "ordinal"
-        ? index + 1
+        ? groupPosition
         : tieMode === "competition"
-          ? index + 1
+          ? groupPosition
           : groupIndex + 1;
       // Count group members in one pass so each row carries useful tie metadata.
       while (
@@ -210,7 +250,7 @@ export function rankItems<T>(
       ) tieCount += 1;
     } else {
       tiePosition += 1;
-      if (tieMode === "ordinal") rank = index + 1;
+      if (tieMode === "ordinal") rank = groupPosition;
     }
     ranked.push({
       item: row.item,
@@ -219,9 +259,20 @@ export function rankItems<T>(
       tiePosition,
       tieCount,
       groupIndex,
+      groupKey: row.groupKey,
     });
     previousValues = row.values;
+    previousGroupKey = row.groupKey;
   }
 
-  return ranked.slice(offset, offset + limit);
+  let end = Math.min(offset + limit, ranked.length);
+  if (options.includeTiesAtLimit && end > offset && end < ranked.length) {
+    const boundary = ranked[end - 1];
+    while (
+      end < ranked.length &&
+      ranked[end].groupKey === boundary.groupKey &&
+      ranked[end].groupIndex === boundary.groupIndex
+    ) end += 1;
+  }
+  return ranked.slice(offset, end);
 }
