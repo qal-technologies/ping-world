@@ -1,5 +1,6 @@
 import type { NavigationAdapter } from "./types.js";
 import { createSessionStoragePort } from "./storage.js";
+import { resolveSafeUrl } from "./url.js";
 
 /** Creates a tab-scoped browser storage adapter with a bounded memory fallback. */
 export function createBrowserStoragePort() {
@@ -24,14 +25,11 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
 
   const current = () => win.location.pathname + win.location.search + win.location.hash;
   const safePath = (value: string) => {
-    if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
-      throw new TypeError("Navigo browser adapter accepts only absolute-path same-origin URLs.");
+    const resolved = resolveSafeUrl(value, win.location.origin);
+    if (!resolved || !value.startsWith("/") || value.startsWith("//")) {
+      throw new TypeError("Navigo browser adapter accepts only safe absolute-path same-origin URLs.");
     }
-    const parsed = new URL(value, win.location.origin);
-    if (parsed.origin !== win.location.origin || parsed.username || parsed.password) {
-      throw new TypeError("Navigo browser adapter cannot navigate to another origin.");
-    }
-    return parsed.pathname + parsed.search + parsed.hash;
+    return resolved;
   };
 
   return {
@@ -40,11 +38,11 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
 
     /** Pushes or replaces a same-origin browser history entry. */
     navigate(url, options) {
-      if (options.signal?.aborted) throw new DOMException("Navigation aborted", "AbortError");
+      if (options.signal?.aborted) throw new (win as Window & { DOMException: typeof DOMException }).DOMException("Navigation aborted", "AbortError");
       const destination = safePath(url);
       if (options.replace) win.history.replaceState(options.state ?? null, "", destination);
       else win.history.pushState(options.state ?? null, "", destination);
-      win.dispatchEvent(new CustomEvent("navigo:navigate", {
+      win.dispatchEvent(new (win as Window & { CustomEvent: typeof CustomEvent }).CustomEvent("navigo:navigate", {
         detail: { url: destination, replace: options.replace === true },
       }));
     },
@@ -74,8 +72,20 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
 
     /** Independent subscription helper for UI integrations. */
     listen(listener) {
-      const unsubscribe = this.subscribe!(listener);
-      return unsubscribe;
+      if (typeof listener !== "function") throw new TypeError("Navigation listener must be a function.");
+      const onChange = (event: Event) => {
+        const detail = (event as CustomEvent<{ url?: unknown }>).detail;
+        listener(typeof detail?.url === "string" ? detail.url : current());
+      };
+      win.addEventListener("popstate", onChange);
+      win.addEventListener("navigo:navigate", onChange);
+      let active = true;
+      return () => {
+        if (!active) return;
+        active = false;
+        win.removeEventListener("popstate", onChange);
+        win.removeEventListener("navigo:navigate", onChange);
+      };
     },
   };
 }
