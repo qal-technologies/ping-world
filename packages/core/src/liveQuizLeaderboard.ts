@@ -84,21 +84,25 @@ export function buildLiveQuizLeaderboard(
       answeredCount: record.answeredCount,
       totalQuestions: record.totalQuestions,
       durationMs: durationMs ?? null,
+      groupKey: options.groupBy?.(record) ?? null,
     };
   });
 
   const tieBreak = options.tieBreak ?? "score_only";
   // A partial timing dataset must not let the known durations reorder only
   // some people in an otherwise tied score group.
-  const completeDurationByScore = new Map<number, boolean>();
+  const scoreGroupKey = (record: typeof normalized[number]) =>
+    JSON.stringify([typeof record.groupKey, record.groupKey, record.score]);
+  const completeDurationByScore = new Map<string, boolean>();
   for (const record of normalized) {
-    const previous = completeDurationByScore.get(record.score) ?? true;
-    completeDurationByScore.set(record.score, previous && record.durationMs !== null);
+    const key = scoreGroupKey(record);
+    const previous = completeDurationByScore.get(key) ?? true;
+    completeDurationByScore.set(key, previous && record.durationMs !== null);
   }
   const rankedInput = normalized.map((record) => ({
     ...record,
     rankingDuration: tieBreak === "score_then_time" &&
-      completeDurationByScore.get(record.score)
+      completeDurationByScore.get(scoreGroupKey(record))
       ? record.durationMs
       : null,
   }));
@@ -116,7 +120,7 @@ export function buildLiveQuizLeaderboard(
     limit,
     maxResults: 500,
     offset: options.offset ?? 0,
-    groupBy: options.groupBy ? (record) => options.groupBy!(record) : undefined,
+    groupBy: options.groupBy ? (record) => record.groupKey : undefined,
     includeTiesAtLimit: options.includeTiesAtLimit,
   });
 
