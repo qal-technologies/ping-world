@@ -187,7 +187,7 @@ export default function PublicInboxForm({ profile, username }: Props) {
         <div className='text-center mb-8'>
           <div className='inline-flex items-center gap-1.5 badge border-pw-primary/20 bg-pw-primary/10 text-pw-primary mb-4'>
             <Lock className='h-3.5 w-3.5' />
-            100% Anonymous
+            Sender identity hidden
           </div>
           <h1 className='text-3xl sm:text-4xl font-extrabold font-display mb-3'>
             Message <span className='gradient-text'>@{resolvedProfile.username}</span>
@@ -207,13 +207,16 @@ export default function PublicInboxForm({ profile, username }: Props) {
           </div>
         )}
 
+        <p className='mx-auto mb-5 max-w-lg text-center text-xs leading-relaxed text-pw-muted'>
+          Your account identity is not shared with the recipient. Limited request data is used for spam prevention; raw IP addresses are not stored in message records.
+        </p>
         {/* Privacy row */}
         <div className='flex flex-wrap items-center justify-center gap-4 text-[11px] text-pw-muted font-mono mb-8'>
           <span className='flex items-center gap-1.5'>
             <Shield className='h-3.5 w-3.5 text-pw-success' /> No login needed
           </span>
           <span className='flex items-center gap-1.5'>
-            <Globe className='h-3.5 w-3.5 text-pw-primary' /> No IP stored
+            <Globe className='h-3.5 w-3.5 text-pw-primary' /> No raw IP stored
           </span>
           <span className='flex items-center gap-1.5'>
             <Lock className='h-3.5 w-3.5 text-pw-warning' /> Expires
