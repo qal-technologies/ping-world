@@ -64,7 +64,7 @@ import {
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { exportQuizFeedbackPdf } from '@/lib/quiz/pdf-export';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
-import { quizHaptic } from '.';
+import { vibrate as quizHaptic } from '@ping-world/platform-web';
 import type { Quiz } from '@ping-world/contracts';
 import { supabase } from '@/lib/supabase';
 import { useInAppNotification } from '@/lib/notifications/useInAppNotification';
