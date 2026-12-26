@@ -18,7 +18,8 @@ export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapte
     typeof router.getCurrentUrl !== "function" ||
     typeof router.push !== "function" ||
     typeof router.replace !== "function" ||
-    (router.subscribe !== undefined && typeof router.subscribe !== "function")
+    (router.subscribe !== undefined && typeof router.subscribe !== "function") ||
+    (router.hardNavigate !== undefined && typeof router.hardNavigate !== "function")
   ) {
     throw new TypeError("Navigo router adapter requires getCurrentUrl, push and replace callbacks.");
   }
