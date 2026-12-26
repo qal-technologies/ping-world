@@ -169,6 +169,9 @@ export class NavigoCore {
   private prefetchedQueue: string[] = [];
   private prefetchedNodes: Map<string, HTMLElement> = new Map();
   private broadcastChannel: BroadcastChannel | null = null;
+  private broadcastSequence = 0;
+  private broadcastCleanupTimers = new Set<ReturnType<typeof setTimeout>>();
+  private broadcastStorageKeys = new Set<string>();
   private storageListener: ((event: StorageEvent) => void) | null = null;
   private popStateListener: (() => void) | null = null;
   private tabId: string;
@@ -337,6 +340,14 @@ export class NavigoCore {
     this.disposed = true;
     this.broadcastChannel?.close();
     this.broadcastChannel = null;
+    for (const timer of this.broadcastCleanupTimers) clearTimeout(timer);
+    this.broadcastCleanupTimers.clear();
+    if (typeof window !== 'undefined') {
+      for (const key of this.broadcastStorageKeys) {
+        try { window.localStorage.removeItem(key); } catch { /* best-effort */ }
+      }
+    }
+    this.broadcastStorageKeys.clear();
     if (typeof window !== 'undefined') {
       if (this.storageListener) window.removeEventListener('storage', this.storageListener);
       if (this.popStateListener) window.removeEventListener('popstate', this.popStateListener);
@@ -1205,7 +1216,7 @@ export class NavigoCore {
   // ─────────────────────────────────────────────────────────────────────────────
 
   private initCrossTabSync(): void {
-    if (this.broadcastChannel || this.storageListener) return;
+    if (typeof window === 'undefined' || this.broadcastChannel || this.storageListener) return;
     const channelName = `${this.config.storagePrefix}tab_sync`;
 
     if (typeof BroadcastChannel !== 'undefined') {
@@ -1221,7 +1232,7 @@ export class NavigoCore {
     }
 
     this.storageListener = (event: StorageEvent) => {
-      if (event.key !== channelName || !event.newValue) return;
+      if (!event.key?.startsWith(`${channelName}:`) || !event.newValue) return;
       try {
         this.handleIncomingBroadcast(JSON.parse(event.newValue));
       } catch {
@@ -1237,10 +1248,11 @@ export class NavigoCore {
       typeof payload !== 'object' ||
       !('action' in payload) ||
       typeof payload.action !== 'string' ||
-      payload.action.length === 0 ||
-      payload.action.length > 128 ||
+      !/^[A-Za-z0-9:_-]{1,128}$/.test(payload.action) ||
       !('senderId' in payload) ||
       typeof payload.senderId !== 'string' ||
+      payload.senderId.length === 0 ||
+      payload.senderId.length > 128 ||
       payload.senderId === this.tabId ||
       !('timestamp' in payload) ||
       typeof payload.timestamp !== 'number' ||
@@ -1264,6 +1276,12 @@ export class NavigoCore {
       ('fromRoute' in payload && typeof payload.fromRoute !== 'string')
     ) return;
 
+    try {
+      if ('data' in payload && !this.isSafeBroadcastData(payload.data)) return;
+      if ('fromRoute' in payload && payload.fromRoute !== undefined &&
+          !resolveNavigoSafeUrl(payload.fromRoute, window.location.origin)) return;
+    } catch { return; }
+
     const message = payload as BroadcastPayload;
 
     // A broadcast is only a navigation hint; never trust it as authorization.
@@ -1282,11 +1300,12 @@ export class NavigoCore {
     }
 
     // Dispatch DOM event for same-window components
-    window.dispatchEvent(
-      new CustomEvent('navigo_broadcast', {
-        detail: message,
-      })
-    );
+    if (typeof window !== 'undefined') {
+      const EventConstructor = (window as Window & typeof globalThis).CustomEvent ?? globalThis.CustomEvent;
+      if (EventConstructor) {
+        window.dispatchEvent(new EventConstructor('navigo_broadcast', { detail: message }));
+      }
+    }
   }
 
   /**
@@ -1396,23 +1415,26 @@ export class NavigoCore {
       return;
     }
 
+    let delivered = false;
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage(payload);
+        delivered = true;
       } catch {
-        return;
+        // Fall through to the storage-event transport if BroadcastChannel is unavailable.
       }
-    } else if (typeof window !== 'undefined') {
+    }
+    if (!delivered && typeof window !== 'undefined') {
       try {
-        const channelKey = `${this.config.storagePrefix}tab_sync`;
+        const channelKey = `${this.config.storagePrefix}tab_sync:${this.tabId}:${payload.timestamp}:${++this.broadcastSequence}`;
         window.localStorage.setItem(channelKey, serialized);
-        setTimeout(() => {
-          try {
-            if (window.localStorage.getItem(channelKey) === serialized) {
-              window.localStorage.removeItem(channelKey);
-            }
-          } catch { /* optional cross-tab fallback */ }
+        this.broadcastStorageKeys.add(channelKey);
+        const timer = setTimeout(() => {
+          this.broadcastCleanupTimers.delete(timer);
+          this.broadcastStorageKeys.delete(channelKey);
+          try { window.localStorage.removeItem(channelKey); } catch { /* optional cross-tab fallback */ }
         }, 500);
+        this.broadcastCleanupTimers.add(timer);
       } catch {
         // Cross-tab synchronization is progressive enhancement.
       }
@@ -1475,13 +1497,6 @@ export class NavigoCore {
 
     this.broadcastListeners.add(handler);
     return () => this.broadcastListeners.delete(handler);
-  }
-
-  /**
-   * Convenience helper to broadcast authentication state changes (e.g. login, logout).
-   */
-  public broadcastAuth (state: 'logged_in' | 'logged_out', sessionData?: any): void {
-    this.broadcast('AUTH_CHANGE', sessionData, {key: state});
   }
 
   /**
