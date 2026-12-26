@@ -168,3 +168,16 @@ test("image editor export transform scales preview pan and blur dimensions", () 
     RangeError,
   );
 });
+
+const { resolveDomCaptureScale } = require("../../../.pw-platform-tests/platform-web/src/domCapture.js");
+
+test("DOM export scale is reduced to fit the pixel budget", () => {
+  const scale = resolveDomCaptureScale(1200, 800, 6, 8_000_000);
+  assert.ok(scale < 6);
+  assert.ok(Math.ceil(1200 * scale) * Math.ceil(800 * scale) <= 8_000_000);
+  assert.equal(resolveDomCaptureScale(270, 270, 4, 8_000_000), 4);
+  assert.throws(
+    () => resolveDomCaptureScale(5000, 5000, 2, 8_000_000),
+    RangeError,
+  );
+});
