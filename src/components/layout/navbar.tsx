@@ -133,7 +133,7 @@ export const Navbar = () => {
   ];
 
   return (
-    <header className='fixed top-0 left-0 right-0 z-50'>
+    <header data-pw-navbar className='fixed top-0 left-0 right-0 z-50'>
       {/* Main Navbar Bar */}
       <nav className='mx-auto w-[100%] flex items-center justify-between px-6 py-5 nav-glass'>
         {/* Logo */}
@@ -510,6 +510,26 @@ export const Navbar = () => {
           </div>
         </motion.div>
       )}
+      <nav aria-label='Pro quick navigation' className='pw-pro-bottom-nav'>
+        {[
+          { href: '/', label: 'Home', icon: Home },
+          { href: '/tools', label: 'Tools', icon: Wrench },
+          { href: '/quiz', label: 'Quiz', icon: Brain },
+          { href: '/media', label: 'Media', icon: ImageIcon },
+        ].map((item) => {
+          const active = pathname === item.href || pathname.startsWith(item.href + '/');
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className={cn('pw-pro-bottom-nav__item', active && 'is-active')}>
+              <item.icon className='h-4 w-4' />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 };
