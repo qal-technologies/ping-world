@@ -130,3 +130,46 @@ test("group movement is bounded by the ordered group/question units", () => {
   assert.equal(moveQuizCategory(questions, "B", "down"), null);
   assert.equal(moveQuizCategory(questions, "missing", "up"), null);
 });
+
+test("rebuilding the question index after group growth or shrink recalculates all mappings", () => {
+  const original = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+    { id: "a2", category: "A" },
+  ];
+  const first = buildQuizQuestionIndex(original);
+  assert.deepEqual(first.entries.map((entry) => entry.questionId), ["a1", "a2", "loose", "b1"]);
+  assert.equal(first.displayIndexByQuestionId.b1, 3);
+
+  const expanded = [...original, { id: "b2", category: "B" }];
+  const second = buildQuizQuestionIndex(expanded);
+  assert.deepEqual(second.entries.map((entry) => entry.questionId), ["a1", "a2", "loose", "b1", "b2"]);
+  assert.equal(second.entries[3].groupQuestionCount, 2);
+  assert.equal(second.displayIndexByQuestionId.b2, 4);
+
+  const reduced = expanded.filter((question) => question.id !== "a1");
+  const third = buildQuizQuestionIndex(reduced);
+  assert.deepEqual(third.entries.map((entry) => entry.questionId), ["a2", "loose", "b1", "b2"]);
+  assert.equal(third.entries[0].groupQuestionCount, 1);
+  assert.equal(third.displayIndexByQuestionId.b1, 2);
+  assert.equal(third.sourceIndexByQuestionId.b1, 2);
+});
+
+test("moving between groups resolves stable question IDs rather than reusing stale display indices", () => {
+  const questions = [
+    { id: "a1", category: "A" },
+    { id: "loose" },
+    { id: "b1", category: "B" },
+    { id: "a2", category: "A" },
+    { id: "b2", category: "B" },
+  ];
+  const before = buildQuizQuestionIndex(questions);
+  const selectedQuestionId = "b2";
+  const moved = moveQuizCategory(questions, "B", "up");
+  const after = buildQuizQuestionIndex(moved);
+  assert.equal(before.displayIndexByQuestionId[selectedQuestionId], 4);
+  assert.equal(after.displayIndexByQuestionId[selectedQuestionId], 2);
+  assert.equal(after.entries[2].questionId, selectedQuestionId);
+  assert.equal(after.sourceIndexByQuestionId[selectedQuestionId], 4);
+});
