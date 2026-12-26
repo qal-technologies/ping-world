@@ -389,6 +389,8 @@ export interface LiveQuizHostSnapshot {
   settings: QuizLiveRoomSettings;
   features: LiveQuizRoomFeatureSettings;
   pendingRequests: LiveQuizParticipantRequest[];
+  /** Features with an installed backend/transport; host toggles cannot enable others. */
+  availableFeatures: LiveQuizRoomFeatureKey[];
 }
 
 /** Participant-safe snapshot omits host controls, answer keys and moderation queues. */
