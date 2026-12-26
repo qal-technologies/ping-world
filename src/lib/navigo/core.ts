@@ -1272,7 +1272,7 @@ export class NavigoCore {
 
     if (
       ('key' in payload && payload.key !== undefined &&
-        (typeof payload.key !== 'string' || payload.key.length > 128 || /[\\u0000-\\u001f\\u007f]/.test(payload.key))) ||
+        (typeof payload.key !== 'string' || payload.key.length > 128 || /[\u0000-\u001f\u007f]/.test(payload.key))) ||
       ('fromRoute' in payload && typeof payload.fromRoute !== 'string')
     ) return;
 
@@ -1334,7 +1334,7 @@ export class NavigoCore {
       key.length > 0 &&
       key.length <= 128 &&
       !sensitiveKey.test(key) &&
-      !/[\\u0000-\\u001f\\u007f]/.test(key) &&
+      !/[\u0000-\u001f\u007f]/.test(key) &&
       this.isSafeBroadcastData(item, depth + 1)
     );
   }
@@ -1389,7 +1389,7 @@ export class NavigoCore {
       if (typeof action !== 'string' || !/^[A-Za-z0-9:_-]{1,128}$/.test(action)) return;
       const key = actionOrPayload.key ?? options.key;
       if (key !== undefined && (typeof key !== 'string' || key.length > 128 ||
-          /[\\u0000-\\u001f\\u007f]/.test(key))) return;
+          /[\u0000-\u001f\u007f]/.test(key))) return;
       const requestedRoute = actionOrPayload.fromRoute ?? fromRoute;
       const safeRoute = typeof window !== 'undefined'
         ? resolveNavigoSafeUrl(requestedRoute, window.location.origin)
