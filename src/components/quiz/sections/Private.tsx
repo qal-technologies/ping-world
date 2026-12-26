@@ -1,6 +1,6 @@
 'use client';
 
-import { quizHaptic } from '@/app/(main)/quiz';
+import { vibrate as quizHaptic } from '@ping-world/platform-web';
 import type { Quiz } from '@ping-world/contracts';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
