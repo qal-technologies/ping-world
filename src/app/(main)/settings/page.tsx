@@ -20,10 +20,11 @@ import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { DEFAULT_PREFERENCES, normalizePreferences } from '@ping-world/core';
-import type { UserPreferences, ProInterfaceStyle } from '@ping-world/core';
+import type { UserPreferences, ProInterfaceStyle, ProNavigationStyle, ProEffectStyle } from '@ping-world/core';
 import { BILLING } from '@ping-world/config';
 import { resolveTier, tierAtLeast } from '@/lib/config/premium';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
+import { encodeImageAsWebP } from '@ping-world/platform-web';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '@/components/ui/AppModalProvider';
 import { Navigo } from '@/lib/navigo';
@@ -240,24 +241,67 @@ function SettingsContent() {
     }
   };
 
-  const persistProStyle = async (style: ProInterfaceStyle) => {
+  const persistProAppearance = async (
+    patch: Partial<UserPreferences['appearance']>,
+  ) => {
     if (!hasProAppearance) {
       toast.error('The Pro interface experience is available on the Pro plan.');
       return;
     }
     const next = normalizePreferences({
       ...platformPreferences,
-      appearance: { ...platformPreferences.appearance, proStyle: style },
+      appearance: { ...platformPreferences.appearance, ...patch },
     });
     try {
       await preferencesPort.save(next);
       setPlatformPreferences(next);
       window.dispatchEvent(new Event('pw_platform_preferences'));
-      toast.success('Pro interface style updated.');
+      toast.success('Pro interface updated.');
     } catch {
       toast.error('Could not save your Pro interface preference.');
     }
   };
+
+  const persistProStyle = async (style: ProInterfaceStyle) =>
+    persistProAppearance({ proStyle: style });
+
+  const handleProBackgroundUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!hasProAppearance) {
+      toast.error('A custom background is a Pro interface feature.');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error('Choose an image under 15 MB. It will be converted to WebP locally.');
+      return;
+    }
+
+    try {
+      let webp = await encodeImageAsWebP(file, { maxDimension: 1440, quality: 0.72 });
+      if (webp.size > 350 * 1024) {
+        webp = await encodeImageAsWebP(file, { maxDimension: 1100, quality: 0.52 });
+      }
+      if (webp.size > 350 * 1024) {
+        throw new Error('This image is still too large after WebP compression. Choose a simpler or smaller image.');
+      }
+      const backgroundImageDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string'
+          ? resolve(reader.result)
+          : reject(new Error('The compressed image could not be read.'));
+        reader.onerror = () => reject(new Error('The compressed image could not be read.'));
+        reader.readAsDataURL(webp);
+      });
+      await persistProAppearance({ backgroundImageDataUrl });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not prepare this background image.');
+    }
+  };
+
 
   // Safe Auth Guard check using Supabase session to prevent redirect loops
   useEffect(() => {
@@ -741,6 +785,62 @@ function SettingsContent() {
             <p className='text-[11px] leading-relaxed text-pw-muted'>
               {selectedProStyle.description}
             </p>
+            <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
+              <label className='space-y-1.5 text-xs text-pw-muted'>
+                <span className='font-semibold text-pw-text'>Navigation arrangement</span>
+                <select
+                  aria-label='Pro navigation arrangement'
+                  value={platformPreferences.appearance.navigationStyle}
+                  onChange={(event) => void persistProAppearance({ navigationStyle: event.target.value as ProNavigationStyle })}
+                  disabled={!hasProAppearance}
+                  className='w-full rounded-xl border border-white/10 bg-pw-surface/70 px-3 py-2.5 text-sm text-pw-text disabled:opacity-50'>
+                  {BILLING.proExperience.navigationStyles.map((style) => (
+                    <option key={style.id} value={style.id}>{style.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className='space-y-1.5 text-xs text-pw-muted'>
+                <span className='font-semibold text-pw-text'>Visual treatment</span>
+                <select
+                  aria-label='Pro visual treatment'
+                  value={platformPreferences.appearance.effectStyle}
+                  onChange={(event) => void persistProAppearance({ effectStyle: event.target.value as ProEffectStyle })}
+                  disabled={!hasProAppearance}
+                  className='w-full rounded-xl border border-white/10 bg-pw-surface/70 px-3 py-2.5 text-sm text-pw-text disabled:opacity-50'>
+                  {BILLING.proExperience.effectStyles.map((style) => (
+                    <option key={style.id} value={style.id}>{style.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className='flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] p-3'>
+              <div className='min-w-0'>
+                <p className='text-xs font-semibold text-pw-text'>Workspace background</p>
+                <p className='text-[10px] text-pw-muted'>Optional image, converted to WebP on this device and capped at 350 KB.</p>
+              </div>
+              <div className='flex items-center gap-2'>
+                <label className='cursor-pointer rounded-lg border border-white/10 px-3 py-2 text-[11px] font-bold text-pw-text hover:bg-white/5'>
+                  Choose image
+                  <input
+                    type='file'
+                    accept='image/png,image/jpeg,image/webp'
+                    onChange={handleProBackgroundUpload}
+                    disabled={!hasProAppearance}
+                    className='sr-only'
+                    aria-label='Choose Pro workspace background image'
+                  />
+                </label>
+                {platformPreferences.appearance.backgroundImageDataUrl && (
+                  <Button
+                    type='button'
+                    variant='outline'
+                    onClick={() => void persistProAppearance({ backgroundImageDataUrl: null })}
+                    className='h-8 px-3 text-[11px]'>
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
             <div className='flex flex-wrap items-center gap-3 text-[10px] font-mono text-pw-muted'>
               <span className='inline-flex items-center gap-1.5'>
                 <span className='h-2.5 w-2.5 rounded-full' style={{ backgroundColor: selectedProStyle.primary }} />
