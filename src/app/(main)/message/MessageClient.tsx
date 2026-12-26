@@ -74,13 +74,11 @@ export default function MessageLandingPage() {
           userId = user.id;
 
           const metadata = user.user_metadata || {};
-          const cachedLinkId =
-            metadata.custom_link_id ||
-            (typeof metadata.custom_link_id === 'string'
+          setLinkId(
+            typeof metadata.custom_link_id === 'string'
               ? metadata.custom_link_id
-              : localStorage.getItem('pw_anon_custom_link_id')) ||
-            '';
-          setLinkId(typeof cachedLinkId === 'string' ? cachedLinkId : '');
+              : '',
+          );
           setIsPublicInbox(metadata.is_public_inbox === true);
           setMessageTitle(
             typeof metadata.custom_question === 'string'
@@ -127,16 +125,21 @@ export default function MessageLandingPage() {
     return () => { cancelled = true; };
   }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier, isPremium]);
 
-  const handleCopy = (type: 'inbox' | 'public') => {
+  const handleCopy = async (type: 'inbox' | 'public') => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const publicSlug = linkId.trim() || username;
     const path =
-      type === 'inbox' ? `/u/${username}` : `/u/${username}/messages`;
-    navigator.clipboard.writeText(`${origin}${path}`);
-    setCopiedLink(type);
-    toast.success(
-      `${type === 'inbox' ? 'Inbox input' : 'Public board'} link copied!`,
-    );
-    setTimeout(() => setCopiedLink(null), 2000);
+      type === 'inbox' ? `/u/${encodeURIComponent(publicSlug)}`
+      : `/u/${encodeURIComponent(publicSlug)}/messages`;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+      await navigator.clipboard.writeText(`${origin}${path}`);
+      setCopiedLink(type);
+      toast.success(`${type === 'inbox' ? 'Inbox input' : 'Public board'} link copied!`);
+      window.setTimeout(() => setCopiedLink(null), 2000);
+    } catch {
+      toast.error('Could not copy the link. Check clipboard permissions and try again.');
+    }
   };
 
   const saveInboxSettings = async () => {
@@ -157,9 +160,16 @@ export default function MessageLandingPage() {
       const maxDays = PREMIUM_TIERS[expiryTier].maxExpiryDays;
       const safeExpiryDays = Math.max(1, Math.min(maxDays, Math.round(Number(expiryDays) || 1)));
       const safeQuestion = messageTitle.trim().slice(0, 160);
-      const safeLinkId = linkId.trim().slice(0, 40);
+      const safeLinkId = linkId.trim().toLowerCase();
+      if (safeLinkId && !/^[a-z0-9_-]{3,40}$/.test(safeLinkId)) {
+        throw new Error('Custom link IDs must be 3–40 characters using lowercase letters, numbers, hyphens or underscores.');
+      }
 
-      const { error } = await supabase.auth.updateUser({
+      const previousLinkId =
+        typeof user.user_metadata?.custom_link_id === 'string'
+          ? user.user_metadata.custom_link_id
+          : null;
+      const { error: authUpdateError } = await supabase.auth.updateUser({
         data: {
           custom_question: safeQuestion || null,
           message_expiry_days: safeExpiryDays,
@@ -168,13 +178,32 @@ export default function MessageLandingPage() {
           is_anonymous: true,
         },
       });
-      if (error) throw error;
+      if (authUpdateError) throw authUpdateError;
+
+      const { data: profileUpdate, error: profileUpdateError } = await supabase
+        .from('profiles')
+        .update({ custom_link_id: safeLinkId || null })
+        .eq('id', user.id)
+        .select('id')
+        .maybeSingle();
+
+      if (profileUpdateError || !profileUpdate) {
+        await supabase.auth.updateUser({
+          data: { custom_link_id: previousLinkId },
+        });
+        const message = profileUpdateError?.message || 'Profile record not found.';
+        if (message.includes('CUSTOM_LINK_ID_TAKEN')) {
+          throw new Error('That custom link ID is already in use. Choose another one.');
+        }
+        if (message.includes('CUSTOM_LINK_ID_INVALID')) {
+          throw new Error('Use 3–40 lowercase letters, numbers, hyphens or underscores.');
+        }
+        throw new Error('The custom link could not be saved. Apply the AnonLink database update and try again.');
+      }
 
       setExpiryDays(safeExpiryDays);
       setMessageTitle(safeQuestion);
       setLinkId(safeLinkId);
-      if (safeLinkId) localStorage.setItem('pw_anon_custom_link_id', safeLinkId);
-      else localStorage.removeItem('pw_anon_custom_link_id');
       toast.success('Inbox configurations saved successfully.');
     } catch (err: any) {
       console.error('Failed to save settings:', err);
@@ -431,7 +460,7 @@ export default function MessageLandingPage() {
                           Send Message Link
                         </span>
                         <span className='text-xs font-medium text-pw-primary truncate'>
-                          /u/{username}
+                          /u/{linkId || username}
                         </span>
                       </div>
                       <Button
@@ -461,7 +490,7 @@ export default function MessageLandingPage() {
                               'text-xs font-medium text-pw-secondary truncate',
                               !isPremium && 'slection-none opacity-90',
                             )}>
-                            /u/{username}/messages
+                            /u/{linkId || username}/messages
                           </span>
                         </div>
                         <Button
@@ -574,15 +603,14 @@ export default function MessageLandingPage() {
                         id='link-id'
                         value={linkId}
                         onChange={(e) =>
-                          setLinkId(e.target.value.toLowerCase())
+                          setLinkId(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40))
                         }
                         placeholder='link-id'
                         className='bg-white/5 border-white/10 h-10 text-xs'
                       />
                     </div>
                     <span className='text-[10px] text-pw-muted'>
-                      All in small case and no special characters apart from
-                      (-){' '}
+                      3–40 characters: lowercase letters, numbers, hyphens or underscores. Must be unique.
                     </span>
                   </div>
 
