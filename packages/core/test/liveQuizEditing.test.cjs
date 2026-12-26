@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { applyLiveQuizHostEdit, buildLiveQuizEditQuestionIndex } = require("../../../.pw-core-tests/core/src/liveQuizEditing.js");
+const { applyLiveQuizHostEdit, buildLiveQuizEditQuestionIndex, createLiveQuizEditableState } = require("../../../.pw-core-tests/core/src/liveQuizEditing.js");
 
 const initial = () => ({
   status: "running",
@@ -195,4 +195,37 @@ test("adding and removing future grouped questions recalculates indices without 
   assert.equal(removed.state.currentQuestionId, "q3");
   assert.equal(removed.state.currentQuestionIndex, 1);
   assert.deepEqual(buildLiveQuizEditQuestionIndex(removed.state.questions).orderedQuestionIds, ["q1", "q3", "q4"]);
+});
+
+test("initializes a live edit state with a grouped display cursor and question history", () => {
+  const created = createLiveQuizEditableState({
+    questions: [
+      { id: "a1", type: "input", text: "A1", category: "A" },
+      { id: "b1", type: "input", text: "B1", category: "B" },
+      { id: "a2", type: "input", text: "A2", category: "A" },
+    ],
+    settings: { revealPolicy: "host" },
+    features: { leaderboard: true, chat: false },
+    now: "2026-12-26T12:00:00.000Z",
+  });
+  assert.equal(created.status, "waiting");
+  assert.equal(created.currentQuestionIndex, 0);
+  assert.equal(created.currentQuestionId, "a1");
+  assert.deepEqual(buildLiveQuizEditQuestionIndex(created.questions).orderedQuestionIds, ["a1", "a2", "b1"]);
+  assert.equal(created.questions[0].revision, 1);
+  assert.equal(created.questions[0].history[0].impactPolicy, "created");
+  assert.deepEqual(created.features, { leaderboard: true, chat: false });
+});
+
+test("rejects invalid initial live question collections", () => {
+  assert.throws(() => createLiveQuizEditableState({
+    questions: [],
+    settings: {},
+    features: {},
+  }), /between 1 and 500/i);
+  assert.throws(() => createLiveQuizEditableState({
+    questions: [{ id: "same", type: "input", text: "A" }, { id: "same", type: "input", text: "B" }],
+    settings: {},
+    features: {},
+  }), /duplicate item key/i);
 });
