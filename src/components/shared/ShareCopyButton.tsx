@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, Download, QrCode, X } from 'lucide-react';
+import { Copy, Download, QrCode, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { detectSharePayload, getShareContentLabel } from '@ping-world/core';
 import type { DetectedSharePayload } from '@ping-world/core';
@@ -78,7 +78,9 @@ export function ShareCopyButton({
         toast.success(
           detected.kind === 'file' && !detected.qrValue
             ? 'Local file reference copied. QR sharing is unavailable for local-only files.'
-            : `${getShareContentLabel(detected.kind)} copied.`,
+            : detected.qrValue === null
+              ? 'Copied. A QR code is unavailable for this local or oversized content.'
+              : `${getShareContentLabel(detected.kind)} copied.`,
         );
       }
     } catch (error) {
