@@ -2092,7 +2092,9 @@ export const HybridStorage = {
           data: { session },
         } = await supabase.auth.getSession();
         if (session?.access_token && session.user.email_confirmed_at) {
-          const response = await fetch('/api/quizzes?count=1', {
+          const response = await fetch(
+            `/api/quizzes?count=1${id ? `&id=${encodeURIComponent(id)}` : ''}`,
+            {
             headers: { Authorization: `Bearer ${session.access_token}` },
             cache: 'no-store',
           });
