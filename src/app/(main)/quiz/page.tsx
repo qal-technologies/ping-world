@@ -71,7 +71,7 @@ import { useInAppNotification } from '@/lib/notifications/useInAppNotification';
 import NextImage from 'next/image';
 import QuizBuilder from '@/components/quiz/Builder';
 import { capFirst, cn } from '@/lib/utils';
-import { countQuestions } from '@/components/quiz/func';
+import { countQuestions, seedTemplateStorageKey } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
 import { validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
