@@ -364,3 +364,19 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Add dedicated generic engine regression tests and retain Quiz adapter regression tests.
 - [ ] Confirm the new tests and all application typechecks in GitHub Actions; no successful run is claimed yet.
 - [ ] Integrate the mapping into normal quiz-taking and the dedicated Live Room question projection.
+
+### Live quiz preparation and grouped taking
+
+
+### Live quiz preparation and grouped taking
+
+- [x] Normalize grouped questions into contiguous taking order through the generic index mapping engine.
+- [x] Restore saved taking position by stable question ID so legacy numeric indices cannot point to the wrong question after normalization.
+- [x] Add generic group navigation helpers for resolving groups by key/index, locating the group at a display index and moving to adjacent groups.
+- [x] Recalculate group sizes and display boundaries after additions/removals by rebuilding the mapping; add regression coverage.
+- [x] Add `prepareQuizForLiveRoom` to produce a non-mutating host-side snapshot with ordered questions, answer/evaluation fields, group metadata and source/display maps.
+- [x] Reject branching/logic quizzes from live preparation because live participants require a common deterministic sequence.
+- [ ] Wire preparation to a secure authenticated room-creation API and persistent room schema.
+- [ ] Add `/quiz/live` room management and `/quiz/live/[roomId]` session workspaces with separate host and participant projections.
+- [ ] Add a Go Live action to eligible quiz cards; hide it for branched quizzes and templates.
+- [ ] Complete server-authoritative answer/reveal/seen/advance flows, realtime events, leaderboard, reactions and feature-request controls.
