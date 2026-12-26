@@ -498,3 +498,12 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] Align live answer scoring with the full shared Quiz scoring engine, including option weights, checkbox partial credit, uploads and server-resolved piped input.
 - [ ] Validate normal and live question navigation in browser E2E, including restored drafts, branch navigation and group edits.
 - [ ] Persist live-room state and expose these engines through authenticated APIs before building the dedicated Live Room subpage.
+
+### Stable persisted question group order
+
+- [x] Add optional `questionGroupOrder` to the shared Quiz contract.
+- [x] Add a reusable group-order resolver and move operation to the Quiz adapter.
+- [x] Teach the generic mapping engine to preserve standalone slots while honoring explicit group order.
+- [x] Persist group order from the Quiz builder and use it in the normal taker and live-room preparation.
+- [x] Add regression tests for removing a group's first question, explicit group reordering and movement when source first-seen order differs from persisted order.
+- [ ] Validate group order persistence through cloud save/restore and browser E2E.
