@@ -108,11 +108,11 @@ export function resolveLiveQuizRoomConfiguration(
     throw new TypeError("Chat audience must be participants or everyone.");
   }
 
-  const reactionsEnabled = input.features?.reactions ?? input.allowReactions ?? purpose !== "examination";
+  const reactionsEnabled = input.features?.reactions ?? input.allowReactions ?? false;
   const chatEnabled = input.features?.chat ?? input.chatSettings?.enabled ?? false;
   const audioEnabled = input.features?.audio ?? false;
   const availableFeatures = new Set<LiveQuizFeatureKey>(
-    options.availableFeatures ?? ["leaderboard", "reactions", "participantRequests"],
+    options.availableFeatures ?? ["leaderboard", "participantRequests"],
   );
   const requestedFeatures: Record<LiveQuizFeatureKey, boolean> = {
     leaderboard: input.features?.leaderboard ?? leaderboardVisibility !== "hidden",
