@@ -249,3 +249,5 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Live-room preparation deep-copies the JSON-backed question data into its host snapshot so later edits to the live copy cannot mutate the original saved quiz. Non-serializable question data is rejected rather than silently producing a partial snapshot.
 
 - The live room runtime also carries `currentQuestionId` alongside the current display index. `reconcileLiveQuizQuestionOrder` maps the active stable ID into a newly grouped order, increments the room sequence and refuses an edit that removes the active question. Timer deadlines remain unchanged during an order-only reconciliation.
+
+- Initial live room configuration now accepts a server-supplied `availableFeatures` capability set and rejects enabling chat/audio (or any other unavailable adapter). The host's settings payload cannot declare its own installed capabilities. Defaults keep chat and audio off until real transports are installed.
