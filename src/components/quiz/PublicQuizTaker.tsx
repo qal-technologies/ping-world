@@ -19,7 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
-import { quizHasBranching, resolveQuizBranch, reconcileQuizBranchPath } from '@ping-world/core';
+import { quizHasBranching, resolveQuizBranch } from '@ping-world/core';
 import { vibrate as quizHaptic } from '@ping-world/platform-web';
 import type { Question, Quiz, QuizOption } from '@ping-world/contracts';
 import { useParams, useRouter } from 'next/navigation';
@@ -1949,10 +1949,6 @@ function Taker() {
       | 'timeout'
       | 'self_submit'
       | 'violation' = 'completion',
-    pathOverride?: {
-      visitedQuestionIds: string[];
-      branchHistory: typeof branchHistory;
-    },
   ) => {
     const existingSnapshot = finalSubmissionSnapshotRef.current;
     if (finalizingRef.current && existingSnapshot) return;
@@ -2045,13 +2041,13 @@ function Taker() {
       existingSnapshot?.questionIds ||
       Array.from(
         new Set([
-          ...(pathOverride?.visitedQuestionIds || currentPathIds),
+          ...currentPathIds,
           ...(activeQuestions[currentQuestion]?.id ?
             [activeQuestions[currentQuestion].id]
           : []),
-          ...(pathOverride ? [] : finalAnswers
+          ...finalAnswers
             .map((answer: any) => String(answer.questionId || ''))
-            .filter(Boolean)),
+            .filter(Boolean),
         ]),
       )
     ).filter(
@@ -2061,8 +2057,7 @@ function Taker() {
     );
     const frozenReason = existingSnapshot?.reason || submissionReason;
     const frozenBranchHistory =
-      existingSnapshot?.branchHistory ||
-      structuredClone(pathOverride?.branchHistory || branchHistory);
+      existingSnapshot?.branchHistory || structuredClone(branchHistory);
     const frozenStartedAt =
       existingSnapshot?.startedAt ||
       activeAttemptRef.current?.serverStartedAt ||
@@ -2404,34 +2399,13 @@ function Taker() {
     const answersToSave = latestAnswers || userAnswers;
 
     const q = activeQuestions[currentQuestion];
-    const isScrollLayout = !!(
-      quiz?.quizLayout === 'scroll' || quiz?.surveyType === 'form'
-    );
-    const isScrollShow = quiz?.quizLayout === 'scroll_show';
-    const shouldReconcilePath = Boolean(
-      q && !quiz?.calculateAllBranches && (!isScrollLayout || isScrollShow),
-    );
-    const navigationQuestionIds = navigationHistory
-      .map((index) => activeQuestions[index]?.id)
-      .filter((id): id is string => Boolean(id));
-    const pathSnapshot = shouldReconcilePath
-      ? reconcileQuizBranchPath(navigationQuestionIds, q?.id, branchHistory)
-      : { visitedQuestionIds, branchHistory };
-    if (shouldReconcilePath) {
-      setVisitedQuestionIds(pathSnapshot.visitedQuestionIds);
-      setBranchHistory(pathSnapshot.branchHistory);
-    }
     const routePathIds = quiz?.calculateAllBranches
       ? activeQuestions.filter((question) => question.type !== 'logic').map((question) => question.id)
-      : shouldReconcilePath
-        ? pathSnapshot.visitedQuestionIds.filter((id) =>
-            activeQuestions.some((question) => question.id === id && question.type !== 'logic'),
-          )
-        : Array.from(new Set([
-            ...visitedQuestionIds,
-            ...(q ? [q.id] : []),
-            ...answersToSave.map((answer) => String(answer.questionId || '')),
-          ])).filter((id) => activeQuestions.some((question) => question.id === id && question.type !== 'logic'));
+      : Array.from(new Set([
+          ...visitedQuestionIds,
+          ...(q ? [q.id] : []),
+          ...answersToSave.map((answer) => String(answer.questionId || '')),
+        ])).filter((id) => activeQuestions.some((question) => question.id === id && question.type !== 'logic'));
     const routeScore = calculateQuizPoints(
       activeQuestions,
       answersToSave,
@@ -2468,6 +2442,11 @@ function Taker() {
       );
     };
     let nextIdx = currentQuestion + 1;
+    const isScrollLayout = !!(
+      quiz?.quizLayout === 'scroll' || quiz?.surveyType === 'form'
+    );
+    const isScrollShow = quiz?.quizLayout === 'scroll_show';
+
     let didBranch = false;
     if (q && (q.type === 'logic' || !isScrollLayout || isScrollShow)) {
       const pipingContext = {
@@ -2497,7 +2476,7 @@ function Taker() {
 
       // 4. Evaluate explicit routing target with 3x Loop Limiter Protection
       if (branchTarget === 'end' || branchCat?.toLowerCase() === 'end') {
-        finalizeQuiz(answersToSave, 'completion', pathSnapshot);
+        finalizeQuiz(answersToSave);
         return;
       } else if (branchTarget) {
         didBranch = true;
@@ -2637,7 +2616,7 @@ function Taker() {
     const nextQ = activeQuestions[nextIdx];
 
     if (!nextQ) {
-      finalizeQuiz(answersToSave, 'completion', pathSnapshot);
+      finalizeQuiz(answersToSave);
       return;
     }
 
