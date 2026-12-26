@@ -287,4 +287,10 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - Quiz validation now rejects category names that differ only by casing. This prevents the builder presenting separate groups that runtime branch resolution would otherwise treat as the same category.
 - The quiz editor now remounts when its active quiz ID changes, preventing React state initialized from one assessment from leaking into another.
 - Public quiz attempt requests send authenticated session tokens through standard Bearer authorization headers rather than including them in JSON request bodies. API routes continue accepting legacy body tokens for compatibility while clients migrate.
+### Shared quiz domain contracts
+- Moved Question, QuizOption, InputBranchRule, Question, Details, QuizTakerResponse and Quiz interfaces into `packages/contracts/src/quiz.ts`.
+- QuizBuilder, PublicQuizTaker, quiz sections, default templates and HybridStorage now import domain types from `@ping-world/contracts`, not from the Next.js route.
+- The old `src/app/(main)/quiz/index.ts` remains a compatibility re-export while retaining the legacy `quizHaptic` alias.
+- Extracted generic browser haptics into `packages/platform-web/src/haptics.ts`; quiz and notification components now use the platform adapter rather than a route-owned runtime function.
+- Added explicit `@ping-world/contracts/quiz` and `@ping-world/platform-web/haptics` package subpaths and added contracts as a mobile dependency.
 
