@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { replayQuizBranchPath } = require("../../../.pw-core-tests/core/src/quizRouting.js");
-const { validateQuizAttemptQuestionOrder } = require("../../../.pw-core-tests/core/src/quizAttempts.js");
+const { MAX_QUIZ_ATTEMPT_QUESTIONS, validateQuizAttemptQuestionOrder } = require("../../../.pw-core-tests/core/src/quizAttempts.js");
 
 const questions = [
   { id: "q1", type: "multiple", options: [{ id: "a", text: "A", skipTo: "q3" }, { id: "b", text: "B" }] },
@@ -217,5 +217,15 @@ test("randomized attempts may shuffle standalone and in-group questions without 
       { groupOrder: ["A", "B"], allowRandomization: true },
     ),
     { valid: true },
+  );
+});
+
+test("attempt order validation enforces the shared 500-question safety bound", () => {
+  const questions = Array.from({ length: MAX_QUIZ_ATTEMPT_QUESTIONS + 1 }, (_, index) => ({
+    id: `q${index + 1}`,
+  }));
+  assert.deepEqual(
+    validateQuizAttemptQuestionOrder(questions.map((question) => question.id), questions),
+    { valid: false, reason: "invalid_question_set" },
   );
 });
