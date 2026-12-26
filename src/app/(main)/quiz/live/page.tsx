@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useAppContext } from '@/context/AppContext';
 import { HybridStorage } from '@/lib/storage-utils';
-import { prepareQuizForLiveRoom, type PreparedLiveQuizSnapshot } from '@ping-world/core';
+import { prepareQuizForLiveRoom, resolveLiveQuizRoomConfiguration, type PreparedLiveQuizSnapshot } from '@ping-world/core';
 import type { Quiz } from '@ping-world/contracts';
 
 type SetupState =
@@ -26,6 +26,10 @@ export default function QuizLiveWorkspacePage() {
   const [questionTimer, setQuestionTimer] = useState('30');
   const [revealPolicy, setRevealPolicy] = useState<'host' | 'timer' | 'all_answered'>('host');
   const [advancePolicy, setAdvancePolicy] = useState<'host' | 'all_seen' | 'after_delay'>('host');
+  const [purpose, setPurpose] = useState<'competition' | 'teaching' | 'examination'>('competition');
+  const [leaderboardVisibility, setLeaderboardVisibility] = useState<'hidden' | 'participants' | 'host_only' | 'after_finish'>('participants');
+  const [allowReactions, setAllowReactions] = useState(true);
+  const [rankBySpeedOnTie, setRankBySpeedOnTie] = useState(false);
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('quizId') || '';
@@ -96,6 +100,27 @@ export default function QuizLiveWorkspacePage() {
   const timerIsValid = timerSeconds === null || (Number.isInteger(timerSeconds) && timerSeconds >= 5 && timerSeconds <= 600);
   const revealLabel = revealPolicy === 'host' ? 'Host decides' : revealPolicy === 'timer' ? 'When timer ends' : 'When everyone answers';
   const advanceLabel = advancePolicy === 'host' ? 'Host decides' : advancePolicy === 'all_seen' ? 'When everyone has seen the answer' : 'After a short delay';
+  const roomConfiguration = useMemo(() => {
+    try {
+      return {
+        value: resolveLiveQuizRoomConfiguration({
+          purpose,
+          questionDurationSeconds: timerSeconds,
+          revealPolicy,
+          advancePolicy,
+          leaderboardVisibility,
+          allowReactions,
+          rankBySpeedOnTie,
+        }),
+        error: null as string | null,
+      };
+    } catch (error) {
+      return {
+        value: null,
+        error: error instanceof Error ? error.message : 'The room settings are invalid.',
+      };
+    }
+  }, [purpose, timerSeconds, revealPolicy, advancePolicy, leaderboardVisibility, allowReactions, rankBySpeedOnTie]);
   return (
     <main className='mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8'>
       <div className='mb-6 flex flex-wrap items-center justify-between gap-3'>
@@ -196,6 +221,22 @@ export default function QuizLiveWorkspacePage() {
               <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-question-timer'>Default question timer (seconds)</label>
               <Input id='live-question-timer' inputMode='numeric' value={questionTimer} placeholder='Leave empty for no timer' onChange={(event) => setQuestionTimer(event.target.value.replace(/[^0-9]/g, '').slice(0, 4))} />
               {!timerIsValid && <p className='mt-1 text-xs text-pw-danger'>Use a timer between 5 and 600 seconds, or leave it empty.</p>}
+              <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-room-purpose'>Room purpose</label>
+              <select id='live-room-purpose' value={purpose} onChange={(event) => {
+                const next = event.target.value as typeof purpose;
+                setPurpose(next);
+                if (next === 'examination') {
+                  setLeaderboardVisibility('hidden');
+                  setAllowReactions(false);
+                } else if (purpose === 'examination') {
+                  setLeaderboardVisibility(next === 'teaching' ? 'host_only' : 'participants');
+                  setAllowReactions(true);
+                }
+              }} className='mt-1 h-10 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-sm'>
+                <option value='competition'>Competition</option>
+                <option value='teaching'>Teaching</option>
+                <option value='examination'>Examination</option>
+              </select>
               <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-reveal-policy'>Answer reveal</label>
               <select id='live-reveal-policy' value={revealPolicy} onChange={(event) => setRevealPolicy(event.target.value as typeof revealPolicy)} className='mt-1 h-10 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-sm'>
                 <option value='host'>Host decides</option>
@@ -208,11 +249,29 @@ export default function QuizLiveWorkspacePage() {
                 <option value='all_seen'>When everyone has seen the answer</option>
                 <option value='after_delay'>After a short delay</option>
               </select>
+              <label className='mt-4 block text-xs font-semibold text-pw-muted' htmlFor='live-leaderboard-visibility'>Leaderboard visibility</label>
+              <select id='live-leaderboard-visibility' value={leaderboardVisibility} onChange={(event) => setLeaderboardVisibility(event.target.value as typeof leaderboardVisibility)} className='mt-1 h-10 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-sm'>
+                <option value='hidden'>Hidden</option>
+                <option value='participants' disabled={purpose === 'examination'}>Visible to participants</option>
+                <option value='host_only'>Host only</option>
+                <option value='after_finish'>After the room finishes</option>
+              </select>
+              <label className='mt-4 flex items-center gap-2 text-sm text-pw-muted' htmlFor='live-reactions'>
+                <input id='live-reactions' type='checkbox' checked={allowReactions} disabled={purpose === 'examination'} onChange={(event) => setAllowReactions(event.target.checked)} />
+                Allow participant reactions
+              </label>
+              <label className='mt-3 flex items-center gap-2 text-sm text-pw-muted' htmlFor='live-speed-tie'>
+                <input id='live-speed-tie' type='checkbox' checked={rankBySpeedOnTie} onChange={(event) => setRankBySpeedOnTie(event.target.checked)} />
+                Use response time to break score ties
+              </label>
               <div className='mt-5 rounded-xl border border-white/10 bg-black/10 p-3'>
                 <p className='text-xs font-semibold uppercase tracking-wider text-pw-muted'>Configuration preview</p>
                 <p className='mt-2 text-sm font-semibold'>{roomTitle.trim() || setup.quiz.title}</p>
                 <p className='mt-1 text-xs text-pw-muted'>Timer: {timerSeconds === null ? 'Off' : timerIsValid ? `${timerSeconds} seconds` : 'Invalid'} · Reveal: {revealLabel}</p>
                 <p className='mt-1 text-xs text-pw-muted'>Progression: {advanceLabel}</p>
+                <p className='mt-1 text-xs text-pw-muted'>Purpose: {purpose} · Leaderboard: {leaderboardVisibility} · Reactions: {allowReactions ? 'On' : 'Off'}</p>
+                <p className='mt-1 text-xs text-pw-muted'>Score tie-break: {rankBySpeedOnTie ? 'Response time' : 'Dense score ties'}</p>
+                {roomConfiguration.error && <p className='mt-2 text-xs text-pw-danger'>{roomConfiguration.error}</p>}
               </div>
               <div className='mt-5 rounded-xl border border-pw-warning/20 bg-pw-warning/5 p-3'>
                 <div className='flex items-start gap-2'>
@@ -220,7 +279,7 @@ export default function QuizLiveWorkspacePage() {
                   <p className='text-xs leading-5 text-pw-muted'>Room creation is not activated yet. Persistent room storage, host authorization and private realtime transport must be connected before participants can join safely.</p>
                 </div>
               </div>
-              <Button disabled={!timerIsValid} className='mt-4 w-full gap-2'>
+              <Button disabled={!timerIsValid || !roomConfiguration.value} className='mt-4 w-full gap-2'>
                 <Radio className='h-4 w-4' /> Create live room
               </Button>
             </Card>
