@@ -1249,11 +1249,27 @@ export class NavigoCore {
       payload.timestamp > Date.now() + 60_000
     ) return;
 
+    let serialized: string;
+    try {
+      serialized = JSON.stringify(payload);
+      if (serialized.length > 16 * 1024) return;
+      if ('data' in payload && !this.isSafeBroadcastData(payload.data)) return;
+    } catch {
+      return;
+    }
+
+    if (
+      ('key' in payload && payload.key !== undefined &&
+        (typeof payload.key !== 'string' || payload.key.length > 128 || /[\\u0000-\\u001f\\u007f]/.test(payload.key))) ||
+      ('fromRoute' in payload && typeof payload.fromRoute !== 'string')
+    ) return;
+
     const message = payload as BroadcastPayload;
 
-    // Handle universal navigation redirect
-    if(message.action === 'REDIRECT' && message.data && typeof message.data.target === 'string') {
-      void this.navigate(message.data.target, {replace: true});
+    // A broadcast is only a navigation hint; never trust it as authorization.
+    if (message.action === 'REDIRECT' && message.data && typeof message.data.target === 'string') {
+      const safeTarget = resolveNavigoSafeUrl(message.data.target, window.location.origin);
+      if (safeTarget) void this.navigate(safeTarget, { replace: true });
     }
 
     // Notify registered listeners
@@ -1280,27 +1296,65 @@ export class NavigoCore {
    * @param data - Optional payload data
    * @param options - Additional options (key, fromRoute)
    */
-  public broadcast<T = any> (
+  private isSafeBroadcastData(value: unknown, depth = 0): boolean {
+    if (depth > 6) return false;
+    if (value === null || typeof value === 'boolean') return true;
+    if (typeof value === 'string') return value.length <= 4096;
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (Array.isArray(value)) {
+      return value.length <= 100 && value.every(item => this.isSafeBroadcastData(item, depth + 1));
+    }
+    if (!value || typeof value !== 'object') return false;
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return false;
+    const entries = Object.entries(value);
+    if (entries.length > 100) return false;
+    const sensitiveKey = /password|secret|token|authorization|cookie|credential|session|api[-_]?key/i;
+    return entries.every(([key, item]) =>
+      key.length > 0 &&
+      key.length <= 128 &&
+      !sensitiveKey.test(key) &&
+      !/[\\u0000-\\u001f\\u007f]/.test(key) &&
+      this.isSafeBroadcastData(item, depth + 1)
+    );
+  }
+
+  /**
+   * Broadcasts a bounded, JSON-safe, non-sensitive message to same-origin tabs.
+   * Messages are notifications only and must never contain credentials or
+   * be used as proof that a user is authenticated.
+   */
+  public broadcast<T = unknown>(
     actionOrPayload: string | Partial<BroadcastPayload<T>>,
     data?: T,
-    options: {key?: string; fromRoute?: string;} = {}
+    options: { key?: string; fromRoute?: string } = {}
   ): void {
-    const fromRoute =
+    if (this.disposed) return;
+    const currentRoute =
       options.fromRoute || (typeof window !== 'undefined' ? window.location.pathname : '/');
+    const fromRoute = typeof window !== 'undefined'
+      ? resolveNavigoSafeUrl(currentRoute, window.location.origin)
+      : null;
+    if (!fromRoute) return;
 
     let payload: BroadcastPayload<T>;
-
-    if(typeof actionOrPayload === 'string') {
-      // Check if it's a URL path intended for redirect
-      if(actionOrPayload.startsWith('/') || actionOrPayload.startsWith('http')) {
+    if (typeof actionOrPayload === 'string') {
+      const isRedirect = actionOrPayload.startsWith('/') ||
+        /^https?:\\/\\//i.test(actionOrPayload);
+      if (isRedirect) {
+        const target = typeof window !== 'undefined'
+          ? resolveNavigoSafeUrl(actionOrPayload, window.location.origin)
+          : null;
+        if (!target) return;
         payload = {
           action: 'REDIRECT',
-          data: {target: this.sanitizeUrl(actionOrPayload)} as any,
+          data: { target } as T,
           fromRoute,
           senderId: this.tabId,
           timestamp: Date.now(),
         };
       } else {
+        if (!/^[A-Za-z0-9:_-]{1,128}$/.test(actionOrPayload)) return;
         payload = {
           action: actionOrPayload,
           key: options.key,
@@ -1311,46 +1365,75 @@ export class NavigoCore {
         };
       }
     } else {
+      const action = actionOrPayload.action || 'CUSTOM';
+      if (typeof action !== 'string' || !/^[A-Za-z0-9:_-]{1,128}$/.test(action)) return;
+      const key = actionOrPayload.key ?? options.key;
+      if (key !== undefined && (typeof key !== 'string' || key.length > 128 ||
+          /[\\u0000-\\u001f\\u007f]/.test(key))) return;
+      const requestedRoute = actionOrPayload.fromRoute ?? fromRoute;
+      const safeRoute = typeof window !== 'undefined'
+        ? resolveNavigoSafeUrl(requestedRoute, window.location.origin)
+        : null;
+      if (!safeRoute) return;
       payload = {
-        action: actionOrPayload.action || 'CUSTOM',
-        key: actionOrPayload.key || options.key,
+        action,
+        key,
         data: actionOrPayload.data !== undefined ? actionOrPayload.data : data,
-        fromRoute: actionOrPayload.fromRoute || fromRoute,
+        fromRoute: safeRoute,
         senderId: this.tabId,
         timestamp: Date.now(),
       };
     }
 
-    // 1. Dispatch through BroadcastChannel
-    if(this.broadcastChannel) {
-      try {
-        this.broadcastChannel.postMessage(payload);
-      } catch { }
-    } else if(typeof window !== 'undefined') {
-      try {
-        const channelKey = `${this.config.storagePrefix}tab_sync`;
-        window.localStorage.setItem(channelKey, JSON.stringify(payload));
-        setTimeout(() => {
-          try {
-            window.localStorage.removeItem(channelKey);
-          } catch { }
-        }, 500);
-      } catch { }
+    if (!this.isSafeBroadcastData(payload.data)) return;
+    let serialized: string;
+    try {
+      serialized = JSON.stringify(payload);
+      if (serialized.length > 16 * 1024) return;
+      payload = JSON.parse(serialized) as BroadcastPayload<T>;
+    } catch {
+      return;
     }
 
-    // 2. Dispatch locally in current tab as well so current components sync immediately
-    if(typeof window !== 'undefined') {
-      for(const listener of this.broadcastListeners) {
-        try {
-          listener(payload);
-        } catch { }
+    if (this.broadcastChannel) {
+      try {
+        this.broadcastChannel.postMessage(payload);
+      } catch {
+        return;
       }
-      window.dispatchEvent(
-        new CustomEvent('navigo_broadcast', {
-          detail: payload,
-        })
-      );
+    } else if (typeof window !== 'undefined') {
+      try {
+        const channelKey = `${this.config.storagePrefix}tab_sync`;
+        window.localStorage.setItem(channelKey, serialized);
+        setTimeout(() => {
+          try {
+            if (window.localStorage.getItem(channelKey) === serialized) {
+              window.localStorage.removeItem(channelKey);
+            }
+          } catch { /* optional cross-tab fallback */ }
+        }, 500);
+      } catch {
+        // Cross-tab synchronization is progressive enhancement.
+      }
     }
+
+    for (const listener of this.broadcastListeners) {
+      try { listener(payload); } catch { /* isolate listeners */ }
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('navigo_broadcast', { detail: payload }));
+      } catch { /* DOM event bridge is optional */ }
+    }
+  }
+
+  /**
+   * Broadcasts only an authentication state hint. Receiving tabs must refresh
+   * their own server-backed session; no user profile, token or session data is sent.
+   */
+  public broadcastAuth(state: 'logged_in' | 'logged_out'): void {
+    if (state !== 'logged_in' && state !== 'logged_out') return;
+    this.broadcast('AUTH_CHANGE', undefined, { key: state });
   }
 
   /**
