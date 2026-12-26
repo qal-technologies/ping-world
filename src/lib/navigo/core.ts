@@ -1389,8 +1389,8 @@ export class NavigoCore {
       return { matches: false, params: {} };
     }
 
-    const cleanPattern = pattern.split(/[?#]/, 1)[0].replace(/\\/+$/, '') || '/';
-    const cleanPath = pathname.split(/[?#]/, 1)[0].replace(/\\/+$/, '') || '/';
+    const cleanPattern = pattern.split(/[?#]/, 1)[0].replace(/[/]+$/, '') || '/';
+    const cleanPath = pathname.split(/[?#]/, 1)[0].replace(/[/]+$/, '') || '/';
 
     let decodedPattern: string;
     let decodedPath: string;
