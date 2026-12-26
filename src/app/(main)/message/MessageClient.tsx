@@ -130,7 +130,7 @@ export default function MessageLandingPage() {
             .filter((message) => {
               if (!message.expires_at) return true;
               const expiry = Date.parse(message.expires_at);
-              return !Number.isFinite(expiry) || expiry > Date.now();
+              return Number.isFinite(expiry) && expiry > Date.now();
             })
             .map((m) => ({
               id: m.id,
