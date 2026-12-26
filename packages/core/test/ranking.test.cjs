@@ -33,6 +33,7 @@ test("supports multiple criteria and explicit tie-breaks", () => {
       { id: "score", select: (person) => person.score, direction: "desc" },
       { id: "time", select: (person) => person.time, direction: "asc" },
     ],
+    stableKey: (person) => person.id,
   });
   assert.deepEqual(result.map(({ item, rank }) => [item.id, rank]), [
     ["a", 1], ["b", 1], ["c", 2], ["d", 3],
