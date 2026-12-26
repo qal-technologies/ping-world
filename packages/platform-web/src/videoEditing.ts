@@ -1,4 +1,7 @@
 import { classifyMediaFile } from "../../core/src/mediaFileRouting";
+import { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from "./mediaLimits";
+
+export { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS };
 
 export interface VideoTrimRange {
   startTime: number;
@@ -43,9 +46,10 @@ export function validateVideoTrimRange(
     !Number.isFinite(range.endTime) ||
     range.startTime < 0 ||
     range.endTime <= range.startTime ||
-    range.endTime > duration
+    range.endTime > duration ||
+    range.endTime - range.startTime > MAX_VIDEO_TRIM_DURATION_SECONDS
   ) {
-    throw new RangeError("Choose a valid video trim range within the video duration.");
+    throw new RangeError("Choose a valid video trim range within the video duration and under the browser export limit.");
   }
 }
 
