@@ -189,6 +189,7 @@ export class NavigoCore {
       defaultLoginRoute: customConfig.defaultLoginRoute || '/login',
       defaultRegisterRoute: customConfig.defaultRegisterRoute || '/register',
       defaultHomeRoute: customConfig.defaultHomeRoute || '/',
+      basePath: customConfig.basePath || '/',
       authRoutes: customConfig.authRoutes || ['/login', '/register', '/reset-password'],
       storagePrefix: customConfig.storagePrefix || 'navigo_',
       maxStackDepth: Number.isFinite(customConfig.maxStackDepth) ? Math.min(500, Math.max(1, Math.floor(customConfig.maxStackDepth!))) : 50,
@@ -265,6 +266,20 @@ export class NavigoCore {
       ) return fallback;
       return path;
     };
+    const normalizeBasePath = (value: unknown): string => {
+      if (
+        typeof value !== 'string' ||
+        !value.startsWith('/') ||
+        value.startsWith('//') ||
+        value.includes('?') ||
+        value.includes('#') ||
+        value.includes(String.fromCharCode(92)) ||
+        /[\\u0000-\\u001f\\u007f]/.test(value) ||
+        value.split('/').some(segment => segment === '.' || segment === '..' || /%2e|%2f|%5c/i.test(segment))
+      ) return '/';
+      const normalized = '/' + value.split('/').filter(Boolean).join('/');
+      return normalized === '/' ? '/' : normalized.replace(/\\/$/, '');
+    };
     const maxStackDepth = Number.isFinite(merged.maxStackDepth)
       ? Math.min(500, Math.max(1, Math.floor(merged.maxStackDepth)))
       : 50;
@@ -304,6 +319,7 @@ export class NavigoCore {
       defaultLoginRoute: normalizePath(merged.defaultLoginRoute, '/login'),
       defaultRegisterRoute: normalizePath(merged.defaultRegisterRoute, '/register'),
       defaultHomeRoute: normalizePath(merged.defaultHomeRoute, '/'),
+      basePath: normalizeBasePath(merged.basePath),
       maxStackDepth,
       prefetchMaxEntries,
       authRoutes,
