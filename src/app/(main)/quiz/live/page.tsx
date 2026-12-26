@@ -234,7 +234,7 @@ export default function QuizLiveWorkspacePage() {
                   setAllowReactions(false);
                 } else if (purpose === 'examination') {
                   setLeaderboardVisibility(next === 'teaching' ? 'host_only' : 'participants');
-                  setAllowReactions(true);
+                  setAllowReactions(false);
                 }
               }} className='mt-1 h-10 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-sm'>
                 <option value='competition'>Competition</option>
