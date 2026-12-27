@@ -130,6 +130,7 @@ export class SecurityEngine {
       (signal.occurredAt !== undefined && !Number.isFinite(signal.occurredAt))) {
       throw new TypeError("Invalid security signal.");
     }
+    const normalizedDetails = this.normalizeDetails(signal.details);
     const receivedAt = this.now();
     const event: SecurityEvent = Object.freeze({
       ...signal,
@@ -138,7 +139,7 @@ export class SecurityEngine {
       sequence: ++this.sequence,
       occurredAt: signal.occurredAt ?? receivedAt,
       receivedAt,
-      ...(signal.details ? { details: Object.freeze({ ...signal.details }) } : {}),
+      ...(normalizedDetails ? { details: normalizedDetails } : {}),
     });
     this.events.push(event);
     if (this.events.length > this.maxEvents) this.events.splice(0, this.events.length - this.maxEvents);
@@ -197,6 +198,7 @@ export class SecurityEngine {
         const decision = await this.withTimeout(
           Promise.resolve(rule.evaluate({ sessionId: this.sessionId, signal: controller.signal, event })),
           this.evaluationTimeoutMs,
+          () => controller.abort("Security policy evaluation timed out."),
         );
         if (!decision || !["allow", "observe", "warn", "block", "terminate"].includes(decision.outcome) ||
           typeof decision.reason !== "string") {
@@ -243,11 +245,38 @@ export class SecurityEngine {
     });
   }
 
-  private withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  private withTimeout<T>(promise: Promise<T>, timeoutMs: number, onTimeout: () => void): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Security policy evaluation timed out.")), timeoutMs);
+      const timer = setTimeout(() => {
+        onTimeout();
+        reject(new Error("Security policy evaluation timed out."));
+      }, timeoutMs);
       promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
     });
+  }
+
+  private normalizeDetails(
+    details: Readonly<Record<string, unknown>> | undefined,
+  ): Readonly<Record<string, unknown>> | undefined {
+    if (details === undefined) return undefined;
+    if (!details || typeof details !== "object" || Array.isArray(details)) {
+      throw new TypeError("Security signal details must be a plain object.");
+    }
+    const prototype = Object.getPrototypeOf(details);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("Security signal details must be a plain object.");
+    }
+    const entries = Object.entries(details);
+    if (entries.length > 32) throw new RangeError("Security signal details may contain at most 32 fields.");
+    const normalized: Record<string, unknown> = Object.create(null);
+    for (const [key, value] of entries) {
+      if (!key.trim() || key.length > 128) throw new TypeError("Security detail keys must be 1-128 characters.");
+      if (value === null || typeof value === "boolean") normalized[key] = value;
+      else if (typeof value === "string" && value.length <= 2048) normalized[key] = value;
+      else if (typeof value === "number" && Number.isFinite(value)) normalized[key] = value;
+      else throw new TypeError("Security details must contain only bounded primitive values.");
+    }
+    return Object.freeze(normalized);
   }
 
   private safeCleanup(cleanup: () => void): void {
