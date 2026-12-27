@@ -5,8 +5,9 @@ import { FileUp, FolderOpen } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { ControlAppearanceProps } from "./control-appearance";
 
-export interface FilePickerProps {
+export interface FilePickerProps extends ControlAppearanceProps {
   onFilesSelected: (files: File[]) => void;
   accept?: string;
   multiple?: boolean;
@@ -15,6 +16,9 @@ export interface FilePickerProps {
   description?: string;
   className?: string;
   inputId?: string;
+  showDropZone?: boolean;
+  showBrowseButton?: boolean;
+  showSelectedFiles?: boolean;
 }
 
 /**
@@ -31,6 +35,15 @@ export function FilePicker({
   description = "Browse your device or drop files here.",
   className,
   inputId,
+  showIcon = true,
+  showDescription = true,
+  showDropZone = true,
+  showBrowseButton = true,
+  showSelectedFiles = true,
+  showBorder = true,
+  showBackground = true,
+  compact = false,
+  fullWidth = true,
 }: FilePickerProps) {
   const generatedId = React.useId();
   const id = inputId ?? generatedId;
@@ -60,7 +73,12 @@ export function FilePicker({
   return (
     <div
       className={cn(
-        "group relative flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-5 text-center transition-colors",
+        "group relative flex flex-col items-center justify-center text-center transition-colors",
+        fullWidth && "w-full",
+        compact ? "min-h-24 gap-1 px-2 py-3" : "min-h-36 gap-2 px-4 py-5",
+        showDropZone && "rounded-xl border border-dashed",
+        showBorder && showDropZone && "border-border",
+        showBackground && showDropZone && "bg-muted/20",
         dragging ? "border-primary bg-primary/10" : "border-border bg-muted/20 hover:border-primary/55 hover:bg-muted/35",
         disabled && "pointer-events-none opacity-50",
         className,
@@ -71,7 +89,7 @@ export function FilePicker({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
       }}
       onDrop={handleDrop}
-      aria-describedby={`${id}-description`}
+      aria-describedby={showDescription ? `${id}-description` : undefined}
     >
       <input
         ref={inputRef}
@@ -89,12 +107,12 @@ export function FilePicker({
       </span>
       <div className="min-w-0">
         <p className="text-sm font-medium">{dragging ? "Drop to add files" : label}</p>
-        <p id={`${id}-description`} className="mt-1 text-xs text-muted-foreground">{description}</p>
+        {showDescription && <p id={`${id}-description`} className="mt-1 text-xs text-muted-foreground">{description}</p>}
       </div>
       <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => inputRef.current?.click()}>
         <FolderOpen className="size-3.5" /> Browse
       </Button>
-      {selectedNames.length > 0 && (
+      {showSelectedFiles && selectedNames.length > 0 && (
         <p className="max-w-full truncate text-xs text-muted-foreground" aria-live="polite">
           {selectedNames.length === 1 ? selectedNames[0] : `${selectedNames.length} files selected`}
         </p>

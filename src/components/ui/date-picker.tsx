@@ -6,8 +6,9 @@ import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import type { ControlAppearanceProps } from "./control-appearance";
 
-export interface DatePickerProps {
+export interface DatePickerProps extends ControlAppearanceProps {
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
@@ -20,6 +21,9 @@ export interface DatePickerProps {
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   className?: string;
   id?: string;
+  showCalendarIcon?: boolean;
+  showWeekdayLabels?: boolean;
+  showNavigationIcons?: boolean;
 }
 
 /** Parse a date-only ISO value in local calendar time, avoiding UTC day shifts. */
@@ -58,6 +62,14 @@ export function DatePicker({
   weekStartsOn = 0,
   className,
   id,
+  showIcon = true,
+  showCalendarIcon = showIcon,
+  showWeekdayLabels = true,
+  showNavigationIcons = true,
+  showBorder = true,
+  showBackground = true,
+  compact = false,
+  fullWidth = true,
 }: DatePickerProps) {
   const [internalValue, setInternalValue] = React.useState(defaultValue ?? "");
   const selectedValue = value ?? internalValue;
@@ -124,31 +136,31 @@ export function DatePicker({
             variant="outline"
             disabled={disabled}
             aria-label={selectedDate ? `Selected date: ${displayValue}` : placeholder}
-            className={cn("w-full justify-start gap-2 font-normal", !selectedDate && "text-muted-foreground", className)}
+            className={cn(fullWidth && "w-full", "justify-start gap-2 font-normal", compact && "h-7", !showBorder && "border-transparent", !showBackground && "bg-transparent hover:bg-transparent", !selectedDate && "text-muted-foreground", className)}
           />
         }
       >
-        <CalendarDays className="size-4 shrink-0 text-primary" />
+        {showCalendarIcon && <CalendarDays className="size-4 shrink-0 text-primary" />}
         <span className="truncate">{displayValue}</span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => changeMonth(-1)}>
-            <ChevronLeft />
+            {showNavigationIcons && <ChevronLeft />}
           </Button>
           <div className="min-w-0 text-sm font-semibold" aria-live="polite">{monthLabel}</div>
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => changeMonth(1)}>
-            <ChevronRight />
+            {showNavigationIcons && <ChevronRight />}
           </Button>
         </div>
 
-        <div className="mb-1 grid grid-cols-7 gap-1" aria-hidden="true">
+        {showWeekdayLabels && <div className="mb-1 grid grid-cols-7 gap-1" aria-hidden="true">
           {weekdays.map((weekday, index) => (
             <div key={`${weekday}-${index}`} className="py-1 text-center text-[0.68rem] font-medium text-muted-foreground">
               {weekday}
             </div>
           ))}
-        </div>
+        </div>}
 
         <div className="grid grid-cols-7 gap-1" role="group" aria-label="Choose a day">
           {days.map((date) => {
