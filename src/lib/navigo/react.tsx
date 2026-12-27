@@ -54,26 +54,15 @@ export interface NavigoProviderProps {
 const NavigoEngineContext = createContext<NavigationEngine | null>(null);
 
 /**
- * Read-only URLSearchParams snapshot for the hook API. The snapshot is derived
- * from the committed URL, so mutating it would make it disagree with routing.
+ * Read-only query-string view returned by useNavigo. It intentionally exposes
+ * no mutating URLSearchParams methods; values are a detached URL snapshot.
  */
-class NavigoReadonlySearchParams extends URLSearchParams {
-  override append(..._args: Parameters<URLSearchParams['append']>): never {
-    throw new TypeError('Navigo search parameters are read-only.');
-  }
-
-  override delete(..._args: Parameters<URLSearchParams['delete']>): never {
-    throw new TypeError('Navigo search parameters are read-only.');
-  }
-
-  override set(..._args: Parameters<URLSearchParams['set']>): never {
-    throw new TypeError('Navigo search parameters are read-only.');
-  }
-
-  override sort(): never {
-    throw new TypeError('Navigo search parameters are read-only.');
-  }
-}
+export type NavigoSearchParams = Pick<
+  URLSearchParams,
+  'get' | 'getAll' | 'has' | 'forEach' | 'entries' | 'keys' | 'values' | 'toString'
+> & {
+  [Symbol.iterator]: URLSearchParams[typeof Symbol.iterator];
+};
 
 /**
  * Installs the framework-independent NavigationEngine with a commit-aware
@@ -147,7 +136,7 @@ export interface UseNavigoReturn {
   /** Current URL pathname (e.g. '/dashboard') */
   pathname: string | null;
   /** Next.js ReadonlyURLSearchParams */
-  searchParams: ReturnType<typeof useSearchParams>;
+  searchParams: NavigoSearchParams;
   /** Full current URL string including search and hash */
   currentUrl: string;
   /** Whether the user can navigate back within the internal app session */
@@ -229,9 +218,9 @@ export function useNavigo(): UseNavigoReturn {
   );
   const searchParams = useMemo(() => {
     const queryStart = currentUrl.indexOf('?');
-    if (queryStart < 0) return new NavigoReadonlySearchParams();
+    if (queryStart < 0) return new URLSearchParams();
     const hashStart = currentUrl.indexOf('#', queryStart);
-    return new NavigoReadonlySearchParams(
+    return new URLSearchParams(
       currentUrl.slice(queryStart + 1, hashStart < 0 ? undefined : hashStart),
     );
   }, [currentUrl]);
