@@ -50,6 +50,9 @@ jobs:
             cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
           fi
 
+      - name: Normalize package ESM import specifiers
+        run: node scripts/normalize-package-esm-imports.mjs --write
+
       - name: Validate root web application
         run: |
           npm ci --no-audit --no-fund
@@ -96,7 +99,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json apps/desktop/package-lock.json apps/mobile/package-lock.json apps/desktop/src-tauri/Cargo.lock
+          git add package-lock.json apps/desktop/package-lock.json apps/mobile/package-lock.json apps/desktop/src-tauri/Cargo.lock packages/core/src packages/platform-web/src packages/config/src
           if git diff --cached --quiet; then
             echo "All dependency lockfiles are already current."
           else
