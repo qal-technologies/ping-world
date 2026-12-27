@@ -14,7 +14,9 @@
     "test:config": "tsc -p packages/config/tsconfig.test.json && node scripts/write-esm-test-marker.mjs .pw-config-tests && node --test packages/config/test/*.test.cjs",
     "test:index-mapping": "npm run build --prefix packages/index-mapping && node --test packages/index-mapping/test/*.test.cjs && npm run pack:dry-run --prefix packages/index-mapping",
     "test:navigo": "npm test --prefix packages/navigo",
-    "test:security": "npm test --prefix packages/security"
+    "test:security": "npm test --prefix packages/security",
+    "check:package-esm": "node scripts/normalize-package-esm-imports.mjs",
+    "fix:package-esm": "node scripts/normalize-package-esm-imports.mjs --write"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

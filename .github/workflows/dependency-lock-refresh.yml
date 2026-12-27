@@ -51,7 +51,7 @@ jobs:
           fi
 
       - name: Normalize package ESM import specifiers
-        run: node scripts/normalize-package-esm-imports.mjs --write
+        run: npm run fix:package-esm
 
       - name: Validate root web application
         run: |
@@ -87,6 +87,9 @@ jobs:
 
       - name: Validate Tauri native host
         run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+      - name: Verify package ESM specifiers are normalized
+        run: npm run check:package-esm
 
       - name: Ensure deprecated animation imports are gone
         run: |
