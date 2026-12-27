@@ -63,7 +63,7 @@ export class SecurityEngine {
 
   /** Registers or replaces a policy rule with deterministic priority ordering. */
   registerRule(rule: SecurityRule): void {
-    this.assertMutable();
+    this.assertActive();
     if (!rule || !this.validId(rule.id) || typeof rule.matches !== "function" ||
       typeof rule.evaluate !== "function" ||
       (rule.priority !== undefined && !Number.isFinite(rule.priority))) {
@@ -79,6 +79,18 @@ export class SecurityEngine {
       matches: rule.matches,
       evaluate: rule.evaluate,
     }));
+  }
+
+  /** Removes a policy rule; already-running evaluations keep their captured rule snapshot. */
+  unregisterRule(id: string): boolean {
+    this.assertActive();
+    return this.rules.delete(id);
+  }
+
+  /** Removes all policy rules without interrupting evaluations already in progress. */
+  clearRules(): void {
+    this.assertActive();
+    this.rules.clear();
   }
 
   /** Starts all adapters once; failed adapters are isolated and reported without stopping peers. */
