@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveSafeUrl, appendQueryParams, buildQueryString, matchRoutePattern } from "../dist/index.js";
+import { resolveSafeUrl, appendQueryParams, buildQueryString, matchRoutePattern, validateRoutePattern } from "../dist/index.js";
 
 test("resolves same-origin absolute and relative destinations", () => {
   assert.equal(resolveSafeUrl("/account?tab=profile#bio", "https://example.com"), "/account?tab=profile#bio");
@@ -75,4 +75,12 @@ test("supports explicitly configured URL bounds without silently exceeding defau
   assert.equal(resolveSafeUrl(longPath, "https://example.com"), null);
   assert.equal(resolveSafeUrl(longPath, "https://example.com", 10000), longPath);
   assert.equal(resolveSafeUrl(longPath, "https://example.com", 9000), null);
+});
+
+test("validates route patterns before compatibility registries mutate", () => {
+  for (const pattern of ["/files/**/edit", "/files/*tail", "/users/:id/:id", "/users/:__proto__", "//external/path", "/bad/%2fsegment", "/bad/.."]) {
+    assert.throws(() => validateRoutePattern(pattern), undefined, pattern);
+  }
+  assert.doesNotThrow(() => validateRoutePattern("/users/:userId/files/**"));
+  assert.doesNotThrow(() => validateRoutePattern("/"));
 });
