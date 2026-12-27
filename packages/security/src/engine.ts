@@ -223,7 +223,15 @@ export class SecurityEngine {
       const onAbort = () => finish(() => resolve(undefined));
       signal.addEventListener("abort", onAbort, { once: true });
       promise.then(
-        value => finish(() => resolve(value)),
+        value => {
+          if (signal.aborted) {
+            if (typeof value === "function") {
+              try { value(); } catch { /* Late teardown is best-effort. */ }
+            }
+            return;
+          }
+          finish(() => resolve(value));
+        },
         error => finish(() => reject(error)),
       );
     }).then(value => {
