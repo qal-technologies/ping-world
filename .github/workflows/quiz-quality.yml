@@ -8,6 +8,7 @@ on:
       - "packages/index-mapping/**"
       - "packages/contracts/**"
       - "packages/navigo/**"
+      - "packages/security/**"
       - "src/lib/navigo/**"
       - "src/app/(auth)/login/page.tsx"
       - "src/components/quiz/**"
