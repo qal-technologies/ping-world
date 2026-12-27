@@ -145,7 +145,7 @@ export const Navbar = () => {
             height={40}
             src='/images/logo.png'
             alt='Ping World Logo'
-            className='h-9 w-9 object-fit'
+            className='pw-brand-mark h-9 w-9 object-cover'
           />
 
           <span className='text-lg sm:text-xl font-bold font-display tracking-tight text-pw-text group-hover:text-pw-primary transition-colors duration-300 text-shadow-md'>

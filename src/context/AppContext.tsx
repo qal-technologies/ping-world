@@ -314,6 +314,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       root.dataset.pwProLayout = styleConfig.layout;
       root.dataset.pwProNavigation = navigationStyle;
       root.dataset.pwProEffects = effectStyle;
+      root.style.setProperty('--pw-logo-hue', styleConfig.logoHue);
 
       const colorStore = createPwColorStore();
       for (const role of colorRoles) {

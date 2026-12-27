@@ -38,6 +38,7 @@
   --pw-secondary-foreground: #ffffff;
   --pw-accent-foreground: #ffffff;
   --pw-gradient-brand: linear-gradient(135deg, #985cff, #2255fd);
+  --pw-logo-hue: 0deg;
 
   /* === Typography === */
   --pw-font-display: 'Syne Variable', 'Syne', sans-serif;
@@ -84,6 +85,53 @@
   --sidebar-accent-foreground: var(--pw-text);
   --sidebar-border: var(--pw-border);
   --sidebar-ring: var(--pw-primary);
+}
+
+/* Native controls follow the selected monochrome light profile. */
+:root { color-scheme: dark; }
+:root[data-pw-pro-style="black"] { color-scheme: light; }
+
+/* Common legacy white-alpha utilities now derive from the active profile. */
+:root[data-pw-pro-style] [class~="border-white/5"],
+:root[data-pw-pro-style] [class~="border-white/10"],
+:root[data-pw-pro-style] [class~="border-white/15"],
+:root[data-pw-pro-style] [class~="border-white/20"],
+:root[data-pw-pro-style] [class~="border-white/25"] {
+  border-color: color-mix(in srgb, var(--pw-border) 92%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-white/2"] {
+  background-color: color-mix(in srgb, var(--pw-text) 2%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-white/3"] {
+  background-color: color-mix(in srgb, var(--pw-text) 3%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-white/5"] {
+  background-color: color-mix(in srgb, var(--pw-text) 5%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-white/10"] {
+  background-color: color-mix(in srgb, var(--pw-text) 10%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="hover:bg-white/5"]:hover {
+  background-color: color-mix(in srgb, var(--pw-text) 5%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="hover:bg-white/10"]:hover {
+  background-color: color-mix(in srgb, var(--pw-text) 10%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/40"],
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/60"],
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/70"],
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/80"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 88%, transparent) !important;
+}
+
+/* Only the Ping World brand mark is hue-adjusted; user images stay untouched. */
+.pw-brand-mark {
+  filter: hue-rotate(var(--pw-logo-hue, 0deg)) saturate(1.08);
+  transition: filter 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-brand-mark { transition: none; }
 }
 
 /* Compact Pro density adjusts shared radius tokens; accent colours are
@@ -539,7 +587,7 @@ pre {
 }
 
 .gradient-text-warm {
-  background: linear-gradient(135deg, #ffb347 0%, #ff5c7a 100%);
+  background: var(--pw-gradient-brand);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -551,18 +599,18 @@ pre {
 }
 
 .gradient-dark {
-  background: linear-gradient(135deg, #920c8f 0%, #00bbe6 100%);
+  background: var(--pw-gradient-brand);
 }
 
 .gradient-surface {
-  background: linear-gradient(145deg, #12152e 0%, #1a1f40 100%);
+  background: linear-gradient(145deg, var(--pw-surface-elevated), var(--pw-surface-muted));
 }
 
 .btn-primary {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #3950ff 0%, #22d4fd 100%);
-  color: #fff;
+  background: var(--pw-gradient-brand);
+  color: var(--pw-primary-foreground);
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 0.9375rem;
@@ -575,7 +623,7 @@ pre {
     box-shadow 0.3s ease,
     transform 0.2s ease,
     border-radius 0.35s ease;
-  box-shadow: 0 0 20px rgba(92, 111, 255, 0.3);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--pw-primary) 28%, transparent);
 }
 
 .btn-primary::after {
@@ -594,21 +642,21 @@ pre {
 
 .btn-primary:hover {
   opacity: 0.92;
-  box-shadow: 0 0 36px rgba(92, 111, 255, 0.55);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--pw-primary) 48%, transparent);
   transform: translateY(-1px);
   border-radius: var(--radius-card);
 }
 
 .btn-primary:active {
   transform: translateY(0);
-  box-shadow: 0 0 16px rgba(92, 111, 255, 0.3);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--pw-primary) 30%, transparent);
 }
 
 .btn-premium {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #f59e0b 0%, #0085a3 100%);
-  color: #fff;
+  background: var(--pw-gradient-brand);
+  color: var(--pw-primary-foreground);
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 0.9375rem;
@@ -931,8 +979,8 @@ pre {
   position: relative;
   border-radius: 1rem;
   box-shadow:
-    0 0 20px rgba(255, 179, 71, 0.12),
-    inset 0 0 20px rgba(152, 92, 255, 0.05);
+    0 0 20px color-mix(in srgb, var(--pw-primary) 12%, transparent),
+    inset 0 0 20px color-mix(in srgb, var(--pw-secondary) 5%, transparent);
 }
 
 .premium-border::before {
@@ -941,7 +989,7 @@ pre {
   inset: 0;
   border-radius: 1rem;
   padding: 1px;
-  background: linear-gradient(135deg, #ffb347, #985cff);
+  background: var(--pw-gradient-brand);
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
@@ -957,8 +1005,8 @@ pre {
 .btn-premium {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #ffb347 0%, #985cff 100%);
-  color: #fff;
+  background: var(--pw-gradient-brand);
+  color: var(--pw-primary-foreground);
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 0.8125rem;
@@ -969,13 +1017,13 @@ pre {
     opacity 0.3s ease,
     box-shadow 0.3s ease,
     transform 0.2s ease;
-  box-shadow: 0 0 16px rgba(255, 179, 71, 0.3);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--pw-primary) 30%, transparent);
   text-decoration: none;
 }
 
 .btn-premium:hover {
   opacity: 0.92;
-  box-shadow: 0 0 28px rgba(255, 179, 71, 0.5);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--pw-primary) 48%, transparent);
   transform: translateY(-1px);
 }
 

@@ -758,7 +758,7 @@ function SettingsContent() {
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div>
                 <h3 className='text-lg font-bold font-display text-white'>Pro interface experience</h3>
-                <p className='text-xs text-pw-muted'>Choose a visual atmosphere. Each Worldscape updates the full colour palette, surfaces and workspace layout.</p>
+                <p className='text-xs text-pw-muted'>Choose a colour profile. Each Worldscape updates buttons, borders, surfaces and workspace accents across the site.</p>
               </div>
               <span className='rounded-full border border-pw-primary/25 bg-pw-primary/10 px-2.5 py-1 text-[10px] font-bold text-pw-primary'>
                 {hasProAppearance ? 'PRO ACTIVE' : 'PRO EXCLUSIVE'}
@@ -766,11 +766,11 @@ function SettingsContent() {
             </div>
             <div className='flex flex-wrap items-center gap-3'>
               <RadioGroup
-                ariaLabel='Worldscapes'
+                ariaLabel='Pro colour profile'
                 value={platformPreferences.appearance.proStyle}
                 onValueChange={(value) => void persistProStyle(value as ProInterfaceStyle)}
                 disabled={!hasProAppearance}
-                className='grid grid-cols-2 gap-2 sm:grid-cols-3'
+                className='grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4'
                 options={PRO_APPEARANCE.styles.map((style) => ({
                   value: style.id,
                   label: style.name,
@@ -778,7 +778,7 @@ function SettingsContent() {
                 }))}
               />
               {hasProAppearance ? (
-                <span className='text-xs text-pw-muted'>Applies across the web workspace.</span>
+                <span className='text-xs text-pw-muted'>Applies across the web workspace, including shared controls and borders.</span>
               ) : (
                 <Button type='button' onClick={() => router.push('/pricing')} className='h-10 gap-2'>
                   Explore Pro
