@@ -322,9 +322,6 @@
   }
 }
 
-* {
-}
-
 html {
   scroll-behavior: smooth;
   scroll-snap-type: proximity;
@@ -343,6 +340,14 @@ body {
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Keep interaction feedback purposeful without forcing transitions on every node. */
+:where(button, a, input, select, textarea, [role="button"]) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
 }
 
 /* ─── Custom Scrollbar ──────────────────────────────────────── */
@@ -409,9 +414,9 @@ pre {
 }
 
 .bg-glass {
-  background: color-mix(in srgb, var(--pw-surface) 76%, transparent);
-  -webkit-backdrop-filter: blur(30px) brightness(40%);
-  backdrop-filter: blur(30px) brightness(40%);
+  background: color-mix(in srgb, var(--pw-surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
   border: 1px solid var(--pw-border);
 }
 
