@@ -130,7 +130,9 @@ export default function LoginPage() {
       Navigo.broadcastAuth('logged_in');
 
       toast.success(`${user?.user_metadata?.display_name ?? 'Hello'}, Welcome back!`);
-      await Navigo.resume('/dashboard');
+      // The auth-state effect owns resume navigation. Calling resume here too
+      // can consume the saved destination twice and send the second call to
+      // the dashboard fallback.
     } catch (err: any) {
       if (!navigator.onLine) toast.error('No internet connection, Try again!');
       else toast.error(err.message || 'Failed to login');
