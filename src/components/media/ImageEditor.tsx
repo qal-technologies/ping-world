@@ -38,6 +38,8 @@ import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
+import { ColorPicker } from '@/components/ui/color-picker';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { motion } from 'motion/react';
 import {
   useEffect,
@@ -1308,21 +1310,20 @@ export default function ImageEditor ({
                           (item) => item.id === selectedCanvasElementId,
                         ) && (
                           <>
-                            <input
-                              aria-label='Selected element color'
-                              type='color'
-                              className='h-8 w-9 rounded border-0 bg-transparent p-0'
+                            <ColorPicker
+                              ariaLabel='Selected element color'
+                              className='h-8 min-w-24'
                               value={
                                 canvasElements.find(
                                   (item) => item.id === selectedCanvasElementId,
                                 )?.color || '#f97316'
                               }
-                              onChange={(event) =>
+                              onValueChange={(color) =>
                                 setCanvasElements((items) =>
                                   items.map((item) =>
-                                    item.id === selectedCanvasElementId ?
-                                      { ...item, color: event.target.value }
-                                    : item,
+                                    item.id === selectedCanvasElementId
+                                      ? { ...item, color }
+                                      : item,
                                   ),
                                 )
                               }
@@ -1421,62 +1422,38 @@ export default function ImageEditor ({
                       <p className='text-xs font-bold text-white/80 uppercase text-shadow-md'>
                         Image Resizing
                       </p>
-                      <select
+                      <Select
                         value={preset}
-                        aria-label='Resize preset'
-                        defaultValue=''
-                        onChange={(e) => {
-                          const preset = e.target.value;
-                          setPreset(preset);
-                          if (preset === 'original') {
+                        onValueChange={(selectedPreset) => {
+                          if (!selectedPreset) return;
+                          if (selectedPreset === 'original') {
                             setResizeWidth(originalWidth);
                             setResizeHeight(originalHeight);
-                          } else if (preset) {
-                            const [width, height] = preset
-                              .split('x')
-                              .map(Number);
-                            if (
-                              maintainAspect &&
-                              originalWidth &&
-                              originalHeight
-                            ) {
-                              const scale = Math.min(
-                                width / originalWidth,
-                                height / originalHeight,
-                              );
-                              setResizeWidth(
-                                Math.max(1, Math.round(originalWidth * scale)),
-                              );
-                              setResizeHeight(
-                                Math.max(1, Math.round(originalHeight * scale)),
-                              );
+                          } else {
+                            const [width, height] = selectedPreset.split('x').map(Number);
+                            if (maintainAspect && originalWidth && originalHeight) {
+                              const scale = Math.min(width / originalWidth, height / originalHeight);
+                              setResizeWidth(Math.max(1, Math.round(originalWidth * scale)));
+                              setResizeHeight(Math.max(1, Math.round(originalHeight * scale)));
                             } else {
                               setResizeWidth(width);
                               setResizeHeight(height);
                             }
                           }
-                          e.currentTarget.value = '';
+                          setPreset('');
                         }}
-                        className='h-9 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-xs text-white focus:border-pw-primary focus:outline-none cursor-pointer'>
-                        <option
-                          value=''
-                          disabled>
-                          Quick size preset…
-                        </option>
-                        <option value='original'>
-                          Original · {originalWidth} × {originalHeight}
-                        </option>
-                        <option value='512x512'>
-                          Avatar · 512 × 512 (fit)
-                        </option>
-                        <option value='1080x1080'>
-                          Social square · 1080 × 1080 (fit)
-                        </option>
-                        <option value='1280x720'>HD · 1280 × 720 (fit)</option>
-                        <option value='1920x1080'>
-                          Full HD · 1920 × 1080 (fit)
-                        </option>
-                      </select>
+                      >
+                        <SelectTrigger aria-label='Resize preset' className='h-9 w-full border-white/10 bg-pw-surface text-xs text-white'>
+                          <SelectValue placeholder='Quick size preset…' />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value='original'>Original · {originalWidth} × {originalHeight}</SelectItem>
+                          <SelectItem value='512x512'>Avatar · 512 × 512 (fit)</SelectItem>
+                          <SelectItem value='1080x1080'>Social square · 1080 × 1080 (fit)</SelectItem>
+                          <SelectItem value='1280x720'>HD · 1280 × 720 (fit)</SelectItem>
+                          <SelectItem value='1920x1080'>Full HD · 1920 × 1080 (fit)</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <div className='grid grid-cols-2 gap-4'>
                         <div>
                           <label className='text-[10px] text-pw-muted font-bold block mb-1'>
@@ -1524,23 +1501,21 @@ export default function ImageEditor ({
                       <p className='text-xs font-bold text-pw-muted uppercase'>
                         Export Format
                       </p>
-                      <select
-                        aria-label='Export image format'
+                      <Select
                         value={exportFormat}
-                        onChange={(e) =>
-                          setExportFormat(e.target.value as typeof exportFormat)
-                        }
-                        className='h-10 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-xs font-semibold text-white focus:border-pw-primary focus:outline-none bkblur'>
-                        <option value='image/png'>
-                          PNG · lossless transparency
-                        </option>
-                        <option value='image/jpeg'>
-                          JPEG · smaller photos
-                        </option>
-                        <option value='image/webp'>
-                          WebP · compact modern image
-                        </option>
-                      </select>
+                        onValueChange={(value) => {
+                          if (value) setExportFormat(value as typeof exportFormat);
+                        }}
+                      >
+                        <SelectTrigger aria-label='Export image format' className='h-10 w-full border-white/10 bg-pw-surface text-xs font-semibold text-white'>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value='image/png'>PNG · lossless transparency</SelectItem>
+                          <SelectItem value='image/jpeg'>JPEG · smaller photos</SelectItem>
+                          <SelectItem value='image/webp'>WebP · compact modern image</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 )}
@@ -1612,19 +1587,12 @@ export default function ImageEditor ({
                           <label className='text-xs text-white/80 font-bold block mb-1'>
                             Target Eraser Color
                           </label>
-                          <div className='flex gap-2'>
-                            <input
-                              type='color'
-                              value={bgRemoveColor}
-                              onChange={(e) => setBgRemoveColor(e.target.value)}
-                              className='w-10 h-10 rounded cursor-pointer border-none bg-transparent'
-                            />
-                            <Input
-                              value={bgRemoveColor}
-                              onChange={(e) => setBgRemoveColor(e.target.value)}
-                              className='bg-white/5 border-white/10 h-10 text-xs font-mono bkblur'
-                            />
-                          </div>
+                          <ColorPicker
+                            value={bgRemoveColor}
+                            onValueChange={setBgRemoveColor}
+                            className='w-full'
+                            ariaLabel='Background removal target colour'
+                          />
                         </div>
                       </div>
 
