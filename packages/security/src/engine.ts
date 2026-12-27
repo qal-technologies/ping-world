@@ -166,7 +166,9 @@ export class SecurityEngine {
     const normalizedDetails = this.normalizeDetails(signal.details);
     const receivedAt = this.now();
     const event: SecurityEvent = Object.freeze({
-      ...signal,
+      type: signal.type,
+      source: signal.source,
+      severity: signal.severity,
       id: this.createId(),
       sessionId: this.sessionId,
       sequence: ++this.sequence,
@@ -244,8 +246,8 @@ export class SecurityEngine {
             return { outcome: "block", reason: "A security rule returned an invalid decision; the action was blocked.", ruleId: rule.id };
           }
           return Object.freeze({ ...decision, ruleId: decision.ruleId ?? rule.id });
-        } catch (error) {
-          return { outcome: "block", reason: `${this.errorMessage(error)} The action was blocked.`, ruleId: rule.id };
+        } catch {
+          return { outcome: "block", reason: "A security policy failed; the action was blocked.", ruleId: rule.id };
         }
       }
       return DEFAULT_DECISION;
@@ -332,6 +334,9 @@ export class SecurityEngine {
     const normalized: Record<string, unknown> = Object.create(null);
     for (const [key, value] of entries) {
       if (!key.trim() || key.length > 128) throw new TypeError("Security detail keys must be 1-128 characters.");
+      if (/(?:password|secret|token|authorization|cookie|clipboard|content|requestbody|responsebody|rawdata)/i.test(key)) {
+        throw new TypeError("Security detail keys must not contain credentials or private content.");
+      }
       if (value === null || typeof value === "boolean") normalized[key] = value;
       else if (typeof value === "string" && value.length <= 2048) normalized[key] = value;
       else if (typeof value === "number" && Number.isFinite(value)) normalized[key] = value;
