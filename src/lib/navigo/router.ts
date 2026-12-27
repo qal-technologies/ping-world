@@ -561,7 +561,16 @@ export const Navigo = {
     }
     const expanded = new Map<string, SecureRouteRule>();
     for (const rule of rules) {
-      for (const pattern of validateLegacyRule(rule)) expanded.set(pattern, { ...rule, pattern });
+      for (const pattern of validateLegacyRule(rule)) {
+        expanded.set(pattern, { ...rule, pattern });
+        if (expanded.size > 512) {
+          throw new RangeError('Navigo route-rule batches may expand to at most 512 unique patterns.');
+        }
+      }
+    }
+    const newPatternCount = [...expanded.keys()].filter(pattern => !registeredRules.has(pattern)).length;
+    if (registeredRules.size + newPatternCount > 512) {
+      throw new RangeError('Navigo route policy registry limit reached (512 unique patterns).');
     }
     const engineRules = [...expanded].map(([pattern, rule]) => toEngineRule(rule, pattern));
     const previous = new Map([...expanded.keys()].map(pattern => [pattern, registeredRules.get(pattern)]));
