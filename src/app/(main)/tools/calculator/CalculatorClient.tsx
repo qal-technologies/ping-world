@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { capFirst, cn } from '@/lib/utils';
@@ -1172,11 +1173,11 @@ export default function CalculatorPage() {
                 <label className='text-xs font-bold text-pw-muted uppercase block mb-1'>
                   Date of Birth
                 </label>
-                <Input
-                  type='date'
+                <DatePicker
                   value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className='bg-white/5 border-white/10 h-10 text-pw-text cursor-pointer'
+                  onValueChange={setBirthDate}
+                  placeholder='Choose date of birth'
+                  className='h-10 w-full bg-white/5 text-pw-text'
                 />
               </div>
 

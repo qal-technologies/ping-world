@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { StylingEngine } from '@/lib/dev-engines/styling-engine';
 import { toast } from 'sonner';
+import { ColorPicker } from '@/components/ui/color-picker';
 
 export default function StylingPreviewer() {
   const [primaryColor, setPrimaryColor] = useState('#00f0ff');
@@ -65,15 +66,7 @@ export default function StylingPreviewer() {
 
         <div>
           <label className="text-xs font-bold uppercase text-pw-muted mb-2 block">Primary Accent</label>
-          <div className="flex items-center gap-3">
-            <input
-              type="color"
-              value={primaryColor}
-              onChange={e => setPrimaryColor(e.target.value)}
-              className="w-10 h-10 rounded-lg cursor-pointer bg-transparent border border-white/10"
-            />
-            <span className="font-mono text-sm font-bold text-pw-primary">{primaryColor}</span>
-          </div>
+          <ColorPicker value={primaryColor} onValueChange={setPrimaryColor} />
         </div>
       </div>
 

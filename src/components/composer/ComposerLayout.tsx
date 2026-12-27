@@ -435,11 +435,11 @@ export function ComposerLayout() {
                       <label className='text-[10px] font-bold text-pw-muted uppercase'>
                         Date
                       </label>
-                      <input
-                        type='date'
+                      <DatePicker
                         value={scheduledDate}
-                        onChange={(e) => setScheduledDate(e.target.value)}
-                        className='w-full h-10 bg-white/5 border border-white/10 rounded-xl px-3 text-xs text-white'
+                        onValueChange={setScheduledDate}
+                        placeholder='Choose date'
+                        className='h-10 w-full rounded-xl bg-white/5 text-xs text-white'
                       />
                     </div>
 
@@ -447,11 +447,11 @@ export function ComposerLayout() {
                       <label className='text-[10px] font-bold text-pw-muted uppercase'>
                         Time
                       </label>
-                      <input
-                        type='time'
+                      <TimePicker
                         value={scheduledTime}
-                        onChange={(e) => setScheduledTime(e.target.value)}
-                        className='w-full h-10 bg-white/5 border border-white/10 rounded-xl px-3 text-xs text-white'
+                        onValueChange={setScheduledTime}
+                        minuteStep={5}
+                        className='h-10 w-full rounded-xl bg-white/5 text-xs text-white'
                       />
                     </div>
                   </div>
