@@ -33,7 +33,7 @@ export class SecurityEngine {
   private startTask: Promise<void> | null = null;
 
   constructor(options: SecurityEngineOptions) {
-    if (!options || typeof options.sessionId !== "string" || !options.sessionId.trim()) {
+    if (!options || typeof options.sessionId !== "string" || !options.sessionId.trim() || options.sessionId.length > 256) {
       throw new TypeError("SecurityEngine requires a non-empty sessionId.");
     }
     this.sessionId = options.sessionId;
@@ -93,10 +93,12 @@ export class SecurityEngine {
             else cleanupCandidates.push(cleanup);
           }
         } catch (error) {
-          void this.report({
-            type: "adapter-error", source: adapter.id, severity: "medium",
-            details: { message: this.errorMessage(error) },
-          });
+          if (!controller.signal.aborted && generation === this.generation) {
+            void this.report({
+              type: "adapter-error", source: adapter.id, severity: "medium",
+              details: { message: this.errorMessage(error) },
+            }).catch(() => undefined);
+          }
         }
       }
       if (controller.signal.aborted || generation !== this.generation || this.disposed) {
