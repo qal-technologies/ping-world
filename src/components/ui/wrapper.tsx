@@ -2,7 +2,7 @@ import { capFirst, cn } from '@/lib/utils';
 import { ChevronDown, Crown } from 'lucide-react';
 import React, { useState } from 'react';
 import { Card } from './card';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import Link from 'next/link';
 
 interface WrapperT {

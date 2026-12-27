@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Navigo } from '@/lib/navigo';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   Wrench,
   Menu,
