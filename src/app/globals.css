@@ -414,16 +414,16 @@ body {
 
 ::-webkit-scrollbar-thumb {
   border-radius: 20%;
-  background: #5c6fff55;
+  background: color-mix(in srgb, var(--pw-primary) 35%, transparent);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #5c6fffaa;
+  background: color-mix(in srgb, var(--pw-primary) 65%, transparent);
 }
 
 ::selection {
   background: var(--pw-cyan);
-  color: black;
+  color: var(--pw-primary-foreground);
 }
 
 /* ─── Typography ────────────────────────────────────────────── */
@@ -549,20 +549,20 @@ pre {
 }
 
 .glass-light {
-  background: rgba(18, 21, 46, 0.35);
+  background: color-mix(in srgb, var(--pw-surface) 38%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(92, 111, 255, 0.1);
+  border: 1px solid var(--pw-border);
 }
 
 /* ─── Card Glow ─────────────────────────────────────────────── */
 .card-glow {
-  background: linear-gradient(145deg, #141735ee 0%, #1a1f40d7 100%);
-  border: 1px solid rgba(92, 111, 255, 0.12);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--pw-surface-elevated) 94%, transparent), color-mix(in srgb, var(--pw-surface-muted) 88%, transparent));
+  border: 1px solid var(--pw-border);
   border-radius: var(--radius-card);
   box-shadow:
     0 4px 24px rgba(0, 0, 0, 0.3),
-    0 0 0 1px rgba(92, 111, 255, 0.05);
+    0 0 0 1px color-mix(in srgb, var(--pw-primary) 8%, transparent);
   transition:
     box-shadow 0.3s ease,
     border-color 0.3s ease,
@@ -572,7 +572,7 @@ pre {
 
 .card-glow:hover {
   box-shadow:
-    0 8px 40px rgba(92, 111, 255, 0.2),
+    0 8px 40px color-mix(in srgb, var(--pw-primary) 22%, transparent),
     0 0 0 1px rgba(92, 111, 255, 0.25);
   border-color: rgba(92, 111, 255, 0.3);
   transform: translateY(-2px);
@@ -669,7 +669,7 @@ pre {
     box-shadow 0.3s ease,
     transform 0.2s ease,
     border-radius 0.35s ease;
-  box-shadow: 0 0 20px rgba(92, 111, 255, 0.3);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--pw-primary) 28%, transparent);
 }
 
 .btn-premium::after {
@@ -688,14 +688,14 @@ pre {
 
 .btn-premium:hover {
   opacity: 0.92;
-  box-shadow: 0 0 36px rgba(250, 255, 92, 0.55);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--pw-primary) 48%, transparent);
   transform: translateY(-1px);
   border-radius: var(--radius-card);
 }
 
 .btn-premium:active {
   transform: translateY(0);
-  box-shadow: 0 0 16px rgba(247, 92, 255, 0.3);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--pw-primary) 30%, transparent);
 }
 
 .btn-ghost {
@@ -704,7 +704,7 @@ pre {
   font-family: var(--font-body);
   font-weight: 500;
   font-size: 0.9375rem;
-  border: 1px solid rgba(92, 111, 255, 0.25);
+  border: 1px solid var(--pw-border);
   border-radius: var(--radius-btn);
   padding: 0.6875rem 1.75rem;
   cursor: pointer;
@@ -715,15 +715,15 @@ pre {
 }
 
 .btn-ghost:hover {
-  border-color: rgba(92, 111, 255, 0.6);
-  background: rgba(92, 111, 255, 0.08);
-  box-shadow: 0 0 20px rgba(92, 111, 255, 0.15);
+  border-color: var(--pw-primary);
+  background: var(--pw-accent-soft);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--pw-primary) 15%, transparent);
 }
 
 /* ─── Input ──────────────────────────────────────────────────── */
 .input-base {
   background: var(--pw-surface);
-  border: 1px solid rgba(139, 146, 184, 0.2);
+  border: 1px solid var(--pw-border);
   border-radius: var(--radius-btn);
   color: var(--pw-text);
   font-family: var(--font-body);
@@ -742,7 +742,7 @@ pre {
 
 .input-base:focus {
   border-color: var(--pw-primary);
-  box-shadow: 0 0 0 3px rgba(92, 111, 255, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pw-primary) 20%, transparent);
 }
 
 /* ─── Glow Ring (focus-visible) ─────────────────────────────── */
@@ -823,10 +823,10 @@ pre {
 @keyframes pulse-glow {
   0%,
   100% {
-    box-shadow: 0 0 20px rgba(92, 111, 255, 0.2);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--pw-primary) 20%, transparent);
   }
   50% {
-    box-shadow: 0 0 40px rgba(92, 111, 255, 0.4);
+    box-shadow: 0 0 40px color-mix(in srgb, var(--pw-primary) 40%, transparent);
   }
 }
 
@@ -964,11 +964,11 @@ pre {
   font-weight: 700;
   padding: 0.2rem 0.6rem;
   border-radius: 99px;
-  border: 1px solid rgba(255, 179, 71, 0.5);
+  border: 1px solid color-mix(in srgb, var(--pw-primary) 50%, transparent);
   background: linear-gradient(
     135deg,
-    rgba(255, 179, 71, 0.15),
-    rgba(152, 92, 255, 0.15)
+    color-mix(in srgb, var(--pw-primary) 15%, transparent),
+    color-mix(in srgb, var(--pw-secondary) 15%, transparent)
   );
   color: var(--pw-warning);
   letter-spacing: 0.04em;
