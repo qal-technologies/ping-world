@@ -33,7 +33,7 @@ import {
   TRENDY_OBJECT_MOCKS,
   ObjectMockItem,
 } from '@/components/profile/ProfileAvatarDesigner';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { captureElementToBlob } from '@ping-world/platform-web/dom-capture';
 
 const BORDER_PALETTES = [
