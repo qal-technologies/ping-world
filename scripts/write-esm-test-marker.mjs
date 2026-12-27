@@ -13,6 +13,6 @@ const outputDirectory = path.resolve(directory);
 await mkdir(outputDirectory, { recursive: true });
 await writeFile(
   path.join(outputDirectory, "package.json"),
-  JSON.stringify({ type: "module" }, null, 2) + "\\n",
+  JSON.stringify({ type: "module" }, null, 2) + "\n",
   "utf8",
 );

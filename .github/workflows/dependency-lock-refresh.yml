@@ -90,7 +90,7 @@ jobs:
 
       - name: Ensure deprecated animation imports are gone
         run: |
-          if git grep -n -E "from ['\\\"]framer-motion['\\\"]" -- src; then
+          if git grep -n "framer-motion" -- src; then
             echo "Legacy framer-motion imports remain; migrate them to motion/react before committing lockfiles."
             exit 1
           fi
