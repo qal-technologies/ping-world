@@ -18,6 +18,7 @@ export class NavigationEngine {
   private readonly prefix: string;
   private readonly defaultRoute: string;
   private readonly maxHistoryEntries: number;
+  private readonly maxRouteRules: number;
   private readonly maxUrlLength: number;
   private readonly maxRedirects: number;
   private readonly guardTimeoutMs: number;
@@ -53,6 +54,7 @@ export class NavigationEngine {
     this.basePath = this.normalizeBasePath(options.basePath ?? "/");
     this.prefix = this.validatePrefix(options.storagePrefix ?? "navigo:");
     this.maxHistoryEntries = this.boundedInteger(options.maxHistoryEntries, 50, 1, 500);
+    this.maxRouteRules = this.boundedInteger(options.maxRouteRules, 512, 1, 5000);
     this.maxUrlLength = this.boundedInteger(options.maxUrlLength, 8192, 256, 32768);
     this.maxRedirects = this.boundedInteger(options.maxRedirects, 8, 0, 32);
     this.guardTimeoutMs = this.boundedInteger(options.guardTimeoutMs, 10000, 1, 120000);
@@ -107,6 +109,9 @@ export class NavigationEngine {
       throw new TypeError("A route rule requires a safe absolute path pattern and guard function.");
     }
     validateRoutePattern(rule.pattern);
+    if (!this.rules.has(rule.pattern) && this.rules.size >= this.maxRouteRules) {
+      throw new RangeError("Navigo route rule limit reached.");
+    }
     if (rule.fallback !== undefined && !this.resolve(rule.fallback)) {
       throw new TypeError("A route rule fallback must be a safe same-origin path.");
     }
