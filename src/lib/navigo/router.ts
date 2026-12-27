@@ -19,7 +19,7 @@
 
 import { NavigoCore } from './core';
 import { NavigationEngine } from '@ping-world/navigo/engine';
-import { buildQueryString, matchRoutePattern } from '@ping-world/navigo/url';
+import { buildQueryString, matchRoutePattern, resolveSafeUrl, validateRoutePattern } from '@ping-world/navigo/url';
 import type {
   BroadcastFilter,
   BroadcastPayload,
@@ -51,26 +51,41 @@ const afterHooks = new Set<NavigationHook>();
 const beforeHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
 const afterHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
 
-function installRule(engine: NavigationEngine, rule: SecureRouteRule, pattern: string): void {
-  try {
-    engine.registerRule({
-      pattern,
-      guard: async context => {
-        const decision = typeof rule.guard === 'boolean'
-          ? rule.guard
-          : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
-        if (decision === false) {
+function toEngineRule(rule: SecureRouteRule, pattern: string) {
+  return {
+    pattern,
+    guard: async (context: Parameters<NonNullable<import('@ping-world/navigo/types').RouteRule['guard']>>[0]) => {
+      const decision = typeof rule.guard === 'boolean'
+        ? rule.guard
+        : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
+      if (decision === false) {
         const navigationOptions = context.meta?.__navigoOptions as NavigationOptions | undefined;
         if (navigationOptions?.saveOrigin !== false) getCore().saveOrigin(context.from);
         rule.onDenied?.(context.to, context.from);
       }
-        return decision;
-      },
-      fallback: rule.fallback,
-    });
-  } catch {
-    // A malformed legacy rule must not prevent the remaining safe rules loading.
+      return decision;
+    },
+    ...(rule.fallback !== undefined ? { fallback: rule.fallback } : {}),
+  };
+}
+
+function validateLegacyRule(rule: SecureRouteRule): string[] {
+  if (!rule || (typeof rule.guard !== 'boolean' && typeof rule.guard !== 'function')) {
+    throw new TypeError('Navigo route rules require a boolean or guard function.');
   }
+  const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
+  if (patterns.length === 0 || patterns.length > 128) {
+    throw new RangeError('Navigo route rules must contain between 1 and 128 patterns.');
+  }
+  for (const pattern of patterns) validateRoutePattern(pattern);
+  if (rule.fallback !== undefined && !resolveSafeUrl(rule.fallback, 'https://navigo.invalid')) {
+    throw new TypeError('Navigo route rule fallback must be a safe same-origin path.');
+  }
+  return patterns;
+}
+
+function installRule(engine: NavigationEngine, rule: SecureRouteRule, pattern: string): void {
+  engine.registerRule(toEngineRule(rule, pattern));
 }
 
 function installHooks(engine: NavigationEngine): void {
@@ -107,7 +122,7 @@ function removeEngineHooks(engine: NavigationEngine): void {
 }
 
 function installEngineState(engine: NavigationEngine): void {
-  for (const [pattern, rule] of registeredRules) installRule(engine, rule, pattern);
+  engine.registerRules([...registeredRules].map(([pattern, rule]) => toEngineRule(rule, pattern)));
   installHooks(engine);
 }
 
@@ -537,23 +552,47 @@ export const Navigo = {
    * Registers a full route security rule object.
    */
   registerRule(rule: SecureRouteRule): void {
-    const core = getCore();
-    core.registerRule(rule);
-    const accepted = new Set(core.getRegisteredRules().map(item => item.pattern as string));
-    const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
-    for (const pattern of patterns) {
-      if (typeof pattern !== 'string' || !accepted.has(pattern)) continue;
-      const expanded = { ...rule, pattern };
-      if (typeof window !== 'undefined' || engineStack.length > 0) registeredRules.set(pattern, expanded);
-      for (const engine of engineStack) installRule(engine, expanded, pattern);
-    }
+    Navigo.registerRules([rule]);
   },
 
   /**
-   * Bulk registers multiple route security rule objects at once.
+   * Validates and applies a route-policy batch atomically across active engines.
    */
   registerRules(rules: SecureRouteRule[]): void {
-    for (const rule of rules) Navigo.registerRule(rule);
+    if (!Array.isArray(rules) || rules.length > 128) {
+      throw new RangeError('Navigo route-rule batches must contain at most 128 rules.');
+    }
+    const expanded = new Map<string, SecureRouteRule>();
+    for (const rule of rules) {
+      for (const pattern of validateLegacyRule(rule)) expanded.set(pattern, { ...rule, pattern });
+    }
+    const engineRules = [...expanded].map(([pattern, rule]) => toEngineRule(rule, pattern));
+    const previous = new Map([...expanded.keys()].map(pattern => [pattern, registeredRules.get(pattern)]));
+    const applied: NavigationEngine[] = [];
+    try {
+      for (const engine of engineStack) {
+        for (const rule of expanded.values()) {
+          if (rule.fallback !== undefined && !engine.resolve(rule.fallback)) {
+            throw new TypeError('Navigo route rule fallback is invalid for an active engine.');
+          }
+        }
+        engine.registerRules(engineRules);
+        applied.push(engine);
+      }
+    } catch (error) {
+      for (const engine of applied) {
+        for (const pattern of expanded.keys()) {
+          const prior = previous.get(pattern);
+          if (prior) engine.registerRule(toEngineRule(prior, pattern));
+          else engine.unregisterRule(pattern);
+        }
+      }
+      throw error;
+    }
+    getCore().registerRules(rules);
+    if (typeof window !== 'undefined' || engineStack.length > 0) {
+      for (const [pattern, rule] of expanded) registeredRules.set(pattern, rule);
+    }
   },
 
   /**
