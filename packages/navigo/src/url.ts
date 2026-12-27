@@ -10,6 +10,14 @@ const MAX_QUERY_VALUE_LENGTH = 4096;
 const MAX_QUERY_KEY_LENGTH = 256;
 const MAX_URL_LENGTH = 8192;
 
+/**
+ * Identifies URL schemes that must never be delegated to a browser anchor.
+ * Leading whitespace is included because browsers may trim it before parsing.
+ */
+export function isUnsafeNavigationScheme(target: unknown): boolean {
+  return typeof target !== "string" || /^\s*(?:javascript|vbscript|data|file):/i.test(target);
+}
+
 /** Rejects literal, encoded and multiply encoded dot segments before URL normalization. */
 function hasUnsafePathSegment(rawValue: string): boolean {
   let rawPath = rawValue.split(/[?#]/, 1)[0] ?? "";

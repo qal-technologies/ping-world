@@ -65,7 +65,11 @@ function toEngineRule(rule: SecureRouteRule, pattern: string) {
         // the user happened to be viewing before the protected navigation.
         // String decisions are redirects too, so they must preserve the origin.
         if (navigationOptions?.saveOrigin !== false) getCore().saveOrigin(context.to);
-        rule.onDenied?.(context.to, context.from);
+        try {
+          rule.onDenied?.(context.to, context.from);
+        } catch {
+          // A denial observer must not prevent the configured redirect/fallback.
+        }
       }
       return decision;
     },

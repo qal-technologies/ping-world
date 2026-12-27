@@ -8,6 +8,21 @@ test("resolves same-origin absolute and relative destinations", () => {
   assert.equal(resolveSafeUrl("settings", "https://example.com"), "/settings");
 });
 
+test("detects dangerous browser navigation schemes, including leading whitespace", async () => {
+  const { isUnsafeNavigationScheme } = await import("../dist/url.js");
+  for (const value of [
+    "javascript:alert(1)",
+    "  javascript:alert(1)",
+    "\\tJaVaScRiPt:alert(1)",
+    "\\nvbscript:msgbox(1)",
+    "data:text/html,hello",
+    "file:///etc/passwd",
+  ]) assert.equal(isUnsafeNavigationScheme(value), true, value);
+  for (const value of ["/dashboard", "https://example.com/path", "mailto:user@example.com"]) {
+    assert.equal(isUnsafeNavigationScheme(value), false, value);
+  }
+});
+
 test("rejects external, protocol-relative, credentialed and dangerous URLs", () => {
   for (const value of [
     "https://evil.example/path", "//evil.example", "///evil.example",

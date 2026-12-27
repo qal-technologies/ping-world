@@ -33,6 +33,7 @@ import { NavigoCore } from './core';
 import { NavigationEngine } from '@ping-world/navigo/engine';
 import { createBrowserStoragePort } from '@ping-world/navigo/browser';
 import { createNextNavigationAdapter } from './nextAdapter';
+import { isUnsafeNavigationScheme } from '@ping-world/navigo/url';
 import { Navigo } from './router';
 import type {
   BroadcastFilter,
@@ -467,12 +468,8 @@ export function useFormPreservation(options: UseFormPreservationOptions = {}) {
   return { save, restore, clear };
 }
 
-function isUnsafeNavigoHref(href: string): boolean {
-  return /^\\s*(?:javascript|vbscript|data|file):/i.test(href);
-}
-
 function getInternalNavigoPathname(href: string): string | null {
-  if (isUnsafeNavigoHref(href) || !href.trim() || href.startsWith('#')) return null;
+  if (isUnsafeNavigationScheme(href) || !href.trim() || href.startsWith('#')) return null;
   if (href.startsWith('/') && !href.startsWith('//')) return href.split(/[?#]/, 1)[0] || '/';
   if (typeof window === 'undefined') return null;
   try {
