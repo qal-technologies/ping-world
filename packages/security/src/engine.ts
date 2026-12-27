@@ -245,7 +245,7 @@ export class SecurityEngine {
           }
           return Object.freeze({ ...decision, ruleId: decision.ruleId ?? rule.id });
         } catch (error) {
-          return { outcome: "block", reason: \`\${this.errorMessage(error)} The action was blocked.\`, ruleId: rule.id };
+          return { outcome: "block", reason: `${this.errorMessage(error)} The action was blocked.`, ruleId: rule.id };
         }
       }
       return DEFAULT_DECISION;
