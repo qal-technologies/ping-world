@@ -11,7 +11,7 @@ const roots = [
   "apps/desktop/src",
 ];
 const sourceExtensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
-const importPattern = /\\b(?:from\\s*|import\\s*(?:\\(\\s*)?)(["'])(\\.{1,2}\\/[^"']+)\\1/g;
+const importPattern = /\b(?:from\s*|import\s*(?:\(\s*)?)(["'])(\.{1,2}\/[^"']+)\1/g;
 
 /** Check a path without changing its case, matching Linux/Vercel resolution. */
 async function isFile(filePath) {
@@ -67,7 +67,7 @@ async function collect(directory) {
       if (entry.name !== "node_modules" && entry.name !== ".next" && entry.name !== "dist") {
         files.push(...await collect(fullPath));
       }
-    } else if (entry.isFile() && /\\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(entry.name)) {
+    } else if (entry.isFile() && /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(entry.name)) {
       files.push(fullPath);
     }
   }
@@ -94,14 +94,14 @@ for (const sourceFile of sourceFiles) {
 }
 
 if (unresolved.length) {
-  process.stderr.write("Unresolved relative source imports (case-sensitive Vercel check):\\n");
+  process.stderr.write("Unresolved relative source imports (case-sensitive Vercel check):\n");
   for (const item of unresolved) {
-    process.stderr.write("  " + item.file + " -> " + item.specifier + "\\n");
+    process.stderr.write("  " + item.file + " -> " + item.specifier + "\n");
   }
   process.exitCode = 1;
 } else {
   process.stdout.write(
     "Verified " + checkedImports + " relative imports across " + sourceFiles.length +
-    " source files. TypeScript-backed .js ESM imports resolve to their tracked .ts/.tsx sources.\\n",
+    " source files. TypeScript-backed .js ESM imports resolve to their tracked .ts/.tsx sources.\n",
   );
 }
