@@ -4,6 +4,7 @@ import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
+import type { ControlAppearanceProps } from "./control-appearance"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
@@ -43,17 +44,25 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  showOverlay = true,
+  showBorder = true,
+  showBackground = true,
+  compact = false,
   ...props
-}: DialogPrimitive.Popup.Props & {
+}: DialogPrimitive.Popup.Props & Pick<ControlAppearanceProps, "showBorder" | "showBackground" | "compact"> & {
   showCloseButton?: boolean
+  showOverlay?: boolean
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      {showOverlay && <DialogOverlay />}
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl bg-popover/70 bkblur p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl text-sm text-popover-foreground duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          compact ? "p-2" : "p-4",
+          showBorder && "ring-1 ring-foreground/10",
+          showBackground && "bg-popover/90 bkblur",
           className
         )}
         {...props}

@@ -146,11 +146,11 @@ export function DatePicker({
       <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => changeMonth(-1)}>
-            {showNavigationIcons && <ChevronLeft />}
+            {showNavigationIcons ? <ChevronLeft /> : <span className="sr-only">Previous</span>}
           </Button>
           <div className="min-w-0 text-sm font-semibold" aria-live="polite">{monthLabel}</div>
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => changeMonth(1)}>
-            {showNavigationIcons && <ChevronRight />}
+            {showNavigationIcons ? <ChevronRight /> : <span className="sr-only">Next</span>}
           </Button>
         </div>
 

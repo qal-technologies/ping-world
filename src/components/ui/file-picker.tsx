@@ -79,7 +79,8 @@ export function FilePicker({
         showDropZone && "rounded-xl border border-dashed",
         showBorder && showDropZone && "border-border",
         showBackground && showDropZone && "bg-muted/20",
-        showDropZone && (dragging ? "border-primary bg-primary/10" : "hover:border-primary/55"),
+        showDropZone && showBorder && (dragging ? "border-primary" : "border-border hover:border-primary/55"),
+        showDropZone && showBackground && (dragging ? "bg-primary/10" : "bg-muted/20 hover:bg-muted/35"),
         disabled && "pointer-events-none opacity-50",
         className,
       )}
@@ -102,9 +103,9 @@ export function FilePicker({
         tabIndex={-1}
         onChange={handleInputChange}
       />
-      {showIcon && <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      {showIcon && {showIcon && <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
         {dragging ? <FolderOpen className="size-5" /> : <FileUp className="size-5" />}
-      </span>}
+      </span>}}
       <div className="min-w-0">
         <p className="text-sm font-medium">{dragging ? "Drop to add files" : label}</p>
         {showDescription && <p id={`${id}-description`} className="mt-1 text-xs text-muted-foreground">{description}</p>}
