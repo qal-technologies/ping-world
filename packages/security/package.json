@@ -24,7 +24,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "test": "npm run build && node --test test/*.test.mjs && npm run pack:dry-run",
     "pack:dry-run": "npm pack --dry-run --ignore-scripts",
     "prepack": "npm run build"
   },
