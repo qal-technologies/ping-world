@@ -1,4 +1,4 @@
-import billingConfig from "../data/billing.json";
+import billingConfig from "../data/billing.json" with { type: "json" };
 
 /** Canonical tiers, pricing, limits and flexible feature entitlements. */
 export const BILLING = billingConfig;

@@ -1,4 +1,4 @@
-import appearanceConfig from "../data/appearance.json";
+import appearanceConfig from "../data/appearance.json" with { type: "json" };
 
 /** Pro-only visual presets, navigation layouts and effects. */
 export const PRO_APPEARANCE = appearanceConfig;
