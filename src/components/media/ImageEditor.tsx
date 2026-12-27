@@ -38,7 +38,7 @@ import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   useEffect,
   useCallback,
