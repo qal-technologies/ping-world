@@ -219,7 +219,7 @@ export function getContrastRatio(foreground: string, background: string): number
 
 export function getAccessibleForeground(
   background: string,
-  candidates: readonly string[] = ["#FFFFFF","#111827"],
+  candidates: readonly string[] = ["#FFFFFF","#000000"],
   minimumRatio = 4.5
 ): AccessibleForeground {
   if (!Array.isArray(candidates) || candidates.length === 0) throw new TypeError("At least one foreground candidate is required.");

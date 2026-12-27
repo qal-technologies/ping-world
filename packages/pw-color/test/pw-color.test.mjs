@@ -29,6 +29,7 @@ test("exposes distinct semantic palettes with valid colors and gradients",()=>{
   for(const palette of pwColorPalettes){
     assert.equal(Object.keys(palette.colors).length,colorRoles.length);
     for(const value of Object.values(palette.colors)) assert.doesNotThrow(()=>parseColor(value));
+    assert.equal(getAccessibleForeground(palette.colors.primary).meetsMinimum,true,palette.id);
     assert.ok(palette.gradient.stops.length>=2);
   }
   assert.equal(getPwColorPalette("missing"),null);
