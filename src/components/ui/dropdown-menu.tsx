@@ -47,8 +47,9 @@ function DropdownMenuContent({
   compact = false,
   showShadow = true,
   ...props
-}: MenuPrimitive.Popup.Props & Pick<ControlAppearanceProps, 'showBorder' | 'showBackground' | 'compact'> & 
-  Pick<
+}: MenuPrimitive.Popup.Props & Pick<ControlAppearanceProps, 'showBorder' | 'showBackground' | 'compact'> & {
+    showShadow?: boolean;
+  } & Pick<
     MenuPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset'
   >) {
