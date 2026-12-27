@@ -33,8 +33,8 @@ export function getProAppearanceTokens(
   style: ProAppearanceStyle,
 ): Readonly<Record<string, string>> {
   return {
-    "--pw-primary": style.primary,
-    "--pw-secondary": style.secondary,
+    "--pw-primary": style.primary,\n    "--pw-primary-foreground": getAccentForeground(style.primary),
+    "--pw-secondary": style.secondary,\n    "--pw-secondary-foreground": getAccentForeground(style.secondary),
     "--pw-bg": style.background,
     "--pw-surface": style.surface,
     "--pw-surface-elevated": style.surfaceElevated,
@@ -48,7 +48,7 @@ export function getProAppearanceTokens(
     "--pw-success": style.success,
     "--pw-warning": style.warning,
     "--pw-danger": style.danger,
-    "--pw-cyan": style.cyan,
+    "--pw-cyan": style.cyan,\n    "--pw-light-bg": `color-mix(in srgb, ${style.background} 92%, white)`,
     "--pw-glass": `color-mix(in srgb, ${style.surface} 78%, transparent)`,
   };
 }

@@ -51,9 +51,9 @@
   --popover: var(--pw-surface-elevated);
   --popover-foreground: var(--pw-text);
   --primary: var(--pw-primary);
-  --primary-foreground: #ffffff;
+  --primary-foreground: var(--pw-primary-foreground, #ffffff);
   --secondary: var(--pw-secondary);
-  --secondary-foreground: #0a0c1b;
+  --secondary-foreground: var(--pw-secondary-foreground, #0a0c1b);
   --muted: var(--pw-surface-muted);
   --muted-foreground: var(--pw-muted);
   --accent: var(--pw-accent);
@@ -75,7 +75,7 @@
   --sidebar: var(--pw-sidebar);
   --sidebar-foreground: var(--pw-text);
   --sidebar-primary: var(--pw-primary);
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: var(--pw-primary-foreground, #ffffff);
   --sidebar-accent: var(--pw-accent-soft);
   --sidebar-accent-foreground: var(--pw-text);
   --sidebar-border: var(--pw-border);
@@ -126,7 +126,7 @@
   --color-pw-danger: var(--pw-danger);
   --color-pw-text: var(--pw-text);
   --color-pw-cyan: var(--pw-cyan);
-  --color-pw-glass: rgba(13, 15, 35, 0.2);
+  --color-pw-glass: var(--pw-glass, rgba(13, 15, 35, 0.2));\n  --color-pw-light-bg: var(--pw-light-bg, #f4f6ff);
 
   /* Font families */
   --font-display: var(--pw-font-display);
