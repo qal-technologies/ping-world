@@ -47,7 +47,7 @@ test("bounds retained events and preserves increasing sequence numbers", async (
   await engine.dispose();
 });
 
-test("policy exceptions degrade to a warning instead of crashing event delivery", async () => {
+test("policy exceptions fail closed without crashing event delivery", async () => {
   const engine = new SecurityEngine({ sessionId: "session-d" });
   engine.registerRule({
     id: "unstable",
