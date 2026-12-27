@@ -263,7 +263,7 @@ export class NavigationEngine {
         }
 
         if (!redirect) {
-          for (const rule of this.rules.values()) {
+          for (const rule of [...this.rules.values()]) {
             const match = matchRoutePattern(rule.pattern, routePath);
             if (!match.matches) continue;
             const context: NavigationContext = { ...baseContext, params: match.params };
@@ -296,7 +296,7 @@ export class NavigationEngine {
         }
 
         const context: NavigationContext = { ...baseContext };
-        for (const hook of this.beforeHooks) {
+        for (const hook of [...this.beforeHooks]) {
           const result = await this.evaluate(() => hook(context), controller.signal);
           if (result.kind === "timeout") {
             controller.abort("Navigation policy timed out.");
@@ -322,7 +322,7 @@ export class NavigationEngine {
         }
         // After hooks are observers, not part of the navigation commit.
         // Run them without holding up the successful navigation result.
-        for (const hook of this.afterHooks) {
+        for (const hook of [...this.afterHooks]) {
           try {
             const observation = hook(context);
             if (observation && typeof (observation as Promise<unknown>).then === "function") {
@@ -663,7 +663,7 @@ export class NavigationEngine {
   }
 
   private emitChange(): void {
-    for (const listener of this.listeners) {
+    for (const listener of [...this.listeners]) {
       try { listener(); } catch { /* one observer cannot block others */ }
     }
   }
