@@ -12,8 +12,8 @@ test("detects dangerous browser navigation schemes, including leading whitespace
   for (const value of [
     "javascript:alert(1)",
     "  javascript:alert(1)",
-    "\\tJaVaScRiPt:alert(1)",
-    "\\nvbscript:msgbox(1)",
+    "\tJaVaScRiPt:alert(1)",
+    "\nvbscript:msgbox(1)",
     "data:text/html,hello",
     "file:///etc/passwd",
   ]) assert.equal(isUnsafeNavigationScheme(value), true, value);
