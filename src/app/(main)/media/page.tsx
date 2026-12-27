@@ -11,7 +11,7 @@ import {
   Lightbulb,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { FilePicker } from '@/components/ui/file-picker';
+import { FilePicker, FilePickerButton } from '@/components/ui/file-picker';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import ProfilePicMaker from '@/components/media/ProfilePicMaker';
@@ -147,11 +147,17 @@ export default function ImageToolkitPage() {
           </div>
           {selectedMediaFile && (
             <div className='flex items-center gap-2'>
-              <label className='inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-bold hover:bg-white/5'>
+              <FilePickerButton
+                accept='image/*,audio/*,video/*'
+                onFilesSelected={(files) => {
+                  const file = files[0];
+                  if (file) handleMediaFile(file);
+                }}
+                className='h-9 px-3 text-xs font-bold'
+              >
                 <Upload className='h-4 w-4' />
                 Change media
-                <input type='file' accept='image/*,audio/*,video/*' onChange={handleMediaUpload} className='sr-only' />
-              </label>
+              </FilePickerButton>
             </div>
           )}
         </div>

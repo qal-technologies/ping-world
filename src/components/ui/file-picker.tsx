@@ -102,3 +102,59 @@ export function FilePicker({
     </div>
   );
 }
+
+/** Compact themed trigger for file selection inside existing toolbars and forms. */
+export interface FilePickerButtonProps {
+  onFilesSelected: (files: File[]) => void;
+  accept?: string;
+  multiple?: boolean;
+  disabled?: boolean;
+  children: React.ReactNode;
+  className?: string;
+  variant?: React.ComponentProps<typeof Button>["variant"];
+  size?: React.ComponentProps<typeof Button>["size"];
+}
+
+export function FilePickerButton({
+  onFilesSelected,
+  accept,
+  multiple = false,
+  disabled = false,
+  children,
+  className,
+  variant = "outline",
+  size = "sm",
+}: FilePickerButtonProps) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (files.length) onFilesSelected(files);
+  };
+
+  return (
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        disabled={disabled}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
+        onChange={handleChange}
+      />
+      <Button
+        type="button"
+        variant={variant}
+        size={size}
+        disabled={disabled}
+        className={className}
+        onClick={() => inputRef.current?.click()}
+      >
+        {children}
+      </Button>
+    </>
+  );
+}
