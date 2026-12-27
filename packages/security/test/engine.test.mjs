@@ -211,3 +211,23 @@ test("adapter removal is rejected while running and allowed after stop", async (
   assert.equal(engine.getSnapshot().adapterCount, 0);
   await engine.dispose();
 });
+
+test("stopping the engine aborts in-flight policy evaluation and fails closed", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-n" });
+  let receivedSignal;
+  engine.registerRule({
+    id: "pending-policy",
+    matches: () => true,
+    evaluate: ({ signal }) => {
+      receivedSignal = signal;
+      return new Promise(() => {});
+    },
+  });
+  const pending = engine.report({ type: "pending", source: "test", severity: "high" });
+  await new Promise(resolve => setImmediate(resolve));
+  await engine.stop();
+  const decision = await pending;
+  assert.equal(receivedSignal.aborted, true);
+  assert.equal(decision.outcome, "block");
+  await engine.dispose();
+});
