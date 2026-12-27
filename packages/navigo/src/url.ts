@@ -19,7 +19,7 @@ export function isUnsafeNavigationScheme(target: unknown): boolean {
   // WHATWG URL parsing strips ASCII tabs/newlines during scheme parsing.
   // Remove C0 whitespace/control characters before checking to fail closed
   // for both leading and embedded control characters.
-  const normalized = target.replace(/[\\u0000-\\u0020\\u007f]/g, "");
+  const normalized = target.replace(/[\u0000-\u0020\u007f]/g, "");
   return /^(?:javascript|vbscript|data|file):/i.test(normalized);
 }
 
