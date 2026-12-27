@@ -54,7 +54,11 @@ export class SecurityEngine {
     }
     if (this.adapters.has(adapter.id)) throw new Error(`Security adapter "${adapter.id}" is already registered.`);
     if (this.adapters.size >= this.maxAdapters) throw new RangeError("Security adapter limit reached.");
-    this.adapters.set(adapter.id, adapter);
+    this.adapters.set(adapter.id, Object.freeze({
+      id: adapter.id,
+      capabilities: Object.freeze([...adapter.capabilities]),
+      connect: adapter.connect,
+    }));
   }
 
   /** Registers or replaces a policy rule with deterministic priority ordering. */
@@ -68,7 +72,13 @@ export class SecurityEngine {
     if (!this.rules.has(rule.id) && this.rules.size >= this.maxRules) {
       throw new RangeError("Security rule limit reached.");
     }
-    this.rules.set(rule.id, rule);
+    this.rules.set(rule.id, Object.freeze({
+      id: rule.id,
+      ...(rule.priority !== undefined ? { priority: rule.priority } : {}),
+      ...(rule.enabled !== undefined ? { enabled: rule.enabled } : {}),
+      matches: rule.matches,
+      evaluate: rule.evaluate,
+    }));
   }
 
   /** Starts all adapters once; failed adapters are isolated and reported without stopping peers. */
