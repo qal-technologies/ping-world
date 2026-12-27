@@ -50,6 +50,48 @@ jobs:
             cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
           fi
 
+      - name: Validate root web application
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Validate desktop renderer and shared packages
+        run: |
+          npm ci --prefix apps/desktop --no-audit --no-fund
+          npm run verify:config --prefix apps/desktop
+          npm run typecheck --prefix apps/desktop
+          npm run build --prefix apps/desktop
+          npm run test:core --prefix apps/desktop
+          npm run test:platform --prefix apps/desktop
+          npm run test:config --prefix apps/desktop
+
+      - name: Validate mobile Expo client
+        working-directory: apps/mobile
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo install --check
+          npm run typecheck
+
+      - name: Install Tauri Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl file libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf
+
+      - name: Generate Tauri icons
+        run: npm run generate:icons --prefix apps/desktop
+
+      - name: Validate Tauri native host
+        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+      - name: Ensure deprecated animation imports are gone
+        run: |
+          if git grep -n -E "from ['\\\"]framer-motion['\\\"]" -- src; then
+            echo "Legacy framer-motion imports remain; migrate them to motion/react before committing lockfiles."
+            exit 1
+          fi
+
       - name: Commit lockfiles when changed
         run: |
           git config user.name "github-actions[bot]"
