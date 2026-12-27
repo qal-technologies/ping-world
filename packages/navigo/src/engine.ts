@@ -2,7 +2,7 @@ import type {
   NavigationAdapter, NavigationContext, NavigationEngineOptions,
   NavigationHook, NavigationResult, NavigateOptions, RouteRule, StoragePort,
 } from "./types.js";
-import { appendQueryParams, matchRoutePattern, resolveSafeUrl } from "./url.js";
+import { appendQueryParams, matchRoutePattern, resolveSafeUrl, validateRoutePattern } from "./url.js";
 import { MemoryStorage } from "./storage.js";
 
 /**
@@ -103,40 +103,10 @@ export class NavigationEngine {
   /** Registers or replaces a validated route guard. */
   registerRule(rule: RouteRule): void {
     this.assertActive();
-    if (
-      !rule ||
-      typeof rule.pattern !== "string" ||
-      !rule.pattern.trim() ||
-      rule.pattern.length > 512 ||
-      !rule.pattern.startsWith("/") ||
-      rule.pattern.startsWith("//") ||
-      /[?#\u0000-\u001f\u007f]/.test(rule.pattern) ||
-      rule.pattern.includes(String.fromCharCode(92)) ||
-      typeof rule.guard !== "function"
-    ) throw new TypeError("A route rule requires a safe absolute path pattern and guard function.");
-    const segments = rule.pattern.split("/").filter(Boolean);
-    const parameterNames = new Set<string>();
-    for (let index = 0; index < segments.length; index++) {
-      const segment = segments[index]!;
-      if (segment === "*" || segment === "**") {
-        if (segment === "**" && index !== segments.length - 1) {
-          throw new TypeError("A catch-all route wildcard must be the final segment.");
-        }
-        continue;
-      }
-      if (segment.includes("*")) {
-        throw new TypeError("Route wildcards must occupy a complete path segment.");
-      }
-      if (segment.startsWith(":")) {
-        const name = segment.slice(1);
-        if (
-          !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
-          ["__proto__", "prototype", "constructor"].includes(name) ||
-          parameterNames.has(name)
-        ) throw new TypeError("Route parameter names must be unique safe identifiers.");
-        parameterNames.add(name);
-      }
+    if (!rule || typeof rule.guard !== "function") {
+      throw new TypeError("A route rule requires a safe absolute path pattern and guard function.");
     }
+    validateRoutePattern(rule.pattern);
     if (rule.fallback !== undefined && !this.resolve(rule.fallback)) {
       throw new TypeError("A route rule fallback must be a safe same-origin path.");
     }
