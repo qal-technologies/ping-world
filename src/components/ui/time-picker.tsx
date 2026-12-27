@@ -13,8 +13,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import type { ControlAppearanceProps } from "./control-appearance";
 
-export interface TimePickerProps {
+export interface TimePickerProps extends ControlAppearanceProps {
   /** Local 24-hour time in HH:mm format. */
   value?: string;
   defaultValue?: string;
@@ -24,6 +25,8 @@ export interface TimePickerProps {
   placeholder?: string;
   className?: string;
   id?: string;
+  showDoneButton?: boolean;
+  showFieldLabels?: boolean;
 }
 
 function parseTime(value: string): { hour: number; minute: number } | null {
@@ -48,6 +51,13 @@ export function TimePicker({
   placeholder = "Choose a time",
   className,
   id,
+  showIcon = true,
+  showBorder = true,
+  showBackground = true,
+  compact = false,
+  fullWidth = true,
+  showDoneButton = true,
+  showFieldLabels = true,
 }: TimePickerProps) {
   const [internalValue, setInternalValue] = React.useState(defaultValue);
   const selectedValue = value ?? internalValue;
@@ -73,17 +83,17 @@ export function TimePicker({
             disabled={disabled}
             aria-label={selectedValue ? `Selected time: ${selectedValue}` : placeholder}
             aria-expanded={open}
-            className={cn("w-full justify-start gap-2 font-mono font-normal", className)}
+            className={cn(fullWidth && "w-full", "justify-start gap-2 font-mono font-normal", compact && "h-7", !showBorder && "border-transparent", !showBackground && "bg-transparent hover:bg-transparent", className)}
           />
         }
       >
-        <Clock3 className="size-4 shrink-0 text-primary" />
+        {showIcon && <Clock3 className="size-4 shrink-0 text-primary" />}
         <span>{parseTime(selectedValue) ? selectedValue : placeholder}</span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-3 p-3">
         <div className="grid grid-cols-2 gap-3">
           <label className="min-w-0 space-y-1.5 text-xs text-muted-foreground">
-            <span className="font-medium">Hour</span>
+            {showFieldLabels && <span className="font-medium">Hour</span>}
             <Select
               value={padTime(selected.hour)}
               onValueChange={(next) => {
@@ -101,7 +111,7 @@ export function TimePicker({
             </Select>
           </label>
           <label className="min-w-0 space-y-1.5 text-xs text-muted-foreground">
-            <span className="font-medium">Minute</span>
+            {showFieldLabels && <span className="font-medium">Minute</span>}
             <Select
               value={padTime(selected.minute)}
               onValueChange={(next) => {
@@ -119,10 +129,10 @@ export function TimePicker({
             </Select>
           </label>
         </div>
-        <div className="flex items-center justify-between border-t border-border pt-2">
+        {showDoneButton && <div className="flex items-center justify-between border-t border-border pt-2">
           <span className="font-mono text-sm font-semibold text-foreground">{selectedValue || "12:00"}</span>
           <Button type="button" size="sm" onClick={() => setOpen(false)}>Done</Button>
-        </div>
+        </div>}
       </PopoverContent>
     </Popover>
   );

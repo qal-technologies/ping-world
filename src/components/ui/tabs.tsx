@@ -4,6 +4,7 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
+import type { ControlAppearanceProps } from "./control-appearance"
 
 function Tabs({
   className,
@@ -42,12 +43,23 @@ function TabsList({
   className,
   variant = "default",
   ...props
-}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+  showBorder = false,
+  showBackground = true,
+  compact = false,
+  fullWidth = false,
+}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants> & Pick<ControlAppearanceProps, "showBorder" | "showBackground" | "compact" | "fullWidth">) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
+      className={cn(
+        tabsListVariants({ variant }),
+        showBorder && "border border-border",
+        !showBackground && "bg-transparent",
+        compact && "h-7 p-0.5",
+        fullWidth && "w-full",
+        className,
+      )}
       {...props}
     />
   )
