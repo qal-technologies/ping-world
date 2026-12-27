@@ -79,7 +79,7 @@ export function FilePicker({
         showDropZone && "rounded-xl border border-dashed",
         showBorder && showDropZone && "border-border",
         showBackground && showDropZone && "bg-muted/20",
-        dragging ? "border-primary bg-primary/10" : "border-border bg-muted/20 hover:border-primary/55 hover:bg-muted/35",
+        showDropZone && (dragging ? "border-primary bg-primary/10" : "hover:border-primary/55"),
         disabled && "pointer-events-none opacity-50",
         className,
       )}
