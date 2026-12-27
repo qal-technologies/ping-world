@@ -65,6 +65,22 @@ test("Pro appearance style identifiers remain covered by the shared contract", (
   );
 });
 
+test("Worldscapes define complete semantic palettes for the whole interface", () => {
+  const requiredPaletteKeys = [
+    "primary", "secondary", "background", "surface", "surfaceElevated",
+    "surfaceMuted", "text", "muted", "border", "accent", "accentSoft",
+    "sidebar", "success", "warning", "danger", "cyan",
+  ];
+  for (const style of config.PRO_APPEARANCE.styles) {
+    assert.ok(style.name);
+    assert.ok(style.description);
+    for (const key of requiredPaletteKeys) {
+      assert.equal(typeof style[key], "string", `${style.id} is missing ${key}`);
+      assert.ok(style[key].length > 0, `${style.id} has an empty ${key}`);
+    }
+  }
+});
+
 test("shared pricing benefit copy covers every flexible feature exactly once", () => {
   const featureIds = config.BILLING.flexibleFeatures.map((feature) => feature.id);
   const benefitIds = config.BILLING.featureBenefits.map((benefit) => benefit.id);

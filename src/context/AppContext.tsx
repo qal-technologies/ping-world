@@ -301,32 +301,73 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     const preferencesPort = createBrowserPreferencesPort();
+    const paletteVariables = [
+      ['primary', 'primary'],
+      ['secondary', 'secondary'],
+      ['background', 'bg'],
+      ['surface', 'surface'],
+      ['surfaceElevated', 'surface-elevated'],
+      ['surfaceMuted', 'surface-muted'],
+      ['text', 'text'],
+      ['muted', 'muted'],
+      ['border', 'border'],
+      ['accent', 'accent'],
+      ['accentSoft', 'accent-soft'],
+      ['sidebar', 'sidebar'],
+      ['success', 'success'],
+      ['warning', 'warning'],
+      ['danger', 'danger'],
+      ['cyan', 'cyan'],
+    ] as const;
+
+    const applyStyle = (
+      styleConfig: (typeof PRO_APPEARANCE.styles)[number],
+      navigationStyle: string,
+      effectStyle: string,
+      backgroundImage: string | null,
+    ) => {
+      const root = document.documentElement;
+      root.dataset.pwProStyle = styleConfig.id;
+      root.dataset.pwProDensity = styleConfig.density;
+      root.dataset.pwProLayout = styleConfig.layout;
+      root.dataset.pwProNavigation = navigationStyle;
+      root.dataset.pwProEffects = effectStyle;
+
+      for (const [key, variable] of paletteVariables) {
+        root.style.setProperty(`--pw-${variable}`, styleConfig[key]);
+      }
+
+      if (backgroundImage) {
+        root.dataset.pwProBackground = 'custom';
+        root.style.setProperty('--pw-pro-background-image', `url("${backgroundImage}")`);
+      } else {
+        delete root.dataset.pwProBackground;
+        root.style.removeProperty('--pw-pro-background-image');
+      }
+    };
+
     const applyAppearance = () => {
       void preferencesPort.load().then((preferences) => {
         if (!active) return;
         const hasProAppearance = tierAtLeast(premiumTier, resolveTier(PRO_APPEARANCE.minimumTier));
-        const style = hasProAppearance
+        const styleId = hasProAppearance
           ? preferences.appearance.proStyle
           : PRO_APPEARANCE.defaultStyle;
-        const root = document.documentElement;
-        const styleConfig = PRO_APPEARANCE.styles.find((item) => item.id === style)
+        const styleConfig = PRO_APPEARANCE.styles.find((item) => item.id === styleId)
           ?? PRO_APPEARANCE.styles[0];
-        root.dataset.pwProStyle = style;
-        root.dataset.pwProDensity = styleConfig.density;
-        root.dataset.pwProLayout = styleConfig.layout;
-        root.style.setProperty('--pw-primary', styleConfig.primary);
-        root.style.setProperty('--pw-secondary', styleConfig.secondary);
+
+        applyStyle(
+          styleConfig,
+          hasProAppearance ? preferences.appearance.navigationStyle : 'standard',
+          hasProAppearance ? preferences.appearance.effectStyle : 'none',
+          hasProAppearance ? preferences.appearance.backgroundImageDataUrl : null,
+        );
       }).catch(() => {
         if (!active) return;
         const defaultStyle = PRO_APPEARANCE.styles.find(
           (item) => item.id === PRO_APPEARANCE.defaultStyle,
         ) ?? PRO_APPEARANCE.styles[0];
-        const root = document.documentElement;
-        root.dataset.pwProStyle = defaultStyle.id;
-        root.dataset.pwProDensity = defaultStyle.density;
-        root.dataset.pwProLayout = defaultStyle.layout;
-        root.style.setProperty('--pw-primary', defaultStyle.primary);
-        root.style.setProperty('--pw-secondary', defaultStyle.secondary);
+        applyStyle(defaultStyle, 'standard', 'none', null);
       });
     };
 

@@ -249,7 +249,7 @@ function SettingsContent() {
     patch: Partial<UserPreferences['appearance']>,
   ) => {
     if (!hasProAppearance) {
-      toast.error('The Pro interface experience is available on the Pro plan.');
+      toast.error('The Worldscapes is available on the Pro plan.');
       return;
     }
     const next = normalizePreferences({
@@ -756,7 +756,7 @@ function SettingsContent() {
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div>
                 <h3 className='text-lg font-bold font-display text-white'>Pro interface experience</h3>
-                <p className='text-xs text-pw-muted'>Choose a refined accent and workspace density. Your selection is saved on this device.</p>
+                <p className='text-xs text-pw-muted'>Choose a visual atmosphere. Each Worldscape updates the full colour palette, surfaces and workspace layout.</p>
               </div>
               <span className='rounded-full border border-pw-primary/25 bg-pw-primary/10 px-2.5 py-1 text-[10px] font-bold text-pw-primary'>
                 {hasProAppearance ? 'PRO ACTIVE' : 'PRO EXCLUSIVE'}
