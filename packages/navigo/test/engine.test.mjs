@@ -29,6 +29,16 @@ test("creates isolated engines and performs adapter navigation", async () => {
   a.dispose(); b.dispose();
 });
 
+test("bulk route registration rolls back earlier rules if a later rule is invalid", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
+  assert.throws(() => engine.registerRules([
+    { pattern: "/temporary", guard: () => false },
+    { pattern: "/invalid/**/tail", guard: () => true },
+  ]), /catch-all/i);
+  assert.equal((await engine.navigate("/temporary")).ok, true);
+  engine.dispose();
+});
+
 test("route guards receive decoded params and fail closed on false or exceptions", async () => {
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   let observed = "";
