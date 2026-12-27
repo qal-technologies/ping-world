@@ -37,9 +37,9 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "typescript": "~6.0.3",
-    "@types/node": "^24.10.0"
+    "@types/node": "^26.6.12"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=24.3.0 <27"
   }
 }

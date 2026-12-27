@@ -64,7 +64,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/file-saver": "^2.0.7",
-    "@types/node": "^24.10.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "eslint": "^10.17.0",
@@ -73,6 +73,6 @@
     "typescript": "~6.0.3"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=24.3.0 <27"
   }
 }
