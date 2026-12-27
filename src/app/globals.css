@@ -126,7 +126,8 @@
   --color-pw-danger: var(--pw-danger);
   --color-pw-text: var(--pw-text);
   --color-pw-cyan: var(--pw-cyan);
-  --color-pw-glass: var(--pw-glass, rgba(13, 15, 35, 0.2));\n  --color-pw-light-bg: var(--pw-light-bg, #f4f6ff);
+  --color-pw-glass: var(--pw-glass, rgba(13, 15, 35, 0.2));
+  --color-pw-light-bg: var(--pw-light-bg, #f4f6ff);
 
   /* Font families */
   --font-display: var(--pw-font-display);
