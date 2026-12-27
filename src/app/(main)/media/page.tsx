@@ -11,6 +11,7 @@ import {
   Lightbulb,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FilePicker } from '@/components/ui/file-picker';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import ProfilePicMaker from '@/components/media/ProfilePicMaker';
@@ -28,34 +29,17 @@ export type { CanvasElement } from '@/components/media/types';
 
 
 function MediaUploadPanel({ onFileSelected }: { onFileSelected: (file: File) => void }) {
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (file) onFileSelected(file);
-  };
-
   return (
-    <section className='mx-auto flex max-w-3xl flex-col items-center justify-center gap-4 rounded-3xl border border-dashed border-white/15 bg-white/[0.025] px-6 py-16 text-center'>
-      <span className='flex h-14 w-14 items-center justify-center rounded-2xl bg-pw-primary/10 text-pw-primary'>
-        <Upload className='h-7 w-7' />
-      </span>
-      <div className='space-y-2'>
-        <h2 className='text-xl font-bold text-pw-text'>Choose media to edit</h2>
-        <p className='max-w-md text-sm text-pw-muted'>Select an image, audio recording or video. Processing stays on this device.</p>
-      </div>
-      <label className='inline-flex cursor-pointer items-center gap-2 rounded-xl bg-pw-primary px-5 py-3 text-sm font-semibold text-white transition hover:brightness-110'>
-        <Upload className='h-4 w-4' />
-        Choose a file
-        <input
-          type='file'
-          accept='image/*,audio/*,video/*'
-          onChange={handleChange}
-          className='sr-only'
-          aria-label='Choose an image, audio or video file'
-        />
-      </label>
-      <p className='text-[11px] text-pw-muted'>Image, audio and video formats supported by this browser.</p>
-    </section>
+    <FilePicker
+      accept="image/*,audio/*,video/*"
+      label="Choose media to edit"
+      description="Images, audio and video. Files stay on this device."
+      className="mx-auto max-w-3xl"
+      onFilesSelected={(files) => {
+        const file = files[0];
+        if (file) onFileSelected(file);
+      }}
+    />
   );
 }
 

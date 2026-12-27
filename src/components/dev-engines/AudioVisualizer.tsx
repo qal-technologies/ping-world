@@ -19,7 +19,7 @@ import { AudioEditingEngine, createOscillatorPreview, type AudioMetadata, type A
 import { toast } from 'sonner';
 import { tagWavBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
-import { classifyMediaFile } from '@ping-world/core';
+import { classifyMediaFile, formatDuration } from '@ping-world/core';
 import { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_SEGMENTS } from '@ping-world/platform-web/audio-editing';
 
 export default function AudioVisualizer({ initialFile = null }: { initialFile?: File | null }) {
@@ -502,7 +502,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                 <div>
                   <span className='text-pw-muted block'>Duration:</span>
                   <span className='text-pw-text font-bold'>
-                    {audioMetadata.duration}s
+                    {formatDuration(audioMetadata.duration)}
                   </span>
                 </div>
                 <div>
@@ -544,7 +544,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                     Trim Region: {trimStart.toFixed(1)}s to {trimEnd.toFixed(1)}
                     s
                   </span>
-                  <span>Duration: {(trimEnd - trimStart).toFixed(1)}s</span>
+                  <span>Duration: {formatDuration(trimEnd - trimStart)}</span>
                 </div>
                 <div className='flex gap-4'>
                   <div className='flex-1'>
@@ -590,7 +590,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                 <div className="grid grid-cols-2 gap-3 border-t border-white/5 pt-3">
                   <div className="min-w-0">
                     <label className="text-[10px] text-pw-muted font-bold block mb-1">
-                      Fade In: {fadeInSeconds.toFixed(1)}s
+                      Fade In: {formatDuration(fadeInSeconds)}
                     </label>
                     <ThemedSlider
                       min="0"
@@ -603,7 +603,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                   </div>
                   <div className="min-w-0">
                     <label className="text-[10px] text-pw-muted font-bold block mb-1">
-                      Fade Out: {fadeOutSeconds.toFixed(1)}s
+                      Fade Out: {formatDuration(fadeOutSeconds)}
                     </label>
                     <ThemedSlider
                       min="0"
@@ -652,7 +652,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
                           className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-pw-muted hover:text-white"
                           title="Remove this segment"
                         >
-                          {index + 1}. {segment.startTime.toFixed(1)}–{segment.endTime.toFixed(1)}s ×
+                          {index + 1}. {formatDuration(segment.startTime)}–{formatDuration(segment.endTime)} ×
                         </button>
                       ))}
                     </div>

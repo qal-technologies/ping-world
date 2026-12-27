@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Film, Upload, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { isSupportedVideoFile, VideoEditingEngine, MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_EXPORT_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from '@ping-world/platform-web/video-editing';
 import { downloadBlob } from '@/lib/image/download-blob';
+import { formatDuration } from '@ping-world/core';
 
 interface VideoEditorProps {
   initialFile?: File | null;
@@ -173,30 +175,36 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="space-y-2 text-xs">
-              <span className="flex justify-between"><span>Start</span><strong>{trimStart.toFixed(2)}s</strong></span>
+              <span className="flex justify-between"><span>Start</span><strong>{formatDuration(trimStart)}</strong></span>
               <input type="range" min={0} max={Math.max(0, duration)} step={0.05} value={Math.min(trimStart, duration)} onChange={(event) => setTrimStart(Math.min(Number(event.target.value), trimEnd - 0.05))} className="w-full accent-pw-primary" disabled={!duration || exporting} />
             </label>
             <label className="space-y-2 text-xs">
-              <span className="flex justify-between"><span>End</span><strong>{trimEnd.toFixed(2)}s</strong></span>
+              <span className="flex justify-between"><span>End</span><strong>{formatDuration(trimEnd)}</strong></span>
               <input type="range" min={0} max={Math.max(0, duration)} step={0.05} value={Math.min(trimEnd, duration)} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 0.05))} className="w-full accent-pw-primary" disabled={!duration || exporting} />
             </label>
           </div>
           <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-black/10 p-3 sm:grid-cols-2">
             <label className="space-y-1.5 text-xs">
               <span className="font-semibold text-white/80">Export playback speed</span>
-              <select
-                value={playbackRate}
-                onChange={(event) => setPlaybackRate(Number(event.target.value))}
+              <Select
+                value={String(playbackRate)}
+                onValueChange={(nextValue) => {
+                  if (nextValue !== null) setPlaybackRate(Number(nextValue));
+                }}
                 disabled={exporting}
-                className="w-full rounded-lg border border-white/10 bg-pw-surface px-3 py-2 text-xs text-white"
               >
-                <option value={0.5}>0.5× slow</option>
-                <option value={0.75}>0.75×</option>
-                <option value={1}>1× original</option>
-                <option value={1.25}>1.25×</option>
-                <option value={1.5}>1.5×</option>
-                <option value={2}>2× fast</option>
-              </select>
+                <SelectTrigger aria-label="Export playback speed">
+                  <SelectValue placeholder="Playback speed" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="0.5">0.5× slow</SelectItem>
+                  <SelectItem value="0.75">0.75×</SelectItem>
+                  <SelectItem value="1">1× original</SelectItem>
+                  <SelectItem value="1.25">1.25×</SelectItem>
+                  <SelectItem value="1.5">1.5×</SelectItem>
+                  <SelectItem value="2">2× fast</SelectItem>
+                </SelectContent>
+              </Select>
             </label>
             <label className="flex cursor-pointer items-center gap-2 self-end rounded-lg border border-white/10 px-3 py-2 text-xs">
               <input
@@ -216,7 +224,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
             )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-pw-muted">
-              {duration ? `${(trimEnd - trimStart).toFixed(2)}s selected · ${outputDuration.toFixed(2)}s output · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : 'Reading video metadata…'}
+              {duration ? `${formatDuration(trimEnd - trimStart)} selected · ${formatDuration(outputDuration)} output · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : 'Reading video metadata…'}
             </span>
             {exporting ? (
               <Button variant="outline" onClick={handleCancelExport} className="gap-2">
@@ -234,9 +242,6 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
               <div className="h-full bg-pw-primary transition-[width]" style={{ width: `${progress}%` }} />
             </div>
           )}
-          <p className="text-[11px] leading-relaxed text-pw-muted">
-            Export records the selected playback range in real time, applying the selected playback speed and audio setting. Output is WebM, with a maximum {Math.round(MAX_VIDEO_TRIM_DURATION_SECONDS / 60)}-minute export segment. Browser support for local video capture varies by device.
-          </p>
         </>
       )}
     </Card>
