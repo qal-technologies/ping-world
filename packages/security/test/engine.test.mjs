@@ -231,3 +231,27 @@ test("stopping the engine aborts in-flight policy evaluation and fails closed", 
   assert.equal(decision.outcome, "block");
   await engine.dispose();
 });
+
+test("event normalization ignores undeclared fields and rejects sensitive metadata keys", async () => {
+  const engine = new SecurityEngine({ sessionId: "privacy-session" });
+  const signal = {
+    type: "focus-change",
+    source: "browser",
+    severity: "low",
+    password: "must-not-be-retained",
+    details: { route: "/quiz" },
+  };
+  const eventPromise = engine.report(signal);
+  const decision = await eventPromise;
+  assert.equal(decision.outcome, "observe");
+  const [event] = engine.getEvents();
+  assert.equal("password" in event, false);
+  assert.deepEqual(Object.keys(event).sort(), [
+    "details", "id", "occurredAt", "receivedAt", "sequence", "sessionId", "severity", "source", "type",
+  ]);
+  await assert.rejects(
+    engine.report({ type: "clipboard", source: "browser", severity: "medium", details: { clipboardText: "private" } }),
+    /credentials or private content/,
+  );
+  await engine.dispose();
+});
