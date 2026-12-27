@@ -14,6 +14,7 @@ import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, tierA
 import { HybridStorage } from '@/lib/storage-utils';
 import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
 import { PRO_APPEARANCE } from '@ping-world/config/appearance';
+import { colorRoles, createPwColorStore } from '@ping-world/pw-color';
 import type { User } from '@supabase/supabase-js';
 
 // ─── Types ──────────────────────────────────────────────────────
@@ -301,25 +302,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     const preferencesPort = createBrowserPreferencesPort();
-    const paletteVariables = [
-      ['primary', 'primary'],
-      ['secondary', 'secondary'],
-      ['background', 'bg'],
-      ['surface', 'surface'],
-      ['surfaceElevated', 'surface-elevated'],
-      ['surfaceMuted', 'surface-muted'],
-      ['text', 'text'],
-      ['muted', 'muted'],
-      ['border', 'border'],
-      ['accent', 'accent'],
-      ['accentSoft', 'accent-soft'],
-      ['sidebar', 'sidebar'],
-      ['success', 'success'],
-      ['warning', 'warning'],
-      ['danger', 'danger'],
-      ['cyan', 'cyan'],
-    ] as const;
-
     const applyStyle = (
       styleConfig: (typeof PRO_APPEARANCE.styles)[number],
       navigationStyle: string,
@@ -333,8 +315,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       root.dataset.pwProNavigation = navigationStyle;
       root.dataset.pwProEffects = effectStyle;
 
-      for (const [key, variable] of paletteVariables) {
-        root.style.setProperty(`--pw-${variable}`, styleConfig[key]);
+      const colorStore = createPwColorStore();
+      for (const role of colorRoles) {
+        colorStore.setColor(role, styleConfig[role]);
+      }
+      colorStore.setGradient({
+        angle: 135,
+        stops: [styleConfig.primary, styleConfig.secondary],
+      });
+      for (const [variable, value] of Object.entries(colorStore.getCssVariables())) {
+        root.style.setProperty(variable, value);
       }
 
       if (backgroundImage) {

@@ -34,6 +34,10 @@
   --pw-danger: #ff5c7a;
   --pw-light-bg: #f4f6ff;
   --pw-cyan: #22d4fd;
+  --pw-primary-foreground: #000000;
+  --pw-secondary-foreground: #ffffff;
+  --pw-accent-foreground: #ffffff;
+  --pw-gradient-brand: linear-gradient(135deg, #985cff, #2255fd);
 
   /* === Typography === */
   --pw-font-display: 'Syne Variable', 'Syne', sans-serif;
@@ -51,13 +55,13 @@
   --popover: var(--pw-surface-elevated);
   --popover-foreground: var(--pw-text);
   --primary: var(--pw-primary);
-  --primary-foreground: var(--pw-primary-foreground, #ffffff);
+  --primary-foreground: var(--pw-primary-foreground);
   --secondary: var(--pw-secondary);
-  --secondary-foreground: var(--pw-secondary-foreground, #0a0c1b);
+  --secondary-foreground: var(--pw-secondary-foreground);
   --muted: var(--pw-surface-muted);
   --muted-foreground: var(--pw-muted);
   --accent: var(--pw-accent);
-  --accent-foreground: var(--pw-text);
+  --accent-foreground: var(--pw-accent-foreground);
   --destructive: var(--pw-danger);
   --border: var(--pw-border);
   --input: var(--pw-border);
@@ -319,8 +323,6 @@
 }
 
 * {
-  transition: all ease 400ms;
-  scroll-behavior: smooth;
 }
 
 html {
@@ -341,7 +343,6 @@ body {
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: all ease 400ms;
 }
 
 /* ─── Custom Scrollbar ──────────────────────────────────────── */
@@ -401,9 +402,9 @@ pre {
 
 /* ─── Glass Morphism ────────────────────────────────────────── */
 .glass {
-  background: color-mix(in srgb, var(--pw-surface) 76%, transparent);
-  -webkit-backdrop-filter: blur(30px) brightness(40%);
-  backdrop-filter: blur(30px) brightness(40%);
+  background: color-mix(in srgb, var(--pw-surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
   border: 1px solid var(--pw-border);
 }
 
@@ -415,16 +416,16 @@ pre {
 }
 
 .nav-glass {
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   box-shadow:
     inset 2px 4px 18px rgba(120, 120, 120, 0.1),
     0px 1px 12px rgba(49, 49, 49, 0.1);
 }
 
 .liq-glass {
-  -webkit-backdrop-filter: blur(25px) saturate(180%) brightness(115%);
-  backdrop-filter: blur(25px) saturate(180%) brightness(115%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%) !important;
   background: radial-gradient(
     circle at 20% 20%,
     rgba(255, 255, 255, 0.12) 0%,
@@ -526,7 +527,7 @@ pre {
 
 /* ─── Gradient Text ─────────────────────────────────────────── */
 .gradient-text {
-  background: linear-gradient(135deg, #cd69ff 0%, #3867ff 100%);
+  background: var(--pw-gradient-brand);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -541,7 +542,7 @@ pre {
 
 /* ─── Brand Gradient BG ─────────────────────────────────────── */
 .gradient-brand {
-  background: linear-gradient(135deg, #5c6fff 0%, #22d4fd 100%);
+  background: var(--pw-gradient-brand);
 }
 
 .gradient-dark {
@@ -1422,7 +1423,7 @@ button,
 }
 :root[data-pw-pro-background="custom"] body {
   background-image:
-    linear-gradient(rgba(2,3,17,0.72), rgba(2,3,17,0.82)),
+    linear-gradient(rgba(2,3,17,0.78), rgba(2,3,17,0.84)),
     var(--pw-pro-background-image);
   background-position: center;
   background-size: cover;
@@ -1467,6 +1468,15 @@ button,
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
   :root[data-pw-pro-effects="glitter"] body {
     animation: none;
   }
