@@ -103,7 +103,7 @@ export function FilePicker({
         tabIndex={-1}
         onChange={handleInputChange}
       />
-      {showIcon && {showIcon && <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      {showIcon && <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
         {dragging ? <FolderOpen className="size-5" /> : <FileUp className="size-5" />}
       </span>}}
       <div className="min-w-0">
