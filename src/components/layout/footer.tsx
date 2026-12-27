@@ -3,14 +3,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { Mail, ChevronDown, ChevronUp } from 'lucide-react';
 import {
-  Instagram,
-  Linkedin,
-  Mail,
-  Youtube,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
+  InstagramIcon,
+  LinkedInIcon,
+  YouTubeIcon,
+  XBrandIcon,
+} from '@/components/icons/brand-icons';
 import { COMPANY } from '@/lib/config/company';
 import { tools } from '@/lib/general/data';
 import { useAppContext } from '@/context/AppContext';
@@ -28,7 +27,7 @@ const SOCIALS = [
   {
     name: 'Youtube',
     link: COMPANY.socials.youtube,
-    icon: Youtube,
+    icon: YouTubeIcon,
     color: 'pw-danger',
   },
   {
@@ -46,13 +45,13 @@ const SOCIALS = [
   {
     name: 'Instagram',
     link: COMPANY.socials.instagram,
-    icon: Instagram,
+    icon: InstagramIcon,
     color: 'pw-primary',
   },
   {
     name: 'LinkedIn',
     link: COMPANY.socials.linkedin,
-    icon: Linkedin,
+    icon: LinkedInIcon,
     color: 'pw-cyan',
   },
 ];

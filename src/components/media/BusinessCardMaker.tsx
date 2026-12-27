@@ -15,8 +15,6 @@ import {
   Phone,
   Mail,
   Globe,
-  Linkedin,
-  Twitter,
   MapPin,
   Palette,
   RotateCcw,
@@ -45,6 +43,7 @@ import { downloadBlob } from '@/lib/image/download-blob';
 import { cn } from '@/lib/utils';
 import { useAppContext } from '@/context/AppContext';
 import { motion } from 'framer-motion';
+import { LinkedInIcon, XBrandIcon } from '@/components/icons/brand-icons';
 
 /* ─────────────────────────────── Types ──────────────────────────────── */
 
@@ -984,13 +983,13 @@ function BusinessCardPreview({
                 )}
                 {data.linkedin && (
                   <span className='flex items-center gap-1'>
-                    <Linkedin className='h-2.5 w-2.5' />
+                    <LinkedInIcon className='h-2.5 w-2.5' />
                     {data.linkedin}
                   </span>
                 )}
                 {data.twitter && (
                   <span className='flex items-center gap-1'>
-                    <Twitter className='h-2.5 w-2.5' />
+                    <XBrandIcon className='h-2.5 w-2.5' />
                     {data.twitter}
                   </span>
                 )}
@@ -1626,12 +1625,12 @@ export default function BusinessCardMaker() {
                           {
                             key: 'linkedin',
                             placeholder: 'LinkedIn handle',
-                            icon: <Linkedin className='h-3.5 w-3.5' />,
+                            icon: <LinkedInIcon className='h-3.5 w-3.5' />,
                           },
                           {
                             key: 'twitter',
                             placeholder: 'X / Twitter',
-                            icon: <Twitter className='h-3.5 w-3.5' />,
+                            icon: <XBrandIcon className='h-3.5 w-3.5' />,
                           },
                         ].map(({ key, placeholder, icon }) => (
                           <div

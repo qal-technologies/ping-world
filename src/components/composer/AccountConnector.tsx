@@ -3,9 +3,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Instagram,
-  Facebook,
-  Linkedin,
   Plus,
   Check,
   ChevronRight,
@@ -17,12 +14,17 @@ import { useComposer } from '@/lib/composer/useComposerStore';
 import { PLATFORMS, OAUTH_CONFIG } from '@/lib/composer/constants';
 import type { Platform, ConnectedAccount } from '@/lib/composer/types';
 import { XIcon } from '@/components/ui/XIcon';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+} from '@/components/icons/brand-icons';
 
 const PLATFORM_ICONS: Record<Platform, React.ElementType> = {
   x: XIcon,
-  instagram: Instagram,
-  facebook: Facebook,
-  linkedin: Linkedin,
+  instagram: InstagramIcon,
+  facebook: FacebookIcon,
+  linkedin: LinkedInIcon,
 };
 
 const DEMO_ACCOUNTS: Record<Platform, ConnectedAccount> = {

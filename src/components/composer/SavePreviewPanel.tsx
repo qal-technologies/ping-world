@@ -11,9 +11,6 @@ import {
   Loader2,
   Image as ImageIcon,
   Crown,
-  Instagram,
-  Facebook,
-  Linkedin,
   ToggleLeft,
   ToggleRight,
   Moon,
@@ -27,6 +24,11 @@ import { PremiumGate } from './PremiumGate';
 import { LivePreview } from './LivePreview';
 import { toast } from 'sonner';
 import { XIcon } from '@/components/ui/XIcon';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+} from '@/components/icons/brand-icons';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 
 const cleanExportFeature = PREMIUM_FEATURES.find(
@@ -35,9 +37,9 @@ const cleanExportFeature = PREMIUM_FEATURES.find(
 
 const PLATFORM_ICONS: Record<Platform, React.ElementType> = {
   x: XIcon,
-  instagram: Instagram,
-  facebook: Facebook,
-  linkedin: Linkedin,
+  instagram: InstagramIcon,
+  facebook: FacebookIcon,
+  linkedin: LinkedInIcon,
 };
 
 export function SavePreviewPanel() {
