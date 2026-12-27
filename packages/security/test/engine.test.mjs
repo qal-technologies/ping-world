@@ -118,3 +118,35 @@ test("late adapter startup cleanup runs after the engine has stopped", async () 
   assert.equal(cleaned, true);
   await engine.dispose();
 });
+
+test("rejects oversized or non-primitive event metadata", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-i" });
+  await assert.rejects(
+    engine.report({ type: "bad", source: "test", severity: "low", details: { nested: { secret: "value" } } }),
+    /bounded primitive/,
+  );
+  await assert.rejects(
+    engine.report({ type: "bad", source: "test", severity: "low", details: Object.fromEntries(
+      Array.from({ length: 33 }, (_, index) => [String(index), index]),
+    ) }),
+    /at most 32/,
+  );
+  await engine.dispose();
+});
+
+test("aborts policy work when its evaluation deadline expires", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-j", evaluationTimeoutMs: 5 });
+  let policySignal;
+  engine.registerRule({
+    id: "slow-policy",
+    matches: () => true,
+    evaluate: ({ signal }) => {
+      policySignal = signal;
+      return new Promise(() => {});
+    },
+  });
+  const result = await engine.report({ type: "slow", source: "test", severity: "medium" });
+  assert.equal(result.outcome, "warn");
+  assert.equal(policySignal.aborted, true);
+  await engine.dispose();
+});
