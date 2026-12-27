@@ -9,7 +9,9 @@ The package deliberately does not contain quiz-specific behavior or platform API
 - **Signals are facts, not verdicts.** An adapter reports what its platform can actually observe. Policies decide how an application responds.
 - **Capability-aware.** Each adapter declares its capabilities; unavailable capabilities should be omitted rather than simulated.
 - **Domain-neutral.** Quiz integrity, file protection, account security, workflow controls and other products can share the same runtime.
-- **Bounded.** Adapter count, policy count, event history and policy evaluation time are capped.
+- **Bounded.** Adapter count, policy count, event history, event metadata and policy evaluation time are capped.
+- **Deterministic policies.** Rules run by descending priority; the first matching rule supplies the decision. If a matching rule throws, times out or returns an invalid decision, the engine returns `block` rather than silently allowing the action.
+- **Privacy-aware events.** Event details accept only a small bounded set of primitive values. Never include passwords, tokens, raw clipboard contents, file contents or other secrets in signal metadata.
 - **Lifecycle-safe.** Start/stop are repeatable, adapter cleanup is isolated, and dispose releases retained references.
 - **Server authoritative.** Client-side signals and decisions are advisory. Sensitive authorization and final enforcement must be independently validated by trusted server/native code.
 
