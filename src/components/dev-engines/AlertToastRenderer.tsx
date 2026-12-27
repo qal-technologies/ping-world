@@ -13,7 +13,7 @@ export default function AlertToastRenderer() {
   const [title, setTitle] = useState('System Process Complete');
   const [message, setMessage] = useState('Service cluster completed continuous database backup cycle.');
   const [type, setType] = useState<AlertType>('success');
-  const [sound, setSound] = useState<AlertSounds>('chime');
+  const [sound, setSound] = useState<Exclude<AlertSounds, boolean>>('chime');
   const [screenFlash, setScreenFlash] = useState(true);
 
   // Position choices
@@ -158,7 +158,7 @@ export default function AlertToastRenderer() {
 
         <div>
           <label className="text-xs font-bold uppercase text-pw-muted mb-2 block">Audio Chime Type</label>
-          <Select value={sound} onValueChange={(value) => { if (value) setSound(value as AlertSounds); }}>
+          <Select value={sound} onValueChange={(value) => { if (value) setSound(value as Exclude<AlertSounds, boolean>); }}>
             <SelectTrigger className="h-10 w-full border-white/10 bg-pw-surface/50 text-xs text-pw-text"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="chime">Multi-tone chime</SelectItem>
