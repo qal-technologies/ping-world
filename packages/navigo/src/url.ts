@@ -15,7 +15,12 @@ const MAX_URL_LENGTH = 8192;
  * Leading whitespace is included because browsers may trim it before parsing.
  */
 export function isUnsafeNavigationScheme(target: unknown): boolean {
-  return typeof target !== "string" || /^\s*(?:javascript|vbscript|data|file):/i.test(target);
+  if (typeof target !== "string") return true;
+  // WHATWG URL parsing strips ASCII tabs/newlines during scheme parsing.
+  // Remove C0 whitespace/control characters before checking to fail closed
+  // for both leading and embedded control characters.
+  const normalized = target.replace(/[\\u0000-\\u0020\\u007f]/g, "");
+  return /^(?:javascript|vbscript|data|file):/i.test(normalized);
 }
 
 /** Rejects literal, encoded and multiply encoded dot segments before URL normalization. */

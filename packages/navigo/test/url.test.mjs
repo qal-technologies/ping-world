@@ -15,6 +15,7 @@ test("detects dangerous browser navigation schemes, including leading whitespace
     "\tJaVaScRiPt:alert(1)",
     "\nvbscript:msgbox(1)",
     "data:text/html,hello",
+    "java" + String.fromCharCode(10) + "script:alert(1)",
     "file:///etc/passwd",
   ]) assert.equal(isUnsafeNavigationScheme(value), true, value);
   for (const value of ["/dashboard", "https://example.com/path", "mailto:user@example.com"]) {
