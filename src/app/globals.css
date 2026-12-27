@@ -99,6 +99,9 @@
 :root[data-pw-pro-style] [class~="border-white/25"] {
   border-color: color-mix(in srgb, var(--pw-border) 92%, transparent) !important;
 }
+:root[data-pw-pro-style] [class~="bg-white/[0.025]"] {
+  background-color: color-mix(in srgb, var(--pw-text) 2.5%, transparent) !important;
+}
 :root[data-pw-pro-style] [class~="bg-white/2"] {
   background-color: color-mix(in srgb, var(--pw-text) 2%, transparent) !important;
 }
@@ -494,12 +497,12 @@ pre {
   backdrop-filter: blur(16px) saturate(145%) !important;
   background: radial-gradient(
     circle at 20% 20%,
-    rgba(255, 255, 255, 0.12) 0%,
-    rgba(255, 255, 255, 0.03) 100%
+    color-mix(in srgb, var(--pw-text) 12%, transparent) 0%,
+    color-mix(in srgb, var(--pw-text) 3%, transparent) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-  border-right-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--pw-border);
+  border-bottom-color: color-mix(in srgb, var(--pw-border) 65%, transparent);
+  border-right-color: color-mix(in srgb, var(--pw-border) 65%, transparent);
   box-shadow:
     inset 0 1.5px 1.5px rgba(255, 255, 255, 0.3),
     inset 0 -1.5px 1.5px rgba(0, 0, 0, 0.2),
@@ -1297,11 +1300,7 @@ button,
 }
 
 .form-input {
-  background: linear-gradient(
-    150deg,
-    rgba(180, 180, 180, 0.1),
-    rgb(12, 12, 12, 0.1)
-  );
+  background: linear-gradient(150deg, color-mix(in srgb, var(--pw-surface-elevated) 90%, transparent), color-mix(in srgb, var(--pw-surface) 90%, transparent));
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   width: 100%;
@@ -1315,8 +1314,8 @@ button,
   overflow: hidden;
   -webkit-backdrop-filter: blur(15px);
   backdrop-filter: blur(15px);
-  background: rgba(0, 0, 0, 0.1);
-  border: 1px solid rgba(151, 0, 131, 0.1);
+  background: color-mix(in srgb, var(--pw-surface) 90%, transparent);
+  border: 1px solid var(--pw-border);
   box-shadow: 3px 6px 16px 12px rgba(5, 0, 8, 0.3);
   border-radius: 0;
   border-top-left-radius: 60px;
@@ -1355,7 +1354,7 @@ button,
 :root[data-pw-pro-navigation="pill"] [data-pw-navbar] > nav:first-child {
   width: min(96%, 88rem);
   margin: 0.8rem auto 0;
-  border: 1px solid rgba(255,255,255,0.09);
+  border: 1px solid var(--pw-border);
   border-radius: 9999px;
   padding-top: 0.65rem;
   padding-bottom: 0.65rem;
@@ -1380,9 +1379,9 @@ button,
   justify-content: space-around;
   gap: 0.35rem;
   padding: 0.55rem;
-  border: 1px solid rgba(255,255,255,0.1);
+  border: 1px solid var(--pw-border);
   border-radius: 1.35rem;
-  background: rgba(7,10,27,0.88);
+  background: color-mix(in srgb, var(--pw-surface) 92%, transparent);
   -webkit-backdrop-filter: blur(22px);
   backdrop-filter: blur(22px);
   box-shadow: 0 12px 38px rgba(0,0,0,0.35);
