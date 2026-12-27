@@ -143,10 +143,22 @@ export class NavigationEngine {
     this.rules.set(rule.pattern, rule);
   }
 
-  /** Registers route guards in the supplied evaluation order. */
+  /**
+   * Registers route guards in the supplied evaluation order.
+   * Registration is atomic: an invalid rule never leaves a partially updated
+   * policy set behind.
+   */
   registerRules(rules: readonly RouteRule[]): void {
     this.assertActive();
-    for (const rule of rules) this.registerRule(rule);
+    if (!Array.isArray(rules)) throw new TypeError("Navigo rules must be supplied as an array.");
+    const previous = new Map(this.rules);
+    try {
+      for (const rule of rules) this.registerRule(rule);
+    } catch (error) {
+      this.rules.clear();
+      for (const [pattern, rule] of previous) this.rules.set(pattern, rule);
+      throw error;
+    }
   }
 
   /** Removes a registered rule by its original pattern. */
