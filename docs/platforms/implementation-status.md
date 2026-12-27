@@ -32,17 +32,19 @@
 
 ## Latest GitHub Actions validation
 
-The latest platform foundation changes are being validated by GitHub Actions. Do not treat the Next.js desktop renderer migration or latest API hardening as passed until the current run completes.
+The latest platform foundation validation completed successfully on commit `8b236de6053f7fa35e7d9339b3e84273d65b3098`.
 
-- [x] Root Next.js production build.
-- [ ] Desktop Next.js typecheck and static export (validation pending after renderer migration).
-- [x] Shared-core regression tests.
-- [x] Expo SDK dependency compatibility check.
-- [x] Mobile TypeScript check.
-- [x] Tauri icon generation.
-- [x] Tauri native host compile check.
+- [x] Root Next.js TypeScript check.
+- [x] Full repository test pipeline, including Navigo and Security package tests.
+- [x] Root Next.js production build and static generation (67 routes).
+- [x] Desktop Next.js typecheck and static export.
+- [x] Desktop shared-core, platform-web and config regression tests.
+- [x] Tauri icon generation and native host compile check.
+- [x] Mobile TypeScript check and Expo SDK dependency compatibility check.
+- [x] Navigo internal back/replace history regression: replacing an earlier internal entry no longer leaves a duplicate forward entry.
+- [x] Next.js route observer is isolated behind Suspense; `useNavigo` exposes a framework-neutral, read-only query snapshot so global navigation does not force unrelated static routes into client rendering.
 
-Vercel currently reports a build-rate-limit status for new branch commits. This is a deployment-provider limit; the GitHub Actions root production build is the independent web build check. Re-check Vercel after its build quota becomes available.
+GitHub Actions: platform client checks `52141677838`; Quiz quality checks `52141677922`. These are independent repository checks. Re-check Vercel separately for deployment-provider build limits and preview status.
 
 ## Still required before calling platform foundations complete
 
