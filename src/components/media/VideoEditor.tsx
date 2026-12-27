@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Film, Upload, Video } from 'lucide-react';
+import { Download, Film, Pause, Play, Upload, Video, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FilePickerButton } from '@/components/ui/file-picker';
+import { ThemedSlider } from '@/components/ui/themed-slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
@@ -24,6 +26,9 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
   const [muteAudio, setMuteAudio] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [previewMuted, setPreviewMuted] = useState(false);
   const outputDuration = Math.max(0, trimEnd - trimStart) / playbackRate;
   const exceedsOutputLimit = outputDuration > MAX_VIDEO_TRIM_DURATION_SECONDS;
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -43,6 +48,9 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
     exportAbortRef.current?.abort();
     exportAbortRef.current = null;
     videoRef.current?.pause();
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setPreviewMuted(false);
     setDuration(0);
     setTrimStart(0);
     setTrimEnd(0);
@@ -76,12 +84,6 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
     };
   }, []);
 
-  const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const nextFile = event.target.files?.[0];
-    event.target.value = '';
-    if (nextFile) acceptFile(nextFile);
-  };
-
   const handleMetadata = () => {
     const video = videoRef.current;
     if (!video || !Number.isFinite(video.duration) || video.duration <= 0) {
@@ -89,8 +91,34 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
       return;
     }
     setDuration(video.duration);
+    setCurrentTime(0);
+    setIsPlaying(false);
     setTrimStart(0);
     setTrimEnd(video.duration);
+  };
+
+  const handleTogglePreview = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      void video.play().catch(() => toast.error('Video playback could not start.'));
+    } else {
+      video.pause();
+    }
+  };
+
+  const handleSeekPreview = (nextTime: number) => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(nextTime)) return;
+    video.currentTime = Math.max(0, Math.min(nextTime, duration));
+    setCurrentTime(video.currentTime);
+  };
+
+  const handleTogglePreviewMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = !video.muted;
+    setPreviewMuted(video.muted);
   };
 
   const handleCancelExport = () => {
@@ -150,11 +178,18 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
             <p className="text-xs text-pw-muted">Local trim, speed and audio controls with bounded WebM export</p>
           </div>
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold hover:bg-white/5">
+        <FilePickerButton
+          accept="video/*"
+          onFilesSelected={(files) => {
+            const nextFile = files[0];
+            if (nextFile) acceptFile(nextFile);
+          }}
+          disabled={exporting}
+          className="h-9 px-3 text-xs font-semibold"
+        >
           <Upload className="h-4 w-4" />
           Choose video
-          <input className="sr-only" type="file" accept="video/*" onChange={handleUpload} disabled={exporting} />
-        </label>
+        </FilePickerButton>
       </div>
 
       {!file || !sourceUrl ? (
@@ -167,12 +202,38 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
           <video
             ref={videoRef}
             src={sourceUrl}
-            controls
+            controls={false}
             playsInline
             preload="metadata"
             onLoadedMetadata={handleMetadata}
+            onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            onEnded={() => setIsPlaying(false)}
             className="max-h-[65vh] w-full rounded-xl bg-black"
           />
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-2 py-2">
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={isPlaying ? 'Pause video' : 'Play video'} onClick={handleTogglePreview}>
+              {isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
+            </Button>
+            <div className="min-w-0 flex-1">
+              <ThemedSlider
+                min="0"
+                max={duration}
+                step="0.05"
+                value={Math.min(currentTime, duration)}
+                disabled={!duration || exporting}
+                onChange={(event) => handleSeekPreview(Number(event.target.value))}
+                className="h-1 w-full"
+              />
+            </div>
+            <span className="shrink-0 text-[10px] font-mono text-pw-muted">
+              {formatDuration(currentTime)} / {formatDuration(duration)}
+            </span>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={previewMuted ? 'Unmute preview' : 'Mute preview'} onClick={handleTogglePreviewMute}>
+              {previewMuted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+            </Button>
+          </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="space-y-2 text-xs">
               <span className="flex justify-between"><span>Start</span><strong>{formatDuration(trimStart)}</strong></span>

@@ -4,6 +4,7 @@ import { ThemedSlider } from '@/components/ui/themed-slider';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import {
   Play,
+  Pause,
   Square,
   Volume2,
   Music,
@@ -14,6 +15,7 @@ import {
   Info,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FilePickerButton } from '@/components/ui/file-picker';
 import { Card } from '@/components/ui/card';
 import { AudioEditingEngine, createOscillatorPreview, type AudioMetadata, type AudioSegmentRange } from '@ping-world/platform-web/audio-editing';
 import { toast } from 'sonner';
@@ -29,6 +31,9 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   >('sine');
   const [volume, setVolume] = useState(0.5);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [activeMode, setActiveMode] = useState<'editor' | 'synthesizer'>(initialFile ? 'editor' : 'synthesizer');
+  const [filePreviewPlaying, setFilePreviewPlaying] = useState(false);
+  const [filePreviewTime, setFilePreviewTime] = useState(0);
 
   // File Upload states
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -46,7 +51,6 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   const [isBatchExporting, setIsBatchExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef(new AudioEditingEngine());
   const playbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const analysisAbortRef = useRef<AbortController | null>(null);
@@ -110,6 +114,9 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
     analysisAbortRef.current?.abort();
     const controller = new AbortController();
     analysisAbortRef.current = controller;
+    setActiveMode('editor');
+    audioPreviewRef.current?.pause();
+    setFilePreviewTime(0);
     setUploadedFile(file);
     setAudioMetadata(null);
     toast.info('Inspecting and decoding audio locally...');
@@ -139,7 +146,10 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   }, []);
 
   useEffect(() => {
-    if (initialFile) void loadAudioFile(initialFile);
+    if (initialFile) {
+      setActiveMode('editor');
+      void loadAudioFile(initialFile);
+    }
   }, [initialFile, loadAudioFile]);
 
   useEffect(() => {
@@ -157,12 +167,6 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
   }, [uploadedFile]);
 
 
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (file) await loadAudioFile(file);
-  };
 
   const handlePreviewTrim = async () => {
     const audio = audioPreviewRef.current;
@@ -331,21 +335,42 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
 
   return (
     <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass sm:glass sm:bkblur p-2 sm:p-4 flex flex-col gap-5'>
-      <div className='flex justify-between items-center border-b border-white/5 pb-4'>
+      <div className='flex flex-wrap items-center justify-between gap-3 border-b border-white/5 pb-3'>
         <h3 className='text-lg font-bold font-display flex items-center gap-2'>
           <AudioLines className='h-5 w-5 text-pw-primary' />
-          Audio Editor
+          {activeMode === 'editor' ? 'Audio Editor' : 'Audio Synthesizer'}
         </h3>
-        <span
-          className={`text-[10px] px-2.5 py-1 rounded-full font-mono font-bold ${isPlaying ? 'bg-emerald-500/20 text-emerald-400 animate-pulse' : 'bg-white/5 text-pw-muted'}`}>
-          {isPlaying ? 'PLAYING...' : 'STOPPED'}
-        </span>
+        <div className='flex items-center gap-2'>
+          <div role='group' aria-label='Audio workspace' className='flex items-center gap-1 rounded-lg bg-white/5 p-1'>
+            <Button type='button' size='sm' variant={activeMode === 'editor' ? 'default' : 'ghost'} aria-pressed={activeMode === 'editor'} onClick={() => {
+              if (activeMode !== 'editor') {
+                handleStop();
+                setActiveMode('editor');
+              }
+            }}>
+              <AudioLines className='size-3.5' /> Editor
+            </Button>
+            <Button type='button' size='sm' variant={activeMode === 'synthesizer' ? 'default' : 'ghost'} aria-pressed={activeMode === 'synthesizer'} onClick={() => {
+              if (activeMode !== 'synthesizer') {
+                audioPreviewRef.current?.pause();
+                setActiveMode('synthesizer');
+              }
+            }}>
+              <Music className='size-3.5' /> Synthesizer
+            </Button>
+          </div>
+          {activeMode === 'synthesizer' && (
+            <span className={`text-[10px] px-2.5 py-1 rounded-full font-mono font-bold ${isPlaying ? 'bg-emerald-500/20 text-emerald-400 animate-pulse' : 'bg-white/5 text-pw-muted'}`}>
+              {isPlaying ? 'PLAYING' : 'STOPPED'}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Waveform derived from decoded audio samples */}
       <div className='h-28 rounded-xl bg-black/60 border border-white/10 flex items-center justify-center relative overflow-hidden'>
         <div className='flex items-center h-full gap-[2px] px-4 py-2 w-full justify-around'>
-          {(uploadedFile && audioMetadata
+          {(activeMode === 'editor' && uploadedFile && audioMetadata
             ? audioMetadata.waveform
             : createOscillatorPreview(waveType, 64)
           ).map((amplitude, index) => (
@@ -354,16 +379,16 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
               className='min-w-[2px] flex-1 bg-pw-primary rounded-full transition-[height] duration-100'
               style={{
                 height: `${Math.max(3, amplitude * 100)}%`,
-                opacity: uploadedFile && audioMetadata ? 0.9 : 0.35,
+                opacity: activeMode === 'editor' && uploadedFile && audioMetadata ? 0.9 : 0.35,
               }}
             />
           ))}
         </div>
       </div>
 
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6'>
-        {/* Synthesis Controls */}
-        <div className='flex flex-col gap-4 border-r border-white/5 pr-0 lg:pr-6'>
+      <div className='grid grid-cols-1 gap-6'>
+        {activeMode === 'synthesizer' && (
+        <div className='flex flex-col gap-4'>
           <span className='text-xs font-mono font-bold text-pw-primary uppercase tracking-wider'>
             Tone Synthesis Mode
           </span>
@@ -426,28 +451,26 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
           </div>
         </div>
 
+        )}
+
+        {activeMode === 'editor' && (
         {/* Upload and Edit Controls */}
         <div className='flex flex-col gap-4'>
           <span className='text-xs font-mono font-bold text-pw-primary uppercase tracking-wider'>
             Audio Editing
           </span>
 
-          <div className='flex flex-col gap-2'>
-            <input
-              type='file'
-              accept='audio/*'
-              ref={fileInputRef}
-              onChange={handleFileUpload}
-              className='hidden'
-            />
-            <Button
-              onClick={() => fileInputRef.current?.click()}
-              variant='outline'
-              className='h-12 border-dashed border-white/20 hover:border-pw-primary gap-2'>
-              <Upload className='h-4 w-4 text-pw-primary' />
-              Upload Audio File (.wav, .mp3, .ogg, .m4a)
-            </Button>
-          </div>
+          <FilePickerButton
+            accept='audio/*'
+            onFilesSelected={(files) => {
+              const file = files[0];
+              if (file) void loadAudioFile(file);
+            }}
+            className='h-10 justify-start border-dashed border-white/20 hover:border-pw-primary'
+          >
+            <Upload className='h-4 w-4 text-pw-primary' />
+            {uploadedFile ? 'Change audio file' : 'Choose audio file'}
+          </FilePickerButton>
 
           {audioPreviewUrl && (
             <div className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2">
@@ -458,11 +481,52 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
               <audio
                 ref={audioPreviewRef}
                 src={audioPreviewUrl}
-                controls
+                controls={false}
                 preload="metadata"
-                className="w-full"
+                onTimeUpdate={() => setFilePreviewTime(audioPreviewRef.current?.currentTime ?? 0)}
+                onPlay={() => setFilePreviewPlaying(true)}
+                onPause={() => setFilePreviewPlaying(false)}
+                onEnded={() => setFilePreviewPlaying(false)}
                 onError={() => toast.error('This browser cannot play the selected audio format.')}
               />
+              <div className='flex items-center gap-2'>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  disabled={!audioMetadata}
+                  aria-label={filePreviewPlaying ? 'Pause audio preview' : 'Play audio preview'}
+                  onClick={() => {
+                    const audio = audioPreviewRef.current;
+                    if (!audio) return;
+                    if (audio.paused) {
+                      void audio.play().catch(() => toast.error('Audio preview could not start.'));
+                    } else {
+                      audio.pause();
+                    }
+                  }}
+                >
+                  {filePreviewPlaying ? <Pause className='size-4' /> : <Play className='size-4' />}
+                </Button>
+                <div className='min-w-0 flex-1'>
+                  <ThemedSlider
+                    min='0'
+                    max={audioMetadata?.duration ?? 0}
+                    step='0.1'
+                    value={filePreviewTime}
+                    disabled={!audioMetadata}
+                    onChange={(event) => {
+                      const nextTime = Number(event.target.value);
+                      if (audioPreviewRef.current) audioPreviewRef.current.currentTime = nextTime;
+                      setFilePreviewTime(nextTime);
+                    }}
+                    className='h-1 w-full'
+                  />
+                </div>
+                <span className='shrink-0 text-[10px] font-mono text-pw-muted'>
+                  {formatDuration(filePreviewTime)} / {formatDuration(audioMetadata?.duration ?? 0)}
+                </span>
+              </div>
             </div>
           )}
 
@@ -719,6 +783,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
             </div>
           )}
         </div>
+        )}
       </div>
       <div className='divider my-5 sm:hidden' />
     </Card>
