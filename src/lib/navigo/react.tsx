@@ -54,6 +54,28 @@ export interface NavigoProviderProps {
 const NavigoEngineContext = createContext<NavigationEngine | null>(null);
 
 /**
+ * Read-only URLSearchParams snapshot for the hook API. The snapshot is derived
+ * from the committed URL, so mutating it would make it disagree with routing.
+ */
+class NavigoReadonlySearchParams extends URLSearchParams {
+  override append(..._args: Parameters<URLSearchParams['append']>): never {
+    throw new TypeError('Navigo search parameters are read-only.');
+  }
+
+  override delete(..._args: Parameters<URLSearchParams['delete']>): never {
+    throw new TypeError('Navigo search parameters are read-only.');
+  }
+
+  override set(..._args: Parameters<URLSearchParams['set']>): never {
+    throw new TypeError('Navigo search parameters are read-only.');
+  }
+
+  override sort(): never {
+    throw new TypeError('Navigo search parameters are read-only.');
+  }
+}
+
+/**
  * Installs the framework-independent NavigationEngine with a commit-aware
  * Next.js App Router adapter. The old facade remains available during migration.
  */
@@ -207,9 +229,11 @@ export function useNavigo(): UseNavigoReturn {
   );
   const searchParams = useMemo(() => {
     const queryStart = currentUrl.indexOf('?');
-    if (queryStart < 0) return new URLSearchParams();
+    if (queryStart < 0) return new NavigoReadonlySearchParams();
     const hashStart = currentUrl.indexOf('#', queryStart);
-    return new URLSearchParams(currentUrl.slice(queryStart + 1, hashStart < 0 ? undefined : hashStart));
+    return new NavigoReadonlySearchParams(
+      currentUrl.slice(queryStart + 1, hashStart < 0 ? undefined : hashStart),
+    );
   }, [currentUrl]);
   const [, setHistoryRevision] = useState(0);
 
