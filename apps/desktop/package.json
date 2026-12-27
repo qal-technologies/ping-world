@@ -23,20 +23,23 @@
     "@ping-world/platform-web": "file:../../packages/platform-web",
     "@ping-world/tokens": "file:../../packages/tokens",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-dialog": "^2.0.0",
-    "@tauri-apps/plugin-fs": "^2.0.0",
-    "lucide-react": "^0.575.0",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "next": "^16.2.10",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "lucide-react": "^1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "next": "^16.5.3",
     "@ping-world/contracts": "file:../../packages/contracts",
     "html2canvas-pro": "2.7.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "typescript": "^5.9.0",
-    "@types/node": "^22.0.0"
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "@types/node": "^24.10.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }
