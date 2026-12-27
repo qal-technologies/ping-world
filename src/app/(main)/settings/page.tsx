@@ -1017,7 +1017,7 @@ function SettingsContent() {
                 <Checkbox
                   ariaLabel='Browser notifications'
                   checked={notifyWebPush}
-                  onCheckedChange={(checked) => void handleToggleWebPush({ target: { checked } } as React.ChangeEvent<HTMLInputElement>)}
+                  onCheckedChange={() => void handleToggleWebPush()}
                   disabled={isUpdatingPush}
                 />
               </div>

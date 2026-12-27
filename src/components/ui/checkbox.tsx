@@ -38,9 +38,9 @@ export function Checkbox({
       />
       <span
         aria-hidden="true"
-        className="flex size-[1.125rem] items-center justify-center rounded-[5px] border border-pw-border bg-pw-surface transition-colors peer-checked:border-pw-primary peer-checked:bg-pw-primary peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-pw-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-pw-bg"
+        className="flex size-[1.125rem] items-center justify-center rounded-[5px] border border-pw-border bg-pw-surface transition-colors peer-checked:border-pw-primary peer-checked:bg-pw-primary peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-pw-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-pw-bg peer-checked:[&>svg]:opacity-100"
       >
-        <Check className="size-3.5 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
+        <Check className="size-3.5 text-white opacity-0 transition-opacity" />
       </span>
     </label>
   );
