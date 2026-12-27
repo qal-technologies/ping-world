@@ -215,7 +215,7 @@ export default function DocsClient({ id }: { id: string }) {
               Summary
             </h2>
             <Card className='p-0 bg-transparent ring-0 text-pw-muted leading-relaxed text-sm select-all rounded-none'>
-              {doc.summary}
+              {matchedTool?.detailedDescription ?? doc.summary}
             </Card>
           </section>
 

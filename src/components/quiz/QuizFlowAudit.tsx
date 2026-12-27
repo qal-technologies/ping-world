@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import {
   analyzeQuizFlow,
+  quizHasBranching,
   type QuizDraftQuestion,
 } from '@ping-world/core';
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, GitBranch } from 'lucide-react';
@@ -14,11 +15,14 @@ interface QuizFlowAuditProps {
 export default function QuizFlowAudit({ questions }: QuizFlowAuditProps) {
   const [expanded, setExpanded] = useState(false);
   const analysis = useMemo(() => analyzeQuizFlow(questions), [questions]);
+  const hasBranching = useMemo(() => quizHasBranching(questions), [questions]);
   const questionById = useMemo(
     () => new Map(questions.map((question) => [String(question.id ?? ''), question])),
     [questions],
   );
   const hasIssues = analysis.hasCycle || analysis.unreachableQuestionIds.length > 0;
+
+  if (!hasBranching) return null;
 
   return (
     <section
@@ -32,9 +36,6 @@ export default function QuizFlowAudit({ questions }: QuizFlowAuditProps) {
             <h3 id='quiz-flow-audit-title' className='text-xs font-bold text-pw-text'>
               Logic & flow check
             </h3>
-            <p className='text-[10px] text-pw-muted'>
-              {analysis.edges.length} possible transitions · {questions.length} questions
-            </p>
           </div>
         </div>
         <span
@@ -54,11 +55,6 @@ export default function QuizFlowAudit({ questions }: QuizFlowAuditProps) {
       {analysis.unreachableQuestionIds.length > 0 && (
         <p className='rounded-lg border border-amber-400/20 bg-amber-400/5 p-2 text-[11px] leading-relaxed text-amber-200'>
           These questions cannot be reached from the start: {analysis.unreachableQuestionIds.join(', ')}.
-        </p>
-      )}
-      {!hasIssues && (
-        <p className='text-[11px] leading-relaxed text-pw-muted'>
-          Every question is reachable from the start and the possible transitions contain no structural cycle. Preview the assessment to verify each answer-dependent route.
         </p>
       )}
 

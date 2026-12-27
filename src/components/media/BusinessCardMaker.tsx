@@ -310,7 +310,6 @@ function BusinessCardPreview({
   logoDataUrl,
   qrValue,
   layoutType,
-  isExporting = false,
   isPremium = false,
 }: {
   data: CardData;
@@ -319,7 +318,6 @@ function BusinessCardPreview({
   logoDataUrl: string | null;
   qrValue: string;
   layoutType?: CardLayoutType;
-  isExporting?: boolean;
   isPremium?: boolean;
 }) {
   const qrActionLabel =
@@ -338,15 +336,15 @@ function BusinessCardPreview({
         template.bg,
       )}
       style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-      {/* Subtle non-intrusive preview watermark on screen (removed during 6x export) */}
-      {!isPremium && !isExporting && (
+      {/* Free-tier attribution stays visible in both preview and downloaded output. */}
+      {!isPremium && (
         <div className='absolute inset-x-0 bottom-0 pointer-events-none select-none z-30 flex items-center justify-center overflow-hidden'>
-          <div className=' flex flex-col items-center gap-1 opacity-[0.15]'>
+          <div className=' flex flex-col items-center gap-1 opacity-40'>
             <div className='h-[1px] w-48 bg-white/40' />
             <div className='flex items-center gap-1.5 text-[8px] pb-1 font-black tracking-[0.25em] text-white uppercase font-mono'>
-              <span>PINGWORLD</span>
+              <span>MADE WITH PINGWORLD</span>
               <span>•</span>
-              <span>CARD PREVIEW</span>
+              <span>ping-world.site</span>
             </div>
           </div>
         </div>
@@ -1131,7 +1129,6 @@ export default function BusinessCardMaker() {
         scale: 6,
         maxPixels: 8_000_000,
         type: 'image/png',
-        omitSelectors: ['.pointer-events-none.select-none.z-30'],
       });
       const attributedBlob = await tagImageBlob(blob);
       if (attributedBlob.type !== 'image/png') {
@@ -1181,7 +1178,6 @@ export default function BusinessCardMaker() {
                 logoDataUrl={logoDataUrl}
                 qrValue={qrValue}
                 isPremium={isPremium}
-                isExporting={exporting}
               />
             </motion.div>
           )}

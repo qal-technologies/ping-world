@@ -288,6 +288,7 @@ export default function ImageEditor ({
   const [exportFormat, setExportFormat] = useState<
     'image/png' | 'image/jpeg' | 'image/webp'
   >('image/png');
+  const [canvasBackgroundColor, setCanvasBackgroundColor] = useState<string | null>(null);
 
   useEffect(() => {
     if(!isEditorFullscreen) return;
@@ -479,6 +480,7 @@ export default function ImageEditor ({
         filter: filterString.trim().replace(/\s+/g, ' '),
         overlays: canvasElements,
         format: exportFormat,
+        backgroundColor: canvasBackgroundColor,
         quality: 0.92,
         maxPixels: getMaxImagePixels(),
       });
@@ -1516,6 +1518,28 @@ export default function ImageEditor ({
                           <SelectItem value='image/webp'>WebP · compact modern image</SelectItem>
                         </SelectContent>
                       </Select>
+                      <div className='mt-3 flex flex-wrap items-center justify-between gap-2'>
+                        <div className='min-w-0'>
+                          <p className='text-xs font-semibold text-pw-text'>Canvas background</p>
+                          <p className='text-[10px] text-pw-muted'>
+                            {canvasBackgroundColor
+                              ? canvasBackgroundColor
+                              : exportFormat === 'image/jpeg' ? 'White by default' : 'Transparent'}
+                          </p>
+                        </div>
+                        <div className='flex items-center gap-2'>
+                          <ColorPicker
+                            value={canvasBackgroundColor ?? '#FFFFFF'}
+                            onValueChange={setCanvasBackgroundColor}
+                            ariaLabel='Canvas background colour'
+                          />
+                          {canvasBackgroundColor && (
+                            <Button type='button' size='sm' variant='ghost' onClick={() => setCanvasBackgroundColor(null)}>
+                              Clear
+                            </Button>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}

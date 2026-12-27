@@ -604,7 +604,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
               <div className='border-t border-white/5 pt-3 space-y-3'>
                 <div className='flex justify-between text-[11px] font-mono text-pw-muted'>
                   <span>
-                    Trim Region: {trimStart.toFixed(1)}s to {trimEnd.toFixed(1)}
+                    Trim Region: {formatDuration(trimStart)} to {formatDuration(trimEnd)}
                     s
                   </span>
                   <span>Duration: {formatDuration(trimEnd - trimStart)}</span>

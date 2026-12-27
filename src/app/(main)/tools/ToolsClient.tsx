@@ -167,7 +167,7 @@ export default function ToolsHubPage() {
                           </span>
                         </p>
                         <p className='text-[10px] text-pw-muted truncate'>
-                          {tool.description}
+                          {tool.detailedDescription}
                         </p>
                       </div>
                     </Link>

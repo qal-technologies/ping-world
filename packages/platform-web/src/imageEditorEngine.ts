@@ -22,6 +22,8 @@ export interface ImageEditorExportOptions {
   overlays?: readonly ImageEditorOverlay[];
   format?: ImageEditorFormat;
   quality?: number;
+  /** Optional canvas fill; omitted keeps alpha transparent for PNG and WebP. */
+  backgroundColor?: string | null;
   maxPixels?: number;
   zoom?: number;
   panX?: number;
@@ -148,6 +150,7 @@ export async function exportEditedImage(
     overlays = [],
     format = "image/png",
     quality = 0.92,
+    backgroundColor,
     maxPixels = 16_000_000,
     zoom = 1,
     panX = 0,
@@ -197,7 +200,10 @@ export async function exportEditedImage(
     const context = canvas.getContext("2d", { alpha: format !== "image/jpeg" });
     if (!context) throw new Error("The browser could not create an image canvas.");
 
-    if (format === "image/jpeg") {
+    if (backgroundColor) {
+      context.fillStyle = backgroundColor;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    } else if (format === "image/jpeg") {
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, canvas.width, canvas.height);
     }

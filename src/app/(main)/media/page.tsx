@@ -112,12 +112,6 @@ export default function ImageToolkitPage() {
     router.replace(url.pathname + url.search, { scroll: false });
   };
 
-  const handleMediaUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (file) handleMediaFile(file);
-  };
-
   return (
     <AnimatePresence>
       <div
@@ -134,15 +128,11 @@ export default function ImageToolkitPage() {
             isEditorFullscreen && 'hidden',
           )}>
           <div>
-            <div className='badge mb-4'>
-              <Lightbulb className='h-3.5 w-3.5' />
-              Workspace
-            </div>
             <h1 className='text-4xl font-extrabold font-display leading-[1.1]'>
               Media <span className='gradient-text'>Studio.</span>
             </h1>
             <p className='mt-2 text-pw-muted'>
-              Edit images, audio and video in one workspace. The matching editor opens automatically; files stay on this device.
+              Edit images, audio and video in one workspace.
             </p>
           </div>
           {selectedMediaFile && (
