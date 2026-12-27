@@ -61,6 +61,13 @@ export class SecurityEngine {
     }));
   }
 
+  /** Removes a disconnected adapter so its platform implementation can be replaced. */
+  unregisterAdapter(id: string): boolean {
+    this.assertActive();
+    if (this.running || this.startTask) throw new Error("Stop the engine before removing an adapter.");
+    return this.adapters.delete(id);
+  }
+
   /** Registers or replaces a policy rule with deterministic priority ordering. */
   registerRule(rule: SecurityRule): void {
     this.assertActive();
