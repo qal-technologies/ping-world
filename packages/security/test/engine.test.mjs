@@ -84,3 +84,37 @@ test("a high-priority matching rule wins deterministically", async () => {
   assert.equal(result.ruleId, "high");
   await engine.dispose();
 });
+
+test("stop cancels a pending adapter connection without waiting forever", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-g" });
+  engine.registerAdapter({
+    id: "slow-connect",
+    capabilities: ["slow"],
+    connect() { return new Promise(() => {}); },
+  });
+  const starting = engine.start();
+  await engine.stop();
+  await starting;
+  assert.equal(engine.getSnapshot().running, false);
+  await engine.dispose();
+});
+
+test("late adapter startup cleanup runs after the engine has stopped", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-h" });
+  let finishConnect;
+  let cleaned = false;
+  engine.registerAdapter({
+    id: "late-connect",
+    capabilities: ["late"],
+    connect() {
+      return new Promise(resolve => { finishConnect = () => resolve(() => { cleaned = true; }); });
+    },
+  });
+  const starting = engine.start();
+  await engine.stop();
+  finishConnect();
+  await starting;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cleaned, true);
+  await engine.dispose();
+});
