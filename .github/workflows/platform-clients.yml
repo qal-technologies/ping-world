@@ -13,6 +13,11 @@ on:
       - "next.config.*"
       - "tsconfig.json"
       - ".github/workflows/platform-clients.yml"
+      - "!package.json"
+      - "!apps/desktop/package.json"
+      - "!apps/mobile/package.json"
+      - "!apps/desktop/src-tauri/Cargo.toml"
+      - "!apps/desktop/src-tauri/rust-toolchain.toml"
   pull_request:
     branches: [main]
     paths:
@@ -42,7 +47,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: "22.18.0"
+          node-version: "24"
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci --no-audit --no-fund
@@ -60,7 +65,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: "22.18.0"
+          node-version: "24"
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Install root shared package dependencies
@@ -93,7 +98,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: "22.18.0"
+          node-version: "24"
           cache: npm
           cache-dependency-path: apps/mobile/package.json
       - run: npm install --no-audit --no-fund
