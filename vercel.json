@@ -24,5 +24,6 @@
       "path": "/api/reconcile-subscriptions",
       "schedule": "15 0 * * *"
     }
-  ]
+  ],
+  "buildCommand": "npm run build"
 }
