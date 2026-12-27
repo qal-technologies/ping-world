@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveSafeUrl, appendQueryParams, buildQueryString, matchRoutePattern, validateRoutePattern } from "../dist/index.js";
+import { resolveSafeUrl, appendQueryParams, buildQueryString, matchRoutePattern, validateRoutePattern, isUnsafeNavigationScheme } from "../dist/index.js";
 
 test("resolves same-origin absolute and relative destinations", () => {
   assert.equal(resolveSafeUrl("/account?tab=profile#bio", "https://example.com"), "/account?tab=profile#bio");
@@ -8,8 +8,7 @@ test("resolves same-origin absolute and relative destinations", () => {
   assert.equal(resolveSafeUrl("settings", "https://example.com"), "/settings");
 });
 
-test("detects dangerous browser navigation schemes, including leading whitespace", async () => {
-  const { isUnsafeNavigationScheme } = await import("../dist/url.js");
+test("detects dangerous browser navigation schemes, including leading whitespace", () => {
   for (const value of [
     "javascript:alert(1)",
     "  javascript:alert(1)",
