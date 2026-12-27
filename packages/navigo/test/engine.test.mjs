@@ -59,6 +59,41 @@ test("ad-hoc guards require an explicit true or same-origin redirect", async () 
   engine.dispose();
 });
 
+test("route policy registration during evaluation applies only to the next navigation", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
+  let installed = false;
+  engine.registerRule({
+    pattern: "/target",
+    guard: () => {
+      if (!installed) {
+        installed = true;
+        engine.registerRule({ pattern: "/target", guard: () => false });
+      }
+      return true;
+    },
+  });
+  assert.equal((await engine.navigate("/target")).ok, true);
+  assert.equal((await engine.navigate("/target")).reason, "blocked");
+  engine.dispose();
+});
+
+test("listeners added during notification do not run in the same dispatch", async () => {
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
+  let lateCalls = 0;
+  let installed = false;
+  engine.subscribe(() => {
+    if (!installed) {
+      installed = true;
+      engine.subscribe(() => { lateCalls++; });
+    }
+  });
+  await engine.navigate("/first");
+  assert.equal(lateCalls, 0);
+  await engine.navigate("/second");
+  assert.equal(lateCalls, 1);
+  engine.dispose();
+});
+
 test("before hooks fail closed and after hooks run only after successful navigation", async () => {
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   let after = 0;
