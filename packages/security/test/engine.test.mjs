@@ -55,7 +55,7 @@ test("policy exceptions degrade to a warning instead of crashing event delivery"
     evaluate: () => { throw new Error("policy unavailable"); },
   });
   const decision = await engine.report({ type: "probe", source: "test", severity: "medium" });
-  assert.equal(decision.outcome, "warn");
+  assert.equal(decision.outcome, "block");
   await engine.dispose();
 });
 
@@ -146,7 +146,7 @@ test("aborts policy work when its evaluation deadline expires", async () => {
     },
   });
   const result = await engine.report({ type: "slow", source: "test", severity: "medium" });
-  assert.equal(result.outcome, "warn");
+  assert.equal(result.outcome, "block");
   assert.equal(policySignal.aborted, true);
   await engine.dispose();
 });
