@@ -1204,7 +1204,6 @@ export default function BusinessCardMaker() {
                 logoDataUrl={logoDataUrl}
                 qrValue={qrValue}
                 isPremium={isPremium}
-                isExporting={exporting}
               />
             </motion.div>
           )}

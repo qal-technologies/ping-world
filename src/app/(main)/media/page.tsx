@@ -8,7 +8,6 @@ import {
   CreditCard,
   Wand2,
   X,
-  Lightbulb,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FilePicker, FilePickerButton } from '@/components/ui/file-picker';
