@@ -140,7 +140,11 @@ export class NavigationEngine {
     if (rule.fallback !== undefined && !this.resolve(rule.fallback)) {
       throw new TypeError("A route rule fallback must be a safe same-origin path.");
     }
-    this.rules.set(rule.pattern, rule);
+    this.rules.set(rule.pattern, Object.freeze({
+      pattern: rule.pattern,
+      guard: rule.guard,
+      ...(rule.fallback !== undefined ? { fallback: rule.fallback } : {}),
+    }));
   }
 
   /**
