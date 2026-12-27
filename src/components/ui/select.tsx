@@ -171,6 +171,7 @@ function SelectContent({
 }
 
 interface SelectItemOptions {
+  compact?: boolean;
   /** Alternative text used by searchable SelectContent filtering. */
   searchText?: string;
   showSelectedIndicator?: boolean;
