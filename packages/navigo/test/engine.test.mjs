@@ -178,6 +178,32 @@ test("back navigation replaces the current internal entry without duplicating hi
   engine.dispose();
 });
 
+test("blocked back navigation leaves the history stack unchanged", async () => {
+  const adapter = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  await engine.navigate("/one");
+  await engine.navigate("/two");
+  engine.registerRule({ pattern: "/one", guard: () => false });
+  const before = engine.getHistory();
+  const result = await engine.back();
+  assert.equal(result.reason, "blocked");
+  assert.deepEqual(engine.getHistory(), before);
+  assert.equal(adapter.getCurrentUrl(), "/two");
+  engine.dispose();
+});
+
+test("registered route policies are isolated from caller mutation", async () => {
+  const adapter = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  const rule = { pattern: "/private", guard: () => false };
+  engine.registerRule(rule);
+  rule.pattern = "/public";
+  rule.guard = () => true;
+  assert.equal((await engine.navigate("/private")).reason, "blocked");
+  assert.equal((await engine.navigate("/public")).ok, true);
+  engine.dispose();
+});
+
 test("external back/forward events reconcile history and adapter listeners clean up", async () => {
   const adapter = makeAdapter();
   const engine = new NavigationEngine({ origin: "https://example.com", adapter });
