@@ -1,12 +1,10 @@
 import type { NextConfig } from "next";
-import { resolve } from "node:path";
 
 const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
   poweredByHeader: false,
   images: { unoptimized: true },
-  turbopack: { root: resolve(process.cwd(), "../..") },
   transpilePackages: [
     "@ping-world/catalogue",
     "@ping-world/config",
@@ -15,6 +13,13 @@ const nextConfig: NextConfig = {
     "@ping-world/platform-web",
     "@ping-world/tokens",
   ],
+  webpack(config) {
+    config.resolve.extensionAlias = {
+      ...(config.resolve.extensionAlias || {}),
+      ".js": [".ts", ".tsx", ".js"],
+    };
+    return config;
+  },
 };
 
 export default nextConfig;
