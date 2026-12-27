@@ -1,0 +1,76 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  colorRoles,createPwColorStore,getAccessibleForeground,getContrastRatio,
+  getPwColorPalette,normalizeColor,parseColor,pwColorPalettes
+} from "../dist/index.js";
+
+test("parses and normalizes supported hex, RGB and HSL colors",()=>{
+  assert.deepEqual(parseColor("#abc"),{r:170,g:187,b:204,a:1});
+  assert.deepEqual(parseColor("rgba(255, 0, 128, 50%)"),{r:255,g:0,b:128,a:0.5});
+  assert.deepEqual(parseColor("hsl(120, 100%, 50%)"),{r:0,g:255,b:0,a:1});
+  assert.equal(normalizeColor("#abc"),"#AABBCC");
+  assert.equal(normalizeColor("rgba(10, 20, 30, 0.25)"),"rgba(10, 20, 30, 0.25)");
+  assert.throws(()=>parseColor("url(javascript:alert(1))"),/unsupported/i);
+  assert.throws(()=>parseColor("#12"),/unsupported/i);
+});
+
+test("calculates WCAG contrast and chooses the strongest foreground",()=>{
+  assert.equal(getContrastRatio("#FFFFFF","#000000"),21);
+  assert.equal(getContrastRatio("#000000","#FFFFFF"),21);
+  const foreground=getAccessibleForeground("#985CFF");
+  assert.ok(foreground.contrastRatio>=4.5);
+  assert.equal(foreground.meetsMinimum,true);
+  assert.throws(()=>getAccessibleForeground("#000",[],4.5),/candidate/i);
+});
+
+test("exposes distinct semantic palettes with valid colors and gradients",()=>{
+  assert.deepEqual(pwColorPalettes.map(palette=>palette.id),["classic","pink","green","red","blue","orange","white","black"]);
+  for(const palette of pwColorPalettes){
+    assert.equal(Object.keys(palette.colors).length,colorRoles.length);
+    for(const value of Object.values(palette.colors)) assert.doesNotThrow(()=>parseColor(value));
+    assert.ok(palette.gradient.stops.length>=2);
+  }
+  assert.equal(getPwColorPalette("missing"),null);
+});
+
+test("mutable theme store publishes immutable snapshots and CSS variables",()=>{
+  const store=createPwColorStore("classic");
+  const first=store.getSnapshot();
+  assert.equal(first.paletteId,"classic");
+  assert.ok(Object.isFrozen(first));
+  assert.ok(Object.isFrozen(first.colors));
+  let notifications=0;
+  const unsubscribe=store.subscribe(snapshot=>{notifications++;assert.ok(Object.isFrozen(snapshot));});
+  store.setPalette("pink");
+  assert.equal(store.getSnapshot().paletteId,"pink");
+  store.setColor("primary","#FF00AA");
+  assert.equal(store.getSnapshot().colors.primary,"#FF00AA");
+  store.setGradient({angle:45,stops:["#000000","#FFFFFF"]});
+  const vars=store.getCssVariables();
+  assert.equal(vars["--pw-primary"],"#FF00AA");
+  assert.equal(vars["--pw-gradient-brand"],"linear-gradient(45deg, #000000, #FFFFFF)");
+  assert.ok(vars["--pw-primary-foreground"]);
+  assert.equal(notifications,3);
+  unsubscribe();unsubscribe();
+  store.reset();
+  assert.equal(store.getSnapshot().paletteId,"classic");
+  assert.equal(notifications,3);
+});
+
+test("invalid mutations are atomic and subscriber failures are isolated",()=>{
+  const store=createPwColorStore();
+  const before=store.getSnapshot();
+  let calls=0;
+  store.subscribe(()=>{throw new Error("consumer failure");});
+  store.subscribe(()=>{calls++;});
+  assert.throws(()=>store.setColor("primary","not-a-color"),/unsupported/i);
+  assert.equal(store.getSnapshot(),before);
+  assert.throws(()=>store.setPalette("unknown"),/unknown/i);
+  assert.equal(store.getSnapshot(),before);
+  store.setColor("primary","#123456");
+  assert.equal(calls,1);
+  assert.equal(store.getSnapshot().colors.primary,"#123456");
+  assert.throws(()=>store.setGradient({angle:999,stops:["#000","#fff"]}),/gradient/i);
+  assert.equal(store.getSnapshot().colors.primary,"#123456");
+});
