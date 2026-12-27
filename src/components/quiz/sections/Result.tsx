@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { decodeStoredCorrectAnswer, formatAnswerRevision } from '../func';
 import Image from 'next/image';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { toast } from 'sonner';
