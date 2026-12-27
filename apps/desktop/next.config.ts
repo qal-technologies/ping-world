@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     "@ping-world/core",
     "@ping-world/platform-web",
     "@ping-world/tokens",
+    "@ping-world/pw-color",
   ],
   webpack(config) {
     config.resolve.extensionAlias = {

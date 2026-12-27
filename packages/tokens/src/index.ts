@@ -1,18 +1,45 @@
+import { getPwColorPalette } from "@ping-world/pw-color";
+export {
+  colorRoles,
+  createPwColorStore,
+  getAccessibleForeground,
+  getContrastRatio,
+  getPwColorPalette,
+  getRelativeLuminance,
+  normalizeColor,
+  parseColor,
+  pwColorPalettes,
+} from "@ping-world/pw-color";
+export type {
+  AccessibleForeground,
+  ColorRole,
+  PwColorPalette,
+  PwColorSnapshot,
+  PwColorStore,
+  PwColorTokens,
+  PwGradient,
+  RgbaColor,
+} from "@ping-world/pw-color";
+
+/** Canonical classic palette, used as the immutable default brand baseline. */
+const classic = getPwColorPalette("classic");
+if (!classic) throw new Error("The classic Ping World color palette is unavailable.");
+
 /** Brand and interface tokens shared by web, desktop and mobile renderers. */
 export const brand = {
   color: {
-    primary: "#985cff",
-    secondary: "#2255fd",
-    background: "#020311",
-    surface: "#030612",
-    surfaceRaised: "#080d25",
-    muted: "#8b92b8",
-    success: "#22c985",
-    warning: "#ffb347",
-    danger: "#ff5c7a",
-    text: "#f8f9ff",
-    cyan: "#22d4fd",
-    border: "rgba(143,151,255,0.14)",
+    primary: classic.colors.primary,
+    secondary: classic.colors.secondary,
+    background: classic.colors.background,
+    surface: classic.colors.surface,
+    surfaceRaised: classic.colors.surfaceElevated,
+    muted: classic.colors.muted,
+    success: classic.colors.success,
+    warning: classic.colors.warning,
+    danger: classic.colors.danger,
+    text: classic.colors.text,
+    cyan: classic.colors.cyan,
+    border: classic.colors.border,
     overlay: "rgba(2,3,17,0.76)",
   },
   typography: {

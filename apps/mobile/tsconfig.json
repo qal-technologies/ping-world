@@ -23,6 +23,9 @@
       ],
       "@ping-world/config/*": [
         "../../packages/config/src/*"
+      ],
+      "@ping-world/pw-color": [
+        "../../packages/pw-color/src/index.ts"
       ]
     }
   },
