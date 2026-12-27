@@ -150,3 +150,30 @@ test("aborts policy work when its evaluation deadline expires", async () => {
   assert.equal(policySignal.aborted, true);
   await engine.dispose();
 });
+
+test("registered adapters and rules are isolated from caller mutation", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-k" });
+  let starts = 0;
+  const adapter = { id: "stable-adapter", capabilities: ["original"], connect() { starts++; } };
+  const rule = {
+    id: "stable-rule",
+    priority: 10,
+    matches: event => event.type === "original",
+    evaluate: () => ({ outcome: "block", reason: "original policy" }),
+  };
+  engine.registerAdapter(adapter);
+  engine.registerRule(rule);
+  adapter.id = "mutated-adapter";
+  adapter.capabilities.push("mutated");
+  adapter.connect = () => { starts += 100; };
+  rule.id = "mutated-rule";
+  rule.priority = -10;
+  rule.matches = () => false;
+  rule.evaluate = () => ({ outcome: "allow", reason: "mutated policy" });
+  await engine.start();
+  assert.equal(starts, 1);
+  const result = await engine.report({ type: "original", source: "test", severity: "high" });
+  assert.equal(result.outcome, "block");
+  assert.equal(result.ruleId, "stable-rule");
+  await engine.dispose();
+});
