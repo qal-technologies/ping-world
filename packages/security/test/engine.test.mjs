@@ -177,3 +177,26 @@ test("registered adapters and rules are isolated from caller mutation", async ()
   assert.equal(result.ruleId, "stable-rule");
   await engine.dispose();
 });
+
+test("updates and removes policies at runtime without changing an in-flight snapshot", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-l" });
+  let release;
+  engine.registerRule({
+    id: "runtime-rule",
+    matches: () => true,
+    evaluate: () => new Promise(resolve => { release = () => resolve({ outcome: "observe", reason: "captured policy" }); }),
+  });
+  const inFlight = engine.report({ type: "one", source: "test", severity: "low" });
+  await new Promise(resolve => setImmediate(resolve));
+  engine.registerRule({
+    id: "runtime-rule",
+    matches: () => true,
+    evaluate: () => ({ outcome: "block", reason: "updated policy" }),
+  });
+  release();
+  assert.equal((await inFlight).outcome, "observe");
+  assert.equal((await engine.report({ type: "two", source: "test", severity: "low" })).outcome, "block");
+  assert.equal(engine.unregisterRule("runtime-rule"), true);
+  assert.equal((await engine.report({ type: "three", source: "test", severity: "low" })).outcome, "observe");
+  await engine.dispose();
+});
