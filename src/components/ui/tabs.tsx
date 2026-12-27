@@ -42,11 +42,11 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = "default",
-  ...props
   showBorder = false,
   showBackground = true,
   compact = false,
   fullWidth = false,
+  ...props
 }: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants> & Pick<ControlAppearanceProps, "showBorder" | "showBackground" | "compact" | "fullWidth">) {
   return (
     <TabsPrimitive.List
