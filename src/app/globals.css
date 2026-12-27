@@ -134,6 +134,19 @@
   .pw-brand-mark { transition: none; }
 }
 
+/* Monochrome light profile also remaps legacy white text utilities. */
+:root[data-pw-pro-style="black"] [class~="text-white"] {
+  color: var(--pw-text) !important;
+}
+:root[data-pw-pro-style="black"] .btn-primary [class~="text-white"],
+:root[data-pw-pro-style="black"] .btn-premium [class~="text-white"],
+:root[data-pw-pro-style="black"] [class~="text-white"].btn-primary,
+:root[data-pw-pro-style="black"] [class~="text-white"].btn-premium,
+:root[data-pw-pro-style="black"] [class~="text-white"][class~="bg-pw-danger"],
+:root[data-pw-pro-style="black"] [class~="text-white"][class~="bg-pw-success"] {
+  color: #ffffff !important;
+}
+
 /* Compact Pro density adjusts shared radius tokens; accent colours are
    read directly from the cross-platform product configuration. */
 :root[data-pw-pro-density="comfortable"] {
@@ -316,7 +329,7 @@
   background: var(--pw-range-thumb);
   box-shadow:
     0 1px 8px #02031170,
-    0 0 0 2px #22d4fd30;
+    0 0 0 2px color-mix(in srgb, var(--pw-cyan) 20%, transparent);
   transition:
     transform 150ms ease,
     box-shadow 150ms ease,
@@ -330,7 +343,7 @@
   background: var(--pw-range-thumb);
   box-shadow:
     0 1px 8px #02031170,
-    0 0 0 2px #22d4fd30;
+    0 0 0 2px color-mix(in srgb, var(--pw-cyan) 20%, transparent);
   transition:
     transform 150ms ease,
     box-shadow 150ms ease;
@@ -348,12 +361,12 @@
   transform: scale(1.08);
   box-shadow:
     0 1px 10px #02031190,
-    0 0 0 4px #22d4fd35;
+    0 0 0 4px color-mix(in srgb, var(--pw-cyan) 22%, transparent);
 }
 .pw-themed-range__input:focus-visible::-moz-range-thumb {
   box-shadow:
     0 1px 10px #02031190,
-    0 0 0 4px #22d4fd55;
+    0 0 0 4px color-mix(in srgb, var(--pw-cyan) 35%, transparent);
 }
 .pw-themed-range--disabled {
   opacity: 0.5;
@@ -492,7 +505,7 @@ pre {
     inset 0 -1.5px 1.5px rgba(0, 0, 0, 0.2),
     0 10px 30px rgba(0, 0, 0, 0.3);
   transition: all ease-in-out 500ms;
-  text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.8);
+
 }
 
 .liq-glass:hover,
@@ -508,21 +521,21 @@ pre {
   box-shadow:
     inset 0 2px 4px rgba(255, 255, 255, 0.35),
     inset 0 -2px 4.5px rgba(0, 0, 0, 0.25),
-    0 12px 35px rgba(92, 111, 255, 0.25);
+    0 12px 35px color-mix(in srgb, var(--pw-primary) 25%, transparent);
 }
 
 .li-glass {
   -webkit-backdrop-filter: blur(12px) saturate(180%) brightness(120%);
   backdrop-filter: blur(12px) saturate(180%) brightness(120%) !important;
-  border: 1px solid rgba(58, 58, 58, 0.14);
-  border-bottom-color: rgba(58, 58, 58, 0.05);
-  border-right-color: rgba(58, 58, 58, 0.05);
+  border: 1px solid var(--pw-border);
+  border-bottom-color: color-mix(in srgb, var(--pw-border) 55%, transparent);
+  border-right-color: color-mix(in srgb, var(--pw-border) 55%, transparent);
   box-shadow:
     inset 0 1.5px 1.5px rgba(255, 255, 255, 0.05),
     inset 0 -1.5px 1.5px rgba(0, 0, 0, 0.05),
     0 10px 30px rgba(0, 0, 0, 0.15);
   transition: all ease-in 500ms;
-  text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.8);
+
 }
 
 .li-glass:hover,
@@ -535,7 +548,7 @@ pre {
   box-shadow:
     inset 0 2px 4px rgba(255, 255, 255, 0.08),
     inset 0 -2px 4.5px rgba(0, 0, 0, 0.08),
-    0 12px 45px rgba(92, 111, 255, 0.05);
+    0 12px 45px color-mix(in srgb, var(--pw-primary) 8%, transparent);
 }
 
 .bkblur {
@@ -573,8 +586,8 @@ pre {
 .card-glow:hover {
   box-shadow:
     0 8px 40px color-mix(in srgb, var(--pw-primary) 22%, transparent),
-    0 0 0 1px rgba(92, 111, 255, 0.25);
-  border-color: rgba(92, 111, 255, 0.3);
+    0 0 0 1px color-mix(in srgb, var(--pw-primary) 25%, transparent);
+  border-color: var(--pw-primary);
   transform: translateY(-2px);
 }
 
@@ -922,7 +935,7 @@ pre {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(92, 111, 255, 0.3),
+    color-mix(in srgb, var(--pw-primary) 30%, transparent),
     transparent
   );
 }
@@ -1065,7 +1078,7 @@ pre {
 /* ─── Custom scrollbar for small containers ──────────────────── */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(92, 111, 255, 0.3) transparent;
+  scrollbar-color: color-mix(in srgb, var(--pw-primary) 30%, transparent) transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
@@ -1073,12 +1086,12 @@ pre {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(92, 111, 255, 0.3);
+  background: color-mix(in srgb, var(--pw-primary) 30%, transparent);
   border-radius: 99px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(92, 111, 255, 0.6);
+  background: color-mix(in srgb, var(--pw-primary) 60%, transparent);
 }
 
 /* ─── Skeleton ───────────────────────────────────────────────── */
@@ -1115,19 +1128,19 @@ pre {
 }
 
 .orb-primary {
-  background: rgba(92, 111, 255, 0.25);
+  background: color-mix(in srgb, var(--pw-primary) 25%, transparent);
 }
 
 .orb-secondary {
-  background: rgba(34, 212, 253, 0.15);
+  background: color-mix(in srgb, var(--pw-cyan) 18%, transparent);
 }
 
 .orb-accent {
-  background: rgba(213, 85, 255, 0.15);
+  background: color-mix(in srgb, var(--pw-accent) 25%, transparent);
 }
 
 .orb-warm {
-  background: rgba(255, 219, 111, 0.15);
+  background: color-mix(in srgb, var(--pw-warning) 18%, transparent);
 }
 
 .globe-div {
