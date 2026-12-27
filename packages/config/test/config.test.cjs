@@ -61,7 +61,7 @@ test("billing data has complete tier, price, limit and comparison coverage", () 
 test("Pro appearance style identifiers remain covered by the shared contract", () => {
   assert.deepEqual(
     config.PRO_APPEARANCE.styles.map((style) => style.id),
-    ["classic", "violet", "cyan", "amber", "compact"],
+    ["classic", "violet", "cyan", "amber", "compact", "pink", "green", "red", "blue", "orange", "white", "black"],
   );
 });
 
@@ -70,6 +70,7 @@ test("Worldscapes define complete semantic palettes for the whole interface", ()
     "primary", "secondary", "background", "surface", "surfaceElevated",
     "surfaceMuted", "text", "muted", "border", "accent", "accentSoft",
     "sidebar", "success", "warning", "danger", "cyan",
+    "logoHue",
   ];
   for (const style of config.PRO_APPEARANCE.styles) {
     assert.ok(style.name);

@@ -937,20 +937,20 @@ pre {
   font-weight: 500;
   padding: 0.25rem 0.75rem;
   border-radius: 99px;
-  border: 1px solid rgba(92, 111, 255, 0.3);
-  background: rgba(92, 111, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--pw-primary) 34%, transparent);
+  background: color-mix(in srgb, var(--pw-primary) 10%, transparent);
   color: var(--pw-primary);
 }
 
 .badge-success {
-  border-color: rgba(34, 201, 133, 0.3);
-  background: rgba(34, 201, 133, 0.1);
+  border-color: color-mix(in srgb, var(--pw-success) 34%, transparent);
+  background: color-mix(in srgb, var(--pw-success) 10%, transparent);
   color: var(--pw-success);
 }
 
 .badge-warning {
-  border-color: rgba(255, 179, 71, 0.3);
-  background: rgba(255, 179, 71, 0.1);
+  border-color: color-mix(in srgb, var(--pw-warning) 34%, transparent);
+  background: color-mix(in srgb, var(--pw-warning) 10%, transparent);
   color: var(--pw-warning);
 }
 
