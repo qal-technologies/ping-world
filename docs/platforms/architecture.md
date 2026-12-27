@@ -71,6 +71,8 @@ packages/
   tokens/      # brand and semantic design tokens
   catalogue/   # serializable tool definitions and discovery metadata
   platform-web/# browser runtime, feedback and storage adapters
+  navigo/      # framework-agnostic navigation engine and adapters
+  security/    # domain-neutral security signal and policy orchestration
 docs/
   platforms/ # architecture, decisions, implementation status
 ```
@@ -270,3 +272,13 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Final branch scoring derives question definitions and logic-question exclusions from the immutable per-attempt snapshots, not a subsequently edited quiz row.
 - Attempt creation is capped at 500 questions and requires a complete, unique server-known sequence. Subsequent recovery/progress saves must match the stored sequence exactly; question order is immutable after start.
 - The generic mapping engine is maintained as the independently buildable @ping-world/index-mapping package. Its package tarball is tested in CI, but it is not published until the license and npm-scope release decisions are made.
+
+
+## Reusable navigation and security infrastructure
+
+- `@ping-world/navigo` is the shared navigation library. Its framework-independent engine owns URL normalization, route matching, navigation policy, redirects, bounded history, cancellation and lifecycle. Browser, server and host-router integrations remain explicit adapters. Client-side route guards are usability controls, never substitutes for server authorization.
+- `@ping-world/security` is a domain-neutral security runtime. It coordinates signal adapters, ordered policy rules, bounded event history, cancellation and lifecycle. It contains no quiz-specific assumptions and imports no browser, React, Next.js, Tauri or React Native APIs.
+- Security adapters belong with the platform integration that can truthfully observe a capability. A web adapter must not claim native screenshot prevention; a native adapter must report only capabilities actually implemented and supported by that OS/version.
+- Product-specific policies belong with the consuming domain. Quiz integrity, file handling, account/session protection, media restrictions and workflow controls may all reuse the security runtime without importing one another.
+- Signals are evidence, not verdicts. A consuming product chooses the response policy, provides user notice and accommodation, and performs trusted enforcement on the server or native boundary. Client-only signals cannot establish tamper-proof proof of user behavior.
+- Create one security engine per independently managed session or runtime. Avoid mutable process-wide singletons, pass secrets through event metadata, or retain unbounded signal histories.
