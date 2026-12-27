@@ -316,16 +316,6 @@ export class SecurityEngine {
     });
   }
 
-  private withTimeout<T>(promise: Promise<T>, timeoutMs: number, onTimeout: () => void): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        onTimeout();
-        reject(new Error("Security policy evaluation timed out."));
-      }, timeoutMs);
-      promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
-    });
-  }
-
   private normalizeDetails(
     details: Readonly<Record<string, unknown>> | undefined,
   ): Readonly<Record<string, unknown>> | undefined {
