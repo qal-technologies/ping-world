@@ -50,4 +50,4 @@ security.registerRule({
 await security.start();
 ```
 
-Applications should create an engine per independently managed session or runtime, not as a process-wide mutable singleton.
+Adapters are registered before startup and can be removed or replaced after stopping. Policy rules can be added, replaced or removed while running; each event evaluates against a stable snapshot of the rules present when evaluation begins. Applications should create an engine per independently managed session or runtime, not as a process-wide mutable singleton.
