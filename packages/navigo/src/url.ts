@@ -175,6 +175,42 @@ function decodePathSegment(segment: string): string | null {
 }
 
 /**
+ * Validates a route pattern independently of a NavigationEngine instance.
+ * Throws a descriptive TypeError so compatibility facades can preflight rules
+ * before mutating their own registries.
+ */
+export function validateRoutePattern(pattern: string): void {
+  if (
+    typeof pattern !== "string" || !pattern.trim() || pattern.length > 512 ||
+    !pattern.startsWith("/") || pattern.startsWith("//") ||
+    /[?#\\u0000-\\u001f\\u007f]/.test(pattern) || pattern.includes("\\\\")
+  ) throw new TypeError("A route rule requires a safe absolute path pattern.");
+  const segments = pattern.split("/").filter(Boolean);
+  const parameterNames = new Set<string>();
+  for (let index = 0; index < segments.length; index++) {
+    const segment = segments[index]!;
+    if (segment === "*" || segment === "**") {
+      if (segment === "**" && index !== segments.length - 1) {
+        throw new TypeError("A catch-all route wildcard must be the final segment.");
+      }
+      continue;
+    }
+    if (segment.includes("*")) throw new TypeError("Route wildcards must occupy a complete path segment.");
+    if (segment.startsWith(":")) {
+      const name = segment.slice(1);
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ||
+        ["__proto__", "prototype", "constructor"].includes(name) ||
+        parameterNames.has(name)) {
+        throw new TypeError("Route parameter names must be unique safe identifiers.");
+      }
+      parameterNames.add(name);
+    } else if (decodePathSegment(segment) === null) {
+      throw new TypeError("Route pattern contains an unsafe or malformed path segment.");
+    }
+  }
+}
+
+/**
  * Matches exact, named-segment (:id), single-segment (*) and terminal catch-all
  * (**) patterns. Malformed encodings and unsafe parameter names never match.
  */
