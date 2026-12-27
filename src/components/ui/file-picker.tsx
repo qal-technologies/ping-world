@@ -102,16 +102,16 @@ export function FilePicker({
         tabIndex={-1}
         onChange={handleInputChange}
       />
-      <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      {showIcon && <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
         {dragging ? <FolderOpen className="size-5" /> : <FileUp className="size-5" />}
-      </span>
+      </span>}
       <div className="min-w-0">
         <p className="text-sm font-medium">{dragging ? "Drop to add files" : label}</p>
         {showDescription && <p id={`${id}-description`} className="mt-1 text-xs text-muted-foreground">{description}</p>}
       </div>
-      <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => inputRef.current?.click()}>
-        <FolderOpen className="size-3.5" /> Browse
-      </Button>
+      {showBrowseButton && <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => inputRef.current?.click()}>
+        {showIcon && <FolderOpen className="size-3.5" />} Browse
+      </Button>}
       {showSelectedFiles && selectedNames.length > 0 && (
         <p className="max-w-full truncate text-xs text-muted-foreground" aria-live="polite">
           {selectedNames.length === 1 ? selectedNames[0] : `${selectedNames.length} files selected`}

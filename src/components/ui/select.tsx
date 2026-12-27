@@ -19,7 +19,7 @@ function SelectValue(props: SelectPrimitive.Value.Props) {
   return <SelectPrimitive.Value data-slot="select-value" {...props} />;
 }
 
-interface SelectTriggerOptions extends ControlAppearanceProps {
+interface SelectTriggerOptions extends Pick<ControlAppearanceProps, "showBorder" | "showBackground" | "compact" | "fullWidth"> {
   showChevron?: boolean;
 }
 
@@ -56,7 +56,7 @@ function SelectTrigger({
   );
 }
 
-interface SelectContentOptions extends ControlAppearanceProps {
+interface SelectContentOptions extends Pick<ControlAppearanceProps, "showBorder" | "showBackground" | "compact"> {
   side?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
   sideOffset?: number;
@@ -170,7 +170,7 @@ function SelectContent({
   );
 }
 
-interface SelectItemOptions extends ControlAppearanceProps {
+interface SelectItemOptions {
   /** Alternative text used by searchable SelectContent filtering. */
   searchText?: string;
   showSelectedIndicator?: boolean;
