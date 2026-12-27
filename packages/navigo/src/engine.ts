@@ -341,15 +341,11 @@ export class NavigationEngine {
   async back(fallback?: string): Promise<NavigationResult> {
     this.assertActive();
     if (this.history.length > 1) {
-      const current = this.history.pop();
-      const previous = this.history[this.history.length - 1];
-      if (!previous) {
-        if (current) this.history.push(current);
-        return { ok: false, reason: "blocked" };
-      }
-      const result = await this.navigate(previous, { replace: true });
-      if (!result.ok && current) this.history.push(current);
-      return result;
+      // Do not mutate the stack until navigation commits. This keeps a denied,
+      // cancelled or superseded back operation from corrupting concurrent history.
+      const previous = this.history[this.history.length - 2];
+      if (!previous) return { ok: false, reason: "blocked" };
+      return this.navigate(previous, { replace: true });
     }
     if (fallback) return this.navigate(fallback, { replace: true });
     return { ok: false, reason: "blocked" };
