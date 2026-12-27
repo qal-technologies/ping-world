@@ -19,6 +19,7 @@
 
 import { NavigoCore } from './core';
 import { NavigationEngine } from '@ping-world/navigo/engine';
+import type { NavigationContext } from '@ping-world/navigo/types';
 import { buildQueryString, matchRoutePattern, resolveSafeUrl, validateRoutePattern } from '@ping-world/navigo/url';
 import type {
   BroadcastFilter,
@@ -54,7 +55,7 @@ const afterHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void
 function toEngineRule(rule: SecureRouteRule, pattern: string) {
   return {
     pattern,
-    guard: async (context: Parameters<NonNullable<import('@ping-world/navigo/types').RouteRule['guard']>>[0]) => {
+    guard: async (context: NavigationContext) => {
       const decision = typeof rule.guard === 'boolean'
         ? rule.guard
         : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
@@ -82,10 +83,6 @@ function validateLegacyRule(rule: SecureRouteRule): string[] {
     throw new TypeError('Navigo route rule fallback must be a safe same-origin path.');
   }
   return patterns;
-}
-
-function installRule(engine: NavigationEngine, rule: SecureRouteRule, pattern: string): void {
-  engine.registerRule(toEngineRule(rule, pattern));
 }
 
 function installHooks(engine: NavigationEngine): void {
