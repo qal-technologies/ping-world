@@ -72,6 +72,8 @@ export interface NavigationEngineOptions {
   readonly storage?: StoragePort;
   readonly storagePrefix?: string;
   readonly maxHistoryEntries?: number;
+  /** Maximum number of registered route rules. Defaults to 512. */
+  readonly maxRouteRules?: number;
   /** Maximum number of characters allowed in a navigable URL. Defaults to 8192. */
   readonly maxUrlLength?: number;
   readonly maxRedirects?: number;
