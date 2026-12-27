@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { SecurityEngine } from "../dist/index.js";
+
+test("registers reusable adapters and evaluates application-defined policies", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-a" });
+  let emitted;
+  engine.registerAdapter({
+    id: "lifecycle",
+    capabilities: ["app.visibility"],
+    connect(emit) { emitted = emit; return () => { emitted = undefined; }; },
+  });
+  engine.registerRule({
+    id: "visibility",
+    matches: event => event.type === "hidden",
+    evaluate: () => ({ outcome: "warn", reason: "Visibility changed." }),
+  });
+  await engine.start();
+  emitted({ type: "hidden", source: "lifecycle", severity: "low" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(engine.getEvents().length, 1);
+  assert.equal(engine.getSnapshot().running, true);
+  await engine.stop();
+  assert.equal(engine.getSnapshot().running, false);
+  assert.equal(emitted, undefined);
+  await engine.dispose();
+});
+
+test("isolates adapter failures and continues starting healthy adapters", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-b" });
+  let healthyStarted = false;
+  engine.registerAdapter({ id: "broken", capabilities: [], connect() { throw new Error("offline"); } });
+  engine.registerAdapter({ id: "healthy", capabilities: ["healthy"], connect() { healthyStarted = true; } });
+  await engine.start();
+  assert.equal(healthyStarted, true);
+  assert.equal(engine.getEvents()[0]?.type, "adapter-error");
+  await engine.dispose();
+});
+
+test("bounds retained events and preserves increasing sequence numbers", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-c", maxEvents: 2 });
+  await engine.report({ type: "one", source: "test", severity: "info" });
+  await engine.report({ type: "two", source: "test", severity: "info" });
+  await engine.report({ type: "three", source: "test", severity: "info" });
+  assert.deepEqual(engine.getEvents().map(event => event.type), ["two", "three"]);
+  assert.deepEqual(engine.getEvents().map(event => event.sequence), [2, 3]);
+  await engine.dispose();
+});
+
+test("policy exceptions degrade to a warning instead of crashing event delivery", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-d" });
+  engine.registerRule({
+    id: "unstable",
+    matches: () => true,
+    evaluate: () => { throw new Error("policy unavailable"); },
+  });
+  const decision = await engine.report({ type: "probe", source: "test", severity: "medium" });
+  assert.equal(decision.outcome, "warn");
+  await engine.dispose();
+});
+
+test("rejects duplicate adapters, malformed signals and use after disposal", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-e" });
+  const adapter = { id: "same", capabilities: [], connect() {} };
+  engine.registerAdapter(adapter);
+  assert.throws(() => engine.registerAdapter(adapter), /already registered/);
+  await assert.rejects(engine.report({ type: "", source: "test", severity: "low" }), /Invalid security signal/);
+  await engine.dispose();
+  assert.throws(() => engine.getEvents(), /disposed/);
+});
+
+test("a high-priority matching rule wins deterministically", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-f" });
+  engine.registerRule({
+    id: "low", priority: 1, matches: () => true,
+    evaluate: () => ({ outcome: "observe", reason: "low" }),
+  });
+  engine.registerRule({
+    id: "high", priority: 20, matches: () => true,
+    evaluate: () => ({ outcome: "block", reason: "high" }),
+  });
+  const result = await engine.report({ type: "test", source: "test", severity: "high" });
+  assert.equal(result.outcome, "block");
+  assert.equal(result.ruleId, "high");
+  await engine.dispose();
+});
