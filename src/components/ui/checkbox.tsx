@@ -3,20 +3,19 @@
 import * as React from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { ControlAppearanceProps } from "./control-appearance";
 
-export interface CheckboxProps {
+export interface CheckboxProps extends ControlAppearanceProps {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   ariaLabel: string;
   disabled?: boolean;
   id?: string;
   className?: string;
+  showIndicator?: boolean;
 }
 
-/**
- * Ping World checkbox that retains native form semantics and keyboard behavior
- * while rendering its own theme-aware visual indicator.
- */
+/** Ping World checkbox with native form semantics and configurable presentation. */
 export function Checkbox({
   checked,
   onCheckedChange,
@@ -24,9 +23,13 @@ export function Checkbox({
   disabled = false,
   id,
   className,
+  showIndicator = true,
+  showBorder = true,
+  showBackground = true,
+  compact = false,
 }: CheckboxProps) {
   return (
-    <span className={cn("inline-flex size-6 shrink-0 items-center justify-center", disabled && "opacity-50", className)}>
+    <span className={cn("inline-flex shrink-0 items-center justify-center", compact ? "size-5" : "size-6", disabled && "opacity-50", className)}>
       <input
         id={id}
         type="checkbox"
@@ -38,9 +41,16 @@ export function Checkbox({
       />
       <span
         aria-hidden="true"
-        className="flex size-[1.125rem] items-center justify-center rounded-[5px] border border-pw-border bg-pw-surface transition-colors peer-checked:border-pw-primary peer-checked:bg-pw-primary peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-pw-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-pw-bg peer-checked:[&>svg]:opacity-100"
+        className={cn(
+          "flex items-center justify-center rounded-[5px] transition-colors peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-pw-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-pw-bg",
+          compact ? "size-4" : "size-[1.125rem]",
+          showBorder && "border border-pw-border",
+          showBackground && "bg-pw-surface",
+          checked && "border-pw-primary bg-pw-primary",
+          showIndicator && "peer-checked:[&>svg]:opacity-100",
+        )}
       >
-        <Check className="size-3.5 text-white opacity-0 transition-opacity" />
+        {showIndicator && <Check className="size-3.5 text-white opacity-0 transition-opacity" />}
       </span>
     </span>
   );
