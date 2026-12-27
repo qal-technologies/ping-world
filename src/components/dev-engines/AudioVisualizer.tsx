@@ -454,7 +454,6 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
         )}
 
         {activeMode === 'editor' && (
-        {/* Upload and Edit Controls */}
         <div className='flex flex-col gap-4'>
           <span className='text-xs font-mono font-bold text-pw-primary uppercase tracking-wider'>
             Audio Editing

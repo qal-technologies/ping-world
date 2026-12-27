@@ -48,6 +48,7 @@ export default function VideoEditor({ initialFile = null }: VideoEditorProps) {
     exportAbortRef.current?.abort();
     exportAbortRef.current = null;
     videoRef.current?.pause();
+    if (videoRef.current) videoRef.current.muted = false;
     setIsPlaying(false);
     setCurrentTime(0);
     setPreviewMuted(false);
