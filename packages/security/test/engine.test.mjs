@@ -200,3 +200,14 @@ test("updates and removes policies at runtime without changing an in-flight snap
   assert.equal((await engine.report({ type: "three", source: "test", severity: "low" })).outcome, "observe");
   await engine.dispose();
 });
+
+test("adapter removal is rejected while running and allowed after stop", async () => {
+  const engine = new SecurityEngine({ sessionId: "session-m" });
+  engine.registerAdapter({ id: "replaceable", capabilities: [], connect() {} });
+  await engine.start();
+  assert.throws(() => engine.unregisterAdapter("replaceable"), /Stop the engine/);
+  await engine.stop();
+  assert.equal(engine.unregisterAdapter("replaceable"), true);
+  assert.equal(engine.getSnapshot().adapterCount, 0);
+  await engine.dispose();
+});
