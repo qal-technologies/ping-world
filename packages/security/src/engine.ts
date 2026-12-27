@@ -23,6 +23,7 @@ export class SecurityEngine {
   private readonly rules = new Map<string, SecurityRule>();
   private readonly events: SecurityEvent[] = [];
   private readonly listeners = new Set<SecurityEventListener>();
+  private readonly evaluations = new Set<AbortController>();
   private cleanups: Array<() => void> = [];
   private controller: AbortController | null = null;
   private generation = 0;
@@ -146,6 +147,7 @@ export class SecurityEngine {
     ++this.generation;
     this.controller?.abort("Security engine stopped.");
     this.controller = null;
+    for (const evaluation of this.evaluations) evaluation.abort("Security engine stopped.");
     this.running = false;
     const pending = this.startTask;
     if (pending) await pending.catch(() => undefined);
@@ -216,31 +218,69 @@ export class SecurityEngine {
 
   private async evaluate(event: SecurityEvent): Promise<SecurityDecision> {
     const controller = new AbortController();
+    this.evaluations.add(controller);
     const ordered = [...this.rules.values()]
       .filter(rule => rule.enabled !== false)
       .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
-    for (const rule of ordered) {
-      let matches = false;
-      try { matches = rule.matches(event); } catch {
-        return { outcome: "block", reason: "A security rule matcher failed; the action was blocked.", ruleId: rule.id };
-      }
-      if (!matches) continue;
-      try {
-        const decision = await this.withTimeout(
-          Promise.resolve(rule.evaluate({ sessionId: this.sessionId, signal: controller.signal, event })),
-          this.evaluationTimeoutMs,
-          () => controller.abort("Security policy evaluation timed out."),
-        );
-        if (!decision || !["allow", "observe", "warn", "block", "terminate"].includes(decision.outcome) ||
-          typeof decision.reason !== "string") {
-          return { outcome: "block", reason: "A security rule returned an invalid decision; the action was blocked.", ruleId: rule.id };
+    try {
+      for (const rule of ordered) {
+        if (controller.signal.aborted) {
+          return { outcome: "block", reason: "Security policy evaluation was cancelled; the action was blocked." };
         }
-        return Object.freeze({ ...decision, ruleId: decision.ruleId ?? rule.id });
-      } catch (error) {
-        return { outcome: "block", reason: `${this.errorMessage(error)} The action was blocked.`, ruleId: rule.id };
+        let matches = false;
+        try { matches = rule.matches(event); } catch {
+          return { outcome: "block", reason: "A security rule matcher failed; the action was blocked.", ruleId: rule.id };
+        }
+        if (!matches) continue;
+        try {
+          const decision = await this.withTimeout(
+            Promise.resolve(rule.evaluate({ sessionId: this.sessionId, signal: controller.signal, event })),
+            this.evaluationTimeoutMs,
+            controller.signal,
+            () => controller.abort("Security policy evaluation timed out."),
+          );
+          if (!decision || !["allow", "observe", "warn", "block", "terminate"].includes(decision.outcome) ||
+            typeof decision.reason !== "string") {
+            return { outcome: "block", reason: "A security rule returned an invalid decision; the action was blocked.", ruleId: rule.id };
+          }
+          return Object.freeze({ ...decision, ruleId: decision.ruleId ?? rule.id });
+        } catch (error) {
+          return { outcome: "block", reason: \`\${this.errorMessage(error)} The action was blocked.\`, ruleId: rule.id };
+        }
       }
+      return DEFAULT_DECISION;
+    } finally {
+      this.evaluations.delete(controller);
     }
-    return DEFAULT_DECISION;
+  }
+
+  private withTimeout<T>(
+    promise: Promise<T>,
+    timeoutMs: number,
+    signal: AbortSignal,
+    onTimeout: () => void,
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      let settled = false;
+      const finish = (callback: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal.removeEventListener("abort", onAbort);
+        callback();
+      };
+      const onAbort = () => finish(() => reject(new Error("Security policy evaluation was cancelled.")));
+      const timer = setTimeout(() => {
+        finish(() => reject(new Error("Security policy evaluation timed out.")));
+        onTimeout();
+      }, timeoutMs);
+      signal.addEventListener("abort", onAbort, { once: true });
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      promise.then(value => finish(() => resolve(value)), error => finish(() => reject(error)));
+    });
   }
 
   private resolveBeforeAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
