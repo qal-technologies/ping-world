@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FilePickerButton } from '@/components/ui/file-picker';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -763,22 +765,18 @@ function SettingsContent() {
               </span>
             </div>
             <div className='flex flex-wrap items-center gap-3'>
-              <Select
+              <RadioGroup
+                ariaLabel='Worldscapes'
                 value={platformPreferences.appearance.proStyle}
-                onValueChange={(value) => {
-                  if (value) void persistProStyle(value as ProInterfaceStyle);
-                }}
+                onValueChange={(value) => void persistProStyle(value as ProInterfaceStyle)}
                 disabled={!hasProAppearance}
-              >
-                <SelectTrigger aria-label='Pro interface style' className='min-w-0 flex-1'>
-                  <SelectValue placeholder='Choose a look' />
-                </SelectTrigger>
-                <SelectContent>
-                  {PRO_APPEARANCE.styles.map((style) => (
-                    <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                className='grid grid-cols-2 gap-2 sm:grid-cols-3'
+                options={PRO_APPEARANCE.styles.map((style) => ({
+                  value: style.id,
+                  label: style.name,
+                  swatches: [style.primary, style.secondary, style.background],
+                }))}
+              />
               {hasProAppearance ? (
                 <span className='text-xs text-pw-muted'>Applies across the web workspace.</span>
               ) : (
@@ -892,18 +890,18 @@ function SettingsContent() {
                     </span>
                   </div>
                 </div>
-                <select
-                  aria-label='In-app notification position'
+                <Select
                   value={inAppPosition}
-                  onChange={(event) =>
-                    void persistInAppPosition(
-                      event.target.value === 'bottom' ? 'bottom' : 'top',
-                    )
-                  }
-                  className='rounded-lg border border-white/10 bg-pw-surface/50 px-3 py-2 text-xs text-pw-text bkblur cursor-pointer'>
-                  <option value='top'>Top</option>
-                  <option value='bottom'>Bottom</option>
-                </select>
+                  onValueChange={(value) => void persistInAppPosition(value === 'bottom' ? 'bottom' : 'top')}
+                >
+                  <SelectTrigger aria-label='In-app notification position' className='w-28'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value='top'>Top</SelectItem>
+                    <SelectItem value='bottom'>Bottom</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className='grid gap-2 sm:grid-cols-2 mb-5'>
                 <label className='flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/3 px-3 py-3'>
@@ -923,16 +921,10 @@ function SettingsContent() {
                           Notification chime when the alert displays.{' '}
                         </span>
                       </span>
-                      <input
-                        type='checkbox'
+                      <Checkbox
+                        ariaLabel='Notification sound'
                         checked={inAppSound}
-                        onChange={(event) =>
-                          void persistInAppEffect(
-                            'inAppSound',
-                            event.target.checked,
-                          )
-                        }
-                        className='h-4 w-4 shrink-0 accent-pw-primary'
+                        onCheckedChange={(checked) => void persistInAppEffect('inAppSound', checked)}
                       />
                     </div>
 
@@ -945,16 +937,10 @@ function SettingsContent() {
                           Vibration where the device and browser support it.
                         </span>
                       </span>
-                      <input
-                        type='checkbox'
+                      <Checkbox
+                        ariaLabel='Notification vibration'
                         checked={inAppHaptics}
-                        onChange={(event) =>
-                          void persistInAppEffect(
-                            'inAppHaptics',
-                            event.target.checked,
-                          )
-                        }
-                        className='h-4 w-4 shrink-0 accent-pw-primary'
+                        onCheckedChange={(checked) => void persistInAppEffect('inAppHaptics', checked)}
                       />
                     </div>
                   </div>
@@ -966,7 +952,7 @@ function SettingsContent() {
                   <span className='block text-xs font-bold text-white'>Prefer local processing</span>
                   <span className='text-[10px] text-pw-muted'>Keep supported file and media processing on this device.</span>
                 </span>
-                <input type='checkbox' checked={platformPreferences.privacy.preferLocalProcessing} onChange={(event) => void persistLocalProcessingPreference(event.target.checked)} className='h-4 w-4 shrink-0 accent-pw-primary' />
+                <Checkbox ariaLabel='Prefer local processing' checked={platformPreferences.privacy.preferLocalProcessing} onCheckedChange={(checked) => void persistLocalProcessingPreference(checked)} />
               </label>
               <div className='flex items-center justify-between p-2 px-3 rounded-2xl bg-white/3 bkblur border border-white/5'>
                 <div className='flex items-center gap-3'>
@@ -980,18 +966,13 @@ function SettingsContent() {
                     </span>
                   </div>
                 </div>
-                <input
-                  type='checkbox'
+                <Checkbox
+                  ariaLabel='Assessment response alerts'
                   checked={notifyAssessmentResponses}
-                  onChange={(event) => {
-                    const value = event.target.checked;
+                  onCheckedChange={(value) => {
                     setNotifyAssessmentResponses(value);
-                    void persistNotificationPreference(
-                      'assessmentResponses',
-                      value,
-                    );
+                    void persistNotificationPreference('assessmentResponses', value);
                   }}
-                  className='h-4 w-4 rounded accent-pw-primary cursor-pointer'
                 />
               </div>
               <div className='flex items-center justify-between p-2 px-3 rounded-2xl bg-white/3 bkblur border border-white/5'>
@@ -1007,17 +988,13 @@ function SettingsContent() {
                     </span>
                   </div>
                 </div>
-                <input
-                  type='checkbox'
+                <Checkbox
+                  ariaLabel='Email notifications'
                   checked={notifyEmail}
-                  onChange={(e) => {
-                    setNotifyEmail(e.target.checked);
-                    void persistNotificationPreference(
-                      'email',
-                      e.target.checked,
-                    );
+                  onCheckedChange={(value) => {
+                    setNotifyEmail(value);
+                    void persistNotificationPreference('email', value);
                   }}
-                  className='h-4 w-4 rounded-full accent-pw-primary cursor-pointer'
                 />
               </div>
 
@@ -1037,12 +1014,11 @@ function SettingsContent() {
                     </span>
                   </div>
                 </div>
-                <input
-                  type='checkbox'
+                <Checkbox
+                  ariaLabel='Browser notifications'
                   checked={notifyWebPush}
-                  onChange={handleToggleWebPush}
+                  onCheckedChange={(checked) => void handleToggleWebPush({ target: { checked } } as React.ChangeEvent<HTMLInputElement>)}
                   disabled={isUpdatingPush}
-                  className='h-4 w-4 rounded accent-pw-primary cursor-pointer'
                 />
               </div>
             </div>
