@@ -16,7 +16,9 @@
     "test:navigo": "npm test --prefix packages/navigo",
     "test:security": "npm test --prefix packages/security",
     "check:package-esm": "node scripts/normalize-package-esm-imports.mjs",
-    "fix:package-esm": "node scripts/normalize-package-esm-imports.mjs --write"
+    "fix:package-esm": "node scripts/normalize-package-esm-imports.mjs --write",
+    "check:next-imports": "node scripts/verify-next-package-imports.mjs",
+    "prebuild": "npm run check:next-imports"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

@@ -25,5 +25,6 @@
       "schedule": "15 0 * * *"
     }
   ],
-  "buildCommand": "npm run build"
+  "buildCommand": "npm run build",
+  "$schema": "https://openapi.vercel.sh/vercel.json"
 }
