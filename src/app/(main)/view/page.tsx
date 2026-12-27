@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Upload, FileUp, Info } from 'lucide-react';
+import { FileUp, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
+import { FilePicker } from '@/components/ui/file-picker';
 
 function inferMimeType(file: File) {
   if (file.type) return file.type;
@@ -77,17 +78,13 @@ export default function ViewPage() {
         <p className='mx-auto mt-2 max-w-xl text-sm text-pw-muted'>
           Choose an image, video, audio recording, PDF, or supported document.
         </p>
-        <label className='mx-auto mt-7 flex w-full max-w-[95%] cursor-pointer flex-col items-center gap-3 rounded-2xl border border-dashed border-white/20 bg-white/[0.03] p-4 sm:p-8 transition hover:border-pw-primary/50 hover:bg-white/[0.06]'>
-          <Upload className='h-6 w-6 text-pw-cyan mb-1' />
-          <span className='text-sm font-semibold truncate max-w-[80%]'>
-            {fileName || 'Select a file to view'}
-          </span>
-          <input
-            type='file'
-            className='sr-only'
-            onChange={(event) => open(event.target.files?.[0])}
-          />
-        </label>
+        <FilePicker
+          accept='image/*,video/*,audio/*,.pdf,.docx,.pptx,.xlsx,.epub'
+          label={fileName || 'Select a file to view'}
+          description='Drop a file here or browse your device. Files are processed locally where supported.'
+          onFilesSelected={(files) => open(files[0])}
+          className='mx-auto mt-7 w-full max-w-[95%] bg-white/[0.03] p-4 sm:p-8'
+        />
         {fileName && (
           <p className='mt-3 text-xs text-pw-muted'>
             {fileType} ·{' '}

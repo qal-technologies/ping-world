@@ -1,12 +1,15 @@
-:root{font-family:Inter,'Segoe UI',system-ui,sans-serif;color:#f8f9ff;background:#020311;font-synthesis:none;text-rendering:optimizeLegibility;--pw-primary:#985cff;--pw-secondary:#2255fd;--pw-cyan:#22d4fd;--pw-muted:#8b92b8;--pw-border:rgba(143,151,255,.12)}
+@import '@fontsource-variable/syne';
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
+:root{font-family:'Space Grotesk Variable','Space Grotesk','Segoe UI',system-ui,sans-serif;color:#f8f9ff;background:#020311;font-synthesis:none;text-rendering:optimizeLegibility;--pw-font-display:'Syne Variable','Syne',sans-serif;--pw-font-body:'Space Grotesk Variable','Space Grotesk','Segoe UI',system-ui,sans-serif;--pw-font-mono:'JetBrains Mono Variable','JetBrains Mono',ui-monospace,monospace;--pw-primary:#985cff;--pw-secondary:#2255fd;--pw-cyan:#22d4fd;--pw-muted:#8b92b8;--pw-border:rgba(143,151,255,.12)}
 *{box-sizing:border-box}
-body{margin:0;min-width:360px;min-height:100vh;background:radial-gradient(ellipse at 70% -20%,rgba(73,42,148,.19),transparent 42%),#020311}
-button,input{font:inherit}
+body{margin:0;min-width:360px;min-height:100vh;font-family:var(--pw-font-body);background:radial-gradient(ellipse at 70% -20%,color-mix(in srgb,var(--pw-primary) 12%,transparent),transparent 42%),#020311}
+button,input{font:inherit}code,kbd,pre{font-family:var(--pw-font-mono)}
 button{color:inherit;cursor:pointer}
 .desktop-shell{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
 .sidebar{height:100vh;position:sticky;top:0;display:flex;flex-direction:column;padding:28px 17px 18px;border-right:1px solid var(--pw-border);background:rgba(5,7,25,.82)}
 .brand-lockup{display:flex;align-items:center;gap:12px;padding:0 10px 36px}
-.brand-lockup strong{display:block;font-family:Inter,'Segoe UI',system-ui,sans-serif;font-size:18px;letter-spacing:-.04em}
+.brand-lockup strong{display:block;font-family:var(--pw-font-display);font-size:18px;letter-spacing:-.04em}
 .brand-lockup small{display:block;color:#777fa7;font-size:8px;letter-spacing:.18em;margin-top:3px}
 .brand-symbol{width:34px;height:34px;border:1px solid rgba(152,92,255,.55);border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,rgba(152,92,255,.22),rgba(34,212,253,.08));box-shadow:0 0 28px rgba(152,92,255,.12)}
 .brand-symbol span{width:13px;height:13px;border:2px solid #b38aff;border-radius:50%;box-shadow:5px -4px 0 -3px #22d4fd}
