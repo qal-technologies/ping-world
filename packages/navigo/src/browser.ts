@@ -53,11 +53,13 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
       if (options.scroll !== false && typeof win.scrollTo === "function") {
         try { win.scrollTo({ top: 0, left: 0, behavior: typeof options.scroll === "string" ? options.scroll : "auto" }); } catch { /* optional */ }
       }
-      const event = win.CustomEvent
+      const event = typeof win.CustomEvent === "function"
         ? new win.CustomEvent("navigo:navigate", {
             detail: { url: destination, replace: options.replace === true },
           })
-        : new win.Event("navigo:navigate");
+        : typeof win.Event === "function"
+          ? new win.Event("navigo:navigate")
+          : new Event("navigo:navigate");
       win.dispatchEvent(event);
     },
 
