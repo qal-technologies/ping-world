@@ -42,6 +42,6 @@ export function Checkbox({
       >
         <Check className="size-3.5 text-white opacity-0 transition-opacity" />
       </span>
-    </label>
+    </span>
   );
 }
