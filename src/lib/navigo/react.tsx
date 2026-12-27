@@ -600,7 +600,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     if (onClick) onClick(e);
     if (e.defaultPrevented) return;
 
-    if (isUnsafeNavigoHref(href)) {
+    if (isUnsafeNavigationScheme(href)) {
       e.preventDefault();
       return;
     }
