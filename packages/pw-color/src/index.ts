@@ -224,7 +224,7 @@ export function getAccessibleForeground(
 ): AccessibleForeground {
   if (!Array.isArray(candidates) || candidates.length === 0) throw new TypeError("At least one foreground candidate is required.");
   if (!Number.isFinite(minimumRatio) || minimumRatio < 1 || minimumRatio > 21) throw new RangeError("Minimum contrast ratio must be between 1 and 21.");
-  const evaluated = candidates.map(color => ({color:normalizeColor(color),contrastRatio:getContrastRatio(color,background)}).sort((a,b)=>b.contrastRatio-a.contrastRatio);
+  const evaluated = candidates.map(color => ({color:normalizeColor(color),contrastRatio:getContrastRatio(color,background)})).sort((a,b)=>b.contrastRatio-a.contrastRatio);
   const best = evaluated[0]!;
   return Object.freeze({...best,meetsMinimum:best.contrastRatio>=minimumRatio});
 }
