@@ -1,8 +1,8 @@
 export {
-  SiFacebook as FacebookIcon,
-  SiInstagram as InstagramIcon,
-  SiYoutube as YouTubeIcon,
-} from '@icons-pack/react-simple-icons';
+  FaFacebook as FacebookIcon,
+  FaInstagram as InstagramIcon,
+  FaLinkedin as LinkedInIcon,
+  FaYoutube as YouTubeIcon,
+} from 'react-icons/fa6';
 
-export { SiLinkedin as LinkedInIcon } from 'react-icons/si';
 export { XIcon as XBrandIcon } from '@/components/ui/XIcon';
