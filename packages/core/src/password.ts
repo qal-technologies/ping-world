@@ -1,4 +1,4 @@
-import { generateSecureRandomString, type RandomBytesProvider } from "./secureRandom";
+import { generateSecureRandomString, type RandomBytesProvider } from "./secureRandom.js";
 
 /** Generate passwords from selected character sets without modulo or shuffle bias. */
 export function generateSecurePassword(

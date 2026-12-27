@@ -1,4 +1,4 @@
-import { PRO_APPEARANCE, type ProInterfaceStyle, type ProNavigationStyle, type ProEffectStyle } from "../../config/src";
+import { PRO_APPEARANCE, type ProInterfaceStyle, type ProNavigationStyle, type ProEffectStyle } from "../../config/src/index.js";
 
 export type { ProInterfaceStyle, ProNavigationStyle, ProEffectStyle };
 

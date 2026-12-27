@@ -1,5 +1,5 @@
-import type { StoragePort } from "../../contracts/src/files";
-import { PLATFORM_IDENTITY } from "../../config/src";
+import type { StoragePort } from "../../contracts/src/files.js";
+import { PLATFORM_IDENTITY } from "../../config/src/index.js";
 
 const DEFAULT_PREFIX = PLATFORM_IDENTITY.desktop.storageNamespace;
 

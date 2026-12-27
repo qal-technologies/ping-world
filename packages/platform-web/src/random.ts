@@ -1,4 +1,4 @@
-import type { RandomBytesProvider } from "../../core/src/secureRandom";
+import type { RandomBytesProvider } from "../../core/src/secureRandom.js";
 
 /** Browser/WebView cryptographically secure random bytes. Never falls back to Math.random. */
 export const getBrowserRandomBytes: RandomBytesProvider = (length) => {

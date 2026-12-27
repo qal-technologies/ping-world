@@ -3,23 +3,23 @@ import {
   type LiveQuizRoomConfigurationInput,
   type LiveQuizFeatureKey,
   type ResolvedLiveQuizRoomConfiguration,
-} from "./liveQuizRoomConfiguration";
+} from "./liveQuizRoomConfiguration.js";
 import {
   createLiveQuizEditableState,
   type LiveQuizEditableState,
-} from "./liveQuizEditing";
+} from "./liveQuizEditing.js";
 import {
   createLiveQuizRuntime,
   reconcileLiveQuizQuestionOrder,
   type LiveQuizRuntimeState,
-} from "./liveQuizRuntime";
+} from "./liveQuizRuntime.js";
 import {
   prepareQuizForLiveRoom,
   type LiveQuizSource,
   type LiveQuizSourceQuestion,
   type PreparedLiveQuizSnapshot,
   type LiveQuizPreparationFailure,
-} from "./liveQuizPreparation";
+} from "./liveQuizPreparation.js";
 
 export interface CreateLiveQuizRoomRecordInput {
   roomId: string;

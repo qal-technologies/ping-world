@@ -1,4 +1,4 @@
-import { createIndexMapping } from "./indexMapping";
+import { createIndexMapping } from "./indexMapping.js";
 
 export type LiveQuizEditRoomStatus = "waiting" | "running" | "paused" | "finished" | "cancelled";
 export type LiveQuizQuestionImpact = "reopen" | "regrade" | "preserve_existing_answers";

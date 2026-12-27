@@ -1,4 +1,4 @@
-import { canvasToBlob } from "./imageCanvasEngine";
+import { canvasToBlob } from "./imageCanvasEngine.js";
 
 export type DomCaptureImageType = "image/png" | "image/jpeg" | "image/webp";
 

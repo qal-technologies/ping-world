@@ -1,5 +1,5 @@
-import { createIndexMapping } from "./indexMapping";
-import { quizHasBranching, type QuizDraftQuestion } from "./quizValidation";
+import { createIndexMapping } from "./indexMapping.js";
+import { quizHasBranching, type QuizDraftQuestion } from "./quizValidation.js";
 
 export interface LiveQuizSourceQuestion extends QuizDraftQuestion {
   id: string;

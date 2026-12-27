@@ -1,5 +1,5 @@
-import { generateSecureRandomString } from "../../core/src/secureRandom";
-import { getBrowserRandomBytes } from "./random";
+import { generateSecureRandomString } from "../../core/src/secureRandom.js";
+import { getBrowserRandomBytes } from "./random.js";
 
 const FORMAT = "pingworld-encrypted";
 const VERSION = 1;

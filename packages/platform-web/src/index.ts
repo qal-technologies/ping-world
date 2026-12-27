@@ -1,11 +1,11 @@
-import type { Capability, PlatformId, RuntimeCapabilities } from "../../core/src/capabilities";
-import { createRuntimeCapabilities } from "../../core/src/runtime";
-import type { FeedbackPort } from "../../contracts/src";
-import type { UserPreferences } from "../../core/src/preferences";
-export { createBrowserStoragePort } from "./storage";
-export { createBrowserPreferencesPort } from "./preferences";
-export { createBrowserFileAccessPort } from "./files";
-export { browserImageCodec } from "./imageCodec";
+import type { Capability, PlatformId, RuntimeCapabilities } from "../../core/src/capabilities.js";
+import { createRuntimeCapabilities } from "../../core/src/runtime.js";
+import type { FeedbackPort } from "../../contracts/src/index.js";
+import type { UserPreferences } from "../../core/src/preferences.js";
+export { createBrowserStoragePort } from "./storage.js";
+export { createBrowserPreferencesPort } from "./preferences.js";
+export { createBrowserFileAccessPort } from "./files.js";
+export { browserImageCodec } from "./imageCodec.js";
 
 type BrowserWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
@@ -147,23 +147,23 @@ export function installWebFeedbackUnlock(feedback: FeedbackPort, target?: EventT
   eventTarget.addEventListener("touchstart", onGesture, { passive: true });
   return cleanup;
 }
-export { getBrowserRandomBytes } from "./random";
-export { decryptText, encryptText, generateSecurePassphrase } from "./secureEncryption";
-export { optimizeImageForStorage } from "./imageOptimization";
-export type { ImageStorageOptimizationOptions } from "./imageOptimization";
+export { getBrowserRandomBytes } from "./random.js";
+export { decryptText, encryptText, generateSecurePassphrase } from "./secureEncryption.js";
+export { optimizeImageForStorage } from "./imageOptimization.js";
+export type { ImageStorageOptimizationOptions } from "./imageOptimization.js";
 
-export { AudioEditingEngine, applyAudioFades, normalizeAudioChannels } from "./audioEditing";
-export type { WaveType, ToneResult, AudioMetadata, AudioNote, NoteResult, ScaleResult, ChordResult, AudioSegmentRange, AudioTrimOptions } from "./audioEditing";
+export { AudioEditingEngine, applyAudioFades, normalizeAudioChannels } from "./audioEditing.js";
+export type { WaveType, ToneResult, AudioMetadata, AudioNote, NoteResult, ScaleResult, ChordResult, AudioSegmentRange, AudioTrimOptions } from "./audioEditing.js";
 
-export { parseHexColor, applyColorKeyToPixels, removeColorBackground, cropImageToCanvas, canvasToBlob, getAlphaBounds, trimTransparentCanvas } from "./imageCanvasEngine";
-export type { ImageCropRect, RgbColor, PixelBounds } from "./imageCanvasEngine";
+export { parseHexColor, applyColorKeyToPixels, removeColorBackground, cropImageToCanvas, canvasToBlob, getAlphaBounds, trimTransparentCanvas } from "./imageCanvasEngine.js";
+export type { ImageCropRect, RgbColor, PixelBounds } from "./imageCanvasEngine.js";
 
-export { VideoEditingEngine, isSupportedVideoFile, selectSupportedVideoMimeType, validateVideoTrimRange, validateVideoPlaybackRate, validateVideoOutputDuration } from "./videoEditing";
-export type { VideoTrimRange, VideoTrimOptions } from "./videoEditing";
+export { VideoEditingEngine, isSupportedVideoFile, selectSupportedVideoMimeType, validateVideoTrimRange, validateVideoPlaybackRate, validateVideoOutputDuration } from "./videoEditing.js";
+export type { VideoTrimRange, VideoTrimOptions } from "./videoEditing.js";
 
 
-export * from "./imageEditorEngine";
-export * from "./mediaLimits";
+export * from "./imageEditorEngine.js";
+export * from "./mediaLimits.js";
 
-export { encodeImageAsWebP } from "./imageOptimization";
-export * from "./haptics";
+export { encodeImageAsWebP } from "./imageOptimization.js";
+export * from "./haptics.js";

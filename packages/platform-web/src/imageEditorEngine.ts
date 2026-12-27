@@ -1,4 +1,4 @@
-import { canvasToBlob } from "./imageCanvasEngine";
+import { canvasToBlob } from "./imageCanvasEngine.js";
 
 export interface ImageEditorOverlay {
   id: string;

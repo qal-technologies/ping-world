@@ -1,7 +1,7 @@
-import type { PreferencesPort } from "../../contracts/src";
-import type { StoragePort } from "../../contracts/src/files";
-import { DEFAULT_PREFERENCES, normalizePreferences } from "../../core/src/preferences";
-import { createBrowserStoragePort } from "./storage";
+import type { PreferencesPort } from "../../contracts/src/index.js";
+import type { StoragePort } from "../../contracts/src/files.js";
+import { DEFAULT_PREFERENCES, normalizePreferences } from "../../core/src/preferences.js";
+import { createBrowserStoragePort } from "./storage.js";
 
 const PREFERENCES_KEY = "preferences:v1";
 

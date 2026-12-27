@@ -1,16 +1,16 @@
-export { PRODUCT } from "./product";
-export type { ProductConfig } from "./product";
+export { PRODUCT } from "./product.js";
+export type { ProductConfig } from "./product.js";
 
-export { PLATFORM_IDENTITY } from "./identity";
-export type { PlatformIdentity } from "./identity";
+export { PLATFORM_IDENTITY } from "./identity.js";
+export type { PlatformIdentity } from "./identity.js";
 
-export { BILLING } from "./billing";
-export type { BillingConfig, PremiumTier, FlexibleToolId } from "./billing";
+export { BILLING } from "./billing.js";
+export type { BillingConfig, PremiumTier, FlexibleToolId } from "./billing.js";
 
-export { PRO_APPEARANCE } from "./appearance";
+export { PRO_APPEARANCE } from "./appearance.js";
 export type {
   ProAppearanceConfig,
   ProInterfaceStyle,
   ProNavigationStyle,
   ProEffectStyle,
-} from "./appearance";
+} from "./appearance.js";

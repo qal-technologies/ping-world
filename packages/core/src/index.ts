@@ -1,53 +1,53 @@
-export * from "./capabilities";
-export * from "./tasks";
-export * from "./adaptive";
-export * from "./recommendations";
-export * from "./preferences";
-export * from "./runtime";
-export * from "./requestQueue";
-export * from "./fileUtils";
-export * from "./secureRandom";
-export * from "./password";
-export * from "./textAnalysis";
-export * from "./dateUtils";
-export * from "./mathUtils";
-export * from "./textUtils";
-export * from "./imageProcessing";
-export * from "./qrPayload";
-export * from "./textSegmentation";
-export * from "./mediaFileRouting";
-export * from "./quizEvaluation";
-export * from "./quizValidation";
-export * from "./anonymousMessages";
-export * from "./quizResponseMedia";
-export * from "./quizPiping";
+export * from "./capabilities.js";
+export * from "./tasks.js";
+export * from "./adaptive.js";
+export * from "./recommendations.js";
+export * from "./preferences.js";
+export * from "./runtime.js";
+export * from "./requestQueue.js";
+export * from "./fileUtils.js";
+export * from "./secureRandom.js";
+export * from "./password.js";
+export * from "./textAnalysis.js";
+export * from "./dateUtils.js";
+export * from "./mathUtils.js";
+export * from "./textUtils.js";
+export * from "./imageProcessing.js";
+export * from "./qrPayload.js";
+export * from "./textSegmentation.js";
+export * from "./mediaFileRouting.js";
+export * from "./quizEvaluation.js";
+export * from "./quizValidation.js";
+export * from "./anonymousMessages.js";
+export * from "./quizResponseMedia.js";
+export * from "./quizPiping.js";
 
-export * from "./quizRouting";
+export * from "./quizRouting.js";
 
-export * from "./anonymousMessageFilters";
+export * from "./anonymousMessageFilters.js";
 
-export * from "./quizAnalytics";
+export * from "./quizAnalytics.js";
 
-export * from "./quizBuilder";
-export * from "./serializedWriteQueue";
-export * from "./httpHeaders";
-export * from "./quizAttempts";
-export * from "./sharePayload";
-export * from "./liveQuizRuntime";
-export * from "./liveQuizLeaderboard";
-export * from "./liveQuizPolicies";
-export * from "./liveQuizRoomConfiguration";
-export * from "./liveQuizEditing";
+export * from "./quizBuilder.js";
+export * from "./serializedWriteQueue.js";
+export * from "./httpHeaders.js";
+export * from "./quizAttempts.js";
+export * from "./sharePayload.js";
+export * from "./liveQuizRuntime.js";
+export * from "./liveQuizLeaderboard.js";
+export * from "./liveQuizPolicies.js";
+export * from "./liveQuizRoomConfiguration.js";
+export * from "./liveQuizEditing.js";
 
-export * from "./ranking";
+export * from "./ranking.js";
 
 
-export * from "./liveRoomRequests";
+export * from "./liveRoomRequests.js";
 
-export * from "./indexMapping";
+export * from "./indexMapping.js";
 
-export * from "./liveQuizPreparation";
+export * from "./liveQuizPreparation.js";
 
-export * from "./liveQuizParticipation";
+export * from "./liveQuizParticipation.js";
 
-export * from "./liveQuizProjection";
+export * from "./liveQuizProjection.js";

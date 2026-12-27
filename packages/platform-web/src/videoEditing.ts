@@ -1,5 +1,5 @@
-import { classifyMediaFile } from "../../core/src/mediaFileRouting";
-import { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_EXPORT_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from "./mediaLimits";
+import { classifyMediaFile } from "../../core/src/mediaFileRouting.js";
+import { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_EXPORT_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS } from "./mediaLimits.js";
 
 export { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_EXPORT_BYTES, MAX_VIDEO_TRIM_DURATION_SECONDS };
 

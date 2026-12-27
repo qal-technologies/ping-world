@@ -2,7 +2,7 @@ import {
   evaluateQuizCondition,
   resolvePipedText,
   type PipingContext,
-} from "./quizPiping";
+} from "./quizPiping.js";
 
 export interface QuizRoutingOption {
   id?: string | number;

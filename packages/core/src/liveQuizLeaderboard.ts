@@ -1,4 +1,4 @@
-import { rankItems, type RankingTieMode } from "./ranking";
+import { rankItems, type RankingTieMode } from "./ranking.js";
 
 export type LiveQuizRankingTieBreak = "score_only" | "score_then_time";
 

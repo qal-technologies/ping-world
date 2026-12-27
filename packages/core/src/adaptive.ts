@@ -1,4 +1,4 @@
-import type { RuntimeCapabilities } from "./capabilities";
+import type { RuntimeCapabilities } from "./capabilities.js";
 
 export type AdaptiveDensity = "compact" | "comfortable" | "expanded";
 export type NavigationPattern = "bottom-tabs" | "navigation-rail" | "sidebar";

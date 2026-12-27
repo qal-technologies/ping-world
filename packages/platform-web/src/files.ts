@@ -1,5 +1,5 @@
-import { throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES, MAX_BROWSER_BLOB_EXPORT_BYTES } from "../../core/src/fileUtils";
-import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } from "../../contracts/src/files";
+import { throwIfFileOperationAborted, sanitizeExportFileName, DEFAULT_FILE_CHUNK_BYTES as CHUNK_BYTES, MAX_FILE_CHUNK_BYTES as MAX_CHUNK_BYTES, MAX_BROWSER_BLOB_EXPORT_BYTES } from "../../core/src/fileUtils.js";
+import type { FileAccessPort, FileAsset, FilePickOptions, FileWriteOptions } from "../../contracts/src/files.js";
 
 interface BrowserWritable {
   write(data: Uint8Array): Promise<void>;

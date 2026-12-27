@@ -1,4 +1,4 @@
-import { calculateQuizScore, hasQuizAnswerValue, type ExpectedAnswerResolver, type QuizEvaluationQuestion } from "./quizEvaluation";
+import { calculateQuizScore, hasQuizAnswerValue, type ExpectedAnswerResolver, type QuizEvaluationQuestion } from "./quizEvaluation.js";
 
 export type LiveQuizParticipantStatus = "active" | "left" | "removed";
 

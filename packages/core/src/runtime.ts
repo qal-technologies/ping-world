@@ -1,4 +1,4 @@
-import type { Capability, PlatformId, RuntimeCapabilities } from "./capabilities";
+import type { Capability, PlatformId, RuntimeCapabilities } from "./capabilities.js";
 
 export interface RuntimeCapabilitySnapshot {
   platform: PlatformId;

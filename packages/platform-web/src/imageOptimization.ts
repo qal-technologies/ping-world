@@ -1,5 +1,5 @@
-import { processImage } from "../../core/src/imageProcessing";
-import { browserImageCodec } from "./imageCodec";
+import { processImage } from "../../core/src/imageProcessing.js";
+import { browserImageCodec } from "./imageCodec.js";
 
 export interface ImageStorageOptimizationOptions {
   maxDimension?: number;

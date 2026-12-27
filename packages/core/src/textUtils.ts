@@ -1,4 +1,4 @@
-import { segmentCharacters } from "./textSegmentation";
+import { segmentCharacters } from "./textSegmentation.js";
 
 /** Normalize line endings and collapse horizontal whitespace without merging paragraphs. */
 export function normalizeTextWhitespace(value: string): string {

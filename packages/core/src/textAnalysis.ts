@@ -1,4 +1,4 @@
-import { segmentCharacters, segmentParagraphs, segmentSentences, segmentWords } from "./textSegmentation";
+import { segmentCharacters, segmentParagraphs, segmentSentences, segmentWords } from "./textSegmentation.js";
 
 export type TextComplexity = "simple" | "moderate" | "complex";
 

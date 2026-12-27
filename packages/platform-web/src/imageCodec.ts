@@ -1,4 +1,4 @@
-import type { ImageProcessingCodec } from "../../core/src/imageProcessing";
+import type { ImageProcessingCodec } from "../../core/src/imageProcessing.js";
 
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
