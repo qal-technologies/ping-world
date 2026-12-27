@@ -39,6 +39,22 @@ test("bulk route registration rolls back earlier rules if a later rule is invali
   engine.dispose();
 });
 
+test("route policy registry is bounded and bulk overflow rolls back atomically", async () => {
+  const engine = new NavigationEngine({
+    origin: "https://example.com", adapter: makeAdapter(), maxRouteRules: 2,
+  });
+  engine.registerRule({ pattern: "/one", guard: () => true });
+  assert.throws(() => engine.registerRules([
+    { pattern: "/two", guard: () => true },
+    { pattern: "/three", guard: () => true },
+  ]), /limit reached/i);
+  assert.equal((await engine.navigate("/two")).ok, true);
+  assert.equal((await engine.navigate("/three")).ok, true);
+  engine.registerRule({ pattern: "/two", guard: () => false });
+  assert.equal((await engine.navigate("/two")).reason, "blocked");
+  engine.dispose();
+});
+
 test("route guards receive decoded params and fail closed on false or exceptions", async () => {
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   let observed = "";
