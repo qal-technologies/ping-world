@@ -19,6 +19,8 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useMemo,
+  Suspense,
   useRef,
   forwardRef,
   createContext,
@@ -55,12 +57,29 @@ const NavigoEngineContext = createContext<NavigationEngine | null>(null);
  * Installs the framework-independent NavigationEngine with a commit-aware
  * Next.js App Router adapter. The old facade remains available during migration.
  */
-export function NavigoProvider({ children, config }: NavigoProviderProps) {
-  const router = useRouter();
+/**
+ * Keeps the Next.js route observer isolated behind Suspense. A global
+ * useSearchParams call must not force every statically rendered page (including
+ * /404) into a client-rendering bailout.
+ */
+function NavigoRouteObserver({ engine }: { engine: NavigationEngine | null }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [engine, setEngine] = useState<NavigationEngine | null>(null);
   const search = searchParams?.toString() ?? '';
+
+  useEffect(() => {
+    if (!engine) return;
+    const currentPath = pathname || window.location.pathname;
+    const url = `${currentPath}${search ? `?${search}` : ''}${window.location.hash}`;
+    window.dispatchEvent(new CustomEvent('navigo:next-route-change', { detail: { url } }));
+  }, [engine, pathname, search]);
+
+  return null;
+}
+
+export function NavigoProvider({ children, config }: NavigoProviderProps) {
+  const router = useRouter();
+  const [engine, setEngine] = useState<NavigationEngine | null>(null);
 
   useEffect(() => {
     Navigo.configure(config ?? {});
@@ -85,15 +104,11 @@ export function NavigoProvider({ children, config }: NavigoProviderProps) {
     };
   }, [router, config?.basePath, config?.defaultHomeRoute, config?.maxStackDepth, config?.storagePrefix]);
 
-  useEffect(() => {
-    if (!engine) return;
-    const currentPath = pathname || window.location.pathname;
-    const url = `${currentPath}${search ? `?${search}` : ''}${window.location.hash}`;
-    window.dispatchEvent(new CustomEvent('navigo:next-route-change', { detail: { url } }));
-  }, [engine, pathname, search]);
-
   return (
     <NavigoEngineContext.Provider value={engine}>
+      <Suspense fallback={null}>
+        <NavigoRouteObserver engine={engine} />
+      </Suspense>
       {children}
     </NavigoEngineContext.Provider>
   );
@@ -183,7 +198,6 @@ export interface UseNavigoReturn {
 */
 export function useNavigo(): UseNavigoReturn {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const engine = useContext(NavigoEngineContext);
   const core = NavigoCore.getInstance();
   const [currentUrl, setCurrentUrl] = useState<string>(() =>
@@ -191,6 +205,12 @@ export function useNavigo(): UseNavigoReturn {
       ? `${window.location.pathname}${window.location.search}${window.location.hash}`
       : '/'
   );
+  const searchParams = useMemo(() => {
+    const queryStart = currentUrl.indexOf('?');
+    if (queryStart < 0) return new URLSearchParams();
+    const hashStart = currentUrl.indexOf('#', queryStart);
+    return new URLSearchParams(currentUrl.slice(queryStart + 1, hashStart < 0 ? undefined : hashStart));
+  }, [currentUrl]);
   const [, setHistoryRevision] = useState(0);
 
   useEffect(() => {
@@ -208,7 +228,7 @@ export function useNavigo(): UseNavigoReturn {
       window.removeEventListener('navigo:next-route-change', handleNavigation);
       window.removeEventListener('navigo_navigate', handleNavigation);
     };
-  }, [pathname, searchParams]);
+  }, [pathname]);
 
   useEffect(() => {
     if (!engine) return;
