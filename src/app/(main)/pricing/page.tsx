@@ -453,10 +453,6 @@ export default function PricingPage() {
       <div className='container relative mx-auto px-4 sm:px-6 pt-14 max-w-7xl'>
         {/* Header */}
         <div className='text-center mb-16'>
-          <div className='badge border-pw-primary/20 bg-pw-primary/10 text-pw-primary mb-4 mx-auto'>
-            <Sparkles className='h-3.5 w-3.5' />
-            Pricing
-          </div>
           <h1 className='text-4xl sm:text-5xl font-extrabold font-display mb-4 leading-[1.1]'>
             Simple, <span className='gradient-text'>transparent</span> pricing.
           </h1>
@@ -512,7 +508,7 @@ export default function PricingPage() {
                       <span
                         className='text-[9px] font-black uppercase tracking-widest'
                         style={{ color: tier.color }}>
-                        {tier.badge}
+                        {tier.label.toLowerCase() !== 'free' && tier.badge}
                       </span>
                     </div>
                   </div>

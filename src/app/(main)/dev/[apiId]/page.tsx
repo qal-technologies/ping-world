@@ -362,7 +362,8 @@ const ENGINE_METADATA: Record<string, ApiFullMeta> = {
         parameters: 'data: object, schemaCode: string, defaultValues?: object',
         returns: 'DbValidationResult',
         sampleInput: { name: 'John Doe', age: '28', bio: 'I am a dev' },
-        sampleParams: "interface User {\n  name: string;\n  age?: number;\n  bio?: string;\n  passphrase?: string;\n}",
+        sampleParams:
+          'interface User {\n  name: string;\n  age?: number;\n  bio?: string;\n  passphrase?: string;\n}',
         allowedOptions: [
           'TypeScript interface code blocks directly parsed as strings',
           'Suffix "?": marks field optional, no defaults required',
@@ -675,7 +676,7 @@ export default function ApiDocsPlaygroundPage({
         parsedParam = JSON.parse(paramInput);
       } catch {}
 
-      const res = await fetch(`/api/call/${apiId}`, {
+      const res = await fetch(`/dev/call/${apiId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -711,24 +712,23 @@ export default function ApiDocsPlaygroundPage({
     <div className='container mx-auto py-12 max-w-7xl px-4 min-h-screen'>
       {/* Back link */}
       <Link
-        href='/api'
-        className='inline-flex items-center gap-2 text-pw-muted hover:text-pw-primary transition-colors text-sm mb-6 font-mono'>
+        href='/dev'
+        className='inline-flex items-center gap-2 text-pw-muted hover:text-pw-primary transition-colors text-xs mb-6 font-mono'>
         <ArrowLeft className='h-4 w-4' />
         Back to Dev Tools
       </Link>
 
       {/* Header */}
       <div className='mb-10'>
-        <div className='inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pw-primary/10 border border-pw-primary/20 text-pw-primary text-xs font-mono mb-3'>
+        <div className='inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pw-primary/5 border border-pw-primary/10 text-pw-primary text-xs font-mono mb-3'>
           <Link2 className='h-3.5 w-3.5' />
-          Endpoint: /api/call/{apiId}
+          /dev/call/{apiId}
         </div>
-        <h1 className='text-3xl md:text-5xl font-extrabold font-display mb-3'>
+
+        <h1 className='text-3xl md:text-4xl font-extrabold font-display mb-1'>
           {meta.name}
         </h1>
-        <p className='text-pw-muted max-w-3xl leading-relaxed'>
-          {meta.description}
-        </p>
+        <p className='text-pw-muted max-w-3xl text-sm'>{meta.description}</p>
       </div>
 
       {/* EMBED VISUAL DEV TOOLS */}
@@ -744,22 +744,22 @@ export default function ApiDocsPlaygroundPage({
 
       <div className='grid grid-cols-1 lg:grid-cols-2 gap-8'>
         {/* Left: Interactive Runner */}
-        <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass sm:glass sm:bkblur p-2 sm:p-6 flex flex-col gap-6'>
+        <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass sm:glass sm:bkblur p-2 sm:p-6 flex flex-col gap-6 h-full max-h-fit'>
           <div className='flex justify-between items-center border-b border-white/5 pb-4'>
             <h3 className='text-lg font-bold font-display flex items-center gap-2'>
               <Play className='h-4 w-4 text-pw-primary' />
-              Interactive Sandbox
+              Sandbox
             </h3>
           </div>
 
           <div>
-            <label className='text-xs font-bold uppercase tracking-wider text-pw-muted mb-2 block'>
+            <label className='text-xs font-bold uppercase tracking-wider text-pw-muted mb-1 block'>
               Select Method
             </label>
             <select
               value={selectedMethodName}
               onChange={(e) => handleMethodChange(e.target.value)}
-              className='w-full h-11 rounded-xl bg-pw-surface/50 border border-white/10 px-4 font-mono text-sm text-pw-text focus:outline-none focus:border-pw-primary cursor-pointer'>
+              className='w-full h-10 rounded-xl bg-pw-surface/50 border border-white/10 px-4 font-mono text-sm text-pw-text focus:outline-none focus:border-pw-primary cursor-pointer'>
               {meta.methods.map((m) => (
                 <option
                   key={m.name}
@@ -773,10 +773,10 @@ export default function ApiDocsPlaygroundPage({
 
           {/* Allowed Options List */}
           {activeMethod.allowedOptions && (
-            <div className='p-3 rounded-xl bg-pw-primary/5 border border-pw-primary/20'>
+            <div className='p-2 rounded-xl bg-pw-primary/5 border border-pw-primary/20'>
               <span className='text-[10px] font-bold font-mono text-pw-primary uppercase block mb-1.5 flex items-center gap-1'>
                 <Sliders className='h-3 w-3' />
-                Parameter Options & Value Enums:
+                Parameter Options & Value:
               </span>
               <ul className='list-disc list-inside text-xs font-mono text-pw-muted space-y-1'>
                 {activeMethod.allowedOptions.map((opt, idx) => (
@@ -789,8 +789,8 @@ export default function ApiDocsPlaygroundPage({
           )}
 
           <div>
-            <label className='text-xs font-bold uppercase tracking-wider text-pw-muted mb-2 block'>
-              Primary Input Data
+            <label className='text-xs font-bold uppercase tracking-wider text-pw-muted mb-1 block'>
+              Input Data
             </label>
             <textarea
               rows={4}
@@ -816,7 +816,7 @@ export default function ApiDocsPlaygroundPage({
           <Button
             onClick={handleRunApi}
             disabled={loading}
-            className='w-full h-12 btn-primary font-bold text-sm shadow-lg shadow-pw-primary/20 gap-2'>
+            className='w-full h-12 btn-primary font-mono text-sm shadow-lg shadow-pw-primary/20 gap-2'>
             {loading ?
               <RefreshCw className='h-4 w-4 animate-spin' />
             : <Play className='h-4 w-4 fill-current' />}
@@ -831,23 +831,23 @@ export default function ApiDocsPlaygroundPage({
                   {responseOutput.success ?
                     <CheckCircle2 className='h-3.5 w-3.5 text-emerald-400' />
                   : <AlertTriangle className='h-3.5 w-3.5 text-rose-400' />}
-                  Execution Output
+                  Output
                 </span>
                 <div className='flex items-center gap-2'>
-                  <div className='flex rounded-lg bg-white/5 p-1 border border-white/10'>
+                  <div className='flex rounded-full bg-white/5 p-0.5 border border-white/10 nav-glass'>
                     <button
                       onClick={() => setOutputMode('json')}
-                      className={`px-2.5 py-0.5 rounded text-[10px] font-mono ${outputMode === 'json' ? 'bg-pw-primary text-black font-bold' : 'text-pw-muted'}`}>
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono ${outputMode === 'json' ? 'nav-glass bg-pw-primary text-black font-bold' : 'text-pw-muted'}`}>
                       JSON
                     </button>
                     <button
                       onClick={() => setOutputMode('text')}
-                      className={`px-2.5 py-0.5 rounded text-[10px] font-mono ${outputMode === 'text' ? 'bg-pw-primary text-black font-bold' : 'text-pw-muted'}`}>
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono ${outputMode === 'text' ? 'nav-glass bg-pw-primary text-black font-bold' : 'text-pw-muted'}`}>
                       Plain Text
                     </button>
                   </div>
                   {responseOutput.executionTimeMs !== undefined && (
-                    <span className='text-[10px] font-mono text-pw-muted'>
+                    <span className='text-[10px] font-mono text-pw-muted animate-pulse'>
                       {responseOutput.executionTimeMs} ms
                     </span>
                   )}
@@ -855,10 +855,10 @@ export default function ApiDocsPlaygroundPage({
               </div>
 
               {outputMode === 'json' ?
-                <pre className='p-4 rounded-xl bg-black/60 border border-white/10 font-mono text-xs text-emerald-400 overflow-x-auto max-h-[320px]'>
+                <pre className='p-3 rounded-xl bg-black/50 bkblur border border-white/10 font-mono text-xs text-emerald-400 overflow-x-auto max-h-[320px]'>
                   {JSON.stringify(responseOutput, null, 2)}
                 </pre>
-              : <div className='p-4 rounded-xl bg-black/60 border border-white/10 font-mono text-xs text-pw-text overflow-x-auto max-h-[320px] whitespace-pre-wrap leading-relaxed'>
+              : <div className='p-3 rounded-xl bg-black/50 bkblur border border-white/10 font-mono text-xs text-pw-text overflow-x-auto max-h-[320px] whitespace-pre-wrap leading-relaxed'>
                   {typeof responseOutput.data === 'object' ?
                     JSON.stringify(responseOutput.data, null, 2)
                   : String(responseOutput.data || responseOutput.error || '')}
@@ -872,43 +872,43 @@ export default function ApiDocsPlaygroundPage({
 
         {/* Right: Detailed Blog-Style Documentation */}
         <div className='flex flex-col gap-6'>
-          <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass sm:glass sm:bkblur p-2 sm:p-6'>
-            <h3 className='text-lg font-bold font-display flex items-center gap-2 mb-4 border-b border-white/5 pb-3'>
-              <BookOpen className='h-5 w-5 text-pw-primary' />
-              Dev Guide & API Reference
+          <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass sm:glass sm:bkblur p-2 sm:p-4'>
+            <h3 className='text-lg font-bold font-display flex items-center gap-2 mb-4 border-b border-white/5 py-3'>
+              <BookOpen className='h-6 w-6 text-pw-primary' />
+              Guide & API Reference
             </h3>
-            <div className='space-y-6 max-h-[520px] overflow-y-auto pr-2'>
+            <div className='space-y-4 sm:space-y-6 max-h-[520px] overflow-y-auto pr-1 rounded-xl'>
               {meta.methods.map((m) => (
                 <div
                   key={m.name}
                   onClick={() => handleMethodChange(m.name)}
-                  className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                  className={`p-3 rounded-2xl border transition-all cursor-pointer ${
                     selectedMethodName === m.name ?
-                      'bg-pw-primary/10 border-pw-primary/50 shadow-lg'
+                      'bg-pw-primary/6 border-pw-primary/40 shadow-lg'
                     : 'bg-white/[0.02] border-white/10 hover:border-white/20'
                   }`}>
-                  <div className='flex items-center justify-between mb-2 flex-wrap gap-1'>
-                    <span className='font-mono font-bold text-base text-pw-primary'>
+                  <div className='flex items-center justify-between mb-1 flex-wrap gap-1'>
+                    <span className='font-mono font-bold text-base text-pw-primary pb-2'>
                       {m.name}()
                     </span>
                     <span className='text-[10px] font-mono text-pw-muted bg-white/5 border border-white/10 px-2.5 py-0.5 rounded-full'>
                       Returns: {m.returns}
                     </span>
                   </div>
-                  <p className='text-xs text-pw-muted mb-3 leading-relaxed'>
+                  <p className='text-xs text-pw-muted mb-4 tracking-wide'>
                     {m.description}
                   </p>
 
                   {/* Blog Article Guide */}
-                  <div className='p-3 rounded-xl bg-black/40 border border-white/5 text-xs text-pw-text leading-relaxed mb-3'>
+                  <div className='p-2 rounded-xl bg-black/20 bkblur border border-white/5 text-xs text-pw-text tracking-wide mb-1'>
                     <span className='text-[10px] font-bold uppercase text-pw-muted block mb-1 font-mono'>
-                      Dev Article:
+                      Info:
                     </span>
                     {m.guideArticle}
                   </div>
 
-                  <div className='text-[11px] font-mono text-pw-muted bg-black/60 p-2.5 rounded-lg border border-white/5'>
-                    Signature:{' '}
+                  <div className='text-[11px] font-mono text-pw-muted bg-black/20 bkblur p-2.5 rounded-xl border border-white/5'>
+                    {'>> '}
                     <span className='text-pw-text font-bold'>
                       {m.name}({m.parameters})
                     </span>
@@ -920,11 +920,11 @@ export default function ApiDocsPlaygroundPage({
 
           <div className='divider my-5 sm:hidden' />
 
-          <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass  sm:glass sm:bkblur p-2 sm:p-6'>
-            <div className='flex justify-between items-center mb-4'>
+          <Card className='bg-transparent ring-0 sm:ring-1 sm:bg-pw-glass  sm:glass sm:bkblur p-2 sm:p-4'>
+            <div className='flex justify-between items-center mb-2'>
               <h3 className='text-sm font-bold font-display flex items-center gap-2'>
                 <Code className='h-4 w-4 text-pw-primary' />
-                TypeScript Integration Snippet
+                TypeScript Snippet
               </h3>
               <Button
                 onClick={() => copySnippet(tsCode)}
@@ -934,10 +934,10 @@ export default function ApiDocsPlaygroundPage({
                 {copiedCode ?
                   <Check className='h-3.5 w-3.5 text-emerald-400' />
                 : <Copy className='h-3.5 w-3.5' />}
-                Copy TS Code
+                Copy Code
               </Button>
             </div>
-            <pre className='p-4 rounded-xl bg-black/60 border border-white/10 font-mono text-xs text-pw-muted overflow-x-auto'>
+            <pre className='p-3 rounded-xl bg-black/40 border border-white/10 font-mono text-xs text-pw-muted overflow-x-auto'>
               {tsCode}
             </pre>
           </Card>

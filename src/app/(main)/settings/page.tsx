@@ -464,9 +464,8 @@ function SettingsContent() {
       'Syncing offline hybrid records with database...',
     );
     try {
-      await HybridStorage.syncPending()
-          toast.success('All local changes synchronized with cloud storage!');
-      
+      await HybridStorage.syncPending();
+      toast.success('All local changes synchronized with cloud storage!');
     } catch (err: any) {
       toast.error('Sync failed: ' + (err?.message || 'Network unreachable.'));
     } finally {
@@ -563,7 +562,7 @@ function SettingsContent() {
     if (!confirmed) return;
     try {
       await HybridStorage.syncPending();
-      const {error} = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
       if (error) throw error;
       await refresh();
       Navigo.broadcastAuth('logged_out');
@@ -668,7 +667,7 @@ function SettingsContent() {
           <div className='grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4'>
             <Card className='p-3 sm:p-5 bg-[#0c0d1c]/70 bkblur border border-white/5 rounded-2xl space-y-2'>
               <span className='text-xs text-pw-muted font-bold uppercase'>
-                Cached Quizzes
+                Quizzes
               </span>
               <p className='text-2xl font-extrabold text-white font-mono'>
                 {cacheCounts.quizzes}
@@ -676,7 +675,7 @@ function SettingsContent() {
             </Card>
             <Card className='p-3 sm:p-5 bg-[#0c0d1c]/70 bkblur border border-white/10 rounded-2xl space-y-2'>
               <span className='text-xs text-pw-muted font-bold uppercase'>
-                Cached Messages
+                Messages
               </span>
               <p className='text-2xl font-extrabold text-white font-mono'>
                 {cacheCounts.messages}
@@ -699,7 +698,7 @@ function SettingsContent() {
               <h3 className='text-lg font-bold font-display text-white my-1'>
                 Storage Management
               </h3>
-              <p className='text-xs text-pw-muted'>
+              <p className='text-[10px] text-pw-muted'>
                 Ping World uses an offline-first hybrid database architecture.
                 Changes made while offline are saved to your browser and pushed
                 when connected.
@@ -865,10 +864,6 @@ function SettingsContent() {
               <h3 className='text-lg font-bold font-display text-white'>
                 Notification Preferences
               </h3>
-              <p className='text-xs text-pw-muted'>
-                Choose how you want to be notified of anonymous responses and
-                submissions.
-              </p>
             </div>
 
             <div className='space-y-2'>
@@ -880,8 +875,7 @@ function SettingsContent() {
                       In-app notification position
                     </span>
                     <span className='text-[10px] text-pw-muted'>
-                      Choose where actionable alerts appear while you use
-                      Pingwrld.
+                      Choose where alerts appearin the website.
                     </span>
                   </div>
                 </div>
@@ -902,45 +896,57 @@ function SettingsContent() {
                 <label className='flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/3 px-3 py-3'>
                   <span>
                     <span className='block text-xs font-bold text-white'>
-                      Pingwrld alert motif
-                    </span>
-                    <span className='text-[10px] text-pw-muted'>
-                      A short, locally generated notification chime.
+                      Pingwrld Alerts
                     </span>
                   </span>
-                  <input
-                    type='checkbox'
-                    checked={inAppSound}
-                    onChange={(event) =>
-                      void persistInAppEffect(
-                        'inAppSound',
-                        event.target.checked,
-                      )
-                    }
-                    className='h-4 w-4 shrink-0 accent-pw-primary'
-                  />
+
+                  <div className='flex flex-col justify-center'>
+                    <div className='flex gap-1 items-center justify-between'>
+                      <span>
+                        <span className='block text-xs font-bold text-white'>
+                          Sound
+                        </span>
+                        <span className='text-[10px] text-pw-muted'>
+                          Notification chime when the alert displays.{' '}
+                        </span>
+                      </span>
+                      <input
+                        type='checkbox'
+                        checked={inAppSound}
+                        onChange={(event) =>
+                          void persistInAppEffect(
+                            'inAppSound',
+                            event.target.checked,
+                          )
+                        }
+                        className='h-4 w-4 shrink-0 accent-pw-primary'
+                      />
+                    </div>
+
+                    <div className='flex gap-1 items-center justify-between'>
+                      <span>
+                        <span className='block text-xs font-bold text-white'>
+                          Vibration
+                        </span>
+                        <span className='text-[10px] text-pw-muted'>
+                          Vibration where the device and browser support it.
+                        </span>
+                      </span>
+                      <input
+                        type='checkbox'
+                        checked={inAppHaptics}
+                        onChange={(event) =>
+                          void persistInAppEffect(
+                            'inAppHaptics',
+                            event.target.checked,
+                          )
+                        }
+                        className='h-4 w-4 shrink-0 accent-pw-primary'
+                      />
+                    </div>
+                  </div>
                 </label>
-                <label className='flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/3 px-3 py-3'>
-                  <span>
-                    <span className='block text-xs font-bold text-white'>
-                      Haptic alert
-                    </span>
-                    <span className='text-[10px] text-pw-muted'>
-                      Vibration where the device and browser support it.
-                    </span>
-                  </span>
-                  <input
-                    type='checkbox'
-                    checked={inAppHaptics}
-                    onChange={(event) =>
-                      void persistInAppEffect(
-                        'inAppHaptics',
-                        event.target.checked,
-                      )
-                    }
-                    className='h-4 w-4 shrink-0 accent-pw-primary'
-                  />
-                </label>
+                
               </div>
               <label className='flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/3 px-3 py-3'>
                 <span>
@@ -957,8 +963,7 @@ function SettingsContent() {
                       Assessment response alerts
                     </span>
                     <span className='text-[10px] text-pw-muted'>
-                      Combine assessment activity; active sessions use in-app
-                      alerts instead of browser push.
+                      Combine assessment activity; active session's use.
                     </span>
                   </div>
                 </div>
@@ -984,7 +989,7 @@ function SettingsContent() {
                       Email Notifications
                     </span>
                     <span className='text-[10px] text-pw-muted'>
-                      Allow requested export emails; account confirmation emails
+                      Allow requested email exports; account confirmation emails
                       are required
                     </span>
                   </div>
@@ -1026,23 +1031,6 @@ function SettingsContent() {
                   disabled={isUpdatingPush}
                   className='h-4 w-4 rounded accent-pw-primary cursor-pointer'
                 />
-              </div>
-
-              <div className='flex items-center justify-between p-2 px-3 rounded-2xl bg-white/3 bkblur border border-white/5 flex-wrap'>
-                <div className='flex items-center gap-3'>
-                  <Smartphone className='h-4 w-4 text-pw-primary' />
-                  <div>
-                    <span className='text-xs font-bold text-white block'>
-                      In-App Toast Alerts
-                    </span>
-                    <span className='text-[10px] text-pw-muted'>
-                      In-app toast alerts stay enabled for important activity
-                    </span>
-                  </div>
-                </div>
-                <span className='rounded-full border border-pw-success/20 bg-pw-success/10 px-2.5 py-1 text-[10px] font-bold text-pw-success'>
-                  Always on
-                </span>
               </div>
             </div>
           </Card>

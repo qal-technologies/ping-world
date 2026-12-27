@@ -16,7 +16,9 @@ import { analyzeText } from "@ping-world/core";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import {cn} from "@/lib/utils";
+import Link from 'next/link';
+
 
 const MAX_TEXT_LENGTH = 1_000_000;
 
@@ -67,12 +69,14 @@ export default function WordCounterPage() {
     <div className="container mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 min-h-[calc(100vh-64px)] pb-16">
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className="badge mb-3">
-            <FileText className="h-3.5 w-3.5" />
-            Content Suite
-          </div>
-          <h1 className="text-3xl font-extrabold font-display leading-tight sm:text-4xl">
-            Text <span className="gradient-text">Analyzer.</span>
+          <Link
+            className='badge mb-3'
+            href='/tools?category=content'>
+            <FileText className='h-3.5 w-3.5' />
+            Utility
+          </Link>
+          <h1 className='text-3xl md:text-5xl font-extrabold font-display leading-tight mb-4'>
+            Word <span className='gradient-text'>Analyzer.</span>
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-pw-muted">
             Unicode-aware word, character and structure analysis. Your text is processed locally in this workspace.

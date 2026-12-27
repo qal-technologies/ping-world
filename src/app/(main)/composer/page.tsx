@@ -245,9 +245,11 @@ function ComposerPageClient() {
       {/* Header */}
       <div className='flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6'>
         <div>
-          <div className='badge mb-3'>
-            <PenTool className='h-3.5 w-3.5' /> Social Media Hub
-          </div>
+          <Link
+            className='badge mb-4'
+            href='/tools?category=engagement'>
+            <PenTool className='h-3.5 w-3.5' /> Engagement
+          </Link>
           <h1 className='text-3xl sm:text-4xl font-extrabold font-display leading-[1.1] text-white'>
             Social Post{' '}
             <span

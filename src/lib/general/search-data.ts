@@ -87,7 +87,7 @@ const pageSearchItems: SearchPageItem[] = [
     category: 'Developer',
     description: 'API documentation, endpoints, and SDKs for developers building on Ping World.',
     keywords: ['api', 'developer', 'docs', 'rest', 'sdk', 'endpoints', 'keys'],
-    href: '/api',
+    href: '/dev',
   },
   {
     id: 'documentation',

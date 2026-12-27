@@ -129,7 +129,7 @@ export const Navbar = () => {
   const navLinks = [
     { href: '/', label: 'Home', icon: Home },
     { href: '/tools', label: 'Browse Tools', icon: Wrench },
-    { href: '/api', label: 'Developer APIs', icon: Code },
+    { href: '/dev', label: 'Developer APIs', icon: Code },
   ];
 
   return (
@@ -176,7 +176,7 @@ export const Navbar = () => {
               align='start'
               className='w-65 p-1 bg-pw-surface border-white/10 glass shadow-2xl rounded-2xl bkblur backdrop-blur-md'>
               <div className='px-2 py-1 mb-1 text-[10px] font-bold uppercase tracking-widest text-pw-muted'>
-                Utility Suite
+                QUICK TOOLS
               </div>
               {toolLinks.map((tool) => {
                 const active =
@@ -463,8 +463,9 @@ export const Navbar = () => {
               );
             })}
 
-            <div className='px-3 mt-5 text-[14px] font-bold uppercase tracking-widest text-pw-cyan'>
-              UTILITY
+            <div className='px-3 mt-5 text-[14px] font-bold uppercase tracking-widest text-pw-cyan w-fit'>
+              QUICK TOOLS
+              <div className='pw-underline opacity-50' />
             </div>
             {[...toolLinks].map((link) => {
               const isActive =

@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 import { QRCodeSVG } from 'qrcode.react';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { createQrPayload } from '@ping-world/core';
+import Link from 'next/link';
 
 export default function QrCodeGeneratorPage() {
   const searchParams = useSearchParams();
@@ -171,7 +172,7 @@ export default function QrCodeGeneratorPage() {
         // jules edit: Native HTML5 toBlob saving prevents download truncation on modern browsers
         canvas.toBlob(async (blob) => {
           if (!blob) {
-            toast.error("Failed to generate QR Code blob.");
+            toast.error('Failed to generate QR Code blob.');
             return;
           }
           const attributedBlob = await tagImageBlob(blob);
@@ -233,11 +234,13 @@ export default function QrCodeGeneratorPage() {
     <div className='container mx-auto px-6 py-12 max-w-5xl min-h-[calc(100vh-64px)] pb-20'>
       <div className='flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12'>
         <div>
-          <div className='badge mb-4'>
+          <Link
+            className='badge mb-4'
+            href='/tools?category=utility'>
             <QrCode className='h-3.5 w-3.5' />
-            Generator
-          </div>
-          <h1 className='text-4xl font-extrabold font-display leading-[1.1]'>
+            Utility
+          </Link>
+          <h1 className='text-3xl md:text-5xl font-extrabold font-display leading-tight mb-4'>
             QR <span className='gradient-text'>Matrix.</span>
           </h1>
           <p className='mt-2 text-pw-muted'>
@@ -657,7 +660,7 @@ export default function QrCodeGeneratorPage() {
         </div>
       </div>
 
-      <SimilarTools currentToolId="qr-code" />
+      <SimilarTools currentToolId='qr-code' />
     </div>
   );
 }
