@@ -508,7 +508,9 @@ export class NavigationEngine {
       if (controller.signal.aborted || this.disposed || this.adapter !== adapter) {
         return { kind: "cancelled" as const };
       }
+      const pendingUrl = this.sanitizeStoredUrl(destination) ?? destination;
       this.pendingInternalUrls.add(destination);
+      this.pendingInternalUrls.add(pendingUrl);
       try {
         const outcome = await new Promise<
           { kind: "committed" } | { kind: "cancelled" } | { kind: "timeout" } | { kind: "error"; error: unknown }
@@ -556,6 +558,7 @@ export class NavigationEngine {
         return outcome;
       } finally {
         this.pendingInternalUrls.delete(destination);
+        this.pendingInternalUrls.delete(pendingUrl);
       }
     });
     // A hung or aborted adapter cannot permanently block later navigations:
