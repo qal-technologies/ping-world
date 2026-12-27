@@ -193,7 +193,7 @@ export class SecurityEngine {
     for (const rule of ordered) {
       let matches = false;
       try { matches = rule.matches(event); } catch {
-        return { outcome: "warn", reason: "A security rule matcher failed.", ruleId: rule.id };
+        return { outcome: "block", reason: "A security rule matcher failed; the action was blocked.", ruleId: rule.id };
       }
       if (!matches) continue;
       try {
@@ -204,11 +204,11 @@ export class SecurityEngine {
         );
         if (!decision || !["allow", "observe", "warn", "block", "terminate"].includes(decision.outcome) ||
           typeof decision.reason !== "string") {
-          return { outcome: "warn", reason: "A security rule returned an invalid decision.", ruleId: rule.id };
+          return { outcome: "block", reason: "A security rule returned an invalid decision; the action was blocked.", ruleId: rule.id };
         }
         return Object.freeze({ ...decision, ruleId: decision.ruleId ?? rule.id });
       } catch (error) {
-        return { outcome: "warn", reason: this.errorMessage(error), ruleId: rule.id };
+        return { outcome: "block", reason: `${this.errorMessage(error)} The action was blocked.`, ruleId: rule.id };
       }
     }
     return DEFAULT_DECISION;
