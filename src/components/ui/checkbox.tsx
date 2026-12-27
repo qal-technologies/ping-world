@@ -26,7 +26,7 @@ export function Checkbox({
   className,
 }: CheckboxProps) {
   return (
-    <label className={cn("inline-flex size-6 shrink-0 cursor-pointer items-center justify-center", disabled && "cursor-not-allowed opacity-50", className)}>
+    <span className={cn("inline-flex size-6 shrink-0 items-center justify-center", disabled && "opacity-50", className)}>
       <input
         id={id}
         type="checkbox"
