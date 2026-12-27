@@ -571,8 +571,22 @@ export class NavigationEngine {
     const url = this.sanitizeStoredUrl(rawUrl);
     if (!url) return;
     this.lastKnownUrl = url;
-    if (replace && this.history.length) this.history[this.history.length - 1] = url;
-    else if (this.history.at(-1) !== url) this.history.push(url);
+    if (replace && this.history.length) {
+      // A host router can report the destination while a replace transition is
+      // settling. If that destination already exists earlier in our stack,
+      // truncate forward entries instead of replacing the last entry with a
+      // duplicate. This preserves browser-like replace semantics under either
+      // synchronous or delayed adapter notifications.
+      const existingIndex = this.history.lastIndexOf(url);
+      const lastIndex = this.history.length - 1;
+      if (existingIndex >= 0 && existingIndex < lastIndex) {
+        this.history.splice(existingIndex + 1);
+      } else if (this.history[lastIndex] !== url) {
+        this.history[lastIndex] = url;
+      }
+    } else if (this.history.at(-1) !== url) {
+      this.history.push(url);
+    }
     this.trimAndPersistHistory();
   }
 
