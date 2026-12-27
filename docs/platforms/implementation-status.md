@@ -531,3 +531,13 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [x] The standalone index-mapping package build, 5 package tests and scoped npm pack dry-run passed. The tarball preview contains the ESM bundle, TypeScript declarations, source files and README; package is prepared but not published.
 - [x] Platform client workflow run 51992735832 on code commit ae366eda38f42a9c360a923b8b03c28fd0bce608 passed: root Next.js typecheck, tests and production build; desktop typecheck, static export, core/platform/config tests and Tauri native-host check; mobile Expo compatibility and typecheck.
 - [ ] Add database-backed API integration tests for attempt creation and final submission, including hostile sequence tampering and concurrent answer updates.
+
+
+## Reusable package readiness
+
+- [x] Add `@ping-world/security` as a domain-neutral TypeScript package with adapter registration, ordered policy evaluation, bounded event history, lifecycle cleanup and explicit session isolation.
+- [x] Add security runtime tests for adapter failure isolation, duplicate registration, bounded event history, policy failures/timeouts, shutdown cancellation and late adapter cleanup.
+- [x] Include the security package build, tests and npm pack dry-run in the root test pipeline.
+- [ ] Confirm the latest GitHub Actions run after the final Navigo and security changes; do not treat package readiness as release-ready until all checks pass.
+- [ ] Complete Navigo route matching, URL edge-case, adapter lifecycle, navigation concurrency, history restoration and SSR isolation audits before migrating remaining legacy application navigation.
+- [ ] Validate both packages from a clean external consumer project and inspect the final npm tarballs before publishing.
