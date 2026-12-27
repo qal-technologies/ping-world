@@ -183,7 +183,7 @@ export function validateRoutePattern(pattern: string): void {
   if (
     typeof pattern !== "string" || !pattern.trim() || pattern.length > 512 ||
     !pattern.startsWith("/") || pattern.startsWith("//") ||
-    /[?#\\u0000-\\u001f\\u007f]/.test(pattern) || pattern.includes("\\\\")
+    /[?#\u0000-\u001f\u007f]/.test(pattern) || pattern.includes("\\")
   ) throw new TypeError("A route rule requires a safe absolute path pattern.");
   const segments = pattern.split("/").filter(Boolean);
   const parameterNames = new Set<string>();
