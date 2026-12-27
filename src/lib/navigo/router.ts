@@ -59,9 +59,12 @@ function toEngineRule(rule: SecureRouteRule, pattern: string) {
       const decision = typeof rule.guard === 'boolean'
         ? rule.guard
         : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
-      if (decision === false) {
+      if (decision !== true) {
         const navigationOptions = context.meta?.__navigoOptions as NavigationOptions | undefined;
-        if (navigationOptions?.saveOrigin !== false) getCore().saveOrigin(context.from);
+        // Resume the attempted destination after authentication, not the page
+        // the user happened to be viewing before the protected navigation.
+        // String decisions are redirects too, so they must preserve the origin.
+        if (navigationOptions?.saveOrigin !== false) getCore().saveOrigin(context.to);
         rule.onDenied?.(context.to, context.from);
       }
       return decision;
