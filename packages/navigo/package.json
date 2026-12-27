@@ -83,6 +83,8 @@
     "typescript",
     "framework-agnostic"
   ],
-  "private": true,
-  "sideEffects": false
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
 }
