@@ -12,6 +12,7 @@ on:
       - "package-lock.json"
       - "next.config.*"
       - "tsconfig.json"
+      - "vercel.json"
       - ".github/workflows/platform-clients.yml"
       - "!package.json"
       - "!apps/desktop/package.json"
