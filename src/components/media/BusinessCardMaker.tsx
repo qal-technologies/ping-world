@@ -42,7 +42,7 @@ import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { cn } from '@/lib/utils';
 import { useAppContext } from '@/context/AppContext';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import { LinkedInIcon, XBrandIcon } from '@/components/icons/brand-icons';
 
 /* ─────────────────────────────── Types ──────────────────────────────── */

@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
 import Image from 'next/image';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import {
   hasPingWorldAttribution,
