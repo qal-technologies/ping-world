@@ -27,6 +27,7 @@ export class SecurityEngine {
   private controller: AbortController | null = null;
   private generation = 0;
   private sequence = 0;
+  private idSequence = 0;
   private running = false;
   private disposed = false;
   private startTask: Promise<void> | null = null;
@@ -41,7 +42,7 @@ export class SecurityEngine {
     this.maxRules = this.bound(options.maxRules, 128, 1, 2048);
     this.evaluationTimeoutMs = this.bound(options.evaluationTimeoutMs, 5000, 1, 120000);
     this.now = options.now ?? Date.now;
-    this.createId = options.createId ?? (() => `sec_${this.now().toString(36)}_${(++this.sequence).toString(36)}`);
+    this.createId = options.createId ?? (() => `sec_${this.now().toString(36)}_${(++this.idSequence).toString(36)}`);
   }
 
   /** Registers a unique adapter before startup. */
@@ -83,10 +84,14 @@ export class SecurityEngine {
       for (const adapter of this.adapters.values()) {
         if (controller.signal.aborted || generation !== this.generation) break;
         try {
-          const cleanup = await adapter.connect(signal => {
-            if (!controller.signal.aborted && generation === this.generation) void this.report(signal);
-          }, controller.signal);
-          if (typeof cleanup === "function") cleanupCandidates.push(cleanup);
+          const connecting = Promise.resolve(adapter.connect(signal => {
+            if (!controller.signal.aborted && generation === this.generation) void this.report(signal).catch(() => undefined);
+          }, controller.signal));
+          const cleanup = await this.resolveBeforeAbort(connecting, controller.signal);
+          if (typeof cleanup === "function") {
+            if (controller.signal.aborted || generation !== this.generation) this.safeCleanup(cleanup);
+            else cleanupCandidates.push(cleanup);
+          }
         } catch (error) {
           void this.report({
             type: "adapter-error", source: adapter.id, severity: "medium",
@@ -133,7 +138,7 @@ export class SecurityEngine {
       sequence: ++this.sequence,
       occurredAt: signal.occurredAt ?? receivedAt,
       receivedAt,
-      details: signal.details ? Object.freeze({ ...signal.details }) : undefined,
+      ...(signal.details ? { details: Object.freeze({ ...signal.details }) } : {}),
     });
     this.events.push(event);
     if (this.events.length > this.maxEvents) this.events.splice(0, this.events.length - this.maxEvents);
@@ -203,6 +208,31 @@ export class SecurityEngine {
       }
     }
     return DEFAULT_DECISION;
+  }
+
+  private resolveBeforeAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
+    if (signal.aborted) return Promise.resolve(undefined);
+    return new Promise<T | undefined>((resolve, reject) => {
+      let settled = false;
+      const finish = (callback: () => void) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener("abort", onAbort);
+        callback();
+      };
+      const onAbort = () => finish(() => resolve(undefined));
+      signal.addEventListener("abort", onAbort, { once: true });
+      promise.then(
+        value => finish(() => resolve(value)),
+        error => finish(() => reject(error)),
+      );
+    }).then(value => {
+      if (signal.aborted && typeof value === "function") {
+        try { value(); } catch { /* Late teardown is best-effort. */ }
+        return undefined;
+      }
+      return value;
+    });
   }
 
   private withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
