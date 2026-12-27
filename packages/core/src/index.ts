@@ -10,6 +10,7 @@ export * from "./secureRandom.js";
 export * from "./password.js";
 export * from "./textAnalysis.js";
 export * from "./dateUtils.js";
+export * from "./duration.js";
 export * from "./mathUtils.js";
 export * from "./textUtils.js";
 export * from "./imageProcessing.js";

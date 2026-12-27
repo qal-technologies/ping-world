@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const dates = require("../../../.pw-core-tests/core/src/dateUtils.js");
+const duration = require("../../../.pw-core-tests/core/src/duration.js");
 const math = require("../../../.pw-core-tests/core/src/mathUtils.js");
 const text = require("../../../.pw-core-tests/core/src/textUtils.js");
 const segments = require("../../../.pw-core-tests/core/src/textSegmentation.js");
@@ -12,6 +13,19 @@ test("date helpers reject invalid values and use calendar-day arithmetic", () =>
   assert.equal(dates.differenceInCalendarDays("2026-12-24T23:00:00Z", "2026-12-25T01:00:00Z"), 1);
   assert.equal(dates.isSameCalendarDay("2026-12-25T01:00:00Z", "2026-12-25T23:00:00Z"), true);
   assert.equal(dates.toISOStringOrNull("invalid"), null);
+});
+
+test("duration formatting uses readable threshold-based units", () => {
+  assert.equal(duration.formatDuration(8), "8 sec");
+  assert.equal(duration.formatDuration(75), "1 min 15 sec");
+  assert.equal(duration.formatDuration(3900), "1 hr 5 min");
+  assert.equal(duration.formatDuration(93600), "1 day 2 hr");
+  assert.equal(duration.formatDuration(-75), "−1 min 15 sec");
+  assert.equal(duration.formatDuration(0), "0 sec");
+  assert.equal(duration.formatDuration(0.2), "<1 sec");
+  assert.equal(duration.formatDuration(Number.NaN), "");
+  assert.equal(duration.formatDuration(3600, { style: "long" }), "1 hour");
+  assert.equal(duration.formatDuration(90061, { style: "long", maxUnits: 3 }), "1 day 1 hour 1 minute");
 });
 
 test("math helpers handle statistics and invalid boundaries", () => {

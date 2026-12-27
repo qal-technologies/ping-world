@@ -1,7 +1,6 @@
-/**
- * The fonts are bundled from Fontsource CSS imports in the root layout.
- * These classes retain the existing CSS-variable contract used by Tailwind.
+/** Fontsource variable fonts are loaded by the root stylesheet. These
+ * marker classes keep the three font-family tokens available independently.
  */
-export const fontDisplay = { variable: "font-display" };
-export const fontBody = { variable: "font-body" };
-export const fontMono = { variable: "font-mono" };
+export const fontDisplay = { variable: "pw-font-display-ready" };
+export const fontBody = { variable: "pw-font-body-ready" };
+export const fontMono = { variable: "pw-font-mono-ready" };

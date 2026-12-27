@@ -132,7 +132,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-dvh flex flex-col antialiased">
+      <body className="min-h-dvh flex flex-col antialiased font-body">
         <NetworkStatusBar />
         <CookieNotice />
         <AppProvider>

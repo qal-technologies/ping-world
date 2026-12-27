@@ -1,8 +1,16 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import '@fontsource-variable/syne';
+@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/jetbrains-mono';
 
 @custom-variant dark (&:is(.dark *));
+
+/* Font files are bundled locally; no external font request is required. */
+.pw-font-display-ready { --pw-font-display: 'Syne Variable', 'Syne', sans-serif; }
+.pw-font-body-ready { --pw-font-body: 'Space Grotesk Variable', 'Space Grotesk', sans-serif; }
+.pw-font-mono-ready { --pw-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', monospace; }
 
 /* ─── Brand Tokens + shadcn Token Mapping ──────────────────── */
 /* We map our brand palette INTO shadcn's token system so both
@@ -22,9 +30,12 @@
   --pw-cyan: #22d4fd;
 
   /* === Typography === */
-  --font-display: 'Syne', sans-serif;
-  --font-body: 'Space Grotesk', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --pw-font-display: 'Syne Variable', 'Syne', sans-serif;
+  --pw-font-body: 'Space Grotesk Variable', 'Space Grotesk', sans-serif;
+  --pw-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+  --font-display: var(--pw-font-display);
+  --font-body: var(--pw-font-body);
+  --font-mono: var(--pw-font-mono);
 
   /* === shadcn Tokens (dark-first — our default) === */
   --background: var(--pw-bg);
@@ -107,9 +118,9 @@
   --color-pw-glass: rgba(13, 15, 35, 0.2);
 
   /* Font families */
-  --font-display: var(--font-display);
-  --font-body: var(--font-body);
-  --font-mono: var(--font-mono);
+  --font-display: var(--pw-font-display);
+  --font-body: var(--pw-font-body);
+  --font-mono: var(--pw-font-mono);
 
   /* Radii */
   --radius-card: 1rem;
