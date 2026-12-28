@@ -28,7 +28,7 @@ import { decodeStoredCorrectAnswer, formatAnswerRevision } from '../func';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import { NavigoLink as Link } from '@/lib/navigo';
+import { Navigo, NavigoLink as Link } from '@/lib/navigo';
 import { toast } from 'sonner';
 import { exportQuizFeedbackPdf } from '@/lib/quiz/pdf-export';
 import { useState } from 'react';
@@ -779,7 +779,7 @@ export default function Finished({
             {quiz?.allowRetry && (
               <Button
                 onClick={() => {
-                  window.location.reload();
+                  void Navigo.refresh();
                 }}
                 className='border border-pw-cyan/20 w-10 h-10 flex items-center rounded-full font-bold shadow-pw-primary/60 bg-pw-surface/30 bkblur hover:shadow-lg hover:bg-pw-surface/50'>
                 <RefreshCcw className='w-5 h-5' />
