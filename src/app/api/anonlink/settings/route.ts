@@ -53,6 +53,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Custom link IDs must be 3–40 lowercase letters, numbers, hyphens or underscores." }, { status: 422 });
     }
 
+    const tier = resolveTier(auth.user.app_metadata?.tier ?? profile.tier);
     const ownerEntitlements = await readQuizTierEntitlements(admin, user.id);
     const requestedPublicBoardAppearance = body.publicBoardAppearance === undefined
       ? previousMetadata.public_inbox_appearance
