@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { usePathname } from 'next/navigation';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { useMemo } from 'react';
