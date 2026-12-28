@@ -5,6 +5,12 @@ import {
   getPwColorPalette,normalizeColor,parseColor,pwColorPalettes
 } from "../dist/index.js";
 
+function mixColor(color, other, weight) {
+  const a = parseColor(color);
+  const b = parseColor(other);
+  return `rgb(${Math.round(a.r * weight + b.r * (1 - weight))}, ${Math.round(a.g * weight + b.g * (1 - weight))}, ${Math.round(a.b * weight + b.b * (1 - weight))})`;
+}
+
 test("parses and normalizes supported hex, RGB and HSL colors",()=>{
   assert.deepEqual(parseColor("#abc"),{r:170,g:187,b:204,a:1});
   assert.deepEqual(parseColor("rgba(255, 0, 128, 50%)"),{r:255,g:0,b:128,a:0.5});
@@ -31,6 +37,8 @@ test("exposes distinct semantic palettes with valid colors and gradients",()=>{
     for(const value of Object.values(palette.colors)) assert.doesNotThrow(()=>parseColor(value));
     assert.equal(getAccessibleForeground(palette.colors.primary).meetsMinimum,true,palette.id);
     assert.ok(palette.gradient.stops.length>=2);
+    assert.equal(palette.gradient.stops[0],palette.colors.primary,palette.id+" gradient primary");
+    assert.equal(palette.gradient.stops[1],palette.colors.secondary,palette.id+" gradient secondary");
     const variables=createPwColorStore(palette.id).getCssVariables();
     for(const role of ["primary","secondary","accent","success","warning","danger","cyan"]){
       const foreground=variables["--pw-"+role+"-foreground"];
@@ -40,6 +48,19 @@ test("exposes distinct semantic palettes with valid colors and gradients",()=>{
   }
   assert.equal(getPwColorPalette("black").name,"Paper");
   assert.equal(getPwColorPalette("missing"),null);
+});
+
+test("built-in CTA gradients keep WCAG AA foreground contrast",()=>{
+  for(const palette of pwColorPalettes){
+    const paper=palette.id==="black";
+    const weight=paper?0.82:0.85;
+    const mixTarget=paper?"#000000":"#FFFFFF";
+    const foreground=paper?"#FFFFFF":"#080B12";
+    for(const color of [palette.colors.primary,palette.colors.secondary]){
+      const stop=mixColor(color,mixTarget,weight);
+      assert.ok(getContrastRatio(foreground,stop)>=4.5,palette.id+" CTA foreground contrast");
+    }
+  }
 });
 
 test("light and dark profiles receive appropriate CTA foregrounds",()=>{

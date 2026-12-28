@@ -96,7 +96,7 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
       border:"rgba(96,165,250,0.2)",accent:"#173B63",accentSoft:"rgba(96,165,250,0.15)",
       sidebar:"#081322",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#3B82F6"
     },
-    gradient:{angle:135,stops:["#60A5FA","#2563EB","#22D3EE"]}
+    gradient:{angle:135,stops:["#60A5FA","#3B82F6","#22D3EE"]}
   },
   orange: {
     id:"orange",name:"Orange",description:"A warm orange and amber palette with dark bronze surfaces.",
@@ -106,7 +106,7 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
       border:"rgba(251,146,60,0.2)",accent:"#573014",accentSoft:"rgba(251,146,60,0.15)",
       sidebar:"#1B0F05",success:"#4ADE80",warning:"#FBBF24",danger:"#FB7185",cyan:"#D97706"
     },
-    gradient:{angle:135,stops:["#FB923C","#EA580C","#FBBF24"]}
+    gradient:{angle:135,stops:["#FB923C","#D97706","#FBBF24"]}
   },
   white: {
     id:"white",name:"White",description:"A crisp high-contrast white and silver palette on midnight surfaces.",

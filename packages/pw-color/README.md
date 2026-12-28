@@ -8,7 +8,7 @@ Framework-independent semantic color and theme-state utilities for Ping World.
 - WCAG contrast-ratio calculation and accessible foreground selection.
 - Eight built-in palettes: Classic, Pink, Green, Red, Blue, Orange, White and Paper.
 - An isolated mutable theme store with immutable snapshots, subscriptions, palette switching, individual semantic color overrides and gradients.
-- CSS-variable projection for web renderers, including accessible foreground tokens for primary, secondary, accent and semantic colours, plus profile-aware CTA gradients. Native renderers can consume the same typed snapshot without importing browser APIs.
+- CSS-variable projection for web renderers, including accessible foreground tokens for primary, secondary, accent and semantic colours, plus profile-aware CTA gradients and RGB channel tokens for effects. Native renderers can consume the same typed snapshot without importing browser APIs.
 
 ## Usage
 
