@@ -10,6 +10,7 @@ import { LoaderCircle, Lock } from 'lucide-react';
 import type React from 'react';
 import {useState} from 'react';
 import { toast } from 'sonner';
+import { Navigo } from '@/lib/navigo';
 
 export default function Private({
   quiz,
@@ -62,7 +63,7 @@ export default function Private({
         );
       setPrivateAccessKey('');
       quizHaptic(30);
-      window.location.reload();
+      void Navigo.refresh();
     } catch (error) {
       toast.error(
         error instanceof Error ?
