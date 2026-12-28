@@ -100,8 +100,35 @@
 :root[data-pw-pro-style] [class~="bg-[#1a1f40]"],
 :root[data-pw-pro-style] [class~="bg-[#020311]"],
 :root[data-pw-pro-style] [class~="bg-[#030612]"],
-:root[data-pw-pro-style] [class~="bg-[#0d0f22]"] {
+:root[data-pw-pro-style] [class~="bg-[#0d0f22]"],
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]"],
+:root[data-pw-pro-style] [class~="bg-[#0A0C1B]"],
+:root[data-pw-pro-style] [class~="bg-[#0E1026]"] {
   background-color: var(--pw-surface-elevated) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/50"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 50%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/65"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 65%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#0A0C1B]/60"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 60%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#0a0c1b]/90"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 90%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#0a0c1a]/95"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 95%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#030612]/90"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 90%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#030612]/80"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 80%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#090a13]/20"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 20%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="hover:text-pw-cyan"]:hover,
 :root[data-pw-pro-style] [class~="focus:text-pw-cyan"]:focus,
@@ -206,6 +233,13 @@
 :root[data-pw-pro-style="black"] [class~="text-white"] {
   color: var(--pw-text) !important;
 }
+:root[data-pw-pro-style="black"] [class~="text-white/40"] { color: color-mix(in srgb, var(--pw-text) 40%, transparent) !important; }
+:root[data-pw-pro-style="black"] [class~="text-white/50"] { color: color-mix(in srgb, var(--pw-text) 50%, transparent) !important; }
+:root[data-pw-pro-style="black"] [class~="text-white/60"] { color: color-mix(in srgb, var(--pw-text) 60%, transparent) !important; }
+:root[data-pw-pro-style="black"] [class~="text-white/70"] { color: color-mix(in srgb, var(--pw-text) 70%, transparent) !important; }
+:root[data-pw-pro-style="black"] [class~="text-white/75"] { color: color-mix(in srgb, var(--pw-text) 75%, transparent) !important; }
+:root[data-pw-pro-style="black"] [class~="text-white/80"] { color: color-mix(in srgb, var(--pw-text) 80%, transparent) !important; }
+:root[data-pw-pro-style="black"] [class~="text-white/90"] { color: color-mix(in srgb, var(--pw-text) 90%, transparent) !important; }
 :root[data-pw-pro-style="black"] .btn-primary [class~="text-white"],
 :root[data-pw-pro-style="black"] .btn-premium [class~="text-white"],
 :root[data-pw-pro-style="black"] [class~="text-white"].btn-primary,
