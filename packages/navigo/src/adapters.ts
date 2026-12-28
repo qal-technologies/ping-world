@@ -38,6 +38,7 @@ export interface RouterAdapterPort {
   /** Speculatively loads a validated same-origin route. */
   prefetch?(url: string): void | Promise<void>;
   subscribe?(listener: (url: string) => void): () => void;
+  dispose?(): void;
 }
 
 /**
@@ -61,7 +62,8 @@ export function createRouterAdapter(
     (router.forward !== undefined && typeof router.forward !== "function") ||
     (router.pushState !== undefined && typeof router.pushState !== "function") ||
     (router.replaceState !== undefined && typeof router.replaceState !== "function") ||
-    (router.prefetch !== undefined && typeof router.prefetch !== "function")
+    (router.prefetch !== undefined && typeof router.prefetch !== "function") ||
+    (router.dispose !== undefined && typeof router.dispose !== "function")
   ) {
     throw new TypeError("Navigo router adapter requires getCurrentUrl, push and replace callbacks.");
   }
@@ -130,6 +132,7 @@ export function createRouterAdapter(
       },
     } : {}),
     ...(router.prefetch ? { prefetch: (url: string) => router.prefetch!(url) } : {}),
+    ...(router.dispose ? { dispose: () => router.dispose!() } : {}),
   };
 }
 
