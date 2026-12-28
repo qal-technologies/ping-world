@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { ArrowLeft, Radio, Users, ListOrdered, ShieldCheck, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -18,7 +18,7 @@ type SetupState =
   | { status: 'ready'; quiz: Quiz; snapshot: PreparedLiveQuizSnapshot };
 
 export default function QuizLiveWorkspacePage() {
-  const router = useRouter();
+  const router = useNavigoRouter();
   const { user, isLoading: isAuthLoading } = useAppContext();
   const [quizId, setQuizId] = useState('');
   const [setup, setSetup] = useState<SetupState>({ status: 'loading' });
