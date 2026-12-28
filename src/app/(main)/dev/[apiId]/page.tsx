@@ -1,7 +1,7 @@
 'use client';
 
 import { use, useState } from 'react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import {
   Play,
   Copy,
