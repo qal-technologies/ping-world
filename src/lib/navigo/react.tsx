@@ -604,8 +604,6 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     if (!prefetchOnVisible || !internalPathname || typeof IntersectionObserver === 'undefined') return;
     const el = internalRef.current;
     if (!el) return;
-    const core = NavigoCore.getInstance();
-
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
@@ -622,7 +620,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
 
   const handlePrefetch = () => {
     if (prefetchOnHover && getInternalNavigoPathname(href)) {
-      core.prefetch(href);
+      NavigoCore.getInstance().prefetch(href);
     }
   };
 
