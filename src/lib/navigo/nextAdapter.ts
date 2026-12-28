@@ -5,6 +5,8 @@ export interface NextAppRouterLike {
   push(href: string, options?: { scroll?: boolean }): void | Promise<void>;
   replace(href: string, options?: { scroll?: boolean }): void | Promise<void>;
   refresh?(): void;
+  back?(): void;
+  forward?(): void;
   prefetch?(href: string): void | Promise<void>;
 }
 
@@ -141,6 +143,44 @@ export function createNextNavigationAdapter(
     refresh() {
       if (disposed) return;
       router.refresh?.();
+    },
+
+    back() {
+      if (disposed) return;
+      router.back?.();
+    },
+
+    forward() {
+      if (disposed) return;
+      router.forward?.();
+    },
+
+    pushState(url, state) {
+      if (disposed) return;
+      const destination = normalize(url);
+      if (!destination) throw new TypeError("Next adapter rejected an unsafe history state URL.");
+      const existing = win.history.state && typeof win.history.state === "object" ? win.history.state : {};
+      win.history.pushState({
+        ...existing,
+        __navigo: {
+          ...(existing.__navigo && typeof existing.__navigo === "object" ? existing.__navigo : {}),
+          ...state,
+        },
+      }, "", destination);
+    },
+
+    replaceState(url, state) {
+      if (disposed) return;
+      const destination = normalize(url);
+      if (!destination) throw new TypeError("Next adapter rejected an unsafe history state URL.");
+      const existing = win.history.state && typeof win.history.state === "object" ? win.history.state : {};
+      win.history.replaceState({
+        ...existing,
+        __navigo: {
+          ...(existing.__navigo && typeof existing.__navigo === "object" ? existing.__navigo : {}),
+          ...state,
+        },
+      }, "", destination);
     },
 
     prefetch(url) {
