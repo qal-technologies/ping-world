@@ -10,6 +10,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Navigo } from '@/lib/navigo';
 import { useComposer } from '@/lib/composer/useComposerStore';
 import { PLATFORMS, OAUTH_CONFIG } from '@/lib/composer/constants';
 import type { Platform, ConnectedAccount } from '@/lib/composer/types';
@@ -82,11 +83,8 @@ export function AccountConnector() {
     const hasRealKey = !config.clientId.startsWith('PLACEHOLDER');
 
     if (hasRealKey) {
-      // Real OAuth redirect — assign inside a regular function to satisfy linter
-      const redirect = () => {
-        window.location.href = config.redirectUri;
-      };
-      redirect();
+      // External OAuth navigation is validated and delegated by Navigo.
+      void Navigo.to(config.redirectUri, { hard: true, allowExternal: true });
     } else {
       // Demo mode — connect with demo account
       dispatch({
