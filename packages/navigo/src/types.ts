@@ -64,6 +64,8 @@ export interface NavigationAdapter {
   replaceState?(url: string, state: Readonly<Record<string, unknown>>): void | Promise<void>;
   /** Optional speculative prefetch for validated same-origin destinations. */
   prefetch?(url: string): void | Promise<void>;
+  /** Releases adapter-owned subscriptions and resources when replaced or disposed. */
+  dispose?(): void;
 }
 
 /** Storage interface; implementations must be scoped and best-effort. */
