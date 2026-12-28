@@ -97,6 +97,12 @@ export class NavigationEngine {
       typeof adapter.getCurrentUrl !== "function" ||
       typeof adapter.navigate !== "function" ||
       (adapter.subscribe !== undefined && typeof adapter.subscribe !== "function") ||
+      (adapter.refresh !== undefined && typeof adapter.refresh !== "function") ||
+      (adapter.back !== undefined && typeof adapter.back !== "function") ||
+      (adapter.forward !== undefined && typeof adapter.forward !== "function") ||
+      (adapter.pushState !== undefined && typeof adapter.pushState !== "function") ||
+      (adapter.replaceState !== undefined && typeof adapter.replaceState !== "function") ||
+      (adapter.prefetch !== undefined && typeof adapter.prefetch !== "function") ||
       (adapter.dispose !== undefined && typeof adapter.dispose !== "function")
     )) throw new TypeError("Navigo adapter must provide valid getCurrentUrl, navigate and optional lifecycle functions.");
 
