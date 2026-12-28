@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import {
   Zap,
   Heart,
