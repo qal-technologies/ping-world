@@ -62,6 +62,15 @@ test("router adapter requires an origin when its current URL is relative", async
   await assert.doesNotReject(
     adapter.navigate("https://outside.example", { replace: false }),
   );
+  const missingOrigin = createRouterAdapter({
+    getCurrentUrl: () => "/",
+    push: () => {},
+    replace: () => {},
+  });
+  await assert.rejects(
+    missingOrigin.navigate("/relative", { replace: false }),
+    /Pass an absolute HTTP\(S\) origin/i,
+  );
 });
 
 test("router adapter rejects malformed callback ports and honors pre-aborted signals", async () => {
