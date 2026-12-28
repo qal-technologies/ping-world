@@ -65,6 +65,20 @@ test("back and forward transitions re-run route guards and new navigation clears
   engine.dispose();
 });
 
+test("refresh and prefetch actions are delegated to the registered router adapter", async () => {
+  const calls = [];
+  const adapter = makeAdapter();
+  adapter.refresh = async () => calls.push(["refresh"]);
+  adapter.prefetch = async url => calls.push(["prefetch", url]);
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  assert.equal(engine.prefetch("/reports?page=2"), true);
+  assert.equal(engine.prefetch("https://outside.example/"), false);
+  assert.equal(await engine.refresh(), true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls, [["prefetch", "/reports?page=2"], ["refresh"]]);
+  engine.dispose();
+});
+
 test("bulk route registration rolls back earlier rules if a later rule is invalid", async () => {
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   assert.throws(() => engine.registerRules([
