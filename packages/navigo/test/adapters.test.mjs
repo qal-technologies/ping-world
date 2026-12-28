@@ -9,7 +9,7 @@ test("router adapter dispatches push and replace through explicit callbacks", as
     getCurrentUrl: () => current,
     push: async (url, options) => { calls.push(["push", url, options.state]); current = url; },
     replace: async (url, options) => { calls.push(["replace", url, options.state]); current = url; },
-  });
+  }, { origin: "https://example.com" });
   await adapter.navigate("/one", { replace: false, state: { from: "test" } });
   await adapter.navigate("/two", { replace: true });
   assert.equal(adapter.getCurrentUrl(), "/two");
@@ -56,7 +56,7 @@ test("router adapter rejects malformed callback ports and honors pre-aborted sig
     getCurrentUrl: () => "/",
     push: () => { throw new Error("must not run"); },
     replace: () => { throw new Error("must not run"); },
-  });
+  }, { origin: "https://example.com" });
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(
@@ -81,7 +81,7 @@ test("router adapter uses the explicit hard-navigation callback", async () => {
     getCurrentUrl: () => "/",
     push: () => {},
     replace: () => {},
-  });
+  }, { origin: "https://example.com" });
   await assert.rejects(
     withoutHard.navigate("/hard", { replace: false, hard: true }),
     /must provide hardNavigate/i,
