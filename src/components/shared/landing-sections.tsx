@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { motion, Variants } from 'motion/react';
 import { ArrowRight, Globe } from 'lucide-react';
 import { Card } from '@/components/ui/card';
