@@ -2,7 +2,7 @@
 
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { Mail, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   InstagramIcon,
