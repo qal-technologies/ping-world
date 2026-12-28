@@ -159,6 +159,7 @@ export async function POST(request: NextRequest) {
         question,
       ]),
     );
+    let attemptQuestions = Array.from(questionMap.values()) as any[];
     if (Array.isArray(submitted.answers) && submitted.answers.length > 1000) {
       return NextResponse.json({ error: 'Too many answer entries.' }, { status: 413 });
     }
@@ -328,7 +329,7 @@ export async function POST(request: NextRequest) {
       for (const [questionId, snapshot] of mergedQuestionMap) {
         questionMap.set(questionId, snapshot as Record<string, unknown>);
       }
-      const attemptQuestions = Array.from(questionMap.values()) as any[];
+      attemptQuestions = Array.from(questionMap.values()) as any[];
     }
     // Every remote submission must be tied to a verified, server-stored
     // attempt. The final request body is not authoritative for the question path.
