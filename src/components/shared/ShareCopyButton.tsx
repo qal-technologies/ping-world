@@ -67,6 +67,9 @@ export function ShareCopyButton({
 
   const handleCopy = async () => {
     try {
+      if (typeof value !== 'string' || !value.trim()) {
+        throw new TypeError('There is no valid text or link to copy.');
+      }
       const detected = detectSharePayload(value);
       await navigator.clipboard.writeText(detected.value);
       onCopied?.();
