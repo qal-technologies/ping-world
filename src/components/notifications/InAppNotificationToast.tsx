@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowUpRight, BellRing, Check, CheckCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -26,7 +26,7 @@ export default function InAppNotificationToast() {
   const { isLoggedIn, user } = useAppContext();
   const userId = user?.id;
   const notificationPrefs = user?.user_metadata?.notification_preferences;
-  const router = useRouter();
+  const router = useNavigoRouter();
   const reduceMotion = useReducedMotion();
   const seen = useRef<Map<string, number> | null>(null);
   const position = useRef<'top-center' | 'bottom-center'>('top-center');
