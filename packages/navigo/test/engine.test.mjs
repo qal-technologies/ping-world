@@ -91,13 +91,15 @@ test("refresh and prefetch actions are delegated to the registered router adapte
   const calls = [];
   const adapter = makeAdapter();
   adapter.refresh = async () => calls.push(["refresh"]);
+  adapter.hardRefresh = async () => calls.push(["hardRefresh"]);
   adapter.prefetch = async url => calls.push(["prefetch", url]);
   const engine = new NavigationEngine({ origin: "https://example.com", adapter });
   assert.equal(engine.prefetch("/reports?page=2"), true);
   assert.equal(engine.prefetch("https://outside.example/"), false);
   assert.equal(await engine.refresh(), true);
+  assert.equal(await engine.hardRefresh(), true);
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(calls, [["prefetch", "/reports?page=2"], ["refresh"]]);
+  assert.deepEqual(calls, [["prefetch", "/reports?page=2"], ["refresh"], ["hardRefresh"]]);
   engine.dispose();
 });
 
