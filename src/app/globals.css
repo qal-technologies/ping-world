@@ -95,40 +95,42 @@
 
 
 /* Normalize remaining legacy hard-coded navy surfaces to the selected profile. */
+:root[data-pw-pro-style] [class~="bg-[#020311]"],
+:root[data-pw-pro-style] [class~="bg-[#030612]"],
+:root[data-pw-pro-style] [class~="bg-[#0A0C1B]"] {
+  background-color: var(--pw-bg) !important;
+}
 :root[data-pw-pro-style] [class~="bg-[#12152E]"],
 :root[data-pw-pro-style] [class~="bg-[#141735]"],
 :root[data-pw-pro-style] [class~="bg-[#1a1f40]"],
-:root[data-pw-pro-style] [class~="bg-[#020311]"],
-:root[data-pw-pro-style] [class~="bg-[#030612]"],
 :root[data-pw-pro-style] [class~="bg-[#0d0f22]"],
 :root[data-pw-pro-style] [class~="bg-[#0c0d1c]"],
-:root[data-pw-pro-style] [class~="bg-[#0A0C1B]"],
 :root[data-pw-pro-style] [class~="bg-[#0E1026]"] {
-  background-color: var(--pw-surface-elevated) !important;
+  background-color: var(--pw-surface-muted) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0c0d1c]/50"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 50%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 50%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0c0d1c]/65"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 65%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 65%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0A0C1B]/60"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 60%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 60%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0a0c1b]/90"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 90%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 90%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0a0c1a]/95"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 95%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 95%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#030612]/90"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 90%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 90%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#030612]/80"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 80%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 80%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#090a13]/20"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 20%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 20%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="hover:text-pw-cyan"]:hover,
 :root[data-pw-pro-style] [class~="focus:text-pw-cyan"]:focus,
@@ -182,16 +184,16 @@
   background-color: color-mix(in srgb, var(--pw-text) 10%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0c0d1c]/40"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 40%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 40%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0c0d1c]/60"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 60%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 60%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0c0d1c]/70"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 70%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 70%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-[#0c0d1c]/80"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 80%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface-muted) 80%, transparent) !important;
 }
 
 /* Only the Ping World brand mark is hue-adjusted; user images stay untouched. */
@@ -785,6 +787,13 @@ pre {
 /* ─── Brand Gradient BG ─────────────────────────────────────── */
 .gradient-brand {
   background: var(--pw-gradient-brand);
+}
+:root[data-pw-pro-style] .gradient-brand[class~="text-white"] {
+  background: var(--pw-gradient-cta) !important;
+  color: var(--pw-gradient-foreground) !important;
+}
+:root[data-pw-pro-style] .gradient-brand[class~="text-white"] :where(*) {
+  color: inherit !important;
 }
 
 .gradient-dark {
@@ -1474,7 +1483,7 @@ button,
 }
 
 .form-input {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--pw-surface-elevated) 90%, transparent), color-mix(in srgb, var(--pw-surface) 90%, transparent));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--pw-surface-elevated) 90%, transparent), color-mix(in srgb, var(--pw-surface-muted) 90%, transparent));
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   width: 100%;
@@ -1488,7 +1497,7 @@ button,
   overflow: hidden;
   -webkit-backdrop-filter: blur(15px);
   backdrop-filter: blur(15px);
-  background: color-mix(in srgb, var(--pw-surface) 90%, transparent);
+  background: color-mix(in srgb, var(--pw-surface-muted) 90%, transparent);
   border: 1px solid var(--pw-border);
   box-shadow: 3px 6px 16px 12px rgba(5, 0, 8, 0.3);
   border-radius: 0;
