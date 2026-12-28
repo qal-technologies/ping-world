@@ -8,7 +8,6 @@ import {
   GraduationCap,
   Linkedin,
   MessageCircle,
-  Music2,
   Youtube,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -51,11 +50,6 @@ const links = [
     icon: Youtube,
   },
   {
-    label: 'Music',
-    detail: 'Creative work and production',
-    href: 'https://www.youtube.com/@poshxmusic',
-    icon: Music2,
-  },
 ];
 
 export default function DeveloperProfilePage() {
@@ -83,11 +77,11 @@ export default function DeveloperProfilePage() {
               My work spans frontend engineering, application architecture and turning useful ideas into working digital products.
             </p>
             <div className='mt-7 flex flex-wrap gap-3'>
-              <Link href='https://pascodes-tech.netlify.app' target='_blank' rel='noreferrer'>
-                <Button className='btn-primary gap-2'>Visit PoshCodes <ArrowUpRight className='h-4 w-4' /></Button>
+              <Link href='https://pascodes-tech.netlify.app' target='_blank' rel='noreferrer' className='btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold'>
+                Visit PoshCodes <ArrowUpRight className='h-4 w-4' />
               </Link>
-              <Link href='https://ping-world.vercel.app' target='_blank' rel='noreferrer'>
-                <Button variant='outline' className='gap-2 border-pw-primary/25'>Explore Ping World <ArrowUpRight className='h-4 w-4' /></Button>
+              <Link href='https://ping-world.vercel.app' target='_blank' rel='noreferrer' className='inline-flex items-center gap-2 rounded-xl border border-pw-primary/25 px-5 py-3 text-sm font-semibold transition-colors hover:bg-pw-primary/5'>
+                Explore Ping World <ArrowUpRight className='h-4 w-4' />
               </Link>
             </div>
           </Card>
