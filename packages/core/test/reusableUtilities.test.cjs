@@ -1060,7 +1060,7 @@ test("quiz evaluation tokens reuse the shared calculation engine", () => {
 test("quiz share URL normalization rejects object coercion and extracts legacy slugs", () => {
   assert.equal(quizShare.normalizeQuizCustomUrl("my-assessment"), "my-assessment");
   assert.equal(quizShare.normalizeQuizCustomUrl({ slug: "my-assessment" }), "my-assessment");
-  assert.equal(quizShare.normalizeQuizCustomUrl({ data: { custom_id: "legacy-id" } }), undefined);
+  assert.equal(quizShare.normalizeQuizCustomUrl({ data: { custom_id: "legacy-id" } }), "legacy-id");
   assert.equal(quizShare.normalizeQuizCustomUrl({ value: 42 }), "42");
   assert.equal(quizShare.normalizeQuizCustomUrl("[object Object]"), undefined);
   assert.equal(quizShare.normalizeQuizCustomUrl({ id: "[object Object]" }), undefined);
