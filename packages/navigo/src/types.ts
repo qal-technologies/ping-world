@@ -23,7 +23,7 @@ export type NavigationFailureReason =
   | "adapter-error";
 
 export type NavigationResult =
-  | { readonly ok: true; readonly url: string; readonly redirectedFrom?: readonly string[] }
+  | { readonly ok: true; readonly url: string; readonly external?: boolean; readonly redirectedFrom?: readonly string[] }
   | { readonly ok: false; readonly reason: NavigationFailureReason; readonly url?: string; readonly redirectTo?: string; readonly redirectChain?: readonly string[]; readonly error?: unknown };
 
 /** Primitive query values supported by the URL builder. */
