@@ -54,8 +54,10 @@ export interface NavigationAdapter {
   ): void | Promise<void>;
   /** Optional location subscription for browser back/forward and host-router changes. */
   subscribe?(listener: (url: string) => void): () => void;
-  /** Optional host refresh action, routed through the active adapter. */
+  /** Optional soft refresh action for the active route. */
   refresh?(): void | Promise<void>;
+  /** Optional full-document refresh for service-worker and deployment updates. */
+  hardRefresh?(): void | Promise<void>;
   /** Optional native history actions for transient same-document state entries. */
   back?(): void | Promise<void>;
   forward?(): void | Promise<void>;
