@@ -95,7 +95,7 @@ const normalizeQuizRecord = (quiz: any): Quiz => ({
   createdAt:
     Number(quiz.createdAt) ||
     (quiz.created_at ? new Date(quiz.created_at).getTime() : Date.now()),
-  customUrl: normalizeQuizCustomUrl(quiz.custom_id) ?? normalizeQuizCustomUrl(quiz.customUrl),
+  customUrl: normalizeQuizCustomUrl(quiz.customUrl) ?? normalizeQuizCustomUrl(quiz.custom_id),
 });
 
 // --- Components ---
