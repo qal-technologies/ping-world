@@ -67,7 +67,7 @@ Availability may differ by platform depending on native capability, security, pe
 
 - `@ping-world/navigo` is the shared navigation authority. Internal routes go through the selected framework router adapter after Navigo policy checks; safe external HTTP(S) destinations run global hooks and use hard navigation.
 - Use `NavigoLink` for app links and `useNavigoRouter()` instead of direct Next.js `useRouter` navigation actions. The migration guard rejects new `next/link` and direct `useRouter` imports outside the integration.
-- Other frameworks integrate through `createRouterAdapter` / `createMappedRouterAdapter`; map their push/replace/refresh/prefetch actions and provide a hard-navigation callback plus committed-location subscription.
+- Other frameworks integrate through `createRouterAdapter` / `createMappedRouterAdapter`; map their push/replace/refresh/prefetch and optional transient-state/back/forward actions, and provide a hard-navigation callback plus committed-location subscription.
 - Client route guards are not authorization boundaries. Keep server-side authentication and authorization in every protected API, server action and data access path.
 
 ## Current implementation status
