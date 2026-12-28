@@ -134,7 +134,7 @@ export function formatAnswerForExport(
         const found = question.options.find(
         (opt: any) => opt.id === val,
         );
-        return cleanTextForCSV(found ? (found.text || String(found)) : formatUnknownValue(val));
+        return cleanTextForCSV(found ? (found.text || formatUnknownValue(found)) : formatUnknownValue(val));
       });
       return exportType === 'json' ? resolved : resolved.join('; ');
     }
@@ -147,7 +147,7 @@ export function formatAnswerForExport(
       (opt: any) => opt.id === answer,
     );
     if (found) {
-      return cleanTextForCSV(found.text || String(found));
+      return cleanTextForCSV(found.text || formatUnknownValue(found));
     }
   }
 
