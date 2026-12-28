@@ -6,7 +6,6 @@ const extensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const ignoredDirectories = new Set([".next", "node_modules", "dist", "build"]);
 const importPattern = /\bfrom\s*["']next\/link["']|\bimport\s*\(\s*["']next\/link["']\s*\)/g;
 const directNextRouterImport = /import\s*\{[^}]*\buseRouter\b[^}]*\}\s*from\s*["']next\/navigation["']/;
-const directNextNavigationCall = /\b(?:router|nextRouter|appRouter)\.(?:push|replace|back|forward|refresh)\s*\(/g;
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -39,7 +38,6 @@ for (const file of await walk(sourceRoot)) {
   ) {
     violations.push(`${relativePath} (direct Next router transition)`);
   }
-  directNextNavigationCall.lastIndex = 0;
 }
 
 if (violations.length) {
