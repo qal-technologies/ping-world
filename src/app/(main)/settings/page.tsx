@@ -298,11 +298,26 @@ function SettingsContent() {
       toast.error('Choose a valid public board profile.');
       return;
     }
-    const { error } = await supabase.auth.updateUser({
-      data: { public_inbox_appearance: selected },
-    });
-    if (error) {
-      toast.error('Could not save the public board appearance.');
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) {
+        throw new Error('Your session has expired. Sign in again.');
+      }
+      const response = await fetch('/api/anonlink/settings', {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ publicBoardAppearance: selected }),
+        cache: 'no-store',
+      });
+      const result = await response.json().catch(() => null) as { error?: unknown } | null;
+      if (!response.ok) {
+        throw new Error(typeof result?.error === 'string' ? result.error : 'Could not save the public board appearance.');
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save the public board appearance.');
       return;
     }
     setPublicInboxAppearance(selected || 'default');
