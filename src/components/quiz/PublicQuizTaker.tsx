@@ -19,6 +19,8 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
+import { SecurityEngine } from '@ping-world/security';
+import { createBrowserSecurityAdapter } from '@ping-world/platform-web/security';
 import { buildQuizQuestionIndex, quizHasBranching, resolveQuizBranch } from '@ping-world/core';
 import { vibrate as quizHaptic } from '@ping-world/platform-web';
 import type { Question, Quiz, QuizOption } from '@ping-world/contracts';
@@ -393,8 +395,6 @@ function Taker() {
   const [navigationHistory, setNavigationHistory] = useState<number[]>([]);
   const [questionTimeLeft, setQuestionTimeLeft] = useState<number | null>(null);
   const [quizTheme, setQuizTheme] = useState<'dark' | 'light'>('dark');
-  const [cheatAttempts, setCheatAttempts] = useState(0);
-  const lastSecuritySignalRef = useRef(0);
   const [showSecurityProtocol, setShowSecurityProtocol] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
   const [quizUnavailable, setQuizUnavailable] = useState(false);
@@ -1604,58 +1604,118 @@ function Taker() {
     return () => clearInterval(timer);
   }, [questionTimeLeft, isFinished]);
 
-  // Tab focus change monitoring cybersecurity shield
+  // Session-scoped, capability-aware integrity signals and policy evaluation.
   useEffect(() => {
-    // Once finalization begins (including a failed save waiting for retry),
-    // security events must not start another submission or alter its reason.
     if (
       !started ||
       !quiz?.enforceSecurity ||
+      isLocalPreview ||
       isFinished ||
       isSubmitting ||
       submissionFailed ||
       finalSubmissionSnapshotRef.current ||
       finalizingRef.current
-    )
+    ) {
       return;
+    }
 
-    const recordSecuritySignal = () => {
-      const now = Date.now();
-      if (now - lastSecuritySignalRef.current < 1500) return;
-      lastSecuritySignalRef.current = now;
-      if (uploadPickerOpenRef.current) return;
-      const nextAttempts = cheatAttempts + 1;
-      setCheatAttempts(nextAttempts);
+    const sessionId =
+      activeAttemptRef.current?.attemptId ||
+      `local-${quiz.id}-${Date.now().toString(36)}`;
+    const security = new SecurityEngine({
+      sessionId,
+      maxEvents: 80,
+      evaluationTimeoutMs: 1500,
+    });
+    const browserAdapter = createBrowserSecurityAdapter({
+      visibility: true,
+      focus: true,
+      clipboard: true,
+      contextMenu: true,
+      selection: true,
+      pageLifecycle: true,
+      fullscreen: true,
+    });
 
-      if (nextAttempts >= 2) {
-        quizHaptic([120, 60, 180]);
-        toast.error(
-          `Multiple security violations detected. Auto-submitting ${capFirst(quiz?.type || 'Assessment')}`,
-        );
-        finalizeQuiz(userAnswers, 'violation');
-      } else {
+    security.registerAdapter(browserAdapter);
+
+    let focusSignalCount = 0;
+    let lastFocusSignalAt = 0;
+    security.registerRule({
+      id: "quiz-focus-change-policy",
+      priority: 100,
+      matches: (event) =>
+        event.type === "visibility-hidden" || event.type === "window-blur",
+      evaluate: ({ event }) => {
+        if (uploadPickerOpenRef.current) {
+          return {
+            outcome: "observe",
+            reason: "A browser file picker is active; this focus event is ignored.",
+          };
+        }
+        if (event.receivedAt - lastFocusSignalAt < 1500) {
+          return {
+            outcome: "observe",
+            reason: "Related browser focus signals are coalesced.",
+          };
+        }
+        lastFocusSignalAt = event.receivedAt;
+        focusSignalCount += 1;
+        return focusSignalCount >= 2
+          ? {
+              outcome: "terminate",
+              reason: "Repeated focus changes reached this assessment's current integrity threshold.",
+            }
+          : {
+              outcome: "warn",
+              reason: "The assessment page lost visibility or focus.",
+            };
+      },
+    });
+    security.registerRule({
+      id: "quiz-clipboard-observation",
+      priority: 10,
+      matches: (event) => event.type.startsWith("clipboard-"),
+      evaluate: ({ event }) => ({
+        outcome: "observe",
+        reason: "A clipboard interaction was observed without reading clipboard contents.",
+        metadata: { signal: event.type },
+      }),
+    });
+
+    const unsubscribe = security.subscribe((_event, decision) => {
+      if (decision.outcome === "warn") {
         quizHaptic([80, 45, 80]);
         toast.warning(
-          `Security Violation (${nextAttempts}/2): Tab switching is strictly prohibited!`,
+          "Focus change recorded (1/2). If this was an interruption, return to the assessment.",
           { duration: 5000 },
         );
+      } else if (decision.outcome === "terminate") {
+        quizHaptic([120, 60, 180]);
+        toast.error(
+          `Repeated focus changes detected. Submitting ${capFirst(quiz.type || "Assessment")}.`,
+        );
+        void finalizeForNavigationRef.current?.(
+          latestUserAnswersRef.current,
+          "violation",
+        );
       }
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') recordSecuritySignal();
-    };
+    });
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', recordSecuritySignal);
+    void security.start().catch(() => {
+      toast.warning("Assessment integrity monitoring is unavailable in this browser.");
+    });
+
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', recordSecuritySignal);
+      unsubscribe();
+      void security.dispose();
     };
   }, [
     started,
-    quiz,
-    cheatAttempts,
-    userAnswers,
+    quiz?.id,
+    quiz?.type,
+    quiz?.enforceSecurity,
+    isLocalPreview,
     isFinished,
     isSubmitting,
     submissionFailed,
