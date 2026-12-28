@@ -45,11 +45,13 @@ test("router adapter maps refresh and prefetch without framework imports", async
     push: () => {},
     replace: () => {},
     refresh: () => calls.push("refresh"),
+    hardRefresh: () => calls.push("hardRefresh"),
     prefetch: url => calls.push(["prefetch", url]),
   }, { origin: "https://app.example" });
   await adapter.refresh();
+  await adapter.hardRefresh();
   await adapter.prefetch("/reports");
-  assert.deepEqual(calls, ["refresh", ["prefetch", "/reports"]]);
+  assert.deepEqual(calls, ["refresh", "hardRefresh", ["prefetch", "/reports"]]);
 });
 
 test("router adapter maps transient state and native history actions", async () => {
