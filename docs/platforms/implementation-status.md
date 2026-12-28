@@ -545,3 +545,30 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [ ] Confirm the latest GitHub Actions run after the final Navigo and security changes; do not treat package readiness as release-ready until all checks pass.
 - [ ] Complete Navigo route matching, URL edge-case, adapter lifecycle, navigation concurrency, history restoration and SSR isolation audits before migrating remaining legacy application navigation.
 - [ ] Validate both packages from a clean external consumer project and inspect the final npm tarballs before publishing.
+
+
+## 2026-12-28 — Navigo application adoption and Quiz integrity
+
+### Navigo application migration
+
+- [x] Replace all application-source `next/link` imports with `NavigoLink`. Native anchors remain appropriate for external origins, mail and telephone links, downloads, and fragment-only navigation.
+- [x] Add `useNavigoRouter()` as the Next App Router-compatible facade. Internal `push`, `replace` and `back` transitions go through Navigo; Next.js `refresh`, `forward` and route prefetch remain available.
+- [x] Preserve both Next route prefetch and the compatibility prefetch hint from `NavigoLink`.
+- [x] Add `verify:navigo-links` to the root test pipeline. It rejects new `next/link` imports and direct Next router push/replace/back calls outside the Navigo adapter.
+- [x] Platform client workflow `52284442716` passed on commit `a7a2ffee60d0423ffac0b5204919a77aab11d9dd`: web typecheck, full tests and production build; desktop Next.js typecheck/static export, core/platform/config tests and Tauri native-host check; mobile Expo compatibility and typecheck.
+- [ ] Complete browser E2E coverage for guarded transitions, login return paths, back/forward restoration, query/hash navigation, modified clicks and downloads.
+- [ ] Validate the package from a clean external consumer project and inspect npm tarballs before publishing. The compatibility facade remains in place for legacy behavior that has not yet been retired.
+
+### Quiz integrity and server-authoritative submission
+
+- [x] Add a browser security adapter in `@ping-world/platform-web` for visibility, focus, clipboard, context-menu, text-selection, page lifecycle and fullscreen signals. It reports event metadata only and never reads clipboard or page content.
+- [x] Integrate `SecurityEngine` into the public Quiz taker when security enforcement is enabled; ignore file-picker focus changes, coalesce related blur/visibility events, and dispose listeners with the attempt lifecycle.
+- [x] Make the security notice explicit that browser controls are best-effort and cannot reliably detect screenshots or external capture. The current enforcement policy warns on the first distinct focus change and submits after the second; configurable security levels and native adapters remain future work.
+- [x] Extract `resolveVerifiedQuizPath` and `mergeAttemptQuestionSnapshots` into `@ping-world/core`. Branching attempts replay the frozen attempt order using server-stored answers rather than trusting client visited IDs.
+- [x] Keep abandoned-branch answers out of the scoring path, preserve original snapshots when questions are edited or removed, and use frozen attempt questions for piped-answer scoring.
+- [x] Add regression tests for forged/unknown visited IDs, stale branch paths, all-question layouts, conditional branches using participant details, and edited/deleted question snapshots.
+- [x] Normalize legacy quiz custom URL values consistently and serialize structured export values instead of allowing `[object Object]` output.
+- [x] Quiz quality workflow `52284442742` passed on commit `a7a2ffee60d0423ffac0b5204919a77aab11d9dd`: root tests and application typecheck.
+- [ ] Add database-backed API integration tests for attempt creation, progress saves and final submission, including concurrent updates and hostile payloads.
+- [ ] Complete browser E2E coverage for authoring, respondent flows, draft recovery, branching/piping, exports, uploads, accessibility and manual grading.
+- [ ] Add explicit Standard/Controlled/Proctored policies and platform-native security adapters only where the host OS exposes reliable capabilities.
