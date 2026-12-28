@@ -454,9 +454,9 @@ const ToolCard = ({
           <Link title={`Read the ${tool.title} guide`} href={`/docs/${tool.id}`} className='text-[11px] font-medium text-pw-muted transition-colors hover:text-pw-cyan hover:underline'>
             View guide
           </Link>
-          <span className='flex items-center gap-1 text-[10px] font-semibold text-pw-primary'>
+          <Link href={tool.href} onClick={(event) => onClick(event, tool)} className='flex items-center gap-1 text-[10px] font-semibold text-pw-primary hover:underline'>
             Open tool <ArrowRight className='h-3.5 w-3.5' />
-          </span>
+          </Link>
         </div>
         </Card>
     </motion.div>

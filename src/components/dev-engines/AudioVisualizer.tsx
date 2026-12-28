@@ -377,24 +377,16 @@ export default function AudioVisualizer({
         </div>
       </div>
 
-      {/* Waveform derived from decoded audio samples */}
-      <div className='h-28 rounded-xl bg-black/60 border border-white/10 flex items-center justify-center relative overflow-hidden'>
-        <div className='flex items-center h-full gap-[2px] px-4 py-2 w-full justify-around'>
-          {(activeMode === 'editor' && uploadedFile && audioMetadata
-            ? audioMetadata.waveform
-            : createOscillatorPreview(waveType, 64)
-          ).map((amplitude, index) => (
-            <div
-              key={index}
-              className='min-w-[2px] flex-1 bg-pw-primary rounded-full transition-[height] duration-100'
-              style={{
-                height: `${Math.max(3, amplitude * 100)}%`,
-                opacity: activeMode === 'editor' && uploadedFile && audioMetadata ? 0.9 : 0.35,
-              }}
-            />
-          ))}
+      {/* The synthesizer keeps its own preview; the editor has one file-backed waveform below. */}
+      {activeMode === 'synthesizer' && (
+        <div className={`h-28 rounded-xl bg-black/60 border border-white/10 flex items-center justify-center relative overflow-hidden ${isPlaying ? 'motion-safe:animate-pulse' : ''}`}>
+          <div className='flex items-center h-full gap-[2px] px-4 py-2 w-full justify-around'>
+            {createOscillatorPreview(waveType, 64).map((amplitude, index) => (
+              <div key={index} className='min-w-[2px] flex-1 bg-pw-primary rounded-full transition-[height] duration-100' style={{ height: `${Math.max(3, amplitude * 100)}%`, opacity: 0.5 }} />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className='grid grid-cols-1 gap-6'>
         {activeMode === 'synthesizer' && (
@@ -543,23 +535,23 @@ export default function AudioVisualizer({
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-bold uppercase tracking-wide text-pw-primary">Waveform</span>
               <span className="text-[10px] text-pw-muted">
-                {uploadedFile && audioMetadata ? 'Analyzed audio' : `${waveType} oscillator preview`}
+                {audioMetadata ? 'Analyzed audio' : 'Choose audio to view waveform'}
               </span>
             </div>
             <div
               role="img"
-              aria-label={uploadedFile && audioMetadata ? 'Waveform generated from the selected audio file' : `Preview of a ${waveType} oscillator waveform`}
+              aria-label={audioMetadata ? 'Waveform generated from the selected audio file' : 'Choose an audio file to display its waveform'}
               className="flex h-20 items-center gap-[2px] overflow-hidden"
             >
-              {(audioMetadata?.waveform?.length
-                ? audioMetadata.waveform
-                : createOscillatorPreview(waveType, 64)
-              ).map((amplitude, index) => (
+              {(audioMetadata?.waveform?.length ? audioMetadata.waveform : Array.from({ length: 64 }, () => 0.04)).map((amplitude, index, waveform) => (
                 <span
                   key={index}
                   aria-hidden="true"
-                  className="min-w-[2px] flex-1 rounded-full bg-pw-primary/85"
-                  style={{ height: `${Math.max(3, amplitude * 100)}%` }}
+                  className="min-w-[2px] flex-1 rounded-full bg-pw-primary transition-opacity duration-100"
+                  style={{
+                    height: `${Math.max(3, amplitude * 100)}%`,
+                    opacity: audioMetadata && waveform.length > 0 && index / waveform.length <= filePreviewTime / audioMetadata.duration ? 1 : 0.42,
+                  }}
                 />
               ))}
             </div>
