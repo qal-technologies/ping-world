@@ -1,78 +1,15 @@
 
+import { evaluateCalculationExpression, type CalculationVariables } from "./calculationEngine.js";
+
 /**
- * Evaluate a basic arithmetic expression without dynamic code execution.
- * Supports decimals, unary signs, parentheses and +, -, *, / operators.
+ * Backwards-compatible arithmetic helper. All calculator, quiz and evaluation
+ * formulas delegate to the same bounded Ping World calculation engine.
  */
-export function evaluateArithmeticExpression(expression: string): number {
-  if (typeof expression !== "string" || expression.length === 0 || expression.length > 256) {
-    throw new RangeError("Enter an arithmetic expression containing at most 256 characters.");
-  }
-
-  let cursor = 0;
-  const source = expression;
-
-  const skipWhitespace = (): void => {
-    while (cursor < source.length && /\s/.test(source[cursor]!)) cursor += 1;
-  };
-
-  const parsePrimary = (): number => {
-    skipWhitespace();
-    const character = source[cursor];
-
-    if (character === "+" || character === "-") {
-      cursor += 1;
-      const value = parsePrimary();
-      return character === "-" ? -value : value;
-    }
-
-    if (character === "(") {
-      cursor += 1;
-      const value = parseExpression();
-      skipWhitespace();
-      if (source[cursor] !== ")") throw new SyntaxError("A closing parenthesis is missing.");
-      cursor += 1;
-      return value;
-    }
-
-    const match = /^(?:\d+(?:\.\d*)?|\.\d+)/.exec(source.slice(cursor));
-    if (!match) throw new SyntaxError("Enter a valid arithmetic expression.");
-    cursor += match[0].length;
-    const value = Number(match[0]);
-    if (!Number.isFinite(value)) throw new RangeError("The number is outside the supported range.");
-    return value;
-  };
-
-  const parseMultiplication = (): number => {
-    let value = parsePrimary();
-    while (true) {
-      skipWhitespace();
-      const operator = source[cursor];
-      if (operator !== "*" && operator !== "/") return value;
-      cursor += 1;
-      const right = parsePrimary();
-      if (operator === "/" && right === 0) throw new RangeError("Cannot divide by zero.");
-      value = operator === "*" ? value * right : value / right;
-      if (!Number.isFinite(value)) throw new RangeError("The result is outside the supported number range.");
-    }
-  };
-
-  const parseExpression = (): number => {
-    let value = parseMultiplication();
-    while (true) {
-      skipWhitespace();
-      const operator = source[cursor];
-      if (operator !== "+" && operator !== "-") return value;
-      cursor += 1;
-      const right = parseMultiplication();
-      value = operator === "+" ? value + right : value - right;
-      if (!Number.isFinite(value)) throw new RangeError("The result is outside the supported number range.");
-    }
-  };
-
-  const result = parseExpression();
-  skipWhitespace();
-  if (cursor !== source.length) throw new SyntaxError("The expression contains an unsupported character or operator.");
-  return result;
+export function evaluateArithmeticExpression(
+  expression: string,
+  variables: CalculationVariables = {},
+): number {
+  return evaluateCalculationExpression(expression, variables);
 }
 
 export interface NumericSummary {
