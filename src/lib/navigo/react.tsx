@@ -366,10 +366,10 @@ export function useNavigoRouter(): ReturnType<typeof useRouter> {
     () => ({
       ...router,
       push: (href, options) => {
-        void navigate(href, { scroll: options?.scroll ?? true });
+        void navigate(href, { scroll: options?.scroll === false ? false : 'auto' });
       },
       replace: (href, options) => {
-        void replace(href, { scroll: options?.scroll ?? true });
+        void replace(href, { scroll: options?.scroll === false ? false : 'auto' });
       },
       back: () => {
         void back();
