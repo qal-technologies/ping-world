@@ -32,7 +32,7 @@ export function normalizeQuizCustomUrl(
 
   seen.add(value);
   const record = value as Record<string, unknown>;
-  for (const key of ["slug", "customUrl", "custom_url", "custom_id", "customId", "id", "value", "key"]) {
+  for (const key of ["slug", "customUrl", "custom_url", "custom_id", "customId", "id", "value", "key", "data", "result", "record", "payload"]) {
     const descriptor = Object.getOwnPropertyDescriptor(record, key);
     if (!descriptor || !("value" in descriptor)) continue;
     const normalized = normalizeQuizCustomUrl(descriptor.value, depth + 1, seen);
