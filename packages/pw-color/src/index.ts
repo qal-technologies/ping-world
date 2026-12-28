@@ -64,7 +64,7 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
       primary:"#F472B6",secondary:"#DB2777",background:"#120812",surface:"#1C0D1B",
       surfaceElevated:"#2A1328",surfaceMuted:"#3B1B37",text:"#FFF5FB",muted:"#C5A0B7",
       border:"rgba(244,114,182,0.2)",accent:"#542044",accentSoft:"rgba(244,114,182,0.15)",
-      sidebar:"#180B18",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#67E8F9"
+      sidebar:"#180B18",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#DB2777"
     },
     gradient:{angle:135,stops:["#F472B6","#DB2777","#8B5CF6"]}
   },
@@ -74,7 +74,7 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
       primary:"#34D399",secondary:"#059669",background:"#04120D",surface:"#081C14",
       surfaceElevated:"#10291E",surfaceMuted:"#183B2B",text:"#F1FFF7",muted:"#9ABBA8",
       border:"rgba(52,211,153,0.2)",accent:"#174A35",accentSoft:"rgba(52,211,153,0.15)",
-      sidebar:"#06170F",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#67E8F9"
+      sidebar:"#06170F",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#059669"
     },
     gradient:{angle:135,stops:["#34D399","#059669","#22D3EE"]}
   },
@@ -84,27 +84,27 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
       primary:"#FB7185",secondary:"#E11D48",background:"#15070B",surface:"#210B12",
       surfaceElevated:"#30111B",surfaceMuted:"#451827",text:"#FFF5F6",muted:"#C9A0AA",
       border:"rgba(251,113,133,0.2)",accent:"#5A1B2A",accentSoft:"rgba(251,113,133,0.15)",
-      sidebar:"#1B0910",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#67E8F9"
+      sidebar:"#1B0910",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#E11D48"
     },
     gradient:{angle:135,stops:["#FB7185","#E11D48","#F97316"]}
   },
   blue: {
     id:"blue",name:"Blue",description:"A confident sky-blue and cobalt palette over deep navy surfaces.",
     colors:{
-      primary:"#60A5FA",secondary:"#2563EB",background:"#060D1A",surface:"#0B1728",
+      primary:"#60A5FA",secondary:"#3B82F6",background:"#060D1A",surface:"#0B1728",
       surfaceElevated:"#12243B",surfaceMuted:"#1B3450",text:"#F3F8FF",muted:"#9CB1CA",
       border:"rgba(96,165,250,0.2)",accent:"#173B63",accentSoft:"rgba(96,165,250,0.15)",
-      sidebar:"#081322",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#67E8F9"
+      sidebar:"#081322",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#3B82F6"
     },
     gradient:{angle:135,stops:["#60A5FA","#2563EB","#22D3EE"]}
   },
   orange: {
     id:"orange",name:"Orange",description:"A warm orange and amber palette with dark bronze surfaces.",
     colors:{
-      primary:"#FB923C",secondary:"#EA580C",background:"#150B04",surface:"#211307",
+      primary:"#FB923C",secondary:"#D97706",background:"#150B04",surface:"#211307",
       surfaceElevated:"#301C0B",surfaceMuted:"#452710",text:"#FFF8EF",muted:"#C7A98C",
       border:"rgba(251,146,60,0.2)",accent:"#573014",accentSoft:"rgba(251,146,60,0.15)",
-      sidebar:"#1B0F05",success:"#4ADE80",warning:"#FBBF24",danger:"#FB7185",cyan:"#67E8F9"
+      sidebar:"#1B0F05",success:"#4ADE80",warning:"#FBBF24",danger:"#FB7185",cyan:"#D97706"
     },
     gradient:{angle:135,stops:["#FB923C","#EA580C","#FBBF24"]}
   },
@@ -114,7 +114,7 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
       primary:"#FFFFFF",secondary:"#CBD5E1",background:"#080B12",surface:"#111722",
       surfaceElevated:"#1A2330",surfaceMuted:"#263344",text:"#FFFFFF",muted:"#AEB9C8",
       border:"rgba(226,232,240,0.2)",accent:"#344155",accentSoft:"rgba(226,232,240,0.14)",
-      sidebar:"#0D121B",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#67E8F9"
+      sidebar:"#0D121B",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#CBD5E1"
     },
     gradient:{angle:135,stops:["#FFFFFF","#CBD5E1","#64748B"]}
   },
@@ -124,7 +124,7 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
       primary:"#111827",secondary:"#374151",background:"#F8FAFC",surface:"#FFFFFF",
       surfaceElevated:"#FFFFFF",surfaceMuted:"#E2E8F0",text:"#111827",muted:"#475569",
       border:"rgba(15,23,42,0.18)",accent:"#E2E8F0",accentSoft:"rgba(15,23,42,0.08)",
-      sidebar:"#F1F5F9",success:"#047857",warning:"#B45309",danger:"#BE123C",cyan:"#0E7490"
+      sidebar:"#F1F5F9",success:"#047857",warning:"#B45309",danger:"#BE123C",cyan:"#374151"
     },
     gradient:{angle:135,stops:["#111827","#374151","#64748B"]}
   }

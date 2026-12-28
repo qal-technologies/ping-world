@@ -341,8 +341,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void preferencesPort.load().then((preferences) => {
         if (!active) return;
         const hasProAppearance = tierAtLeast(premiumTier, resolveTier(PRO_APPEARANCE.minimumTier));
+        const savedStyleId = preferences.appearance.proStyle;
+        const legacyStyleAliases: Readonly<Record<string, string>> = {
+          violet: "classic",
+          cyan: "blue",
+          amber: "orange",
+          compact: "classic",
+        };
         const styleId = hasProAppearance
-          ? preferences.appearance.proStyle
+          ? legacyStyleAliases[savedStyleId] ?? savedStyleId
           : PRO_APPEARANCE.defaultStyle;
         const styleConfig = PRO_APPEARANCE.styles.find((item) => item.id === styleId)
           ?? PRO_APPEARANCE.styles[0];

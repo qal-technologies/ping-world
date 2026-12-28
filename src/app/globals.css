@@ -1188,7 +1188,7 @@ pre {
 .orb {
   position: absolute;
   border-radius: 40%;
-  filter: blur(1px);
+  filter: blur(28px);
   pointer-events: none;
   z-index: 0;
 }
@@ -1227,7 +1227,7 @@ pre {
   width: 90vmin;
   height: 90vmin;
   border-radius: 50%;
-  background: black;
+  background: color-mix(in srgb, var(--pw-bg) 45%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--pw-primary) 22%, transparent);
   border-bottom: 2px dotted color-mix(in srgb, var(--pw-secondary) 48%, transparent);
   border-left: 5px dotted color-mix(in srgb, var(--pw-primary) 42%, transparent);
@@ -1547,6 +1547,18 @@ button,
     radial-gradient(circle at 82% 32%, color-mix(in srgb, var(--pw-secondary) 20%, transparent) 0 1.2px, transparent 2.2px),
     radial-gradient(circle at 58% 78%, color-mix(in srgb, var(--pw-primary) 16%, transparent) 0 1.2px, transparent 2.2px);
   background-size: 190px 190px, 260px 260px, 320px 320px;
+  animation: pw-pro-sparkle 18s linear infinite;
+}
+:root[data-pw-pro-effects="glitter"][data-pw-pro-background="custom"] body {
+  background-image:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--pw-primary) 18%, transparent) 0 1.2px, transparent 2.2px),
+    radial-gradient(circle at 82% 32%, color-mix(in srgb, var(--pw-secondary) 20%, transparent) 0 1.2px, transparent 2.2px),
+    radial-gradient(circle at 58% 78%, color-mix(in srgb, var(--pw-primary) 16%, transparent) 0 1.2px, transparent 2.2px),
+    linear-gradient(color-mix(in srgb, var(--pw-bg) 54%, transparent), color-mix(in srgb, var(--pw-bg) 64%, transparent)),
+    var(--pw-pro-background-image);
+  background-position: 0 0, 0 0, 0 0, center, center;
+  background-size: 190px 190px, 260px 260px, 320px 320px, cover, cover;
+  background-attachment: fixed;
   animation: pw-pro-sparkle 18s linear infinite;
 }
 :root[data-pw-pro-background="custom"] body {

@@ -41,6 +41,11 @@ export function getProAppearanceTokens(style: ProAppearanceStyle): Readonly<Reco
     "--pw-primary": style.primary,
     "--pw-primary-foreground": getAccentForeground(style.primary),
     "--pw-logo-filter": style.logoFilter,
+    "--pw-gradient-brand": "linear-gradient(135deg, " + style.primary + ", " + style.secondary + ")",
+    "--pw-gradient-cta": style.id === "black"
+      ? "linear-gradient(135deg, color-mix(in srgb, " + style.primary + " 82%, black), color-mix(in srgb, " + style.secondary + " 82%, black))"
+      : "linear-gradient(135deg, color-mix(in srgb, " + style.primary + " 85%, white), color-mix(in srgb, " + style.secondary + " 85%, white))",
+    "--pw-gradient-foreground": style.id === "black" ? "#FFFFFF" : "#080B12",
     "--pw-secondary": style.secondary,
     "--pw-secondary-foreground": getAccentForeground(style.secondary),
     "--pw-bg": style.background,
