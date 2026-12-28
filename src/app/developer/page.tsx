@@ -49,7 +49,6 @@ const links = [
     href: 'https://www.youtube.com/@ping-world',
     icon: Youtube,
   },
-  {
 ];
 
 export default function DeveloperProfilePage() {
