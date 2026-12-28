@@ -551,12 +551,16 @@ These fixes are on the current branch head but have not yet been covered by a fr
 
 ### Navigo application migration
 
-- [x] Replace all application-source `next/link` imports with `NavigoLink`. Native anchors remain appropriate for external origins, mail and telephone links, downloads, and fragment-only navigation.
-- [x] Add `useNavigoRouter()` as the Next App Router-compatible facade. Internal `push`, `replace` and `back` transitions go through Navigo; Next.js `refresh`, `forward` and route prefetch remain available.
+- [x] Replace all application-source `next/link` imports with `NavigoLink`. Same-tab HTTP(S) links, including external origins, pass through Navigo; downloads, modified clicks, explicit new-window targets, mail/telephone actions and fragment-only anchors preserve native browser semantics.
+- [x] Add `useNavigoRouter()` as the Next App Router-compatible facade. `push`, `replace`, guarded `back`/`forward`, `refresh` and `prefetch` actions go through Navigo and its active adapter.
+- [x] Expand the core URL resolver to classify safe internal and external HTTP(S) targets. Global hooks apply to external navigation; internal route rules do not leak across origins. External links always use adapter hard-navigation and never SPA push/replace.
+- [x] Add `createRouterAdapter` / `createMappedRouterAdapter` for framework-neutral host integration, with URL reading, push/replace, hard navigation, refresh, prefetch and location subscription callbacks. A custom adapter can replace the Next adapter at runtime or be supplied to `NavigoProvider`.
+- [x] Add guarded forward history so `useNavigoRouter().forward()` does not bypass route policies.
+- [x] Add regression coverage for external URL classification, credential/scheme/path rejection, hard-navigation delegation, no SPA dispatch for external links, guarded forward history, refresh and prefetch actions.
 - [x] Preserve both Next route prefetch and the compatibility prefetch hint from `NavigoLink`.
-- [x] Add `verify:navigo-links` to the root test pipeline. It rejects new `next/link` imports and direct Next router push/replace/back calls outside the Navigo adapter.
+- [x] Add `verify:navigo-links` to the root test pipeline. It rejects new `next/link` imports and direct `useRouter` imports outside the Navigo integration.
 - [x] Platform client workflow `52284442716` passed on commit `a7a2ffee60d0423ffac0b5204919a77aab11d9dd`: web typecheck, full tests and production build; desktop Next.js typecheck/static export, core/platform/config tests and Tauri native-host check; mobile Expo compatibility and typecheck.
-- [ ] Complete browser E2E coverage for guarded transitions, login return paths, back/forward restoration, query/hash navigation, modified clicks and downloads.
+- [ ] Complete browser E2E coverage for guarded internal/external transitions, external redirects, login return paths, back/forward restoration, query/hash navigation, modified clicks, downloads, new-tab semantics and adapter replacement.
 - [ ] Validate the package from a clean external consumer project and inspect npm tarballs before publishing. The compatibility facade remains in place for legacy behavior that has not yet been retired.
 
 ### Quiz integrity and server-authoritative submission
