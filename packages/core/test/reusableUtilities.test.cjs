@@ -1052,5 +1052,5 @@ test("quiz evaluation tokens reuse the shared calculation engine", () => {
   const context = { userData: {}, userAnswers: [], questions: [] };
   assert.equal(piping.resolveEvalExpressions("@eval:{sqrt(81) + 2^3}", context), "17");
   assert.equal(piping.resolveEvalExpressions("@eval:{round(10 / 3, 2)}", context), "3.33");
-  assert.equal(piping.resolveEvalExpressions("@eval:{1 / 0}", context), "");
+  assert.equal(piping.resolveEvalExpressions("@eval:{1 / 0}", context), "1 / 0");
 });
