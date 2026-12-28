@@ -30,7 +30,7 @@ import { toast } from 'sonner';
 import { QRCodeSVG } from 'qrcode.react';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
 import { createQrPayload } from '@ping-world/core';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 export default function QrCodeGeneratorPage() {
   const searchParams = useSearchParams();
