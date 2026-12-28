@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import {motion} from 'motion/react';
 import { AlertTriangle, Clock, ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 export function UnderReview() {
   return (
