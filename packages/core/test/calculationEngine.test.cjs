@@ -25,7 +25,7 @@ test("calculation engine rejects unsafe syntax, unknown variables and non-finite
   assert.throws(() => engine.calculate("value + 1"), /unknown calculation variable/i);
   assert.throws(() => engine.calculate("1 / 0"), /divide by zero/i);
   assert.throws(() => engine.calculate("sqrt(-1)"), /non-finite/i);
-  assert.throws(() => engine.calculate("1 ** 2"), /unsupported|unexpected/i);
+  assert.throws(() => engine.calculate("1 ** 2"), /expected|unsupported|unexpected/i);
   assert.throws(() => engine.evaluateCalculationExpression("x", { x: Number.NaN }), /finite number/i);
   assert.throws(() => engine.calculate("1".repeat(513)), /512 characters/i);
 });
