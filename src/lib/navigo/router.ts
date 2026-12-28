@@ -252,6 +252,30 @@ export const Navigo = {
     return Navigo.to(route, { ...options, replace: true });
   },
 
+  /** Navigates forward through Navigo's guarded in-app history. */
+  async forward(): Promise<void> {
+    if (activeEngine) {
+      await activeEngine.forward();
+      return;
+    }
+    if (typeof window !== "undefined") window.history.forward();
+  },
+
+  /** Refreshes the active route through the registered host-router adapter. */
+  async refresh(): Promise<boolean> {
+    if (activeEngine) return activeEngine.refresh();
+    if (typeof window === "undefined") return false;
+    window.location.reload();
+    return true;
+  },
+
+  /** Prefetches a safe internal route through the active host-router adapter. */
+  prefetch(route: string): boolean {
+    if (activeEngine?.prefetch(route)) return true;
+    getCore().prefetch(route);
+    return false;
+  },
+
   /**
    * Intelligently navigates back within the app's internal history stack.
    * If the user reached the site directly via URL bar or external link,
