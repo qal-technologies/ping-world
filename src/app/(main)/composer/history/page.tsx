@@ -2,7 +2,7 @@
 
 // jules edit: Dedicated Post History Page with search, pagination, platform badges, re-post, and copy actions
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { useRouter } from 'next/navigation';
 import {
   History,
