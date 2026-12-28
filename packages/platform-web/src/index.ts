@@ -6,6 +6,7 @@ export { createBrowserStoragePort } from "./storage.js";
 export { createBrowserPreferencesPort } from "./preferences.js";
 export { createBrowserFileAccessPort } from "./files.js";
 export { browserImageCodec } from "./imageCodec.js";
+export { createBrowserSecurityAdapter } from "./security.js";
 
 type BrowserWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
