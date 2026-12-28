@@ -37,17 +37,16 @@ export function resolveVerifiedQuizPath(
   const questionMap = new Map(
     input.questions.map((question) => [String(question.id), question]),
   );
-  const uniqueKnownIds = (values: readonly string[]) =>
+  const uniqueIds = (values: readonly string[]) =>
     Array.from(
-      new Set(
-        values
-          .filter((value): value is string => typeof value === "string")
-          .filter((value) => questionMap.has(value)),
-      ),
+      new Set(values.filter((value): value is string => typeof value === "string")),
     );
+  const uniqueKnownIds = (values: readonly string[]) =>
+    uniqueIds(values).filter((value) => questionMap.has(value));
 
   const questionOrder = uniqueKnownIds(input.questionOrder);
-  const visitedIds = uniqueKnownIds(input.visitedQuestionIds ?? []);
+  const visitedClaims = uniqueIds(input.visitedQuestionIds ?? []);
+  const visitedIds = uniqueKnownIds(visitedClaims);
   const allQuestionsInPath =
     input.calculateAllBranches === true ||
     (input.quizScroll === true && input.quizLayout !== "scroll_show");
@@ -76,7 +75,7 @@ export function resolveVerifiedQuizPath(
   return Object.freeze({
     questionIds: Object.freeze(questionIds),
     ignoredVisitedQuestionIds: Object.freeze(
-      visitedIds.filter((id) => !verified.has(id)),
+      visitedClaims.filter((id) => !verified.has(id)),
     ),
     source,
   });
