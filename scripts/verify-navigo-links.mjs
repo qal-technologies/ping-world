@@ -5,6 +5,8 @@ const sourceRoot = path.resolve("src");
 const extensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const ignoredDirectories = new Set([".next", "node_modules", "dist", "build"]);
 const importPattern = /\bfrom\s*["']next\/link["']|\bimport\s*\(\s*["']next\/link["']\s*\)/g;
+const directNextRouterImport = /import\s*\{[^}]*\buseRouter\b[^}]*\}\s*from\s*["']next\/navigation["']/;
+const directNextNavigationCall = /\b(?:router|nextRouter|appRouter)\.(?:push|replace|back)\s*\(/g;
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -23,10 +25,22 @@ async function walk(directory) {
 const violations = [];
 for (const file of await walk(sourceRoot)) {
   const content = await readFile(file, "utf8");
+  const relativePath = path.relative(process.cwd(), file);
   if (importPattern.test(content)) {
-    violations.push(path.relative(process.cwd(), file));
+    violations.push(relativePath);
   }
   importPattern.lastIndex = 0;
+
+  // Next's router remains the rendering adapter inside Navigo itself. App
+  // components must use useNavigoRouter for push/replace/back transitions.
+  if (
+    relativePath !== path.join("src", "lib", "navigo", "react.tsx") &&
+    directNextRouterImport.test(content) &&
+    directNextNavigationCall.test(content)
+  ) {
+    violations.push(`${relativePath} (direct Next router transition)`);
+  }
+  directNextNavigationCall.lastIndex = 0;
 }
 
 if (violations.length) {
