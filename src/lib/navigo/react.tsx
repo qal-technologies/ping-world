@@ -539,8 +539,10 @@ export interface NavigoLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement>
   preserveForm?: boolean;
   /** If true, attempts to restore form input progress on target page */
   restoreForm?: boolean;
-  /** Safe fallback URL if guard fails */
+  /** Safe fallback URL if an internal route guard fails */
   fallback?: string;
+  /** Allow external HTTP(S) navigation through the active adapter (default true). */
+  allowExternal?: boolean;
   /** Inline guard: boolean or async evaluation function */
   guard?: boolean | (() => boolean | Promise<boolean>);
   /** Automatically prefetch the route when the link is hovered or touched (default: true) */
@@ -590,6 +592,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     preserveForm = false,
     restoreForm = false,
     fallback = '/',
+    allowExternal = true,
     guard,
     prefetchOnHover = true,
     prefetchOnVisible = false,
@@ -675,7 +678,8 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     await Navigo.to(href, {
       replace,
       saveOrigin,
-      fallback,
+      fallback: navigableTarget.external ? undefined : fallback,
+      allowExternal,
       guard,
       preserveForm,
       restoreForm,
