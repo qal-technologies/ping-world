@@ -1030,7 +1030,7 @@ function Taker() {
                         access.accessToken,
                       );
                   }
-                  void Navigo.refresh();
+                  void Navigo.hardRefresh();
                 }
               } catch {
                 // The key form remains available if the allowlist check cannot run.
@@ -2943,7 +2943,7 @@ function Taker() {
             ).catch(() => {});
           }
           await HybridStorage.deleteQuizAttemptDraft(quiz.id);
-          void Navigo.refresh();
+          void Navigo.hardRefresh();
         }}
         submissionRef={finalSubmissionSnapshotRef}
         key={'ping-world-assessment-submission-page'}
