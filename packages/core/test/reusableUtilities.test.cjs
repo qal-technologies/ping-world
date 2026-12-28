@@ -8,6 +8,7 @@ const segments = require("../../../.pw-core-tests/core/src/textSegmentation.js")
 const preferences = require("../../../.pw-core-tests/core/src/preferences.js");
 const config = require("../../../.pw-core-tests/config/src/index.js");
 const password = require("../../../.pw-core-tests/core/src/password.js");
+const piping = require("../../../.pw-core-tests/core/src/quizPiping.js");
 
 test("date helpers reject invalid values and use calendar-day arithmetic", () => {
   assert.equal(dates.toValidDate("not-a-date"), null);
@@ -1045,4 +1046,11 @@ test("quiz builder category assignment inserts into existing group without losin
   const ungrouped = engine.setQuizQuestionCategory(assigned.questions, "loose");
   assert.equal(ungrouped.questions[1].category, undefined);
   assert.equal(ungrouped.activeIndex, null);
+});
+
+test("quiz evaluation tokens reuse the shared calculation engine", () => {
+  const context = { userData: {}, userAnswers: [], questions: [] };
+  assert.equal(piping.resolveEvalExpressions("@eval:{sqrt(81) + 2^3}", context), "17");
+  assert.equal(piping.resolveEvalExpressions("@eval:{round(10 / 3, 2)}", context), "3.33");
+  assert.equal(piping.resolveEvalExpressions("@eval:{1 / 0}", context), "");
 });
