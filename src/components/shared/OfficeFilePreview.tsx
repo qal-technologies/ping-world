@@ -37,10 +37,10 @@ async function fetchFile(
 
 function Loading({ progress, label }: { progress: number | null; label: string }) {
   return (
-    <div className='flex min-h-64 flex-col items-center justify-center gap-3 p-8 text-center text-slate-500' role='status' aria-live='polite'>
-      <LoaderCircle className='h-8 w-8 animate-spin text-cyan-500' />
+    <div className='flex min-h-64 flex-col items-center justify-center gap-3 p-8 text-center text-pw-muted' role='status' aria-live='polite'>
+      <LoaderCircle className='h-8 w-8 animate-spin text-pw-primary' />
       <p className='text-sm font-medium'>{label}{progress !== null ? ` · ${progress}%` : ''}</p>
-      {progress !== null && <div className='h-1.5 w-48 overflow-hidden rounded-full bg-slate-200'><div className='h-full rounded-full bg-gradient-to-r from-cyan-400 to-violet-500 transition-[width]' style={{ width: `${progress}%` }} /></div>}
+      {progress !== null && <div className='h-1.5 w-48 overflow-hidden rounded-full bg-pw-surface-muted'><div className='h-full rounded-full bg-pw-primary transition-[width]' style={{ width: `${progress}%` }} /></div>}
     </div>
   );
 }
@@ -49,8 +49,8 @@ function PreviewError({ message, retry }: { message: string; retry: () => void }
   return (
     <div className='flex min-h-64 flex-col items-center justify-center gap-3 p-8 text-center'>
       <AlertTriangle className='h-8 w-8 text-amber-500' />
-      <p className='max-w-lg text-sm text-slate-600'>{message}</p>
-      <button type='button' onClick={retry} className='inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-slate-50'><RefreshCw className='h-4 w-4' />Try again</button>
+      <p className='max-w-lg text-sm text-pw-muted'>{message}</p>
+      <button type='button' onClick={retry} className='inline-flex items-center gap-2 rounded-lg border border-pw-primary/25 bg-pw-surface-muted px-3 py-2 text-sm font-medium text-pw-text transition-colors hover:bg-pw-primary/10'><RefreshCw className='h-4 w-4' />Try again</button>
     </div>
   );
 }
