@@ -47,6 +47,20 @@ test("location adapter supports full document navigation and rejects external UR
   assert.throws(() => adapter.navigate("https://evil.example", { replace: false }), /another origin/i);
 });
 
+test("history and location adapters delegate external HTTP(S) URLs to native navigation", () => {
+  const historyWindow = fakeWindow();
+  const historyAdapter = createHistoryAdapter(historyWindow);
+  historyAdapter.navigate("https://outside.example/path?q=1", { replace: false });
+  assert.deepEqual(historyWindow.calls[0], ["assign", "https://outside.example/path?q=1"]);
+  historyAdapter.navigate("https://outside.example/replace", { replace: true });
+  assert.deepEqual(historyWindow.calls[1], ["location-replace", "https://outside.example/replace"]);
+
+  const locationWindow = fakeWindow();
+  const locationAdapter = createLocationAdapter(locationWindow);
+  locationAdapter.navigate("https://outside.example/docs", { replace: false });
+  assert.deepEqual(locationWindow.calls[0], ["assign", "https://outside.example/docs"]);
+});
+
 test("browser adapters require an explicit or available Window", () => {
   assert.throws(() => createHistoryAdapter(undefined), /Window/i);
 });
