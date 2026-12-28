@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
 import { Brain, Info, Lock, MessageCircle, X } from 'lucide-react';
 import Image from 'next/image';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { Navigo } from '@/lib/navigo';
 
 export default function IntroSection({
