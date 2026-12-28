@@ -163,4 +163,4 @@ The application adopts Navigo incrementally while keeping Next.js as its renderi
 5. Add parity tests for every behavior still supplied by the compatibility facade.
 6. Remove legacy code only after repository-wide reference search, browser E2E, clean-consumer build, test and platform checks prove it is unused.
 
-The root test pipeline includes `verify:navigo-links` to prevent new `next/link` imports and direct Next router push/replace/back calls outside the adapter. The package remains private until its external-consumer and release checks are complete.
+The root test pipeline includes `verify:navigo-links` to prevent new `next/link` imports and direct `useRouter` imports outside the Navigo integration. The package remains private until its external-consumer and release checks are complete.
