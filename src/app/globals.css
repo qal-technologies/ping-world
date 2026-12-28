@@ -37,6 +37,10 @@
   --pw-primary-foreground: #000000;
   --pw-secondary-foreground: #ffffff;
   --pw-accent-foreground: #ffffff;
+  --pw-success-foreground: #000000;
+  --pw-warning-foreground: #000000;
+  --pw-danger-foreground: #000000;
+  --pw-cyan-foreground: #000000;
   --pw-gradient-brand: linear-gradient(135deg, #985cff, #2255fd);
   --pw-logo-filter: hue-rotate(0deg) saturate(1.1);
   --pw-gradient-cta: linear-gradient(135deg, color-mix(in srgb, var(--pw-primary) 85%, white), color-mix(in srgb, var(--pw-secondary) 85%, white));
@@ -114,12 +118,20 @@
 }
 
 /* Common legacy white-alpha utilities now derive from the active profile. */
-:root[data-pw-pro-style] [class~="border-white/5"],
-:root[data-pw-pro-style] [class~="border-white/10"],
-:root[data-pw-pro-style] [class~="border-white/15"],
-:root[data-pw-pro-style] [class~="border-white/20"],
+:root[data-pw-pro-style] [class~="border-white/5"] {
+  border-color: color-mix(in srgb, var(--pw-primary) 5%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="border-white/10"] {
+  border-color: color-mix(in srgb, var(--pw-primary) 10%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="border-white/15"] {
+  border-color: color-mix(in srgb, var(--pw-primary) 15%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="border-white/20"] {
+  border-color: color-mix(in srgb, var(--pw-primary) 20%, transparent) !important;
+}
 :root[data-pw-pro-style] [class~="border-white/25"] {
-  border-color: color-mix(in srgb, var(--pw-border) 92%, transparent) !important;
+  border-color: color-mix(in srgb, var(--pw-primary) 25%, transparent) !important;
 }
 :root[data-pw-pro-style] [class~="bg-white/[0.025]"] {
   background-color: color-mix(in srgb, var(--pw-text) 2.5%, transparent) !important;
@@ -142,11 +154,17 @@
 :root[data-pw-pro-style] [class~="hover:bg-white/10"]:hover {
   background-color: color-mix(in srgb, var(--pw-text) 10%, transparent) !important;
 }
-:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/40"],
-:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/60"],
-:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/70"],
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/40"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 40%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/60"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 60%, transparent) !important;
+}
+:root[data-pw-pro-style] [class~="bg-[#0c0d1c]/70"] {
+  background-color: color-mix(in srgb, var(--pw-surface) 70%, transparent) !important;
+}
 :root[data-pw-pro-style] [class~="bg-[#0c0d1c]/80"] {
-  background-color: color-mix(in srgb, var(--pw-surface) 88%, transparent) !important;
+  background-color: color-mix(in srgb, var(--pw-surface) 80%, transparent) !important;
 }
 
 /* Only the Ping World brand mark is hue-adjusted; user images stay untouched. */
@@ -199,9 +217,20 @@
 :root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-cyan"] {
   color: var(--pw-secondary-foreground) !important;
 }
-:root[data-pw-pro-style="black"] [class~="text-white"][class~="bg-pw-danger"],
-:root[data-pw-pro-style="black"] [class~="text-white"][class~="bg-pw-success"] {
-  color: #ffffff !important;
+:root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-accent"] {
+  color: var(--pw-accent-foreground) !important;
+}
+:root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-success"] {
+  color: var(--pw-success-foreground) !important;
+}
+:root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-warning"] {
+  color: var(--pw-warning-foreground) !important;
+}
+:root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-danger"] {
+  color: var(--pw-danger-foreground) !important;
+}
+:root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-cyan"] {
+  color: var(--pw-cyan-foreground) !important;
 }
 
 
@@ -1037,10 +1066,10 @@ pre {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
   pointer-events: none;
   z-index: 0;
-  opacity: 0.35;
+  opacity: 0.45;
 }
 
 /* ─── Divider ────────────────────────────────────────────────── */

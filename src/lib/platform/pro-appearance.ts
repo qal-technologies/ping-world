@@ -53,6 +53,10 @@ export function getProAppearanceTokens(style: ProAppearanceStyle): Readonly<Reco
     "--pw-warning": style.warning,
     "--pw-danger": style.danger,
     "--pw-cyan": style.cyan,
+    "--pw-success-foreground": getAccentForeground(style.success),
+    "--pw-warning-foreground": getAccentForeground(style.warning),
+    "--pw-danger-foreground": getAccentForeground(style.danger),
+    "--pw-cyan-foreground": getAccentForeground(style.cyan),
     "--pw-light-bg": "color-mix(in srgb, " + style.background + " 92%, white)",
     "--pw-glass": "color-mix(in srgb, " + style.surface + " 78%, transparent)",
   };

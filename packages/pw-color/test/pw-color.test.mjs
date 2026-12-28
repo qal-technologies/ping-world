@@ -31,6 +31,12 @@ test("exposes distinct semantic palettes with valid colors and gradients",()=>{
     for(const value of Object.values(palette.colors)) assert.doesNotThrow(()=>parseColor(value));
     assert.equal(getAccessibleForeground(palette.colors.primary).meetsMinimum,true,palette.id);
     assert.ok(palette.gradient.stops.length>=2);
+    const variables=createPwColorStore(palette.id).getCssVariables();
+    for(const role of ["primary","secondary","accent","success","warning","danger","cyan"]){
+      const foreground=variables["--pw-"+role+"-foreground"];
+      assert.ok(foreground,palette.id+" missing "+role+" foreground");
+      assert.ok(getContrastRatio(foreground,palette.colors[role])>=4.5,palette.id+" "+role+" foreground contrast");
+    }
   }
   assert.equal(getPwColorPalette("missing"),null);
 });
