@@ -67,8 +67,8 @@ export function ShareCopyButton({
 
   const handleCopy = async () => {
     try {
-      if (typeof value !== 'string' || !value.trim()) {
-        throw new TypeError('There is no valid text or link to copy.');
+      if (typeof value !== 'string' || !value.trim() || value.includes('[object Object]')) {
+        throw new TypeError('There is no valid text or link to copy. Refresh the page if this is a shared quiz link.');
       }
       const detected = detectSharePayload(value);
       await navigator.clipboard.writeText(detected.value);
