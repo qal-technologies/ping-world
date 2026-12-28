@@ -82,6 +82,8 @@ The root entry has no React, Next.js, React Native, Tauri or Node-specific runti
 - `forward()`: move through guarded in-app forward history.
 - `refresh()`: request a refresh through the active router adapter.
 - `prefetch(target)`: request same-origin route prefetch through the active adapter.
+- `pushState(state)` / `replaceState(state)`: manage bounded, same-document transient state through the adapter.
+- `historyBack()` / `historyForward()`: consume transient state entries through native host history actions; these are distinct from guarded route `back()` / `forward()`.
 - `registerRule(rule)` / `registerRules(rules)`: add route policies.
 - `unregisterRule(pattern)` / `clearRules()`: remove route policies.
 - `beforeEach(hook)` / `afterEach(hook)`: register lifecycle hooks; both return idempotent unsubscribe functions.
@@ -97,7 +99,7 @@ The root entry has no React, Next.js, React Native, Tauri or Node-specific runti
 - `origin` — required canonical HTTP(S) origin without credentials, path, query or fragment.
 - `basePath` — optional mount path such as `/console`; it is applied once and stripped for route matching.
 - `defaultRoute` — safe same-origin fallback path.
-- `adapter` — explicit `getCurrentUrl()` and `navigate()` implementation, with optional `subscribe()`, `refresh()` and `prefetch()`.
+- `adapter` — explicit `getCurrentUrl()` and `navigate()` implementation, with optional `subscribe()`, `refresh()`, `prefetch()`, `pushState()`, `replaceState()`, `back()` and `forward()`.
 - `allowExternal` — per-navigation opt-out for external HTTP(S) destinations; defaults to `true`.
 - `storage` / `storagePrefix` — optional storage port and isolated key prefix.
 - `maxHistoryEntries` — bounded history, default 50 and maximum 500.
@@ -150,11 +152,13 @@ await navigo.back(); // guarded in-app back
 await navigo.forward(); // guarded in-app forward
 await navigo.refresh(); // mapped to router.refresh
 navigo.prefetch("/reports"); // mapped to router.prefetch
+await navigo.pushState({ activeDialog: "file-viewer" }); // transient same-route entry
+await navigo.historyBack(); // consume that transient entry
 ```
 
 Pass an explicit `origin` when `getCurrentUrl()` returns a relative pathname. The adapter does not import Next.js, React Router, Vue Router or any framework. Map the host router's push/replace/refresh/prefetch functions to the callbacks shown above. Provide `hardNavigate` for external HTTP(S) links and explicit full-document navigation.
 
-For Ping World's Next.js app, `useNavigoRouter()` maps `push`, `replace`, `back`, `forward`, `refresh` and `prefetch` through Navigo. `NavigoProvider` accepts an optional custom adapter; when supplied, it does not install the Next route observer. Same-tab external HTTP(S) links rendered with `NavigoLink` also pass through Navigo. Downloads, modified clicks, explicit new-tab/window targets and browser-native actions such as `mailto:` and `tel:` retain native browser behavior.
+For Ping World's Next.js app, `useNavigoRouter()` maps `push`, `replace`, guarded `back`/`forward`, `refresh` and `prefetch` through Navigo. `Navigo.pushState`, `replaceState`, `historyBack` and `historyForward` manage transient same-route overlays and assessment markers through the adapter. `NavigoProvider` accepts an optional custom adapter; when supplied, it does not install the Next route observer. Same-tab external HTTP(S) links rendered with `NavigoLink` also pass through Navigo. Downloads, modified clicks, explicit new-tab/window targets and browser-native actions such as `mailto:` and `tel:` retain native browser behavior.
 
 External destinations run global guards and lifecycle hooks, but internal path rules are not applied to another origin. Client-side policies are not security boundaries; the destination server remains responsible for its own authorization.
 
