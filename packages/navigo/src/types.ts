@@ -1,6 +1,6 @@
 /** Framework-independent public contracts for Navigo. */
 
-/** A navigation destination. Absolute URLs are accepted only when same-origin. */
+/** A navigation destination. HTTP(S) external origins are supported through hard-navigation adapters. */
 export type NavigationTarget = string | URL;
 
 /** URL components retained when navigating. */
@@ -54,6 +54,10 @@ export interface NavigationAdapter {
   ): void | Promise<void>;
   /** Optional location subscription for browser back/forward and host-router changes. */
   subscribe?(listener: (url: string) => void): () => void;
+  /** Optional host refresh action, routed through the active adapter. */
+  refresh?(): void | Promise<void>;
+  /** Optional speculative prefetch for validated same-origin destinations. */
+  prefetch?(url: string): void | Promise<void>;
 }
 
 /** Storage interface; implementations must be scoped and best-effort. */
@@ -90,6 +94,8 @@ export interface NavigateOptions {
   readonly params?: QueryParams;
   /** Ask the adapter to avoid its SPA router and perform a full-document navigation. */
   readonly hard?: boolean;
+  /** Allow external HTTP(S) destinations (default true). They always use hard navigation. */
+  readonly allowExternal?: boolean;
   /** Adapter-specific scroll behavior; false preserves the current position. */
   readonly scroll?: boolean | ScrollBehavior;
   readonly guard?: boolean | ((context: NavigationContext) => boolean | string | Promise<boolean | string>);
