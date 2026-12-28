@@ -95,7 +95,7 @@ test("forward navigation re-evaluates the destination route guard", async () => 
   assert.equal(checks, 2);
   assert.equal(adapter.getCurrentUrl(), "/one");
   const allowed = await engine.forward();
-  assert.equal(allowed.ok, true);
+  assert.equal(allowed.ok, true, JSON.stringify(allowed));
   assert.equal(checks, 3);
   assert.equal(adapter.getCurrentUrl(), "/restricted");
   engine.dispose();
@@ -201,7 +201,7 @@ test("before hooks fail closed and after hooks run only after successful navigat
 test("validates targets and bounded query params before guards or adapter execution", async () => {
   const log = [];
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
-  assert.equal((await engine.navigate("https://evil.example/path")).reason, "invalid-target");
+  assert.equal((await engine.navigate("https://evil.example/path", { allowExternal: false })).reason, "invalid-target");
   assert.equal((await engine.navigate("/safe", { params: { q: "x".repeat(9000) } })).reason, "invalid-target");
   assert.equal(log.length, 0);
   engine.dispose();
