@@ -63,6 +63,11 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
       if (event) win.dispatchEvent(event);
     },
 
+    /** Performs a full-document refresh through the browser. */
+    hardRefresh() {
+      win.location.reload();
+    },
+
     /** Uses the browser's native back stack for transient state entries. */
     back() {
       win.history.back();
@@ -153,6 +158,10 @@ export function createLocationAdapter(targetWindow?: Window): NavigationAdapter 
   return {
     /** Returns the current path, query and fragment. */
     getCurrentUrl: () => win.location.pathname + win.location.search + win.location.hash,
+    /** Performs a full-document refresh. */
+    hardRefresh() {
+      win.location.reload();
+    },
     /** Performs a same-origin full-document navigation. */
     navigate(url, options) {
       if (options.signal?.aborted) {
