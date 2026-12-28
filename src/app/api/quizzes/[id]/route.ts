@@ -274,6 +274,14 @@ export async function PUT(
       body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
         ? { ...(body.settings as Record<string, unknown>) }
         : {};
+    if (Object.prototype.hasOwnProperty.call(incomingSettings, 'customUrl')) {
+      const normalizedCustomUrl = normalizeQuizCustomUrl(incomingSettings.customUrl);
+      if (ownerEntitlements.pro && normalizedCustomUrl) {
+        incomingSettings.customUrl = normalizedCustomUrl;
+      } else {
+        delete incomingSettings.customUrl;
+      }
+    }
     const selectedPublicAppearance = incomingSettings.publicAppearance;
     if (
       !ownerEntitlements.pro ||
