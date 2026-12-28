@@ -39,8 +39,8 @@ export default function Security({
               <span className='font-bold text-pw-text'>Focus monitoring:</span>{' '}
               Hiding this page or moving focus away may be recorded. Browser and
               operating-system interruptions can cause these signals, so they
-              are not proof of misconduct. Repeated events may trigger this
-              assessment's configured policy.
+              are not proof of misconduct. Two distinct focus changes can
+              trigger automatic submission in this security-enabled assessment.
             </p>
           </div>
           <div className='flex gap-4 p-2 px-4 lg:p-4 bg-white/5 rounded-2xl border border-white/5 items-center bkblur'>
