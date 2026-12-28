@@ -63,6 +63,13 @@ Availability may differ by platform depending on native capability, security, pe
 - The platform clients expose native workspace shells and a shared tool catalogue. The first Word Counter workflow is now wired to the shared text-analysis engine on desktop and mobile, pending client validation; other native tool engines remain planned. Do not mark a platform feature available until its implementation and tests are complete.
 - Native file operations use shared ports with browser, Tauri and Expo adapters. Desktop access is limited to user-selected paths plus Ping World's app-cache temporary exports; mobile uses the system picker and app document storage. No broad filesystem access is granted.
 
+## Navigation system
+
+- `@ping-world/navigo` is the shared navigation authority. Internal routes go through the selected framework router adapter after Navigo policy checks; safe external HTTP(S) destinations run global hooks and use hard navigation.
+- Use `NavigoLink` for app links and `useNavigoRouter()` instead of direct Next.js `useRouter` navigation actions. The migration guard rejects new `next/link` and direct `useRouter` imports outside the integration.
+- Other frameworks integrate through `createRouterAdapter` / `createMappedRouterAdapter`; map their push/replace/refresh/prefetch actions and provide a hard-navigation callback plus committed-location subscription.
+- Client route guards are not authorization boundaries. Keep server-side authentication and authorization in every protected API, server action and data access path.
+
 ## Current implementation status
 
 The `platforms-integration` branch contains the first cross-platform foundation layer:
