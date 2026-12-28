@@ -4,6 +4,7 @@ import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { activeFlexibleEntitlements, PREMIUM_TIERS, resolveTier } from "@/lib/config/premium";
 import { normalizeAnonymousMessageFilter } from "@ping-world/core";
+import { PRO_APPEARANCE } from "@ping-world/config";
 
 export async function PATCH(request: NextRequest) {
   const rateLimit = await checkSharedRateLimit(request, "api:anonlink-settings", 20, 60_000);
@@ -51,7 +52,16 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Custom link IDs must be 3–40 lowercase letters, numbers, hyphens or underscores." }, { status: 422 });
     }
 
-    const tier = resolveTier(profile.tier);
+    const tier = resolveTier(auth.user.app_metadata?.tier ?? profile.tier);
+    const hasProAppearance = tier === "pro";
+    const requestedPublicBoardAppearance = body.publicBoardAppearance === undefined
+      ? previousMetadata.public_board_appearance
+      : body.publicBoardAppearance;
+    const publicBoardAppearance = hasProAppearance
+      && typeof requestedPublicBoardAppearance === "string"
+      && PRO_APPEARANCE.styles.some((style) => style.id === requestedPublicBoardAppearance)
+        ? requestedPublicBoardAppearance
+        : null;
     const hasFlexibleAnonLink = activeFlexibleEntitlements(auth.user.app_metadata)
       .some((entry) => entry.toolId === "anonlink");
     const effectiveTier = tier === "free" && hasFlexibleAnonLink ? "flexible" : tier;
@@ -71,6 +81,7 @@ export async function PATCH(request: NextRequest) {
       is_public_inbox: isPublicInbox,
       custom_link_id: customLinkId || null,
       blocked_words: blockedWords,
+      public_board_appearance: publicBoardAppearance,
       is_anonymous: true,
     };
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(user.id, {
@@ -98,7 +109,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { success: true, customLinkId: customLinkId || null, customQuestion, messageExpiryDays: safeExpiryDays, isPublicInbox, blockedWords },
+      { success: true, customLinkId: customLinkId || null, customQuestion, messageExpiryDays: safeExpiryDays, isPublicInbox, blockedWords, publicBoardAppearance },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
