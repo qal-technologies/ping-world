@@ -1,10 +1,10 @@
 import type { PipingContext } from "./quizPiping.js";
 import {
-  quizHasBranching,
   replayQuizBranchPath,
   type QuizBranchReplayAnswer,
   type QuizRoutingQuestion,
 } from "./quizRouting.js";
+import { quizHasBranching, type QuizDraftQuestion } from "./quizValidation.js";
 
 export type VerifiedQuizPathSource = "all" | "replayed" | "visited";
 
@@ -58,7 +58,7 @@ export function resolveVerifiedQuizPath(
   if (allQuestionsInPath) {
     source = "all";
     pathSource = questionOrder;
-  } else if (quizHasBranching(input.questions)) {
+  } else if (quizHasBranching(input.questions as readonly QuizDraftQuestion[])) {
     source = "replayed";
     pathSource = replayQuizBranchPath({
       questions: input.questions,
