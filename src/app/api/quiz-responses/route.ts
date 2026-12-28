@@ -328,6 +328,7 @@ export async function POST(request: NextRequest) {
       for (const [questionId, snapshot] of mergedQuestionMap) {
         questionMap.set(questionId, snapshot as Record<string, unknown>);
       }
+      const attemptQuestions = Array.from(questionMap.values()) as any[];
     }
     // Every remote submission must be tied to a verified, server-stored
     // attempt. The final request body is not authoritative for the question path.
@@ -350,7 +351,7 @@ export async function POST(request: NextRequest) {
       ? attempt.question_order.map(String)
       : [];
     const verifiedPath = resolveVerifiedQuizPath({
-      questions: Array.from(questionMap.values()) as any[],
+      questions: attemptQuestions,
       questionOrder: canonicalQuestionOrder,
       answers: rawAnswers.flatMap((entry: any) =>
         entry && typeof entry === 'object' && typeof entry.questionId === 'string'
@@ -514,7 +515,7 @@ export async function POST(request: NextRequest) {
         const pipingContext = {
           userData: attempt?.user_data || submitted.userData || {},
           userAnswers: rawAnswers as any[],
-          questions,
+          questions: attemptQuestions,
         };
         correct =
           evaluateSharedQuizAnswer(
@@ -742,7 +743,7 @@ export async function POST(request: NextRequest) {
     const orderedQuestionIds =
       Array.isArray(attempt?.question_order) ?
         attempt.question_order.map(String)
-      : questions.map((question: any) => String(question.id));
+      : attemptQuestions.map((question: any) => String(question.id));
     const answerPosition = new Map(
       orderedQuestionIds.map((questionId, index) => [questionId, index]),
     );
@@ -897,7 +898,7 @@ export async function POST(request: NextRequest) {
     }
     const allBranchesCount = currentPathQuestionIds.length;
     const validQuestionIds = new Set([
-      ...questions.map((question: any) => String(question.id)),
+      ...attemptQuestions.map((question: any) => String(question.id)),
       ...questionMap.keys(),
     ]);
     const branchHistory = (
@@ -964,7 +965,7 @@ export async function POST(request: NextRequest) {
             {
               userData: attempt?.user_data || submitted.userData || {},
               userAnswers: rawAnswers as any[],
-              questions,
+              questions: attemptQuestions,
             },
             false,
             rawExpected,
