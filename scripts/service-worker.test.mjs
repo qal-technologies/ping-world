@@ -129,6 +129,17 @@ test("caches same-origin immutable assets and reuses the cached response", async
   const workerSecond = await dispatchFetch(listener, workerRequest);
   assert.equal(await workerSecond.text(), "asset-2");
   assert.equal(fetchCount, 2);
+
+  const wasmRequest = {
+    method: "GET",
+    mode: "cors",
+    url: `${origin}/pdfjs/wasm/openjpeg.wasm`,
+  };
+  const wasmFirst = await dispatchFetch(listener, wasmRequest);
+  assert.equal(await wasmFirst.text(), "asset-3");
+  const wasmSecond = await dispatchFetch(listener, wasmRequest);
+  assert.equal(await wasmSecond.text(), "asset-3");
+  assert.equal(fetchCount, 3);
 });
 
 test("cache storage failures do not block successful static network responses", async () => {

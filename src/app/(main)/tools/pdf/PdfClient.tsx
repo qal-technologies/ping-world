@@ -74,7 +74,7 @@ import BookReaderModal from '@/components/pdf/BookReaderModal';
 import ImagePaletteDialog from '@/components/pdf/ImagePaletteDialog';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
 import { tagJsPdfDocument, tagPdfLibDocument, tagHtmlDocument, tagTextExport, tagZipExport } from '@/lib/pingworld-attribution';
-import { loadPdfJs } from '@/lib/pdf/pdfjs';
+import { loadPdfDocument } from '@/lib/pdf/pdfjs';
 
 interface PDFImagePage {
   id: string;
@@ -1268,8 +1268,7 @@ export default function PdfToolStudioPage() {
       if (fromFormat === 'pdf' && toFormat === 'word') {
         // High-fidelity PDF to Word conversion via PDF.js with scanned image fallback
         const arrayBuffer = await conversionFile.arrayBuffer();
-        const pdfjsLib = await loadPdfJs();
-        const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdfDoc = await loadPdfDocument(arrayBuffer);
         let extractedHtml = '';
 
         try {
@@ -1371,8 +1370,7 @@ export default function PdfToolStudioPage() {
         toast.success(`${files.length} image${files.length === 1 ? '' : 's'} exported to PDF.`);
       } else if (fromFormat === 'pdf' && toFormat === 'txt') {
         const arrayBuffer = await conversionFile.arrayBuffer();
-        const pdfjsLib = await loadPdfJs();
-        const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdfDoc = await loadPdfDocument(arrayBuffer);
         const pages: string[] = [];
         try {
           for (let pageNo = 1; pageNo <= pdfDoc.numPages; pageNo++) {

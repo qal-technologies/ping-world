@@ -12,16 +12,23 @@ type PdfDocument = {
 
 type PdfJsApi = {
   GlobalWorkerOptions: { workerSrc: string };
-  getDocument(options: { data: ArrayBuffer }): { promise: Promise<PdfDocument> };
+  getDocument(options: {
+    data: ArrayBuffer;
+    cMapUrl: string;
+    cMapPacked: boolean;
+    standardFontDataUrl: string;
+    wasmUrl: string;
+    iccUrl: string;
+  }): { promise: Promise<PdfDocument> };
 };
 
 let pdfJsPromise: Promise<PdfJsApi> | null = null;
 
 /**
  * Load the locally bundled legacy PDF.js build on demand and configure its
- * same-version worker. User documents stay in the browser; no CDN is required.
+ * same-version worker and auxiliary resources. User documents stay in-browser.
  */
-export async function loadPdfJs(): Promise<PdfJsApi> {
+export async function loadPdfDocument(data: ArrayBuffer): Promise<PdfDocument> {
   if (typeof window === "undefined") {
     throw new Error("PDF processing is available in a browser environment only.");
   }
@@ -39,5 +46,13 @@ export async function loadPdfJs(): Promise<PdfJsApi> {
       });
   }
 
-  return pdfJsPromise;
+  const pdfjs = await pdfJsPromise;
+  return pdfjs.getDocument({
+    data,
+    cMapUrl: "/pdfjs/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: "/pdfjs/standard_fonts/",
+    wasmUrl: "/pdfjs/wasm/",
+    iccUrl: "/pdfjs/iccs/",
+  }).promise;
 }
