@@ -5,6 +5,16 @@ import type {
 import { appendQueryParams, matchRoutePattern, resolveNavigationTarget, resolveSafeUrl, validateRoutePattern } from "./url.js";
 import { MemoryStorage } from "./storage.js";
 
+function isSafeHistoryState(state: Readonly<Record<string, unknown>>): boolean {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return false;
+  try {
+    const serialized = JSON.stringify(state);
+    return typeof serialized === "string" && serialized.length <= 16_384;
+  } catch {
+    return false;
+  }
+}
+
 function isExternalNavigation(target: string, origin: string): boolean {
   return resolveNavigationTarget(target, origin)?.external === true;
 }
@@ -347,6 +357,75 @@ export class NavigationEngine {
     } finally {
       options.signal?.removeEventListener("abort", abortFromCaller);
       if (this.activeNavigation === controller) this.activeNavigation = null;
+    }
+  }
+
+  /**
+   * Adds a transient same-document history entry. If the destination changes,
+   * the request is promoted to a normal guarded route navigation.
+   */
+  async pushState(
+    state: Readonly<Record<string, unknown>>,
+    target?: string | URL,
+  ): Promise<boolean> {
+    this.assertActive();
+    if (!isSafeHistoryState(state)) return false;
+    const current = this.safeCurrentUrl();
+    const destination = target === undefined ? current : this.resolve(target);
+    if (!destination) return false;
+    if (destination !== current) return (await this.navigate(destination, { state: state as Record<string, unknown> })).ok;
+    if (!this.adapter?.pushState) return false;
+    try {
+      await this.adapter.pushState(destination, state);
+      this.emitChange();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Replaces transient same-document history state without a route transition. */
+  async replaceState(
+    state: Readonly<Record<string, unknown>>,
+    target?: string | URL,
+  ): Promise<boolean> {
+    this.assertActive();
+    if (!isSafeHistoryState(state)) return false;
+    const current = this.safeCurrentUrl();
+    const destination = target === undefined ? current : this.resolve(target);
+    if (!destination) return false;
+    if (destination !== current) return (await this.navigate(destination, { replace: true, state: state as Record<string, unknown> })).ok;
+    if (!this.adapter?.replaceState) return false;
+    try {
+      await this.adapter.replaceState(destination, state);
+      this.emitChange();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Performs a native history back action for a transient state entry. */
+  async historyBack(): Promise<boolean> {
+    this.assertActive();
+    if (!this.adapter?.back) return false;
+    try {
+      await this.adapter.back();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Performs a native history forward action for a transient state entry. */
+  async historyForward(): Promise<boolean> {
+    this.assertActive();
+    if (!this.adapter?.forward) return false;
+    try {
+      await this.adapter.forward();
+      return true;
+    } catch {
+      return false;
     }
   }
 
