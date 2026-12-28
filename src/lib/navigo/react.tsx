@@ -607,7 +607,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
   forwardedRef
 ) {
   const pathname = usePathname();
-  const router = useRouter();
+  const { prefetch: navigoPrefetch } = useNavigo();
   const internalRef = useRef<HTMLAnchorElement | null>(null);
   const internalPathname = getInternalNavigoPathname(href);
   const isActive = Boolean(internalPathname && pathname && (pathname === internalPathname || (internalPathname !== '/' && pathname.startsWith(`${internalPathname}/`))));
@@ -620,14 +620,9 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
       (entries) => {
         if (entries[0]?.isIntersecting) {
           try {
-            router.prefetch(href);
+            navigoPrefetch(href);
           } catch {
             // Prefetch is an optimization; a failed hint must not block navigation.
-          }
-          try {
-            NavigoCore.getInstance().prefetch(href);
-          } catch {
-            // Compatibility prefetch is best-effort as well.
           }
           observer.disconnect();
         }
@@ -637,19 +632,14 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [href, internalPathname, prefetchOnVisible, router]);
+  }, [href, internalPathname, prefetchOnVisible, navigoPrefetch]);
 
   const handlePrefetch = () => {
     if (!prefetchOnHover || !getInternalNavigoPathname(href)) return;
     try {
-      router.prefetch(href);
+      navigoPrefetch(href);
     } catch {
       // Prefetch is an optimization; a failed hint must not block navigation.
-    }
-    try {
-      NavigoCore.getInstance().prefetch(href);
-    } catch {
-      // Compatibility prefetch is best-effort as well.
     }
   };
 
