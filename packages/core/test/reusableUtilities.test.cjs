@@ -34,6 +34,11 @@ test("math helpers handle statistics and invalid boundaries", () => {
   assert.equal(math.percentageChange(0, 10), null);
   assert.equal(math.greatestCommonDivisor(54, 24), 6);
   assert.equal(math.leastCommonMultiple(4, 6), 12);
+  assert.equal(math.evaluateArithmeticExpression("12 + 3 * (4 - 2)"), 18);
+  assert.equal(math.evaluateArithmeticExpression("-2.5 * -4 + .5"), 10.5);
+  assert.throws(() => math.evaluateArithmeticExpression("1 / 0"), /divide by zero/i);
+  assert.throws(() => math.evaluateArithmeticExpression("1 + globalThis.process"), /unsupported|valid arithmetic/i);
+  assert.throws(() => math.evaluateArithmeticExpression("2 ** 3"), /unsupported|valid arithmetic/i);
   assert.deepEqual(math.summarizeNumbers([1, 2, 3, 4]), {
     count: 4, sum: 10, mean: 2.5, median: 2.5, minimum: 1, maximum: 4,
     range: 3, populationStandardDeviation: Math.sqrt(1.25),

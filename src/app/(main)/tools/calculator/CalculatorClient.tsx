@@ -19,6 +19,7 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { capFirst, cn } from '@/lib/utils';
+import { evaluateArithmeticExpression } from '@ping-world/core';
 import Link from 'next/link';
 
 const formatAsUserTypes = (val: string): string => {
@@ -148,11 +149,11 @@ export default function CalculatorPage() {
   const calculateResult = () => {
     if (!calcDisplay || calcDisplay.toString() === '0') return;
     try {
-      const res = eval(calcDisplay);
+      const result = evaluateArithmeticExpression(calcDisplay);
       setPrevCalc(calcDisplay);
-      setCalcDisplay(String(Number(res.toFixed(6))));
-    } catch (e) {
-      toast.error('Invalid Math Equation');
+      setCalcDisplay(String(Number(result.toFixed(6))));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Invalid math equation.');
     }
   };
 
