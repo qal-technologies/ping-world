@@ -22,7 +22,8 @@ import React from 'react';
 import { buildQuizQuestionIndex, quizHasBranching, resolveQuizBranch } from '@ping-world/core';
 import { vibrate as quizHaptic } from '@ping-world/platform-web';
 import type { Question, Quiz, QuizOption } from '@ping-world/contracts';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { usePageLayout } from '@/components/layout';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '../ui/AppModalProvider';
@@ -88,7 +89,7 @@ function Taker() {
   const { openFile, isFileOpen } = useAppFileViewer();
   const isFileOpenRef = useRef(isFileOpen);
   isFileOpenRef.current = isFileOpen;
-  const router = useRouter();
+  const router = useNavigoRouter();
   const { setHideNavbar, setHideFooter, setPaddingTop } = usePageLayout();
   setHideNavbar(true);
   setHideFooter(true);
