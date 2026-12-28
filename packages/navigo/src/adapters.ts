@@ -7,10 +7,6 @@ export interface RouterDispatchOptions {
   readonly scroll?: boolean | ScrollBehavior;
 }
 
-export interface RouterActionOptions {
-  readonly signal?: AbortSignal;
-}
-
 export interface RouterAdapterOptions {
   /** Explicit application origin. Recommended when getCurrentUrl returns a relative pathname. */
   readonly origin?: string;
@@ -32,11 +28,8 @@ export interface RouterAdapterPort {
     url: string,
     options: { readonly replace: boolean; readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal },
   ): void | Promise<void>;
-  /** Optional native back/forward actions for host-managed history. */
-  back?(options?: RouterActionOptions): void | Promise<void>;
-  forward?(options?: RouterActionOptions): void | Promise<void>;
   /** Refreshes the currently rendered route without changing its URL. */
-  refresh?(options?: RouterActionOptions): void | Promise<void>;
+  refresh?(): void | Promise<void>;
   /** Speculatively loads a validated same-origin route. */
   prefetch?(url: string): void | Promise<void>;
   subscribe?(listener: (url: string) => void): () => void;
@@ -58,8 +51,6 @@ export function createRouterAdapter(
     typeof router.replace !== "function" ||
     (router.subscribe !== undefined && typeof router.subscribe !== "function") ||
     (router.hardNavigate !== undefined && typeof router.hardNavigate !== "function") ||
-    (router.back !== undefined && typeof router.back !== "function") ||
-    (router.forward !== undefined && typeof router.forward !== "function") ||
     (router.refresh !== undefined && typeof router.refresh !== "function") ||
     (router.prefetch !== undefined && typeof router.prefetch !== "function")
   ) {
