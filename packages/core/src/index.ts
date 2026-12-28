@@ -54,3 +54,5 @@ export * from "./liveQuizParticipation.js";
 
 export * from "./liveQuizProjection.js";
 export * from "./quizShareUrl.js";
+
+export * from "./quizSubmission.js";
