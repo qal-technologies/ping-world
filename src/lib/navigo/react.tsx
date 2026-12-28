@@ -610,14 +610,13 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
         if (entries[0]?.isIntersecting) {
           try {
             router.prefetch(href);
-            try {
-        router.prefetch(href);
-        NavigoCore.getInstance().prefetch(href);
-      } catch {
-        // Prefetch is an optimization; a failed hint must not block navigation.
-      }
           } catch {
             // Prefetch is an optimization; a failed hint must not block navigation.
+          }
+          try {
+            NavigoCore.getInstance().prefetch(href);
+          } catch {
+            // Compatibility prefetch is best-effort as well.
           }
           observer.disconnect();
         }
@@ -630,8 +629,16 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
   }, [href, internalPathname, prefetchOnVisible, router]);
 
   const handlePrefetch = () => {
-    if (prefetchOnHover && getInternalNavigoPathname(href)) {
+    if (!prefetchOnHover || !getInternalNavigoPathname(href)) return;
+    try {
+      router.prefetch(href);
+    } catch {
+      // Prefetch is an optimization; a failed hint must not block navigation.
+    }
+    try {
       NavigoCore.getInstance().prefetch(href);
+    } catch {
+      // Compatibility prefetch is best-effort as well.
     }
   };
 
