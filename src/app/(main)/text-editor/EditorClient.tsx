@@ -41,6 +41,7 @@ import { tagJsPdfDocument, tagHtmlDocument, tagTextExport } from '@/lib/pingworl
 import { toast } from 'sonner';
 import { tools } from '@/lib/general/data';
 import { analyzeText } from '@ping-world/core';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 // Dynamic imports for heavy editor components
 const TiptapEditor = dynamic(
@@ -697,7 +698,7 @@ export default function EditorPage() {
         </h2>
         <div className='grid grid-cols-1 md:grid-cols-3 gap-6'>
           {matchedSuggestions.map((tool) => (
-            <a
+            <Link
               href={tool.href}
               key={tool.id}
               className='group'>
@@ -721,7 +722,7 @@ export default function EditorPage() {
                   {tool.description}
                 </p>
               </Card>
-            </a>
+            </Link>
           ))}
         </div>
       </div>
