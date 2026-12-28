@@ -15,7 +15,8 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import ProfilePicMaker from '@/components/media/ProfilePicMaker';
 import BusinessCardMaker from '@/components/media/BusinessCardMaker';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import AudioVisualizer from '@/components/dev-engines/AudioVisualizer';
 import VideoEditor from '@/components/media/VideoEditor';
 import { classifyMediaFile } from '@ping-world/core';
@@ -46,7 +47,7 @@ type StudioMode = 'editor' | 'profile' | 'bizcard';
 
 export default function ImageToolkitPage() {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const router = useNavigoRouter();
 
   // ── URL-driven Tab Routing ──────────────────────────────────────
   const urlTab = searchParams.get('tab');
