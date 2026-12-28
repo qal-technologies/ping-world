@@ -25,7 +25,7 @@ export default function Security({
           <div className='text-center'>
             <h3 className='text-xl sm:text-2xl font-bold'>Security Protocol</h3>
             <p className='text-xs text-pw-muted uppercase font-bold tracking-[0.2em] mt-1'>
-              Active Monitoring Enabled
+              Assessment integrity notice
             </p>
           </div>
         </div>
@@ -36,17 +36,20 @@ export default function Security({
           <div className='flex gap-4 p-2 px-4 lg:p-4 bg-white/5 rounded-2xl border border-white/5 items-center bkblur'>
             <EyeOff className='h-6 w-6 text-pw-primary shrink-0' />
             <p>
-              <span className='font-bold text-pw-text'>Tab-Lock System:</span>{' '}
-              Leaving this window or switching tabs will trigger a violation. 2
-              violations result in immediate submission.
+              <span className='font-bold text-pw-text'>Focus monitoring:</span>{' '}
+              Hiding this page or moving focus away may be recorded. Browser and
+              operating-system interruptions can cause these signals, so they
+              are not proof of misconduct. Repeated events may trigger this
+              assessment's configured policy.
             </p>
           </div>
           <div className='flex gap-4 p-2 px-4 lg:p-4 bg-white/5 rounded-2xl border border-white/5 items-center bkblur'>
             <Lock className='h-6 w-6 text-pw-primary shrink-0' />
             <p>
-              <span className='font-bold text-pw-text'>Privacy Lockdown:</span>{' '}
-              Context menus, text selection, and clipboard actions are
-              restricted for integrity.
+              <span className='font-bold text-pw-text'>Content controls:</span>{' '}
+              Selection, context-menu and clipboard actions may be limited while
+              you take this assessment. These browser controls are best-effort;
+              they cannot prevent screenshots or external capture.
             </p>
           </div>
         </div>
