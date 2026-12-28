@@ -80,6 +80,20 @@ import { calculateQuizAnalytics, quizHasBranching, resolveQuizAnswerToText, vali
 import { downloadBlob } from '@/lib/image/download-blob';
 import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
 
+function normalizeCustomQuizUrl(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    const normalized = value.trim();
+    return normalized.length > 0 ? normalized : undefined;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  for (const key of ['slug', 'customUrl', 'custom_id', 'id', 'value']) {
+    const candidate = record[key];
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+  }
+  return undefined;
+}
+
 const normalizeQuizRecord = (quiz: any): Quiz => ({
   ...quiz,
   id: String(quiz.id),
@@ -94,7 +108,7 @@ const normalizeQuizRecord = (quiz: any): Quiz => ({
   createdAt:
     Number(quiz.createdAt) ||
     (quiz.created_at ? new Date(quiz.created_at).getTime() : Date.now()),
-  customUrl: quiz.custom_id || quiz.customUrl || undefined,
+  customUrl: normalizeCustomQuizUrl(quiz.custom_id ?? quiz.customUrl),
 });
 
 // --- Components ---
