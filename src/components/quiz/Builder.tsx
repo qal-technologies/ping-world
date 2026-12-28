@@ -10,6 +10,7 @@ import type {
 } from '@ping-world/contracts';
 import { type AppFileDescriptor } from '../shared/AppFileViewer';
 import { useAppContext } from '@/context/AppContext';
+import { Navigo } from '@/lib/navigo';
 import { usePageLayout } from '../layout';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppModal } from '../ui/AppModalProvider';
@@ -1202,7 +1203,7 @@ export default function QuizBuilder({
                   ) : (
                     <div className='flex flex-wrap items-center justify-between gap-3 py-2'>
                       <p className='text-xs text-pw-muted'>Owner-selected participant themes are available with Pro.</p>
-                      <Button type='button' variant='outline' onClick={() => { window.location.href = '/pricing'; }} className='h-8 px-3 text-[11px]'>
+                      <Button type='button' variant='outline' onClick={() => { void Navigo.to('/pricing'); }} className='h-8 px-3 text-[11px]'>
                         Explore Pro
                       </Button>
                     </div>
