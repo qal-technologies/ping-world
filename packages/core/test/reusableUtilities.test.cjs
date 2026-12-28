@@ -349,7 +349,7 @@ test("preferences normalize Pro appearance, navigation and effects safely", () =
       backgroundImageDataUrl: "data:image/webp;base64,AAAA",
     },
   });
-  assert.equal(selected.appearance.proStyle, "cyan");
+  assert.equal(selected.appearance.proStyle, "blue");
   assert.equal(selected.appearance.navigationStyle, "bottom");
   assert.equal(selected.appearance.effectStyle, "glitter");
   assert.equal(selected.appearance.backgroundImageDataUrl, "data:image/webp;base64,AAAA");
@@ -366,6 +366,15 @@ test("preferences normalize Pro appearance, navigation and effects safely", () =
   assert.equal(invalid.appearance.navigationStyle, "standard");
   assert.equal(invalid.appearance.effectStyle, "none");
   assert.equal(invalid.appearance.backgroundImageDataUrl, null);
+
+  const legacy = preferences.normalizePreferences({
+    appearance: { proStyle: "amber" },
+  });
+  assert.equal(legacy.appearance.proStyle, "orange");
+  const compactLegacy = preferences.normalizePreferences({
+    appearance: { proStyle: "compact" },
+  });
+  assert.equal(compactLegacy.appearance.proStyle, "classic");
 });
 
 test("shared quiz scoring ignores keyless essays and untrusted client correctness flags", () => {

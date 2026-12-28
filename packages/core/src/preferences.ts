@@ -59,6 +59,15 @@ export function normalizePreferences(input: unknown): UserPreferences {
   const appearance = value.appearance && typeof value.appearance === "object" ? value.appearance as Record<string, unknown> : {};
   const feedback = value.feedback && typeof value.feedback === "object" ? value.feedback as Record<string, unknown> : {};
   const privacy = value.privacy && typeof value.privacy === "object" ? value.privacy as Record<string, unknown> : {};
+  const legacyProStyleAliases: Readonly<Record<string, ProInterfaceStyle>> = {
+    violet: "classic",
+    cyan: "blue",
+    amber: "orange",
+    compact: "classic",
+  };
+  const savedProStyle = typeof appearance.proStyle === "string"
+    ? legacyProStyleAliases[appearance.proStyle] ?? appearance.proStyle
+    : appearance.proStyle;
 
   return {
     version: 1,
@@ -68,7 +77,7 @@ export function normalizePreferences(input: unknown): UserPreferences {
       motion: oneOf(appearance.motion, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.motion),
       transparency: oneOf(appearance.transparency, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.transparency),
       proStyle: oneOf(
-        appearance.proStyle,
+        savedProStyle,
         PRO_APPEARANCE.styles.map((style) => style.id as ProInterfaceStyle),
         DEFAULT_PREFERENCES.appearance.proStyle,
       ),
