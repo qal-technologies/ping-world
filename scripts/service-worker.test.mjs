@@ -6,7 +6,7 @@ import vm from "node:vm";
 const source = await readFile(new URL("../public/sw.js", import.meta.url), "utf8");
 const origin = "https://ping-world.test";
 
-function createWorker(fetchImpl) {
+function createWorker(fetchImpl, { failCacheOpen = false, failCachePut = false } = {}) {
   const listeners = new Map();
   const stores = new Map();
 
@@ -17,6 +17,7 @@ function createWorker(fetchImpl) {
 
   const caches = {
     async open(name) {
+      if (failCacheOpen) throw new Error("Cache storage unavailable");
       if (!stores.has(name)) stores.set(name, new Map());
       const entries = stores.get(name);
       return {
@@ -24,6 +25,7 @@ function createWorker(fetchImpl) {
           return entries.get(keyFor(request))?.clone() ?? null;
         },
         async put(request, response) {
+          if (failCachePut) throw new Error("Cache quota exceeded");
           entries.set(keyFor(request), response.clone());
         },
         async add(request) {
@@ -116,6 +118,20 @@ test("caches same-origin immutable assets and reuses the cached response", async
   const second = await dispatchFetch(listener, request);
   assert.equal(await second.text(), "asset-1");
   assert.equal(fetchCount, 1);
+});
+
+test("cache storage failures do not block successful static network responses", async () => {
+  const request = {
+    method: "GET",
+    mode: "cors",
+    url: `${origin}/_next/static/chunks/app.js`,
+  };
+
+  for (const options of [{ failCacheOpen: true }, { failCachePut: true }]) {
+    const worker = createWorker(async () => new Response("network asset"), options);
+    const response = await dispatchFetch(worker.listeners.get("fetch")[0], request);
+    assert.equal(await response.text(), "network asset");
+  }
 });
 
 test("does not intercept API requests, writes, or cross-origin assets", () => {

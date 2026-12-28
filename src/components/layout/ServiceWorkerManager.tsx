@@ -18,12 +18,12 @@ export function ServiceWorkerManager() {
     let active = true;
     let registration: ServiceWorkerRegistration | null = null;
     let updatePrompted = false;
-    let reloadAfterActivation = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
 
     const onControllerChange = () => {
-      if (!reloadAfterActivation) return;
-      reloadAfterActivation = false;
-      window.location.reload();
+      // Do not reload the first visit when the initial worker claims the page.
+      // If another tab accepts an update, refresh this already-controlled tab too.
+      if (hadController) window.location.reload();
     };
 
     const showUpdatePrompt = () => {
@@ -40,7 +40,6 @@ export function ServiceWorkerManager() {
           onClick: () => {
             const waiting = registration?.waiting;
             if (!waiting) return;
-            reloadAfterActivation = true;
             waiting.postMessage({ type: 'PW_SKIP_WAITING' });
           },
         },

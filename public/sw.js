@@ -29,8 +29,14 @@ async function trimStaticCache(cache) {
 
 /** Cache-first is safe here because Next static chunks are content-hashed. */
 async function cacheStaticAsset(request) {
-  const cache = await caches.open(STATIC_CACHE);
-  const cached = await cache.match(request);
+  let cache = null;
+  let cached = null;
+  try {
+    cache = await caches.open(STATIC_CACHE);
+    cached = await cache.match(request);
+  } catch {
+    // Cache storage can be unavailable or full; the network remains usable.
+  }
   if (cached) return cached;
 
   try {
@@ -42,12 +48,17 @@ async function cacheStaticAsset(request) {
       && !/\b(?:private|no-store)\b/i.test(cacheControl)
       && (!responseUrl || responseUrl.origin === self.location.origin);
 
-    if (safeResponse) {
-      await cache.put(request, response.clone());
-      await trimStaticCache(cache);
+    if (cache && safeResponse) {
+      try {
+        await cache.put(request, response.clone());
+        await trimStaticCache(cache);
+      } catch {
+        // A quota/write failure must never turn a successful network response into an error.
+      }
     }
     return response;
   } catch {
+    if (cached) return cached;
     return new Response("", {
       status: 504,
       statusText: "Static asset unavailable offline",
@@ -73,9 +84,9 @@ function safeInternalPath(value) {
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
-    const cache = await caches.open(OFFLINE_CACHE);
-    // A failed precache must not prevent the worker from installing.
+    // A cache API or network failure must not prevent worker installation.
     try {
+      const cache = await caches.open(OFFLINE_CACHE);
       await cache.add(OFFLINE_URL);
     } catch {
       // The fallback becomes available after the next successful visit.
@@ -85,12 +96,16 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys
-      .filter((key) =>
-        (key.startsWith("pw-static-") && key !== STATIC_CACHE)
-        || (key.startsWith("pw-offline-") && key !== OFFLINE_CACHE))
-      .map((key) => caches.delete(key)));
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys
+        .filter((key) =>
+          (key.startsWith("pw-static-") && key !== STATIC_CACHE)
+          || (key.startsWith("pw-offline-") && key !== OFFLINE_CACHE))
+        .map((key) => caches.delete(key)));
+    } catch {
+      // Cache cleanup is best-effort; claiming clients is still important.
+    }
     await self.clients.claim();
   })());
 });
@@ -121,7 +136,13 @@ self.addEventListener("fetch", (event) => {
       try {
         return await fetch(request);
       } catch {
-        return await caches.match(OFFLINE_URL) || new Response(
+        try {
+          const fallback = await caches.match(OFFLINE_URL);
+          if (fallback) return fallback;
+        } catch {
+          // Fall through to the minimal response if cache storage is unavailable.
+        }
+        return new Response(
           "Ping World is offline. Reconnect and try again.",
           { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } },
         );
