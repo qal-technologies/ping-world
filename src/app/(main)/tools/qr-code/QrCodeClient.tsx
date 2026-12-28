@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { useSearchParams, usePathname } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import SimilarTools from '@/components/shared/SimilarTools';
 import {
   QrCode,
@@ -33,7 +34,7 @@ import Link from 'next/link';
 
 export default function QrCodeGeneratorPage() {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const router = useNavigoRouter();
   const pathname = usePathname();
   const tabParam = searchParams.get('tab');
 
