@@ -33,7 +33,7 @@ import { NavigoCore } from './core';
 import { NavigationEngine } from '@ping-world/navigo/engine';
 import { createBrowserStoragePort } from '@ping-world/navigo/browser';
 import { createNextNavigationAdapter } from './nextAdapter';
-import { isUnsafeNavigationScheme } from '@ping-world/navigo/url';
+import { isUnsafeNavigationScheme, resolveNavigationTarget } from '@ping-world/navigo/url';
 import { Navigo } from './router';
 import type {
   BroadcastFilter,
@@ -281,7 +281,9 @@ export function useNavigo(): UseNavigoReturn {
 
   const clearOrigin = useCallback(() => Navigo.clearOrigin(), []);
 
-  const prefetch = useCallback((url: string) => core.prefetch(url), [core]);
+  const prefetch = useCallback((url: string) => {
+    if (!engine?.prefetch(url)) core.prefetch(url);
+  }, [core, engine]);
 
   const saveFormState = useCallback(
     (target?: string | HTMLElement) => core.saveFormState(target),
@@ -354,9 +356,8 @@ export function useNavigo(): UseNavigoReturn {
 
 
 /**
- * Next.js App Router-compatible facade that sends internal push, replace and
- * back transitions through Navigo while retaining Next's refresh, forward and
- * prefetch capabilities. External links should remain ordinary anchors.
+ * Next.js App Router-compatible facade that sends push, replace, back, forward,
+ * refresh and prefetch actions through Navigo's engine and host adapter.
  */
 export function useNavigoRouter(): ReturnType<typeof useRouter> {
   const router = useRouter();
@@ -374,8 +375,13 @@ export function useNavigoRouter(): ReturnType<typeof useRouter> {
       back: () => {
         void back();
       },
-      prefetch: (href, options) => {
-        router.prefetch(href, options);
+      forward: () => {
+        void Navigo.forward();
+      },
+      refresh: () => {
+        void Navigo.refresh();
+      },
+      prefetch: (href) => {
         navigoPrefetch(href);
       },
     }),
@@ -651,13 +657,17 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
       return;
     }
 
-    // Preserve native browser semantics for downloads, named/new-window targets,
-    // fragments and external URLs. Navigo only intercepts same-origin page links.
+    // Keep native download, named-window, fragment, modified-click and
+    // non-HTTP actions intact. Same-tab HTTP(S) destinations (including
+    // external origins) pass through Navigo's URL policy and router adapter.
+    const navigableTarget = typeof window !== 'undefined'
+      ? resolveNavigationTarget(href, window.location.origin)
+      : null;
     if (
       (download !== undefined && download !== false) ||
       (target !== undefined && target !== '' && target !== '_self') ||
       href.startsWith('#') ||
-      !getInternalNavigoPathname(href) ||
+      !navigableTarget ||
       e.button !== 0 ||
       e.ctrlKey ||
       e.metaKey ||
