@@ -85,7 +85,7 @@ test("forward navigation re-evaluates the destination route guard", async () => 
   let checks = 0;
   engine.registerRule({
     pattern: "/restricted",
-    guard: () => ++checks === 1,
+    guard: () => ++checks !== 2,
   });
   await engine.navigate("/one");
   await engine.navigate("/restricted");
