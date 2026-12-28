@@ -29,7 +29,7 @@ import { useAppContext } from '@/context/AppContext';
 import { formatDate } from '@/lib/utils';
 import { generateSecureRandomString } from '@ping-world/core';
 import { getBrowserRandomBytes } from '@ping-world/platform-web';
-import Link from 'next/link';
+import { NavigoLink as Link, useNavigoRouter } from '@/lib/navigo';
 
 interface ClickLog {
   clicked_at: string;
@@ -49,6 +49,7 @@ interface ShortLink {
 }
 
 export default function UrlShortenerPage() {
+  const router = useNavigoRouter();
   const { user, isPremium, premiumTier } = useAppContext();
   const [url, setUrl] = useState('');
   const [customSuffix, setCustomSuffix] = useState('');
@@ -546,7 +547,7 @@ export default function UrlShortenerPage() {
                         locations, referrers, and device breakdowns.
                       </p>
                       <Button
-                        onClick={() => (window.location.href = '/pricing')}
+                        onClick={() => router.push('/pricing')}
                         className='btn-premium h-8 text-[11px] px-4 rounded-full font-bold'>
                         Upgrade to Premium
                       </Button>
