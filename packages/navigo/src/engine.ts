@@ -96,8 +96,9 @@ export class NavigationEngine {
     if (adapter && (
       typeof adapter.getCurrentUrl !== "function" ||
       typeof adapter.navigate !== "function" ||
-      (adapter.subscribe !== undefined && typeof adapter.subscribe !== "function")
-    )) throw new TypeError("Navigo adapter must provide getCurrentUrl and navigate functions.");
+      (adapter.subscribe !== undefined && typeof adapter.subscribe !== "function") ||
+      (adapter.dispose !== undefined && typeof adapter.dispose !== "function")
+    )) throw new TypeError("Navigo adapter must provide valid getCurrentUrl, navigate and optional lifecycle functions.");
 
     // Prepare the new subscription before disturbing the active adapter. A
     // broken subscribe implementation must not leave the engine half-switched.
@@ -111,7 +112,11 @@ export class NavigationEngine {
     }
 
     this.activeNavigation?.abort("Navigation adapter was replaced.");
+    const previousAdapter = this.adapter;
     try { this.adapterUnsubscribe?.(); } catch { /* adapter cleanup is best-effort */ }
+    if (previousAdapter && previousAdapter !== adapter) {
+      try { previousAdapter.dispose?.(); } catch { /* adapter disposal is best-effort */ }
+    }
     this.adapter = adapter;
     this.adapterUnsubscribe = nextUnsubscribe;
     if (adapter) this.recordExternalLocation(this.safeCurrentUrl());
@@ -532,6 +537,7 @@ export class NavigationEngine {
     this.activeNavigation = null;
     try { this.adapterUnsubscribe?.(); } catch { /* adapter cleanup is best-effort */ }
     this.adapterUnsubscribe = undefined;
+    try { this.adapter?.dispose?.(); } catch { /* adapter disposal is best-effort */ }
     this.rules.clear();
     this.beforeHooks.clear();
     this.afterHooks.clear();
