@@ -4,6 +4,7 @@ import { checkSharedRateLimit } from "@/lib/shared-rate-limiter";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { activeFlexibleEntitlements, PREMIUM_TIERS, resolveTier } from "@/lib/config/premium";
 import { normalizeAnonymousMessageFilter } from "@ping-world/core";
+import { readQuizTierEntitlements } from "@/lib/quiz/quiz-privacy";
 import { PRO_APPEARANCE } from "@ping-world/config";
 
 export async function PATCH(request: NextRequest) {
@@ -52,12 +53,11 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Custom link IDs must be 3–40 lowercase letters, numbers, hyphens or underscores." }, { status: 422 });
     }
 
-    const tier = resolveTier(auth.user.app_metadata?.tier ?? profile.tier);
-    const hasProAppearance = tier === "pro";
+    const ownerEntitlements = await readQuizTierEntitlements(admin, user.id);
     const requestedPublicBoardAppearance = body.publicBoardAppearance === undefined
-      ? previousMetadata.public_board_appearance
+      ? previousMetadata.public_inbox_appearance
       : body.publicBoardAppearance;
-    const publicBoardAppearance = hasProAppearance
+    const publicBoardAppearance = ownerEntitlements.pro
       && typeof requestedPublicBoardAppearance === "string"
       && PRO_APPEARANCE.styles.some((style) => style.id === requestedPublicBoardAppearance)
         ? requestedPublicBoardAppearance
@@ -81,7 +81,7 @@ export async function PATCH(request: NextRequest) {
       is_public_inbox: isPublicInbox,
       custom_link_id: customLinkId || null,
       blocked_words: blockedWords,
-      public_board_appearance: publicBoardAppearance,
+      public_inbox_appearance: publicBoardAppearance,
       is_anonymous: true,
     };
     const { error: authUpdateError } = await admin.auth.admin.updateUserById(user.id, {
