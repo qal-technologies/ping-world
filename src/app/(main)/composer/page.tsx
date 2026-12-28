@@ -16,7 +16,7 @@ import {
   Trash2,
   Pen,
 } from 'lucide-react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { cn } from '@/lib/utils';
 
 function ComposerPageClient() {
