@@ -140,13 +140,15 @@ export const Navbar = () => {
         <Link
           href='/'
           className='flex items-center gap-1 group'>
-          <Image
-            width={40}
-            height={40}
-            src='/images/logo.png'
-            alt='Ping World Logo'
-            className='pw-brand-mark h-9 w-9 object-cover'
-          />
+          <span className='pw-brand-mark-wrap h-9 w-9 shrink-0'>
+            <Image
+              width={40}
+              height={40}
+              src='/images/logo.png'
+              alt='Ping World Logo'
+              className='pw-brand-mark h-full w-full object-contain'
+            />
+          </span>
 
           <span className='text-lg sm:text-xl font-bold font-display tracking-tight text-pw-text group-hover:text-pw-primary transition-colors duration-300 text-shadow-md'>
             Ping World

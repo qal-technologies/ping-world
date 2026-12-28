@@ -150,13 +150,38 @@
 }
 
 /* Only the Ping World brand mark is hue-adjusted; user images stay untouched. */
+.pw-brand-mark-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  isolation: isolate;
+}
 .pw-brand-mark {
+  display: block;
   filter: var(--pw-logo-filter, hue-rotate(0deg) saturate(1.1));
   transition: filter 180ms ease;
+}
+.pw-brand-mark-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--pw-primary), var(--pw-secondary));
+  -webkit-mask-image: url("/images/logo.png");
+  mask-image: url("/images/logo.png");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  mix-blend-mode: multiply;
+  opacity: 0.34;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pw-brand-mark { transition: none; }
+  .pw-brand-mark-wrap::after { transition: none; }
 }
 
 /* Monochrome light profile also remaps legacy white text utilities. */

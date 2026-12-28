@@ -1,21 +1,12 @@
 import { PRO_APPEARANCE } from "@ping-world/config";
 import type { UserPreferences } from "@ping-world/core";
+import { getAccessibleForeground } from "@ping-world/pw-color";
 
 type ProAppearanceStyle = (typeof PRO_APPEARANCE.styles)[number];
 
-/** Choose readable foreground text for a configured accent colour. */
+/** Choose WCAG-readable foreground text for a configured accent colour. */
 function getAccentForeground(color: string): string {
-  const normalized = color.startsWith("#") ? color.slice(1) : color;
-  if (!/^(?:[\da-fA-F]{3}|[\da-fA-F]{6})$/.test(normalized)) return "#FFFFFF";
-  const hex = normalized.length === 3
-    ? normalized.split("").map((part) => part + part).join("")
-    : normalized;
-  const channels = [0, 2, 4].map((offset) => {
-    const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
-  return luminance > 0.42 ? "#10121B" : "#FFFFFF";
+  return getAccessibleForeground(color).color;
 }
 
 /**

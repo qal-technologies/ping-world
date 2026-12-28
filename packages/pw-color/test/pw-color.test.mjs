@@ -35,6 +35,15 @@ test("exposes distinct semantic palettes with valid colors and gradients",()=>{
   assert.equal(getPwColorPalette("missing"),null);
 });
 
+test("light and dark profiles receive appropriate CTA foregrounds",()=>{
+  const dark= createPwColorStore("classic").getCssVariables();
+  const paper= createPwColorStore("black").getCssVariables();
+  assert.equal(dark["--pw-gradient-foreground"],"#080B12");
+  assert.equal(paper["--pw-gradient-foreground"],"#FFFFFF");
+  assert.match(dark["--pw-gradient-cta"],/white/);
+  assert.match(paper["--pw-gradient-cta"],/black/);
+});
+
 test("mutable theme store publishes immutable snapshots and CSS variables",()=>{
   const store=createPwColorStore("classic");
   const first=store.getSnapshot();

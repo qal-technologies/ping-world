@@ -95,13 +95,15 @@ export const Footer = () => {
             <Link
               href='/'
               className='flex items-center gap-2 mb-4 flex-wrap'>
-              <Image
-                width={40}
-                height={40}
-                src='/images/logo.png'
-                alt='Ping World Logo'
-                className='pw-brand-mark h-10 w-10 object-contain'
-              />
+              <span className='pw-brand-mark-wrap h-10 w-10 shrink-0'>
+                <Image
+                  width={40}
+                  height={40}
+                  src='/images/logo.png'
+                  alt='Ping World Logo'
+                  className='pw-brand-mark h-full w-full object-contain'
+                />
+              </span>
               <span className='text-lg font-bold font-display text-pw-text'>
                 {COMPANY.name}
                 <div className='pw-underline' />
