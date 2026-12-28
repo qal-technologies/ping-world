@@ -270,13 +270,6 @@ export const Navigo = {
     return true;
   },
 
-  /** Prefetches a safe internal route through the active host-router adapter. */
-  prefetch(route: string): boolean {
-    if (activeEngine?.prefetch(route)) return true;
-    getCore().prefetch(route);
-    return false;
-  },
-
   /**
    * Intelligently navigates back within the app's internal history stack.
    * If the user reached the site directly via URL bar or external link,
@@ -671,7 +664,7 @@ export const Navigo = {
     url: string,
     eagerness: 'immediate' | 'moderate' | 'conservative' = 'moderate',
   ): void {
-    getCore().prefetch(url, eagerness);
+    if (!activeEngine?.prefetch(url)) getCore().prefetch(url, eagerness);
   },
 
   // ── Route Patterns, Query & Breadcrumbs ────────────────────────────────────
