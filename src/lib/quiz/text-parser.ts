@@ -206,10 +206,11 @@ export function exportResponsesToCSV(quiz: any, responses: any[]): string {
     const possible = r.scorePossible !== undefined ? Math.max(0, Number(r.scorePossible) || 0) : r.userData?.scorePossible !== undefined ? Math.max(0, Number(r.userData.scorePossible) || 0) : total;
     const pct = isQuiz ? (possible > 0 ? `${Math.round((Number(score) / possible) * 100)}%` : '0%') : '';
 
-    const detailCols = askDetails.map((d: any) => {
-      const key = (d.title || d).toLowerCase().replace(/\s+/g, '');
-      const rawVal = r.userData ? (r.userData[key] || r.userData[d.title || d] || '') : '';
-      return cleanTextForCSV(String(rawVal));
+    const detailCols = askDetails.map((detail: any) => {
+      const title = getDetailTitle(detail);
+      const key = title.toLowerCase().replace(/\s+/g, '');
+      const rawVal = r.userData ? (r.userData[key] ?? r.userData[title] ?? '') : '';
+      return cleanTextForCSV(formatUnknownValue(rawVal));
     });
 
     const responseQuestions = new Map(responsePathQuestions(r, quiz).map((q: any) => [`${String(q.id)}\u0000${String(q.text ?? '')}`, q]));
@@ -281,7 +282,7 @@ export function exportResponsesToJSON(quiz: any, responses: any[]): string {
       submissionReason: r.submissionReason || 'completion',
       country: r.country || null,
       continent: r.continent || null,
-      userData: r.userData || {},
+      userData: normalizeExportValue(r.userData || {}),
       categoryScores: quiz.type === 'quiz' ? (r.categoryScores || {}) : null,
       answers: (r.answers || []).map((ansObj: any) => {
         const q = ansObj.questionSnapshot || (quiz.questions || []).find((question: any) => question.id === ansObj.questionId) || {};
