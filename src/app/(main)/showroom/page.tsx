@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavigoLink as Link } from '@/lib/navigo';
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { tools } from "@/lib/general/data";
