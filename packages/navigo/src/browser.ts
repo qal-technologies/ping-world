@@ -1,6 +1,6 @@
 import type { NavigationAdapter } from "./types.js";
 import { createSessionStoragePort } from "./storage.js";
-import { resolveSafeUrl } from "./url.js";
+import { resolveNavigationTarget } from "./url.js";
 
 /** Creates a tab-scoped browser storage adapter with a bounded memory fallback. */
 export function createBrowserStoragePort() {
@@ -15,7 +15,7 @@ export interface HistoryNavigationAdapter extends NavigationAdapter {
 }
 
 /**
- * Creates a same-document History API adapter for vanilla SPA integrations.
+ * Creates a same-document History API adapter for vanilla SPA integrations. External HTTP(S) targets use native full-document navigation.
  * It emits a dedicated event after pushState/replaceState; popstate remains
  * reserved for actual browser history traversal.
  */
@@ -24,11 +24,9 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
   if (!win) throw new Error("Navigo history adapter requires a browser Window.");
 
   const current = () => win.location.pathname + win.location.search + win.location.hash;
-  const safePath = (value: string) => {
-    const resolved = resolveSafeUrl(value, win.location.origin);
-    if (typeof value !== "string" || !resolved || !value.startsWith("/") || value.startsWith("//")) {
-      throw new TypeError("Navigo browser adapter accepts only safe absolute-path same-origin URLs.");
-    }
+  const resolveTarget = (value: string) => {
+    const resolved = resolveNavigationTarget(value, win.location.origin);
+    if (!resolved) throw new TypeError("Navigo browser adapter rejected an unsafe navigation destination.");
     return resolved;
   };
 
@@ -42,8 +40,9 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
         const Exception = (win as Window & typeof globalThis).DOMException ?? globalThis.DOMException;
         throw Exception ? new Exception("Navigation aborted", "AbortError") : new Error("Navigation aborted");
       }
-      const destination = safePath(url);
-      if (options.hard) {
+      const resolved = resolveTarget(url);
+      const destination = resolved.url;
+      if (options.hard || resolved.external) {
         if (options.replace) win.location.replace(destination);
         else win.location.assign(destination);
         return;
@@ -108,7 +107,7 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
 }
 
 /**
- * Creates a full-document navigation adapter for static sites and simple pages.
+ * Creates a full-document navigation adapter for static sites and simple pages, including external HTTP(S) destinations.
  * Use only after a NavigationEngine has validated the destination.
  */
 export function createLocationAdapter(targetWindow?: Window): NavigationAdapter {
@@ -123,12 +122,12 @@ export function createLocationAdapter(targetWindow?: Window): NavigationAdapter 
         const Exception = (win as Window & typeof globalThis).DOMException ?? globalThis.DOMException;
         throw Exception ? new Exception("Navigation aborted", "AbortError") : new Error("Navigation aborted");
       }
-      const destination = resolveSafeUrl(url, win.location.origin);
-      if (!destination || !url.startsWith("/") || url.startsWith("//")) {
-        throw new TypeError("Navigo location adapter accepts only safe same-origin paths; destinations on another origin are rejected.");
+      const destination = resolveNavigationTarget(url, win.location.origin);
+      if (!destination) {
+        throw new TypeError("Navigo location adapter rejected an unsafe navigation destination.");
       }
-      if (options.replace) win.location.replace(destination);
-      else win.location.assign(destination);
+      if (options.replace) win.location.replace(destination.url);
+      else win.location.assign(destination.url);
     },
   };
 }
