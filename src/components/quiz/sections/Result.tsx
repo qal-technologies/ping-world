@@ -779,7 +779,7 @@ export default function Finished({
             {quiz?.allowRetry && (
               <Button
                 onClick={() => {
-                  void Navigo.refresh();
+                  void Navigo.hardRefresh();
                 }}
                 className='border border-pw-cyan/20 w-10 h-10 flex items-center rounded-full font-bold shadow-pw-primary/60 bg-pw-surface/30 bkblur hover:shadow-lg hover:bg-pw-surface/50'>
                 <RefreshCcw className='w-5 h-5' />
