@@ -97,6 +97,7 @@ Adapter contract:
 - `push` and `replace` are used only for validated same-origin routes.
 - `hardNavigate` is required for external HTTP(S) URLs and explicit hard navigation.
 - `refresh` and `prefetch` are optional and are exposed through Navigo's router facade.
+- `pushState` / `replaceState` and native `back` / `forward` are optional transient-entry actions for overlays, active assessments and similar same-route state. These are separate from guarded route back/forward.
 - `subscribe` reports committed host route changes and must return an idempotent cleanup function.
 - Supply `origin` when the host's `getCurrentUrl` returns a relative path.
 - Do not send external URLs to a client-side SPA router's `push` or `replace` method.
@@ -159,7 +160,7 @@ The application adopts Navigo incrementally while keeping Next.js as its renderi
 1. Keep the compatibility facade while the framework-neutral engine is tested independently.
 2. Use the new engine in the Next provider and Proxy adapter.
 3. Use `NavigoLink` for internal route anchors and `useNavigoRouter` for programmatic `push`, `replace` and `back` transitions.
-4. Keep Next.js route rendering behind the adapter. `useNavigoRouter()` routes `push`, `replace`, `back`, guarded `forward`, `refresh` and `prefetch` through Navigo. External same-tab HTTP(S) links are also policy-checked by Navigo and hard-navigated by the adapter. Downloads, modified clicks, explicit new-tab/window targets, mail/telephone actions and fragment-only anchors retain native browser behavior.
+4. Keep Next.js route rendering behind the adapter. `useNavigoRouter()` routes `push`, `replace`, `back`, guarded `forward`, `refresh` and `prefetch` through Navigo. External same-tab HTTP(S) links are also policy-checked by Navigo and hard-navigated by the adapter. Downloads, modified clicks, explicit new-tab/window targets, mail/telephone actions and fragment-only anchors retain native browser behavior. Transient overlay and assessment history markers use `Navigo.pushState()` / `Navigo.historyBack()` instead of calling `window.history` from feature components.
 5. Add parity tests for every behavior still supplied by the compatibility facade.
 6. Remove legacy code only after repository-wide reference search, browser E2E, clean-consumer build, test and platform checks prove it is unused.
 
