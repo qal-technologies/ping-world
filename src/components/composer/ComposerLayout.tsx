@@ -44,7 +44,7 @@ import { SavePreviewPanel } from './SavePreviewPanel';
 import { InstagramCanvasSettings } from './InstagramCanvasSettings';
 import { PostHistoryPanel } from './PostHistoryPanel';
 import { toast } from 'sonner';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 type ToolTab =
   | 'tags'
