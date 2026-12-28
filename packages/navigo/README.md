@@ -2,7 +2,7 @@
 
 A framework-neutral navigation policy engine for browser applications, desktop webviews and server-side Fetch runtimes. Navigo provides safe same-origin URL handling, route policy, navigation lifecycle hooks, bounded history, explicit platform adapters and optional server response policies.
 
-> **Development status:** active hardening. The package is not published and must not replace Ping World's legacy navigation layer until the compatibility and platform test matrices pass.
+> **Development status:** private monorepo package under active hardening. Its engine and platform test suites pass, and Ping World's Next.js app now routes internal links through `NavigoLink` and programmatic push/replace/back through `useNavigoRouter`. Next.js remains the renderer and navigation adapter. The compatibility facade is retained for legacy behavior. The package is not published; browser E2E and clean external-consumer validation remain release gates.
 
 ## Design principles
 
