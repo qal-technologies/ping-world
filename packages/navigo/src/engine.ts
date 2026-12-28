@@ -98,6 +98,7 @@ export class NavigationEngine {
       typeof adapter.navigate !== "function" ||
       (adapter.subscribe !== undefined && typeof adapter.subscribe !== "function") ||
       (adapter.refresh !== undefined && typeof adapter.refresh !== "function") ||
+      (adapter.hardRefresh !== undefined && typeof adapter.hardRefresh !== "function") ||
       (adapter.back !== undefined && typeof adapter.back !== "function") ||
       (adapter.forward !== undefined && typeof adapter.forward !== "function") ||
       (adapter.pushState !== undefined && typeof adapter.pushState !== "function") ||
@@ -444,6 +445,18 @@ export class NavigationEngine {
     if (!this.adapter?.refresh) return false;
     try {
       await this.adapter.refresh();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Performs a full-document refresh through the active host adapter. */
+  async hardRefresh(): Promise<boolean> {
+    this.assertActive();
+    if (!this.adapter?.hardRefresh) return false;
+    try {
+      await this.adapter.hardRefresh();
       return true;
     } catch {
       return false;
