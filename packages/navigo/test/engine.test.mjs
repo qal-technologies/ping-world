@@ -79,6 +79,28 @@ test("refresh and prefetch actions are delegated to the registered router adapte
   engine.dispose();
 });
 
+test("forward navigation re-evaluates the destination route guard", async () => {
+  const adapter = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  let checks = 0;
+  engine.registerRule({
+    pattern: "/restricted",
+    guard: () => ++checks === 1,
+  });
+  await engine.navigate("/one");
+  await engine.navigate("/restricted");
+  await engine.back();
+  const denied = await engine.forward();
+  assert.equal(denied.reason, "blocked");
+  assert.equal(checks, 2);
+  assert.equal(adapter.getCurrentUrl(), "/one");
+  const allowed = await engine.forward();
+  assert.equal(allowed.ok, true);
+  assert.equal(checks, 3);
+  assert.equal(adapter.getCurrentUrl(), "/restricted");
+  engine.dispose();
+});
+
 test("bulk route registration rolls back earlier rules if a later rule is invalid", async () => {
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   assert.throws(() => engine.registerRules([
