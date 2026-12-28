@@ -6,6 +6,7 @@ Framework-independent semantic color and theme-state utilities for Ping World.
 
 - Strict parsing and normalization for hex, RGB/RGBA and HSL/HSLA colors.
 - WCAG contrast-ratio calculation and accessible foreground selection.
+- Deterministic dominant-and-diverse palette extraction from RGBA pixels, with transparent-pixel handling and no browser dependencies.
 - Eight built-in palettes: Classic, Pink, Green, Red, Blue, Orange, White and Paper.
 - An isolated mutable theme store with immutable snapshots, subscriptions, palette switching, individual semantic color overrides and gradients.
 - CSS-variable projection for web renderers, including accessible foreground tokens for primary, secondary, accent and semantic colours, plus profile-aware CTA gradients and RGB channel tokens for effects. Native renderers can consume the same typed snapshot without importing browser APIs.

@@ -138,6 +138,93 @@ export function getPwColorPalette(paletteId: string): PwColorPalette | null {
   return palettes[paletteId] ? freezePalette(palettes[paletteId]!) : null;
 }
 
+
+/**
+ * Extract a compact, deterministic palette from RGBA pixel data.
+ * Transparent pixels are ignored; dominant colours are followed by the
+ * most visually distinct remaining colours to avoid near-duplicate swatches.
+ */
+export function extractColorPaletteFromRgba(
+  data: ArrayLike<number>,
+  maxColors = 5,
+): string[] {
+  if (!data || !Number.isSafeInteger(data.length) || data.length % 4 !== 0) {
+    throw new TypeError("RGBA pixel data must contain complete four-channel pixels.");
+  }
+  if (!Number.isInteger(maxColors) || maxColors < 1 || maxColors > 12) {
+    throw new RangeError("Palette size must be between 1 and 12 colours.");
+  }
+
+  const buckets = new Map<number, { r: number; g: number; b: number; count: number }>();
+  for (let index = 0; index < data.length; index += 4) {
+    const alpha = Number(data[index + 3]);
+    if (!Number.isFinite(alpha) || alpha < 64) continue;
+    const r = clamp(Math.round(Number(data[index])), 0, 255);
+    const g = clamp(Math.round(Number(data[index + 1])), 0, 255);
+    const b = clamp(Math.round(Number(data[index + 2])), 0, 255);
+    if (![r, g, b].every(Number.isFinite)) continue;
+
+    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    const bucket = buckets.get(key);
+    if (bucket) {
+      bucket.r += r;
+      bucket.g += g;
+      bucket.b += b;
+      bucket.count += 1;
+    } else {
+      buckets.set(key, { r, g, b, count: 1 });
+    }
+  }
+
+  const candidates = [...buckets.values()]
+    .map((bucket) => ({
+      r: Math.round(bucket.r / bucket.count),
+      g: Math.round(bucket.g / bucket.count),
+      b: Math.round(bucket.b / bucket.count),
+      count: bucket.count,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  if (!candidates.length) return [];
+  const selected = [candidates[0]!];
+  const maxFrequency = candidates[0]!.count;
+  const remaining = candidates.slice(1);
+
+  while (selected.length < maxColors && remaining.length) {
+    let bestIndex = 0;
+    let bestScore = -1;
+    for (let index = 0; index < remaining.length; index += 1) {
+      const candidate = remaining[index]!;
+      let nearestDistance = Number.POSITIVE_INFINITY;
+      for (const chosen of selected) {
+        const redMean = (candidate.r + chosen.r) / 2;
+        const redDelta = candidate.r - chosen.r;
+        const greenDelta = candidate.g - chosen.g;
+        const blueDelta = candidate.b - chosen.b;
+        const redWeight = 2 + redMean / 256;
+        const blueWeight = 2 + (255 - redMean) / 256;
+        const distance = Math.sqrt(
+          redWeight * redDelta * redDelta
+          + 4 * greenDelta * greenDelta
+          + blueWeight * blueDelta * blueDelta,
+        );
+        nearestDistance = Math.min(nearestDistance, distance);
+      }
+      const frequencyWeight = 0.8 + 0.2 * (candidate.count / maxFrequency);
+      const score = nearestDistance * frequencyWeight;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIndex = index;
+      }
+    }
+    selected.push(remaining.splice(bestIndex, 1)[0]!);
+  }
+
+  return selected.map(({ r, g, b }) =>
+    "#" + [r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("").toUpperCase(),
+  );
+}
+
 export function parseColor(input: string): RgbaColor {
   if (typeof input !== "string" || input.length > 128) {
     throw new TypeError("Color must be a supported CSS color string.");

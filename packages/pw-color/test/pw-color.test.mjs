@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  colorRoles,createPwColorStore,getAccessibleForeground,getContrastRatio,
+  colorRoles,createPwColorStore,extractColorPaletteFromRgba,getAccessibleForeground,getContrastRatio,
   getPwColorPalette,normalizeColor,parseColor,pwColorPalettes
 } from "../dist/index.js";
 
@@ -114,4 +114,26 @@ test("invalid mutations are atomic and subscriber failures are isolated",()=>{
   assert.equal(store.getSnapshot().colors.primary,"#123456");
   assert.throws(()=>store.setGradient({angle:999,stops:["#000","#fff"]}),/gradient/i);
   assert.equal(store.getSnapshot().colors.primary,"#123456");
+});
+
+test("extracts dominant, visually distinct colours from RGBA pixels", () => {
+  const pixels = new Uint8ClampedArray([
+    255, 0, 0, 255, 250, 4, 4, 255, 240, 8, 8, 255,
+    0, 0, 255, 255, 0, 0, 250, 255,
+    255, 220, 0, 255,
+    0, 255, 0, 0,
+  ]);
+  const palette = extractColorPaletteFromRgba(pixels, 4);
+  assert.equal(palette.length, 3);
+  assert.equal(palette[0], "#FB0404");
+  assert.ok(palette.includes("#0000FC"));
+  assert.ok(palette.includes("#FFDC00"));
+  assert.ok(palette.every((color) => /^#[0-9A-F]{6}$/.test(color)));
+});
+
+test("palette extraction ignores fully transparent pixels and validates bounds", () => {
+  assert.deepEqual(extractColorPaletteFromRgba(new Uint8ClampedArray([255, 0, 0, 0])), []);
+  assert.deepEqual(extractColorPaletteFromRgba(new Uint8ClampedArray([12, 34, 56, 255]), 5), ["#0C2238"]);
+  assert.throws(() => extractColorPaletteFromRgba([1, 2, 3]), /complete four-channel/i);
+  assert.throws(() => extractColorPaletteFromRgba([], 0), /between 1 and 12/i);
 });
