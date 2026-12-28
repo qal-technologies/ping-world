@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { Scale, CheckCircle } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { COMPANY } from '@/lib/config/company';
