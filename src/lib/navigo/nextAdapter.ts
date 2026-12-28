@@ -145,6 +145,11 @@ export function createNextNavigationAdapter(
       router.refresh?.();
     },
 
+    hardRefresh() {
+      if (disposed) return;
+      win.location.reload();
+    },
+
     back() {
       if (disposed) return;
       router.back?.();
