@@ -383,8 +383,7 @@ export class NavigationEngine {
     if (!isSafeHistoryState(state)) return false;
     const current = this.safeCurrentUrl();
     const destination = target === undefined ? current : this.resolve(target);
-    if (!destination) return false;
-    if (destination !== current) return (await this.navigate(destination, { state: state as Record<string, unknown> })).ok;
+    if (!destination || destination !== current) return false;
     if (!this.adapter?.pushState) return false;
     try {
       await this.adapter.pushState(destination, state);
@@ -404,8 +403,7 @@ export class NavigationEngine {
     if (!isSafeHistoryState(state)) return false;
     const current = this.safeCurrentUrl();
     const destination = target === undefined ? current : this.resolve(target);
-    if (!destination) return false;
-    if (destination !== current) return (await this.navigate(destination, { replace: true, state: state as Record<string, unknown> })).ok;
+    if (!destination || destination !== current) return false;
     if (!this.adapter?.replaceState) return false;
     try {
       await this.adapter.replaceState(destination, state);
