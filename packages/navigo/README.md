@@ -8,7 +8,7 @@ A framework-neutral navigation policy engine for browser applications, desktop w
 
 - **No global singleton:** create one engine per application/router context. Server requests must use isolated instances.
 - **No implicit navigation:** all navigation passes through an explicitly supplied adapter.
-- **Same-origin by default:** external origins, credentials, dangerous protocols, protocol-relative URLs, encoded path separators and malformed inputs are rejected.
+- **Universal HTTP(S) destinations:** same-origin routes use the host SPA router; safe external HTTP(S) URLs run global Navigo hooks and are dispatched as full-document navigation. Credentials, dangerous protocols, encoded path separators and malformed inputs are rejected.
 - **Fail closed:** route guards and before-navigation hooks must explicitly allow a destination or return a validated same-origin redirect.
 - **Bounded work:** URL length, query count/value sizes, redirect depth, history entries, guard duration and adapter duration have limits.
 - **Lifecycle-safe:** hooks, adapter subscriptions, abort signals and listeners have cleanup paths.
@@ -76,8 +76,12 @@ The root entry has no React, Next.js, React Native, Tauri or Node-specific runti
 ## Engine API
 
 - `new NavigationEngine(options)`: create an isolated engine. Requires an absolute HTTP(S) origin.
-- `resolve(target)`: validate and normalize a same-origin destination.
-- `navigate(target, options?)`: evaluate guards/hooks, follow bounded redirects and call the platform adapter.
+- `resolve(target)`: validate and normalize a same-origin route.
+- `resolveTarget(target)`: classify a safe internal route or external HTTP(S) destination.
+- `navigate(target, options?)`: evaluate global hooks, internal route guards, follow bounded internal redirects and call the platform adapter. External destinations always use hard navigation.
+- `forward()`: move through guarded in-app forward history.
+- `refresh()`: request a refresh through the active router adapter.
+- `prefetch(target)`: request same-origin route prefetch through the active adapter.
 - `registerRule(rule)` / `registerRules(rules)`: add route policies.
 - `unregisterRule(pattern)` / `clearRules()`: remove route policies.
 - `beforeEach(hook)` / `afterEach(hook)`: register lifecycle hooks; both return idempotent unsubscribe functions.
@@ -93,7 +97,8 @@ The root entry has no React, Next.js, React Native, Tauri or Node-specific runti
 - `origin` — required canonical HTTP(S) origin without credentials, path, query or fragment.
 - `basePath` — optional mount path such as `/console`; it is applied once and stripped for route matching.
 - `defaultRoute` — safe same-origin fallback path.
-- `adapter` — explicit `getCurrentUrl()` and `navigate()` implementation, with optional `subscribe()`.
+- `adapter` — explicit `getCurrentUrl()` and `navigate()` implementation, with optional `subscribe()`, `refresh()` and `prefetch()`.
+- `allowExternal` — per-navigation opt-out for external HTTP(S) destinations; defaults to `true`.
 - `storage` / `storagePrefix` — optional storage port and isolated key prefix.
 - `maxHistoryEntries` — bounded history, default 50 and maximum 500.
 - `maxUrlLength` — maximum URL length, default 8192.
@@ -106,11 +111,52 @@ A route guard receives `to`, `from`, optional decoded route `params`, optional m
 ## Browser adapters
 
 - `createHistoryAdapter(window?)` uses `history.pushState/replaceState`, emits `navigo:navigate`, and subscribes to programmatic changes plus browser `popstate`.
-- `createLocationAdapter(window?)` performs same-origin full-document navigation for simple/static applications.
-- `createRouterAdapter(routerPort)` adapts explicit `getCurrentUrl`, `push`, `replace` and optional `subscribe` callbacks without importing a router framework. This is the integration point for Next.js, React Router and native shells.
+- `createLocationAdapter(window?)` performs full-document navigation for safe internal and external HTTP(S) destinations in simple/static applications.
+- `createRouterAdapter(routerPort, { origin })` adapts explicit `getCurrentUrl`, `push`, `replace`, `hardNavigate`, optional `refresh`, `prefetch` and `subscribe` callbacks without importing a router framework. External HTTP(S) destinations are never sent to SPA push/replace methods.
 - `createBrowserStoragePort()` uses tab-scoped `sessionStorage` when available and falls back to bounded memory storage.
 
 The browser adapters require a real or explicitly supplied Window when constructed. Importing the package during SSR is safe; browser globals are not read at module initialization. A host SPA may listen for `navigo:navigate` or provide its own adapter.
+
+## Universal router adapters
+
+Navigo is the policy and orchestration layer. A host router is an execution adapter: it renders routes and performs the framework-specific action only after Navigo has validated the destination and evaluated the applicable hooks.
+
+```ts
+import { NavigationEngine, createRouterAdapter, createBrowserStoragePort } from "@ping-world/navigo";
+
+const adapter = createRouterAdapter({
+  getCurrentUrl: () => window.location.pathname + window.location.search + window.location.hash,
+  push: (url, options) => router.push(url, { scroll: options.scroll !== false }),
+  replace: (url, options) => router.replace(url, { scroll: options.scroll !== false }),
+  hardNavigate: (url, options) => {
+    if (options.replace) window.location.replace(url);
+    else window.location.assign(url);
+  },
+  refresh: () => router.refresh(),
+  prefetch: (url) => router.prefetch(url),
+  subscribe: (listener) => subscribeToHostRouteChanges(listener),
+}, { origin: window.location.origin });
+
+const navigo = new NavigationEngine({
+  origin: window.location.origin,
+  adapter,
+  storage: createBrowserStoragePort(),
+});
+
+await navigo.navigate("/account"); // mapped to router.push
+await navigo.navigate("/account", { replace: true }); // mapped to router.replace
+await navigo.navigate("https://docs.example.org/guide"); // hardNavigate, never router.push
+await navigo.back(); // guarded in-app back
+await navigo.forward(); // guarded in-app forward
+await navigo.refresh(); // mapped to router.refresh
+navigo.prefetch("/reports"); // mapped to router.prefetch
+```
+
+Pass an explicit `origin` when `getCurrentUrl()` returns a relative pathname. The adapter does not import Next.js, React Router, Vue Router or any framework. Map the host router's push/replace/refresh/prefetch functions to the callbacks shown above. Provide `hardNavigate` for external HTTP(S) links and explicit full-document navigation.
+
+For Ping World's Next.js app, `useNavigoRouter()` maps `push`, `replace`, `back`, `forward`, `refresh` and `prefetch` through Navigo. `NavigoProvider` accepts an optional custom adapter; when supplied, it does not install the Next route observer. Same-tab external HTTP(S) links rendered with `NavigoLink` also pass through Navigo. Downloads, modified clicks, explicit new-tab/window targets and browser-native actions such as `mailto:` and `tel:` retain native browser behavior.
+
+External destinations run global guards and lifecycle hooks, but internal path rules are not applied to another origin. Client-side policies are not security boundaries; the destination server remains responsible for its own authorization.
 
 ## Server helpers
 
