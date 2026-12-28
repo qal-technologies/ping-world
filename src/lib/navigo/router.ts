@@ -302,6 +302,17 @@ export const Navigo = {
     return true;
   },
 
+  /** Forces a full-document reload through the active adapter or safe browser fallback. */
+  async hardRefresh(): Promise<boolean> {
+    if (activeEngine) {
+      const refreshed = await activeEngine.hardRefresh();
+      if (refreshed) return true;
+    }
+    if (typeof window === "undefined") return false;
+    window.location.reload();
+    return true;
+  },
+
   /**
    * Intelligently navigates back within the app's internal history stack.
    * If the user reached the site directly via URL bar or external link,
