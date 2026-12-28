@@ -217,14 +217,17 @@ export default function ColorPalettePage() {
           return;
         }
         setPalette(colors);
-        setSelectedColor(colors[0]);
+        setSelectedColor(colors[0] ?? "#5c6fff");
         toast.success("Extracted a balanced colour palette from the image.");
       } catch {
         toast.error("This image could not be sampled. Try another image format.");
       }
     };
     img.onerror = () => {
-      if (!cancelled) toast.error("The selected image could not be decoded.");
+      if (!cancelled) {
+        toast.error("The selected image could not be decoded.");
+        setImageSrc(null);
+      }
     };
     img.src = imageSrc;
     return () => {

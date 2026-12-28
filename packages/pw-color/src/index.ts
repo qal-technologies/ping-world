@@ -164,7 +164,7 @@ export function extractColorPaletteFromRgba(
     const b = clamp(Math.round(Number(data[index + 2])), 0, 255);
     if (![r, g, b].every(Number.isFinite)) continue;
 
-    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
     const bucket = buckets.get(key);
     if (bucket) {
       bucket.r += r;
