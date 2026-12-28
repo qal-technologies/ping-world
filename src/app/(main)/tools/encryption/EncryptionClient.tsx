@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useNavigoRouter } from "@/lib/navigo";
 import {
   Check,
   Copy,
@@ -21,6 +22,7 @@ import { decryptText, encryptText, generateSecurePassphrase } from "@ping-world/
 
 export default function EncryptionDecryptionPage() {
   const searchParams = useSearchParams();
+  const router = useNavigoRouter();
   const [mobileTab, setMobileTab] = useState<"encrypt" | "decrypt">("encrypt");
   const [plainText, setPlainText] = useState("");
   const [encryptKey, setEncryptKey] = useState("");
