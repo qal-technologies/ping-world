@@ -61,7 +61,7 @@ test("billing data has complete tier, price, limit and comparison coverage", () 
 test("Pro appearance style identifiers remain covered by the shared contract", () => {
   assert.deepEqual(
     config.PRO_APPEARANCE.styles.map((style) => style.id),
-    ["classic", "violet", "cyan", "amber", "compact", "pink", "green", "red", "blue", "orange", "white", "black"],
+    ["classic", "pink", "green", "red", "blue", "orange", "white", "black"],
   );
 });
 
@@ -70,9 +70,10 @@ test("Worldscapes define complete semantic palettes for the whole interface", ()
     "primary", "secondary", "background", "surface", "surfaceElevated",
     "surfaceMuted", "text", "muted", "border", "accent", "accentSoft",
     "sidebar", "success", "warning", "danger", "cyan",
-    "logoHue",
+    "logoFilter",
   ];
   for (const style of config.PRO_APPEARANCE.styles) {
+    assert.ok(style.logoFilter.includes("hue-rotate") || style.logoFilter.includes("grayscale"));
     assert.ok(style.name);
     assert.ok(style.description);
     for (const key of requiredPaletteKeys) {
@@ -80,6 +81,15 @@ test("Worldscapes define complete semantic palettes for the whole interface", ()
       assert.ok(style[key].length > 0, `${style.id} has an empty ${key}`);
     }
   }
+});
+
+test("Pro colour profiles are visually distinct and do not duplicate primary accents", () => {
+  const styles = config.PRO_APPEARANCE.styles;
+  assert.equal(new Set(styles.map((style) => style.id)).size, styles.length);
+  assert.equal(new Set(styles.map((style) => style.primary.toLowerCase())).size, styles.length);
+  assert.deepEqual(styles.map((style) => style.id), [
+    "classic", "pink", "green", "red", "blue", "orange", "white", "black",
+  ]);
 });
 
 test("shared pricing benefit copy covers every flexible feature exactly once", () => {

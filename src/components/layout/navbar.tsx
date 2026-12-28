@@ -199,7 +199,7 @@ export const Navbar = () => {
                         <span
                           className={cn(
                             'text-[10px] text-pw-muted',
-                            active && 'text-white',
+                            active && 'text-pw-primary',
                           )}>
                           {tool.description}
                         </span>
@@ -218,11 +218,12 @@ export const Navbar = () => {
               <Link
                 key={link?.href}
                 href={link?.href}
+                data-active={isActive ? 'true' : undefined}
                 className={cn(
-                  'relative px-3.5 py-1.5 lg:text-xs xl:text-sm font-semibold rounded-lg text-pw-text transition-colors duration-200 li-glass',
+                  'pw-nav-link relative px-3.5 py-1.5 lg:text-xs xl:text-sm font-semibold rounded-lg text-pw-text transition-colors duration-200 li-glass',
                   isActive ?
-                    'text-pw-cyan bg-pw-cyan/5'
-                  : 'hover:text-pw-cyan hover:bg-white/2',
+                    'text-pw-primary bg-pw-primary/5'
+                  : 'hover:text-pw-primary hover:bg-white/2',
                 )}>
                 {link?.label}
               </Link>

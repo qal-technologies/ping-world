@@ -25,7 +25,14 @@ function getAccentForeground(color: string): string {
 export function resolveProAppearanceStyle(styleId: string | undefined, enabled: boolean): ProAppearanceStyle {
   const defaultStyle = PRO_APPEARANCE.styles.find((style) => style.id === PRO_APPEARANCE.defaultStyle) ?? PRO_APPEARANCE.styles[0];
   if (!enabled) return defaultStyle;
-  return PRO_APPEARANCE.styles.find((style) => style.id === styleId) ?? defaultStyle;
+  const legacyAliases: Readonly<Record<string, string>> = {
+    violet: "classic",
+    cyan: "blue",
+    amber: "orange",
+    compact: "classic",
+  };
+  const resolvedId = styleId ? (legacyAliases[styleId] ?? styleId) : undefined;
+  return PRO_APPEARANCE.styles.find((style) => style.id === resolvedId) ?? defaultStyle;
 }
 
 /** Convert a Worldscape into the complete semantic Ping World token palette. */
@@ -33,6 +40,7 @@ export function getProAppearanceTokens(style: ProAppearanceStyle): Readonly<Reco
   return {
     "--pw-primary": style.primary,
     "--pw-primary-foreground": getAccentForeground(style.primary),
+    "--pw-logo-filter": style.logoFilter,
     "--pw-secondary": style.secondary,
     "--pw-secondary-foreground": getAccentForeground(style.secondary),
     "--pw-bg": style.background,
@@ -51,6 +59,9 @@ export function getProAppearanceTokens(style: ProAppearanceStyle): Readonly<Reco
     "--pw-cyan": style.cyan,
     "--pw-light-bg": "color-mix(in srgb, " + style.background + " 92%, white)",
     "--pw-glass": "color-mix(in srgb, " + style.surface + " 78%, transparent)",
+    "--pw-gradient-brand": "linear-gradient(135deg, " + style.primary + ", " + style.secondary + ")",
+    "--pw-gradient-cta": "linear-gradient(135deg, color-mix(in srgb, " + style.primary + " 85%, white), color-mix(in srgb, " + style.secondary + " 85%, white))",
+    "--pw-gradient-foreground": style.id === "black" ? "#FFFFFF" : "#080B12",
   };
 }
 

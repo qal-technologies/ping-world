@@ -38,7 +38,9 @@
   --pw-secondary-foreground: #ffffff;
   --pw-accent-foreground: #ffffff;
   --pw-gradient-brand: linear-gradient(135deg, #985cff, #2255fd);
-  --pw-logo-hue: 0deg;
+  --pw-logo-filter: hue-rotate(0deg) saturate(1.1);
+  --pw-gradient-cta: linear-gradient(135deg, color-mix(in srgb, var(--pw-primary) 85%, white), color-mix(in srgb, var(--pw-secondary) 85%, white));
+  --pw-gradient-foreground: #080b12;
 
   /* === Typography === */
   --pw-font-display: 'Syne Variable', 'Syne', sans-serif;
@@ -89,7 +91,11 @@
 
 /* Native controls follow the selected monochrome light profile. */
 :root { color-scheme: dark; }
-:root[data-pw-pro-style="black"] { color-scheme: light; }
+:root[data-pw-pro-style="black"] {
+  color-scheme: light;
+  --pw-gradient-cta: linear-gradient(135deg, color-mix(in srgb, var(--pw-primary) 82%, black), color-mix(in srgb, var(--pw-secondary) 82%, black));
+  --pw-gradient-foreground: #FFFFFF;
+}
 
 /* Common legacy white-alpha utilities now derive from the active profile. */
 :root[data-pw-pro-style] [class~="border-white/5"],
@@ -129,7 +135,7 @@
 
 /* Only the Ping World brand mark is hue-adjusted; user images stay untouched. */
 .pw-brand-mark {
-  filter: hue-rotate(var(--pw-logo-hue, 0deg)) saturate(1.08);
+  filter: var(--pw-logo-filter, hue-rotate(0deg) saturate(1.1));
   transition: filter 180ms ease;
 }
 
@@ -148,6 +154,62 @@
 :root[data-pw-pro-style="black"] [class~="text-white"][class~="bg-pw-danger"],
 :root[data-pw-pro-style="black"] [class~="text-white"][class~="bg-pw-success"] {
   color: #ffffff !important;
+}
+
+
+/* Profile-aware accents for older utility classes and shared navigation. */
+:root[data-pw-pro-style] .text-pw-cyan {
+  color: var(--pw-primary) !important;
+}
+:root[data-pw-pro-style] .pw-nav-link {
+  color: var(--pw-text);
+}
+:root[data-pw-pro-style] .pw-nav-link:hover,
+:root[data-pw-pro-style] .pw-nav-link[data-active="true"] {
+  color: var(--pw-primary) !important;
+}
+.pw-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -0.35rem;
+  width: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--pw-primary), var(--pw-secondary));
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: width 180ms ease, opacity 180ms ease;
+}
+.pw-nav-link[data-active="true"]::after {
+  width: 62%;
+  opacity: 1;
+}
+.pw-nav-link:hover::after {
+  width: 42%;
+  opacity: 0.72;
+}
+:root[data-pw-pro-style] .btn-primary,
+:root[data-pw-pro-style] .btn-premium,
+:root[data-pw-pro-style] .gradient-dark {
+  color: var(--pw-gradient-foreground) !important;
+}
+:root[data-pw-pro-style] .btn-primary :where(*),
+:root[data-pw-pro-style] .btn-premium :where(*),
+:root[data-pw-pro-style] .gradient-dark :where([class~="text-white"]) {
+  color: inherit !important;
+}
+:root[data-pw-pro-style="black"] .gradient-dark,
+:root[data-pw-pro-style="black"] .btn-primary,
+:root[data-pw-pro-style="black"] .btn-premium {
+  color: #FFFFFF !important;
+}
+:root[data-pw-pro-style] .beauty-obj {
+  opacity: 0.16;
+  filter: blur(48px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-nav-link::after { transition: none; }
 }
 
 /* Compact Pro density adjusts shared radius tokens; accent colours are
@@ -396,8 +458,8 @@ html {
 body {
   background: var(--pw-bg);
   background-image:
-    radial-gradient(ellipse 80% 50% at 20% 20%, color-mix(in srgb, var(--pw-primary) 10%, transparent) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 40% at 80% 80%, color-mix(in srgb, var(--pw-secondary) 8%, transparent) 0%, transparent 60%);
+    radial-gradient(ellipse 80% 50% at 20% 20%, color-mix(in srgb, var(--pw-primary) 14%, transparent) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 80%, color-mix(in srgb, var(--pw-secondary) 11%, transparent) 0%, transparent 60%);
   background-attachment: fixed;
   color: var(--pw-text);
   font-family: var(--font-body);
@@ -488,8 +550,8 @@ pre {
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow:
-    inset 2px 4px 18px rgba(120, 120, 120, 0.1),
-    0px 1px 12px rgba(49, 49, 49, 0.1);
+    inset 2px 4px 18px color-mix(in srgb, var(--pw-primary) 8%, transparent),
+    0px 1px 12px color-mix(in srgb, var(--pw-secondary) 10%, transparent);
 }
 
 .liq-glass {
@@ -615,7 +677,8 @@ pre {
 }
 
 .gradient-dark {
-  background: var(--pw-gradient-brand);
+  background: var(--pw-gradient-cta);
+  color: var(--pw-gradient-foreground);
 }
 
 .gradient-surface {
@@ -625,8 +688,8 @@ pre {
 .btn-primary {
   position: relative;
   overflow: hidden;
-  background: var(--pw-gradient-brand);
-  color: var(--pw-primary-foreground);
+  background: var(--pw-gradient-cta);
+  color: var(--pw-gradient-foreground);
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 0.9375rem;
@@ -671,8 +734,8 @@ pre {
 .btn-premium {
   position: relative;
   overflow: hidden;
-  background: var(--pw-gradient-brand);
-  color: var(--pw-primary-foreground);
+  background: var(--pw-gradient-cta);
+  color: var(--pw-gradient-foreground);
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 0.9375rem;
@@ -1021,8 +1084,8 @@ pre {
 .btn-premium {
   position: relative;
   overflow: hidden;
-  background: var(--pw-gradient-brand);
-  color: var(--pw-primary-foreground);
+  background: var(--pw-gradient-cta);
+  color: var(--pw-gradient-foreground);
   font-family: var(--font-body);
   font-weight: 600;
   font-size: 0.8125rem;
@@ -1131,19 +1194,19 @@ pre {
 }
 
 .orb-primary {
-  background: color-mix(in srgb, var(--pw-primary) 25%, transparent);
+  background: color-mix(in srgb, var(--pw-primary) 38%, transparent);
 }
 
 .orb-secondary {
-  background: color-mix(in srgb, var(--pw-cyan) 18%, transparent);
+  background: color-mix(in srgb, var(--pw-secondary) 34%, transparent);
 }
 
 .orb-accent {
-  background: color-mix(in srgb, var(--pw-accent) 25%, transparent);
+  background: color-mix(in srgb, var(--pw-primary) 30%, transparent);
 }
 
 .orb-warm {
-  background: color-mix(in srgb, var(--pw-warning) 18%, transparent);
+  background: color-mix(in srgb, var(--pw-secondary) 24%, transparent);
 }
 
 .globe-div {
@@ -1165,12 +1228,12 @@ pre {
   height: 90vmin;
   border-radius: 50%;
   background: black;
-  border-top: 1px solid rgba(152, 92, 255, 0.1);
-  border-bottom: 2px dotted red;
-  border-left: 5px dotted purple;
+  border-top: 1px solid color-mix(in srgb, var(--pw-primary) 22%, transparent);
+  border-bottom: 2px dotted color-mix(in srgb, var(--pw-secondary) 48%, transparent);
+  border-left: 5px dotted color-mix(in srgb, var(--pw-primary) 42%, transparent);
   box-shadow:
-    0 0 100px 20px rgba(92, 255, 241, 0.292),
-    inset 0 0 100px 20px rgba(235, 34, 253, 0.06);
+    0 0 100px 20px color-mix(in srgb, var(--pw-primary) 24%, transparent),
+    inset 0 0 100px 20px color-mix(in srgb, var(--pw-secondary) 14%, transparent);
   filter: blur(60px);
   animation: blackhole-spin 8s ease-in-out infinite;
   opacity: 0.6;
@@ -1180,8 +1243,8 @@ pre {
   position: absolute;
   border-radius: 50%;
   background: var(--pw-primary);
-  filter: blur(40px);
-  opacity: 0.1;
+  filter: blur(48px);
+  opacity: 0.16;
   pointer-events: none;
   z-index: -1;
   animation: float 10s ease-in-out infinite;
@@ -1480,15 +1543,15 @@ button,
 }
 :root[data-pw-pro-effects="glitter"] body {
   background-image:
-    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--pw-primary) 10%, transparent) 0 1px, transparent 2px),
-    radial-gradient(circle at 82% 32%, color-mix(in srgb, var(--pw-cyan) 12%, transparent) 0 1px, transparent 2px),
-    radial-gradient(circle at 58% 78%, color-mix(in srgb, var(--pw-primary) 9%, transparent) 0 1px, transparent 2px);
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--pw-primary) 18%, transparent) 0 1.2px, transparent 2.2px),
+    radial-gradient(circle at 82% 32%, color-mix(in srgb, var(--pw-secondary) 20%, transparent) 0 1.2px, transparent 2.2px),
+    radial-gradient(circle at 58% 78%, color-mix(in srgb, var(--pw-primary) 16%, transparent) 0 1.2px, transparent 2.2px);
   background-size: 190px 190px, 260px 260px, 320px 320px;
   animation: pw-pro-sparkle 18s linear infinite;
 }
 :root[data-pw-pro-background="custom"] body {
   background-image:
-    linear-gradient(rgba(2,3,17,0.78), rgba(2,3,17,0.84)),
+    linear-gradient(color-mix(in srgb, var(--pw-bg) 54%, transparent), color-mix(in srgb, var(--pw-bg) 64%, transparent)),
     var(--pw-pro-background-image);
   background-position: center;
   background-size: cover;
@@ -1555,5 +1618,5 @@ button,
   place-self: center;
   border-radius: 40%;
   background: transparent;
-  border-bottom: 3px double rgb(0, 229, 255);
+  border-bottom: 3px double var(--pw-primary);
 }

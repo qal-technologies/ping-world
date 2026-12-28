@@ -1,95 +1,74 @@
 {
-    "minimumTier": "pro",
-    "defaultStyle": "classic",
-    "styles": [
-        {
-            "id": "classic",
-            "name": "Classic",
-            "description": "The familiar Ping World interface.",
-            "primary": "#985cff",
-            "density": "comfortable",
-            "layout": "balanced",
-            "secondary": "#2255fd"
-        },
-        {
-            "id": "violet",
-            "name": "Violet Focus",
-            "description": "A refined violet-forward workspace.",
-            "primary": "#985cff",
-            "density": "comfortable",
-            "layout": "balanced",
-            "secondary": "#2255fd"
-        },
-        {
-            "id": "cyan",
-            "name": "Cyan Focus",
-            "description": "A cooler cyan-forward workspace.",
-            "primary": "#22d4fd",
-            "density": "comfortable",
-            "layout": "balanced",
-            "secondary": "#985cff"
-        },
-        {
-            "id": "amber",
-            "name": "Amber Focus",
-            "description": "A warm amber-forward workspace.",
-            "primary": "#f59e0b",
-            "density": "comfortable",
-            "layout": "balanced",
-            "secondary": "#f97316"
-        },
-        {
-            "id": "compact",
-            "name": "Compact Workspace",
-            "description": "A denser layout for information-heavy workspaces.",
-            "primary": "#985cff",
-            "density": "compact",
-            "layout": "compact",
-            "secondary": "#2255fd"
-        }
-    ],
-    "navigationStyles": [
-        {
-            "id": "standard",
-            "name": "Standard",
-            "description": "The familiar top navigation."
-        },
-        {
-            "id": "pill",
-            "name": "Floating Pill",
-            "description": "A compact floating navigation bar."
-        },
-        {
-            "id": "bottom",
-            "name": "Bottom Navigation",
-            "description": "A touch-friendly navigation dock."
-        },
-        {
-            "id": "sidebar",
-            "name": "Side Workspace",
-            "description": "A persistent desktop side rail."
-        }
-    ],
-    "effectStyles": [
-        {
-            "id": "none",
-            "name": "Clean",
-            "description": "No additional visual effects."
-        },
-        {
-            "id": "shadow",
-            "name": "Soft Depth",
-            "description": "Subtle shadows for workspace surfaces."
-        },
-        {
-            "id": "glow",
-            "name": "Ambient Glow",
-            "description": "Soft brand-colour lighting."
-        },
-        {
-            "id": "glitter",
-            "name": "Sparkle",
-            "description": "A restrained animated ambient texture."
-        }
-    ]
+  "minimumTier": "pro",
+  "defaultStyle": "classic",
+  "styles": [
+    {
+      "id": "classic",
+      "name": "Classic",
+      "description": "Ping World's signature violet and blue identity.",
+      "primary": "#985CFF",
+      "density": "comfortable",
+      "layout": "balanced",
+      "secondary": "#2255FD",
+      "background": "#020311",
+      "surface": "#030612",
+      "surfaceElevated": "#0B1024",
+      "surfaceMuted": "#1A1F40",
+      "text": "#F8F9FF",
+      "muted": "#8B92B8",
+      "border": "rgba(92,111,255,0.16)",
+      "accent": "#311A3F",
+      "accentSoft": "rgba(152,92,255,0.14)",
+      "sidebar": "#0D0F22",
+      "success": "#22C985",
+      "warning": "#FFB347",
+      "danger": "#FF5C7A",
+      "cyan": "#985CFF",
+      "logoFilter": "hue-rotate(0deg) saturate(1.1)"
+    }
+  ],
+  "navigationStyles": [
+    {
+      "id": "standard",
+      "name": "Standard",
+      "description": "The familiar top navigation."
+    },
+    {
+      "id": "pill",
+      "name": "Floating Pill",
+      "description": "A compact floating navigation bar."
+    },
+    {
+      "id": "bottom",
+      "name": "Bottom Navigation",
+      "description": "A touch-friendly navigation dock."
+    },
+    {
+      "id": "sidebar",
+      "name": "Side Workspace",
+      "description": "A persistent desktop side rail."
+    }
+  ],
+  "effectStyles": [
+    {
+      "id": "none",
+      "name": "Clean",
+      "description": "No additional visual effects."
+    },
+    {
+      "id": "shadow",
+      "name": "Soft Depth",
+      "description": "Subtle shadows for workspace surfaces."
+    },
+    {
+      "id": "glow",
+      "name": "Ambient Glow",
+      "description": "Soft brand-colour lighting."
+    },
+    {
+      "id": "glitter",
+      "name": "Sparkle",
+      "description": "A restrained animated ambient texture."
+    }
+  ]
 }

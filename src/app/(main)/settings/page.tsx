@@ -758,7 +758,7 @@ function SettingsContent() {
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div>
                 <h3 className='text-lg font-bold font-display text-white'>Pro interface experience</h3>
-                <p className='text-xs text-pw-muted'>Choose a colour profile. Each Worldscape updates buttons, borders, surfaces and workspace accents across the site.</p>
+                <p className='text-xs text-pw-muted'>Choose one of eight distinct colour profiles. Each updates navigation, buttons, borders, surfaces and workspace accents.</p>
               </div>
               <span className='rounded-full border border-pw-primary/25 bg-pw-primary/10 px-2.5 py-1 text-[10px] font-bold text-pw-primary'>
                 {hasProAppearance ? 'PRO ACTIVE' : 'PRO EXCLUSIVE'}
@@ -778,7 +778,7 @@ function SettingsContent() {
                 }))}
               />
               {hasProAppearance ? (
-                <span className='text-xs text-pw-muted'>Applies across the web workspace, including shared controls and borders.</span>
+                <span className='text-xs text-pw-muted'>Applied across the web workspace, including navigation, shared controls and borders.</span>
               ) : (
                 <Button type='button' onClick={() => router.push('/pricing')} className='h-10 gap-2'>
                   Explore Pro
