@@ -144,7 +144,7 @@ export default function GamesTablePage({ tournamentId, readOnly = false }: Games
 
       if (typeof window !== "undefined") {
         const newUrl = `${window.location.pathname}?admin=${newUUID}`;
-        void Navigo.to(newUrl, { state: { path: newUrl } });
+        void Navigo.to(newUrl);
       }
       toast.success("Tournament created and synced to cloud!");
     } catch (e) {
