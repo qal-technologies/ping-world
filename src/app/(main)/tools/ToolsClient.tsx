@@ -34,14 +34,14 @@ export default function ToolsHubPage() {
   const [activeCategory, setActiveCategory] = useState('All');
 
   useEffect(() => {
-    if (category && tools.some((t) => t.category === category))
-      setActiveCategory(category);
-    if (
-      tool &&
-      tools.some((t) => t.id === tool || t.title.toLowerCase() === tool)
-    )
+    if (category) {
+      const matchingCategory = tools.find((item) => item.category.toLowerCase() === category);
+      if (matchingCategory) setActiveCategory(matchingCategory.category);
+    }
+    if (tool && tools.some((item) => item.id === tool || item.title.toLowerCase() === tool)) {
       setSearch(tool);
-  }, []);
+    }
+  }, [category, tool]);
 
   const [large, setLarge] = useState(false);
   const router = useRouter();

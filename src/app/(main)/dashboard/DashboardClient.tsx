@@ -266,12 +266,12 @@ export default function GeneralDashboard() {
               </div>
 
               {stats.messages > 0 && (
-                <Link href='/message mt-4'>
+                <Link href='/message'>
                   <div className='p-2 bg-pw-primary/10 border border-pw-primary/20 rounded-xl flex items-center justify-between hover:bg-pw-primary/20 transition-colors cursor-pointer bkblur'>
                     <div className='flex items-center gap-2'>
                       <BellDot className='h-4 w-4 text-pw-primary' />
                       <span className='text-xs font-bold text-pw-primary'>
-                        Unread Messages
+                        Open Inbox
                       </span>
                     </div>
                     <span className='w-5 h-5 rounded-full bg-pw-primary text-white text-[10px] font-bold grid place-items-center'>
