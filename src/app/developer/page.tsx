@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import {
   ArrowLeft,
   ArrowUpRight,
