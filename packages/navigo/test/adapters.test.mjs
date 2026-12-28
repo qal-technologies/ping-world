@@ -52,6 +52,24 @@ test("router adapter maps refresh and prefetch without framework imports", async
   assert.deepEqual(calls, ["refresh", ["prefetch", "/reports"]]);
 });
 
+test("router adapter maps transient state and native history actions", async () => {
+  const calls = [];
+  const adapter = createRouterAdapter({
+    getCurrentUrl: () => "/",
+    push: () => {},
+    replace: () => {},
+    pushState: (url, state) => calls.push(["pushState", url, state]),
+    replaceState: (url, state) => calls.push(["replaceState", url, state]),
+    back: () => calls.push(["back"]),
+    forward: () => calls.push(["forward"]),
+  }, { origin: "https://app.example" });
+  await adapter.pushState("/", { dialog: "open" });
+  await adapter.replaceState("/", { dialog: "closed" });
+  await adapter.back();
+  await adapter.forward();
+  assert.deepEqual(calls.map(call => call[0]), ["pushState", "replaceState", "back", "forward"]);
+});
+
 test("router adapter requires an origin when its current URL is relative", async () => {
   const adapter = createRouterAdapter({
     getCurrentUrl: () => "/",
