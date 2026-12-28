@@ -107,6 +107,73 @@ export function resolveSafeUrl(target: NavigationTarget, origin: string, maxLeng
   }
 }
 
+
+export interface ResolvedNavigationTarget {
+  /** Canonical path/query/hash for same-origin routes or absolute URL externally. */
+  readonly url: string;
+  readonly external: boolean;
+}
+
+/**
+ * Resolves internal and external HTTP(S) destinations for universal navigation.
+ * External destinations are returned as absolute URLs and must be dispatched
+ * through a hard-navigation adapter; they are never passed to an SPA router.
+ * Dangerous schemes, credentials, malformed encodings and traversal are rejected.
+ */
+export function resolveNavigationTarget(
+  target: NavigationTarget,
+  origin: string,
+  maxLength = MAX_URL_LENGTH,
+): ResolvedNavigationTarget | null {
+  if (!Number.isSafeInteger(maxLength) || maxLength < 1 || maxLength > 32768) return null;
+  let base: URL;
+  try { base = new URL(origin); } catch { return null; }
+  if (
+    (base.protocol !== "http:" && base.protocol !== "https:") ||
+    base.username || base.password || base.pathname !== "/" || base.search || base.hash
+  ) return null;
+
+  let raw: string | null = null;
+  try {
+    raw = typeof target === "string"
+      ? target
+      : target && typeof target === "object" && typeof (target as URL).href === "string"
+        ? (target as URL).href
+        : null;
+  } catch {
+    return null;
+  }
+  if (typeof raw !== "string") return null;
+  const value = raw.trim();
+  if (
+    !value || value.length > maxLength || CONTROL_CHARS.test(value) ||
+    DANGEROUS_PROTOCOL.test(value) || value.startsWith("///") ||
+    value.startsWith("//\\\\") || value.startsWith("\\\\") ||
+    value.includes("\\\\") || hasUnsafePathSegment(value)
+  ) return null;
+
+  try {
+    const resolved = new URL(value, base.origin + "/");
+    if (
+      (resolved.protocol !== "http:" && resolved.protocol !== "https:") ||
+      resolved.username || resolved.password ||
+      ENCODED_PATH_SEPARATOR_OR_CONTROL.test(resolved.pathname)
+    ) return null;
+    const external = resolved.origin !== base.origin;
+    const url = external
+      ? resolved.href
+      : resolved.pathname + resolved.search + resolved.hash;
+    return url.length <= maxLength ? Object.freeze({ url, external }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Returns true only for a valid HTTP(S) destination on a different origin. */
+export function isExternalNavigationTarget(target: string, origin: string): boolean {
+  return resolveNavigationTarget(target, origin)?.external === true;
+}
+
 /** Validates and appends bounded query parameters without corrupting fragments. */
 export function appendQueryParams(path: string, params: QueryParams, maxLength = MAX_URL_LENGTH): string {
   const safePath = resolveSafeUrl(path, "https://navigo.invalid", maxLength);
