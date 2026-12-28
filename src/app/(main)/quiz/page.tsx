@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Puzzle,
@@ -100,7 +101,7 @@ const normalizeQuizRecord = (quiz: any): Quiz => ({
 // --- Components ---
 
 export default function QuizPage() {
-  const router = useRouter();
+  const router = useNavigoRouter();
   const searchParams = useSearchParams();
   const { openFile } = useAppFileViewer();
   const [isNameModalOpen, setIsNameModalOpen] = useState(false);
