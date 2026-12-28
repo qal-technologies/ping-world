@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b1b">
+  <meta name="color-scheme" content="dark">
+  <title>You're offline · Ping World</title>
+  <style>
+    :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, sans-serif; background: #090b1b; color: #f4f3ff; }
+    * { box-sizing: border-box; }
+    body { min-height: 100svh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 0%, #30205a 0%, transparent 52%), #090b1b; }
+    main { width: min(100%, 440px); padding: 30px; border: 1px solid rgba(166, 135, 255, .22); border-radius: 24px; background: rgba(18, 20, 43, .82); box-shadow: 0 24px 80px rgba(0, 0, 0, .32); text-align: center; }
+    .mark { width: 54px; height: 54px; margin: 0 auto 22px; display: grid; place-items: center; border-radius: 18px; color: #d8c8ff; background: rgba(152, 92, 255, .16); border: 1px solid rgba(152, 92, 255, .28); font-size: 24px; }
+    h1 { margin: 0; font-size: clamp(24px, 6vw, 30px); letter-spacing: -.04em; }
+    p { margin: 12px 0 24px; color: #b9bbd0; line-height: 1.65; font-size: 14px; }
+    a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: 12px; color: white; text-decoration: none; font-weight: 650; font-size: 13px; background: linear-gradient(110deg, #985cff, #2255fd); }
+    .note { margin: 18px 0 0; font-size: 11px; color: #8589a8; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">◎</div>
+    <h1>You're offline</h1>
+    <p>Ping World couldn't reach the network. Your locally saved work remains on this device, but online tools and account updates need a connection.</p>
+    <a href="/">Try again</a>
+    <p class="note">Reconnect, then retry to continue where you left off.</p>
+  </main>
+</body>
+</html>

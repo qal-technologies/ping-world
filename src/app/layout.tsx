@@ -7,6 +7,7 @@ import { AppModalProvider } from "@/components/ui/AppModalProvider";
 import { ComposerProvider } from "@/lib/composer/useComposerStore";
 import { NavigoProvider } from "@/lib/navigo";
 import { NetworkStatusBar } from "@/components/layout/NetworkStatusBar";
+import { ServiceWorkerManager } from "@/components/layout/ServiceWorkerManager";
 import "./globals.css";
 import { PageLayoutProvider } from "@/components/layout";
 import { AppFileViewerProvider } from "@/components/shared/AppFileViewer";
@@ -134,6 +135,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-dvh flex flex-col antialiased font-body">
         <NetworkStatusBar />
+        <ServiceWorkerManager />
         <CookieNotice />
         <AppProvider>
           <NavigoProvider>
