@@ -34,6 +34,7 @@ export class NavigationEngine {
   private readonly beforeHooks = new Set<NavigationHook>();
   private readonly afterHooks = new Set<NavigationHook>();
   private readonly history: string[] = [];
+  private readonly forwardHistory: string[] = [];
   private lastKnownUrl: string;
   private readonly listeners = new Set<() => void>();
   private disposed = false;
@@ -374,18 +375,34 @@ export class NavigationEngine {
     }
   }
 
-  /** Navigates to the previous successful internal destination, or a safe fallback. */
+  /** Navigates to the previous successful internal destination through route guards. */
   async back(fallback?: string): Promise<NavigationResult> {
     this.assertActive();
     if (this.history.length > 1) {
-      // Do not mutate the stack until navigation commits. This keeps a denied,
-      // cancelled or superseded back operation from corrupting concurrent history.
       const previous = this.history[this.history.length - 2];
-      if (!previous) return { ok: false, reason: "blocked" };
-      return this.navigate(previous, { replace: true });
+      const current = this.history[this.history.length - 1];
+      if (!previous || !current) return { ok: false, reason: "blocked" };
+      const result = await this.navigate(previous, {
+        replace: true,
+        meta: { __navigoHistoryAction: "back" },
+      });
+      if (result.ok) this.forwardHistory.unshift(current);
+      return result;
     }
     if (fallback) return this.navigate(fallback, { replace: true });
     return { ok: false, reason: "blocked" };
+  }
+
+  /** Navigates forward through the in-app history snapshot, rechecking route guards. */
+  async forward(): Promise<NavigationResult> {
+    this.assertActive();
+    const next = this.forwardHistory[0];
+    if (!next) return { ok: false, reason: "blocked" };
+    const result = await this.navigate(next, {
+      meta: { __navigoHistoryAction: "forward" },
+    });
+    if (result.ok && this.forwardHistory[0] === next) this.forwardHistory.shift();
+    return result;
   }
 
   /** Reports whether a previous successful internal destination is available. */
@@ -423,6 +440,7 @@ export class NavigationEngine {
   clearHistory(): void {
     this.assertActive();
     this.history.length = 0;
+    this.forwardHistory.length = 0;
     try { this.storage.removeItem(this.prefix + "history"); } catch { /* optional storage */ }
     this.emitChange();
   }
@@ -440,6 +458,7 @@ export class NavigationEngine {
     this.afterHooks.clear();
     this.listeners.clear();
     this.history.length = 0;
+    this.forwardHistory.length = 0;
     this.adapter = undefined;
   }
 
@@ -611,7 +630,13 @@ export class NavigationEngine {
         });
 
         if (outcome.kind === "committed") {
-          this.pushHistory(destination, options.replace === true);
+          if (!destinationInfo.external) {
+            this.pushHistory(
+              destination,
+              options.replace === true,
+              options.meta?.__navigoHistoryAction === "back" || options.meta?.__navigoHistoryAction === "forward",
+            );
+          }
         }
         return outcome;
       } finally {
@@ -625,10 +650,11 @@ export class NavigationEngine {
     return task;
   }
 
-  private pushHistory(rawUrl: string, replace: boolean): void {
+  private pushHistory(rawUrl: string, replace: boolean, historyTraversal = false): void {
     const url = this.sanitizeStoredUrl(rawUrl);
     if (!url) return;
     this.lastKnownUrl = url;
+    if (!replace && !historyTraversal) this.forwardHistory.length = 0;
     if (replace && this.history.length) {
       // A host router can report the destination while a replace transition is
       // settling. If that destination already exists earlier in our stack,
@@ -654,8 +680,13 @@ export class NavigationEngine {
     if (!url || this.pendingInternalUrls.has(rawUrl) || this.pendingInternalUrls.has(url)) return;
     this.lastKnownUrl = url;
     const previousIndex = this.history.lastIndexOf(url);
-    if (previousIndex >= 0) this.history.splice(previousIndex + 1);
-    else if (this.history.at(-1) !== url) this.history.push(url);
+    if (previousIndex >= 0 && previousIndex < this.history.length - 1) {
+      this.forwardHistory.splice(0, this.forwardHistory.length, ...this.history.slice(previousIndex + 1));
+      this.history.splice(previousIndex + 1);
+    } else if (this.history.at(-1) !== url) {
+      this.forwardHistory.length = 0;
+      this.history.push(url);
+    }
     this.trimAndPersistHistory();
     this.emitChange();
   }
