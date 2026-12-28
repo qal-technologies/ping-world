@@ -24,7 +24,6 @@ import { HybridStorage } from '@/lib/storage-utils';
 import { useAppContext } from '@/context/AppContext';
 import { PREMIUM_TIERS } from '@/lib/config/premium';
 import { SITE } from '@/lib/config/site';
-import { useRouter } from 'next/navigation';
 import { Navigo } from '@/lib/navigo';
 import InAppNotificationCenter from '@/components/notifications/InAppNotificationCenter';
 
