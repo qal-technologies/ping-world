@@ -10,8 +10,8 @@ import {
   hasQuizAnswerValue,
   isQuizResponseMediaPath,
   resolvePipedText,
-  quizHasBranching,
-  replayQuizBranchPath,
+  resolveVerifiedQuizPath,
+  mergeAttemptQuestionSnapshots,
 } from '@ping-world/core';
 import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import { readJsonWithinLimit, getRequestUser, getRequestUserFromToken } from '@/lib/api-auth';
@@ -320,14 +320,13 @@ export async function POST(request: NextRequest) {
         ) ?
           savedAttemptAnswers.__questionSnapshots
         : {};
-      for (const [questionId, snapshot] of Object.entries(
-        savedQuestionSnapshots,
-      )) {
-        if (snapshot && typeof snapshot === 'object')
-          questionMap.set(
-            String(questionId),
-            snapshot as Record<string, unknown>,
-          );
+      const mergedQuestionMap = mergeAttemptQuestionSnapshots(
+        Array.from(questionMap.values()) as Array<{ id: string }>,
+        savedQuestionSnapshots as Record<string, unknown>,
+      );
+      questionMap.clear();
+      for (const [questionId, snapshot] of mergedQuestionMap) {
+        questionMap.set(questionId, snapshot as Record<string, unknown>);
       }
     }
     // Every remote submission must be tied to a verified, server-stored
@@ -347,52 +346,41 @@ export async function POST(request: NextRequest) {
       ? attemptState.__visitedQuestionIds.map((id: unknown) => String(id))
       : [];
     const calculateAllBranches = attemptState.__calculateAllBranches === true;
-    const allQuestionsInPath =
-      calculateAllBranches ||
-      (Boolean(attemptState.__attemptSettings?.quizScroll) &&
-        attemptState.__attemptSettings?.quizLayout !== 'scroll_show');
     const canonicalQuestionOrder: string[] = Array.isArray(attempt.question_order)
       ? attempt.question_order.map(String)
       : [];
-    let pathSource: unknown[];
-    if (allQuestionsInPath) {
-      pathSource = canonicalQuestionOrder;
-    } else if (quizHasBranching(Array.from(questionMap.values()) as any[])) {
-      // Do not treat the participant's visited-ID list as proof of a valid
-      // branch path. Reconstruct the path from the server-stored answers using
-      // the same branch resolver as the taker UI. This also excludes answers
-      // from abandoned branches from automatic scoring.
-      const replayedPath = replayQuizBranchPath({
-        questions: Array.from(questionMap.values()) as any[],
-        questionOrder: canonicalQuestionOrder,
-        answers: rawAnswers.flatMap((entry: any) =>
-          entry && typeof entry === 'object' && typeof entry.questionId === 'string'
-            ? [{
-                questionId: entry.questionId,
-                answer: entry.answer,
-                passed: entry.passed === true,
-              }]
-            : [],
-        ),
-        context: {
-          userData:
-            attempt.user_data && typeof attempt.user_data === 'object'
-              ? attempt.user_data
-              : {},
-        },
-      });
-      const replayedSet = new Set(replayedPath);
-      const claimedOutOfPath = storedVisitedIds.some((id: string) => !replayedSet.has(id));
-      if (claimedOutOfPath) {
-        console.warn('[api/quiz-responses] Ignoring visited IDs outside the replayed branch path.');
-      }
-      pathSource = replayedPath;
-    } else {
-      pathSource = storedVisitedIds;
+    const verifiedPath = resolveVerifiedQuizPath({
+      questions: Array.from(questionMap.values()) as any[],
+      questionOrder: canonicalQuestionOrder,
+      answers: rawAnswers.flatMap((entry: any) =>
+        entry && typeof entry === 'object' && typeof entry.questionId === 'string'
+          ? [{
+              questionId: entry.questionId,
+              answer: entry.answer,
+              passed: entry.passed === true,
+            }]
+          : [],
+      ),
+      visitedQuestionIds: storedVisitedIds,
+      calculateAllBranches,
+      quizScroll: Boolean(attemptState.__attemptSettings?.quizScroll),
+      quizLayout: String(attemptState.__attemptSettings?.quizLayout ?? ''),
+      context: {
+        userData:
+          attempt.user_data && typeof attempt.user_data === 'object'
+            ? attempt.user_data
+            : {},
+      },
+    });
+    if (
+      verifiedPath.source === 'replayed' &&
+      verifiedPath.ignoredVisitedQuestionIds.length
+    ) {
+      console.warn(
+        '[api/quiz-responses] Ignoring visited IDs outside the replayed branch path.',
+      );
     }
-    const verifiedPathIds = Array.from(
-      new Set(pathSource.map((id: unknown) => String(id)).filter((id: string) => questionMap.has(id))),
-    );
+    const verifiedPathIds = [...verifiedPath.questionIds];
     if (!verifiedPathIds.length) {
       return NextResponse.json(
         { error: 'The saved attempt has no verified question path. Please refresh and try again.' },
