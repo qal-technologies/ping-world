@@ -38,6 +38,7 @@ test("math helpers handle statistics and invalid boundaries", () => {
   assert.equal(math.leastCommonMultiple(4, 6), 12);
   assert.equal(math.evaluateArithmeticExpression("12 + 3 * (4 - 2)"), 18);
   assert.equal(math.evaluateArithmeticExpression("-2.5 * -4 + .5"), 10.5);
+  assert.equal(math.evaluateArithmeticExpression("round(score / total * 100, 1)", { score: 17, total: 20 }), 85);
   assert.throws(() => math.evaluateArithmeticExpression("1 / 0"), /divide by zero/i);
   assert.throws(() => math.evaluateArithmeticExpression("1 + globalThis.process"), /unsupported|valid arithmetic/i);
   assert.throws(() => math.evaluateArithmeticExpression("2 ** 3"), /unsupported|valid arithmetic/i);
