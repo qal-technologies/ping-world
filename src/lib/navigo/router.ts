@@ -19,7 +19,7 @@
 
 import { NavigoCore } from './core';
 import { NavigationEngine } from '@ping-world/navigo/engine';
-import type { NavigationContext } from '@ping-world/navigo/types';
+import type { NavigationAdapter, NavigationContext } from '@ping-world/navigo/types';
 import { buildQueryString, matchRoutePattern, resolveSafeUrl, validateRoutePattern } from '@ping-world/navigo/url';
 import type {
   BroadcastFilter,
@@ -213,6 +213,7 @@ export const Navigo = {
       guard: engineGuard,
       scroll: options.scroll ?? true,
       hard: options.hard === true,
+      allowExternal: options.allowExternal,
       meta: { ...options.meta, __navigoOptions: options },
     });
 
@@ -823,6 +824,17 @@ export const Navigo = {
   /** Returns the active isolated engine, if a provider has installed one. */
   getEngine(): NavigationEngine | null {
     return activeEngine;
+  },
+
+  /**
+   * Replaces the active engine's host router adapter without replacing its
+   * route policies, hooks, history or navigation subscribers.
+   */
+  setEngineAdapter(adapter: NavigationAdapter | null): void {
+    if (!activeEngine) {
+      throw new Error('Navigo engine is not installed. Mount NavigoProvider before replacing its adapter.');
+    }
+    activeEngine.setAdapter(adapter ?? undefined);
   },
 
   /**
