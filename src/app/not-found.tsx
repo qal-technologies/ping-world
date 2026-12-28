@@ -1,6 +1,6 @@
 'use client';
 
-import { NavigoLink as Link } from '@/lib/navigo';
+import { Navigo, NavigoLink as Link } from '@/lib/navigo';
 import { FileQuestion, Home, ArrowLeft } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ export default function NotFound() {
             </Button>
           </Link>
           <Button
-            onClick={() => window.history.back()}
+            onClick={() => { void Navigo.back('/'); }}
             variant='outline'
             className='h-11 gap-2 text-sm border-white/10 bg-black/10 hover:bg-white/5 font-bold rounded-xl w-full sm:w-1/2'>
             <ArrowLeft className='h-4 w-4' />
