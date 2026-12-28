@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
 import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import { readJsonObjectWithinLimit } from '@/lib/api-auth';
-import { validateQuizDraft, type QuizDraftQuestion } from '@ping-world/core';
+import { normalizeQuizCustomUrl, validateQuizDraft, type QuizDraftQuestion } from '@ping-world/core';
 import { getRequestUser } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
 import {
@@ -181,7 +181,7 @@ export async function GET(
       endScreen: row.endScreen || settings.endScreen,
       customUrl:
         ownerEntitlements.pro ?
-          String(row.custom_id || settings.customUrl || '')
+          normalizeQuizCustomUrl(row.custom_id) ?? normalizeQuizCustomUrl(settings.customUrl) ?? ''
         : '',
       responsesPublicId:
         typeof settings.publicResponsesId === 'string' ?
