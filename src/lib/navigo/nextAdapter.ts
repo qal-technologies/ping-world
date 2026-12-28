@@ -1,9 +1,11 @@
 import type { NavigationAdapter } from "@ping-world/navigo/types";
-import { resolveSafeUrl } from "@ping-world/navigo/url";
+import { resolveNavigationTarget, resolveSafeUrl } from "@ping-world/navigo/url";
 
 export interface NextAppRouterLike {
   push(href: string, options?: { scroll?: boolean }): void | Promise<void>;
   replace(href: string, options?: { scroll?: boolean }): void | Promise<void>;
+  refresh?(): void;
+  prefetch?(href: string): void | Promise<void>;
 }
 
 export interface NextNavigationAdapter extends NavigationAdapter {
@@ -87,15 +89,19 @@ export function createNextNavigationAdapter(
     navigate(url, options) {
       if (disposed) return Promise.reject(new Error("Next navigation adapter has been disposed."));
       if (options.signal?.aborted) return Promise.reject(new Error("Navigation aborted."));
-      const destination = normalize(url);
-      if (!destination || !url.startsWith("/") || url.startsWith("//")) {
-        return Promise.reject(new TypeError("Next adapter accepts safe same-origin absolute paths only."));
+      const resolved = resolveNavigationTarget(url, win.location.origin);
+      if (!resolved) {
+        return Promise.reject(new TypeError("Next adapter rejected an unsafe navigation destination."));
       }
+      const destination = resolved.url;
 
-      if (options.hard) {
+      if (options.hard || resolved.external) {
         if (options.replace) win.location.replace(destination);
         else win.location.assign(destination);
         return;
+      }
+      if (!destination.startsWith("/") || destination.startsWith("//")) {
+        return Promise.reject(new TypeError("Next router accepts same-origin absolute paths only."));
       }
       if (normalize(currentUrl()) === destination) return;
 
@@ -130,6 +136,17 @@ export function createNextNavigationAdapter(
           settle(destination, entry, error);
         }
       });
+    },
+
+    refresh() {
+      if (disposed) return;
+      router.refresh?.();
+    },
+
+    prefetch(url) {
+      if (disposed) return;
+      const destination = normalize(url);
+      if (destination) return router.prefetch?.(destination);
     },
 
     subscribe(listener) {
