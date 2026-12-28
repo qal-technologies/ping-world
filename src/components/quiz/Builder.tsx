@@ -1182,7 +1182,7 @@ export default function QuizBuilder({
                         value={editedQuiz.publicAppearance || 'default'}
                         onValueChange={(value) => setEditedQuiz({
                           ...editedQuiz,
-                          publicAppearance: value === 'default' ? undefined : value,
+                          publicAppearance: typeof value === 'string' && value !== 'default' ? value : undefined,
                         })}
                       >
                         <SelectTrigger id='public-taker-appearance' aria-label='Participant colour profile' className='w-full'>
