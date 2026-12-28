@@ -352,6 +352,37 @@ export function useNavigo(): UseNavigoReturn {
   };
 }
 
+
+/**
+ * Next.js App Router-compatible facade that sends internal push, replace and
+ * back transitions through Navigo while retaining Next's refresh, forward and
+ * prefetch capabilities. External links should remain ordinary anchors.
+ */
+export function useNavigoRouter(): ReturnType<typeof useRouter> {
+  const router = useRouter();
+  const { navigate, replace, back, prefetch: navigoPrefetch } = useNavigo();
+
+  return useMemo<ReturnType<typeof useRouter>>(
+    () => ({
+      ...router,
+      push: (href, options) => {
+        void navigate(href, { scroll: options?.scroll ?? true });
+      },
+      replace: (href, options) => {
+        void replace(href, { scroll: options?.scroll ?? true });
+      },
+      back: () => {
+        void back();
+      },
+      prefetch: (href, options) => {
+        router.prefetch(href, options);
+        navigoPrefetch(href);
+      },
+    }),
+    [router, navigate, replace, back, navigoPrefetch],
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // useNavigoBroadcast() HOOK
 // ─────────────────────────────────────────────────────────────────────────────
@@ -566,8 +597,6 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
 ) {
   const pathname = usePathname();
   const internalRef = useRef<HTMLAnchorElement | null>(null);
-  const core = NavigoCore.getInstance();
-
   const internalPathname = getInternalNavigoPathname(href);
   const isActive = Boolean(internalPathname && pathname && (pathname === internalPathname || (internalPathname !== '/' && pathname.startsWith(`${internalPathname}/`))));
 
@@ -575,11 +604,12 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     if (!prefetchOnVisible || !internalPathname || typeof IntersectionObserver === 'undefined') return;
     const el = internalRef.current;
     if (!el) return;
+    const core = NavigoCore.getInstance();
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          core.prefetch(href);
+          NavigoCore.getInstance().prefetch(href);
           observer.disconnect();
         }
       },
@@ -588,7 +618,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [core, href, internalPathname, prefetchOnVisible]);
+  }, [href, internalPathname, prefetchOnVisible]);
 
   const handlePrefetch = () => {
     if (prefetchOnHover && getInternalNavigoPathname(href)) {
