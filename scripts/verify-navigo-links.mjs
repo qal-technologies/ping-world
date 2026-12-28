@@ -6,7 +6,7 @@ const extensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const ignoredDirectories = new Set([".next", "node_modules", "dist", "build"]);
 const importPattern = /\bfrom\s*["']next\/link["']|\bimport\s*\(\s*["']next\/link["']\s*\)/g;
 const directNextRouterImport = /import\s*\{[^}]*\buseRouter\b[^}]*\}\s*from\s*["']next\/navigation["']/;
-const directNextNavigationCall = /\b(?:router|nextRouter|appRouter)\.(?:push|replace|back)\s*\(/g;
+const directNextNavigationCall = /\b(?:router|nextRouter|appRouter)\.(?:push|replace|back|forward|refresh)\s*\(/g;
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -35,8 +35,7 @@ for (const file of await walk(sourceRoot)) {
   // components must use useNavigoRouter for push/replace/back transitions.
   if (
     relativePath !== path.join("src", "lib", "navigo", "react.tsx") &&
-    directNextRouterImport.test(content) &&
-    directNextNavigationCall.test(content)
+    directNextRouterImport.test(content)
   ) {
     violations.push(`${relativePath} (direct Next router transition)`);
   }
@@ -44,9 +43,9 @@ for (const file of await walk(sourceRoot)) {
 }
 
 if (violations.length) {
-  console.error("Use NavigoLink for internal application links instead of next/link:");
+  console.error("Use NavigoLink and the Navigo router facade instead of direct Next.js navigation APIs:");
   for (const file of violations) console.error(` - ${file}`);
   process.exitCode = 1;
 } else {
-  console.log("No next/link imports remain in the application source.");
+  console.log("No next/link imports or direct useRouter imports remain outside the Navigo integration.");
 }
