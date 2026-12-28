@@ -33,18 +33,22 @@ test("history adapter validates origin and emits removable subscriptions", () =>
   adapter.navigate("/settings?tab=profile", { replace: false });
   assert.equal(observed, "/settings?tab=profile");
   assert.equal(win.calls[0][0], "push");
-  assert.throws(() => adapter.navigate("//evil.example", { replace: false }), /same-origin/i);
+  adapter.navigate("//evil.example", { replace: false });
+  assert.deepEqual(win.calls[1], ["assign", "https://evil.example/"]);
+  assert.throws(() => adapter.navigate("javascript:alert(1)", { replace: false }), /unsafe/i);
   adapter.back();
   assert.equal(win.calls.at(-1)[0], "back");
   off(); off();
 });
 
-test("location adapter supports full document navigation and rejects external URLs", () => {
+test("location adapter supports internal and external full-document navigation", () => {
   const win = fakeWindow();
   const adapter = createLocationAdapter(win);
   adapter.navigate("/next", { replace: true });
   assert.deepEqual(win.calls[0], ["location-replace", "/next"]);
-  assert.throws(() => adapter.navigate("https://evil.example", { replace: false }), /another origin/i);
+  adapter.navigate("https://evil.example", { replace: false });
+  assert.deepEqual(win.calls[1], ["assign", "https://evil.example/"]);
+  assert.throws(() => adapter.navigate("javascript:alert(1)", { replace: false }), /unsafe/i);
 });
 
 test("history and location adapters delegate external HTTP(S) URLs to native navigation", () => {
