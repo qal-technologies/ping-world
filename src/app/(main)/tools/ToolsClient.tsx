@@ -1,13 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search,
   LayoutGrid,
   ArrowRight,
-  ChevronRight,
-  Sparkles,
   X,
   Eye,
   ChevronDown,
@@ -19,10 +17,10 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { tools } from '@/lib/general/data';
-import FeedbackWidget from '@/components/shared/FeedbackWidget';
 import { useAppContext } from '@/context/AppContext';
 import { toast } from 'sonner';
 import { resolveTier, tierAtLeast, type PremiumTier } from '@/lib/config/premium';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function ToolsHubPage() {
   const { premiumTier } = useAppContext();
@@ -64,7 +62,7 @@ export default function ToolsHubPage() {
       const tagMatch = t.tag.toLowerCase().includes(q);
       return titleMatch || descMatch || tagMatch;
     },
-    [search, tool, category],
+    [],
   );
 
   useEffect(() => {
@@ -127,8 +125,7 @@ export default function ToolsHubPage() {
             Discover your <span className='gradient-text'>World.</span>
           </h1>
           <p className='text-pw-muted px-2 text-sm sm:text-base'>
-            Access all the designed tools for quiz, social management, text
-            editing, image editing and many more...
+            Practical tools for creating, editing, organizing and getting things done. Search the catalogue or explore a category to find what you need.
           </p>
         </div>
 
@@ -161,7 +158,7 @@ export default function ToolsHubPage() {
                       className='flex items-center justify-between p-2 rounded-xl hover:bg-pw-primary/10 transition-all group'>
                       <div className='min-w-0 pr-2'>
                         <p className='text-xs font-bold text-white transition-colors truncate'>
-                          {tool.title} ●
+                          {tool.title}
                           <span className='text-[9px] font-bold uppercase tracking-wider text-pw-cyan shrink-0 ml-1'>
                             {tool.category}
                           </span>
@@ -192,49 +189,37 @@ export default function ToolsHubPage() {
         </div>
       </div>
 
-      {/* Category Dropdown and Direct Tool Launcher */}
-      <div className='flex flex-col sm:flex-row items-center justify-between gap-4 mb-8 px-4 w-full'>
-        <div className='flex items-center gap-2.5 w-full sm:w-auto'>
-          <span className='text-xs font-bold text-pw-muted uppercase font-mono tracking-wider shrink-0'>
-            Quick Tool:
-          </span>
-          <select
-            onChange={(e) => {
-              if (e.target.value) {
-                const targetHref = e.target.value;
-                const toolObj = TOOLS.find((t) => t.href === targetHref);
-                if (toolObj && !canOpenTool(toolObj)) {
-                  const requiredTier = toolObj.access?.minimumTier ?? 'free';
-                  toast.info(`${toolObj.title} requires the ${requiredTier} plan.`);
-                  return;
-                }
-                router.push(targetHref);
-              }
-            }}
-            defaultValue=''
-            className='h-10 rounded-xl bg-pw-surface/50 border border-white/10 px-4 font-mono text-xs text-pw-text focus:outline-none focus:border-pw-primary cursor-pointer w-full sm:w-64 accent:bg-pw-primary/60'>
-            <option
-              value=''
-              disabled
-              className='bg-pw-surface text-pw-muted'>
-              Select Tool...
-            </option>
-            {Object.entries(groupedTools).map(([cat, categoryTools]) => (
-              <optgroup
-                key={cat}
-                label={cat.toUpperCase()}
-                className='bg-pw-surface text-pw-primary font-bold'>
-                {categoryTools.map((t) => (
-                  <option
-                    key={t.href}
-                    value={t.href}
-                    className='bg-pw-surface text-pw-text font-normal'>
-                    {t.title}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+      {/* Category filters and direct tool launcher */}
+      <div className='mb-8 flex flex-col gap-4 px-3 sm:px-4'>
+        <div className='flex flex-wrap items-center gap-2' role='group' aria-label='Filter tools by category'>
+          <button type='button' onClick={() => setActiveCategory('All')} aria-pressed={activeCategory === 'All'} className={cn('rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors', activeCategory === 'All' ? 'border-pw-primary/50 bg-pw-primary/15 text-pw-primary' : 'border-white/10 bg-pw-surface/40 text-pw-muted hover:border-pw-primary/30 hover:text-pw-text')}>
+            All tools
+          </button>
+          {Object.keys(groupedTools).map((cat) => (
+            <button type='button' key={cat} onClick={() => { setActiveCategory(cat); setSearch(''); }} aria-pressed={activeCategory === cat} className={cn('rounded-full border px-3 py-1.5 text-xs font-semibold capitalize transition-colors', activeCategory === cat ? 'border-pw-primary/50 bg-pw-primary/15 text-pw-primary' : 'border-white/10 bg-pw-surface/40 text-pw-muted hover:border-pw-primary/30 hover:text-pw-text')}>
+              {cat}
+            </button>
+          ))}
+        </div>
+        <div className='flex w-full items-center gap-3 sm:ml-auto sm:max-w-sm'>
+          <span className='shrink-0 text-[11px] font-semibold uppercase tracking-wider text-pw-muted'>Quick open</span>
+          <Select onValueChange={(targetHref) => {
+            if (!targetHref) return;
+            const toolObj = TOOLS.find((item) => item.href === targetHref);
+            if (toolObj && !canOpenTool(toolObj)) {
+              const requiredTier = toolObj.access?.minimumTier ?? 'free';
+              toast.info(`${toolObj.title} requires the ${requiredTier} plan.`);
+              return;
+            }
+            router.push(targetHref);
+          }}>
+            <SelectTrigger aria-label='Quick open a tool' className='h-10 min-w-0 flex-1 text-xs'>
+              <SelectValue placeholder='Choose a tool…' />
+            </SelectTrigger>
+            <SelectContent searchable searchPlaceholder='Find a tool…'>
+              {TOOLS.map((item) => <SelectItem key={item.id} value={item.href}>{item.title}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -409,19 +394,14 @@ export default function ToolsHubPage() {
   );
 }
 
-type toolstt = typeof tools;
-interface ToolsType extends toolstt {
-  id: string;
-  href: string;
-  icon: any;
-}
+type ToolItem = (typeof tools)[number];
 
 const ToolCard = ({
   tool,
   onClick,
 }: {
-  tool: any;
-  onClick: (e: any, tool: typeof tools) => void;
+  tool: ToolItem;
+  onClick: (event: React.MouseEvent<HTMLAnchorElement>, tool: ToolItem) => void;
 }) => {
   return (
     <motion.div
@@ -431,10 +411,8 @@ const ToolCard = ({
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.9 }}
       transition={{ duration: 0.2 }}>
-      <Link
-        href={tool.href}
-        onClick={(e) => onClick(e, tool)}>
-        <Card className='card-glow bkblur h-full max-h-fit flex flex-col p-4 group hover:border-pw-primary/30 transition-all cursor-pointer rounded-2xl gap-2'>
+      <Card className='card-glow bkblur h-full max-h-fit flex flex-col p-4 hover:border-pw-primary/30 transition-all rounded-2xl gap-2'>
+        <Link href={tool.href} onClick={(event) => onClick(event, tool)} className='group block flex-1'>
           <div className='relative flex flex-wrap gap-2 items-center'>
             <div className='w-14 h-14 rounded-2xl flex items-center justify-center bg-pw-surface border border-white/5 shadow-xl group-hover:scale-110 group-hover:shadow-pw-primary/5 transition-all duration-500'>
               <tool.icon
@@ -470,23 +448,17 @@ const ToolCard = ({
             {tool.description}
           </p>
 
-          <div className='min-w-full flex items-end '>
-            <Link
-              title={`Read about ${tool.title.toUpperCase()}, it's features and how to use it.`}
-              href={`/docs/${tool.id}`}
-              className='text-pw-muted text-[11px] hover:underline cursor-pointer hover:text-pw-cyan hover:font-bold'
-              style={{ letterSpacing: '0.5px' }}>
-              View Docs
-            </Link>
-          </div>
+        </Link>
 
-          <div className='pt-3 border-t border-white/5 flex items-center justify-between group-hover:border-pw-primary/10 transition-colors'>
-            <span className='text-[9px] font-bold text-white/40 tracking-widest font-mono'>
-              v-{tool.version.v.toString()} ({tool.version.s})
-            </span>
-          </div>
+        <div className='pt-3 border-t border-white/5 flex items-center justify-between'>
+          <Link title={`Read the ${tool.title} guide`} href={`/docs/${tool.id}`} className='text-[11px] font-medium text-pw-muted transition-colors hover:text-pw-cyan hover:underline'>
+            View guide
+          </Link>
+          <span className='flex items-center gap-1 text-[10px] font-semibold text-pw-primary'>
+            Open tool <ArrowRight className='h-3.5 w-3.5' />
+          </span>
+        </div>
         </Card>
-      </Link>
     </motion.div>
   );
 };
