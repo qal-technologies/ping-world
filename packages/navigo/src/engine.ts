@@ -372,8 +372,8 @@ export class NavigationEngine {
   }
 
   /**
-   * Adds a transient same-document history entry. If the destination changes,
-   * the request is promoted to a normal guarded route navigation.
+   * Adds a transient same-document history entry. Only the current validated
+   * route is accepted; route changes must use navigate() so route guards run.
    */
   async pushState(
     state: Readonly<Record<string, unknown>>,
