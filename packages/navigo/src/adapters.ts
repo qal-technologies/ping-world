@@ -11,6 +11,11 @@ export interface RouterActionOptions {
   readonly signal?: AbortSignal;
 }
 
+export interface RouterAdapterOptions {
+  /** Explicit application origin. Recommended when getCurrentUrl returns a relative pathname. */
+  readonly origin?: string;
+}
+
 /**
  * Framework-neutral router callbacks for Next.js, React Router, Vue Router,
  * TanStack Router, native shells and custom application routers.
@@ -42,7 +47,10 @@ export interface RouterAdapterPort {
  * External HTTP(S) URLs are always delegated to hardNavigate and never sent to
  * a client-side router's push/replace implementation.
  */
-export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapter {
+export function createRouterAdapter(
+  router: RouterAdapterPort,
+  options: RouterAdapterOptions = {},
+): NavigationAdapter {
   if (
     !router ||
     typeof router.getCurrentUrl !== "function" ||
@@ -59,7 +67,13 @@ export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapte
   }
 
   const currentOrigin = () => {
-    const current = new URL(router.getCurrentUrl());
+    const current = options.origin
+      ? new URL(options.origin)
+      : new URL(router.getCurrentUrl());
+    if (
+      (current.protocol !== "http:" && current.protocol !== "https:") ||
+      current.username || current.password
+    ) throw new TypeError("Navigo router adapter requires a valid HTTP(S) application origin.");
     return current.origin;
   };
 
