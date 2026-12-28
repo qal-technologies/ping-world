@@ -1665,7 +1665,7 @@ button,
 }
 :root[data-pw-pro-navigation="bottom"] .pw-pro-bottom-nav {
   position: fixed;
-  z-index: 60;
+  z-index: var(--pw-z-dock);
   right: max(1rem, env(safe-area-inset-right));
   bottom: max(0.75rem, env(safe-area-inset-bottom));
   left: max(1rem, env(safe-area-inset-left));

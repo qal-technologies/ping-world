@@ -133,7 +133,7 @@ export const Navbar = () => {
   ];
 
   return (
-    <header data-pw-navbar className='fixed top-0 left-0 right-0 z-50'>
+    <header data-pw-navbar className='fixed top-0 left-0 right-0 z-[var(--pw-z-navbar)]'>
       {/* Main Navbar Bar */}
       <nav className='mx-auto w-[100%] flex items-center justify-between px-6 py-5 nav-glass'>
         {/* Logo */}
