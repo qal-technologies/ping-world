@@ -31,6 +31,7 @@ import React, {
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { NavigoCore } from './core';
 import { NavigationEngine } from '@ping-world/navigo/engine';
+import type { NavigationAdapter } from '@ping-world/navigo/types';
 import { createBrowserStoragePort } from '@ping-world/navigo/browser';
 import { createNextNavigationAdapter } from './nextAdapter';
 import { isUnsafeNavigationScheme, resolveNavigationTarget } from '@ping-world/navigo/url';
@@ -50,6 +51,8 @@ import type {
 export interface NavigoProviderProps {
   children: ReactNode;
   config?: Partial<NavigoConfig>;
+  /** Optional custom host-router adapter. When omitted, the Next.js adapter is installed. */
+  adapter?: NavigationAdapter & { dispose?: () => void };
 }
 
 const NavigoEngineContext = createContext<NavigationEngine | null>(null);
@@ -89,13 +92,13 @@ function NavigoRouteObserver({ engine }: { engine: NavigationEngine | null }) {
   return null;
 }
 
-export function NavigoProvider({ children, config }: NavigoProviderProps) {
+export function NavigoProvider({ children, config, adapter: suppliedAdapter }: NavigoProviderProps) {
   const router = useRouter();
   const [engine, setEngine] = useState<NavigationEngine | null>(null);
 
   useEffect(() => {
     Navigo.configure(config ?? {});
-    const adapter = createNextNavigationAdapter(router);
+    const adapter = suppliedAdapter ?? createNextNavigationAdapter(router);
     const runtime = new NavigationEngine({
       origin: window.location.origin,
       defaultRoute: config?.defaultHomeRoute ?? '/',
@@ -112,9 +115,9 @@ export function NavigoProvider({ children, config }: NavigoProviderProps) {
     return () => {
       Navigo.setEngine(null, runtime);
       runtime.dispose();
-      adapter.dispose();
+      adapter.dispose?.();
     };
-  }, [router, config?.basePath, config?.defaultHomeRoute, config?.maxStackDepth, config?.storagePrefix]);
+  }, [router, suppliedAdapter, config?.basePath, config?.defaultHomeRoute, config?.maxStackDepth, config?.storagePrefix]);
 
   return (
     <NavigoEngineContext.Provider value={engine}>
