@@ -29,6 +29,8 @@
     "../core/src/mediaFileRouting.ts",
     "src/domCapture.ts",
     "src/imageEditorEngine.ts",
-    "src/mediaLimits.ts"
+    "src/mediaLimits.ts",
+    "src/security.ts",
+    "../security/src/types.ts"
   ]
 }
