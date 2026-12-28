@@ -29,6 +29,28 @@ test("creates isolated engines and performs adapter navigation", async () => {
   a.dispose(); b.dispose();
 });
 
+test("replacing or disposing an adapter releases its subscription and owned resources", () => {
+  const calls = [];
+  const createAdapter = name => {
+    const adapter = makeAdapter();
+    adapter.subscribe = () => () => calls.push([name, "unsubscribe"]);
+    adapter.dispose = () => calls.push([name, "dispose"]);
+    return adapter;
+  };
+  const first = createAdapter("first");
+  const second = createAdapter("second");
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter: first });
+  engine.setAdapter(second);
+  assert.deepEqual(calls, [["first", "unsubscribe"], ["first", "dispose"]]);
+  engine.dispose();
+  assert.deepEqual(calls, [
+    ["first", "unsubscribe"],
+    ["first", "dispose"],
+    ["second", "unsubscribe"],
+    ["second", "dispose"],
+  ]);
+});
+
 test("external HTTP(S) navigation runs global hooks and uses hard adapter dispatch without internal history", async () => {
   const log = [];
   const adapter = makeAdapter(log);
