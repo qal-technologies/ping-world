@@ -1,14 +1,14 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { Eye, EyeOff, KeyRound, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
+  const router = useNavigoRouter();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [visible, setVisible] = useState(false);
