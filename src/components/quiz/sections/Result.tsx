@@ -28,7 +28,7 @@ import { decodeStoredCorrectAnswer, formatAnswerRevision } from '../func';
 import Image from 'next/image';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { toast } from 'sonner';
 import { exportQuizFeedbackPdf } from '@/lib/quiz/pdf-export';
 import { useState } from 'react';
