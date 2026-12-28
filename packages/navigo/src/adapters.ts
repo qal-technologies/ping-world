@@ -67,9 +67,14 @@ export function createRouterAdapter(
   }
 
   const currentOrigin = () => {
-    const current = options.origin
-      ? new URL(options.origin)
-      : new URL(router.getCurrentUrl());
+    let current: URL;
+    try {
+      current = options.origin
+        ? new URL(options.origin)
+        : new URL(router.getCurrentUrl());
+    } catch {
+      throw new TypeError("Pass an absolute HTTP(S) origin when getCurrentUrl() returns a relative path.");
+    }
     if (
       (current.protocol !== "http:" && current.protocol !== "https:") ||
       current.username || current.password
