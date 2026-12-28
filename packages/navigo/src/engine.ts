@@ -630,7 +630,7 @@ export class NavigationEngine {
         });
 
         if (outcome.kind === "committed") {
-          if (!destinationInfo.external) {
+          if (!isExternalNavigation(destination, this.origin)) {
             this.pushHistory(
               destination,
               options.replace === true,
