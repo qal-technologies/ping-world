@@ -16,7 +16,7 @@ export default function AudioEditingUserPage() {
         <h1 className="text-3xl font-extrabold font-display">Audio Synthesizer & Editor</h1>
         <p className="text-pw-muted text-sm mt-1">Synthesize custom frequency waveforms, upload audio tracks, analyze tempos, keys, and export trimmed WAV segments.</p>
       </div>
-      <AudioVisualizer />
+      <AudioVisualizer showSynthesizer={false} />
     </div>
   );
 }

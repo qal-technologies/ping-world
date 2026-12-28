@@ -24,14 +24,22 @@ import { downloadBlob } from '@/lib/image/download-blob';
 import { classifyMediaFile, formatDuration } from '@ping-world/core';
 import { MAX_AUDIO_UPLOAD_BYTES, MAX_AUDIO_SEGMENTS } from '@ping-world/platform-web/audio-editing';
 
-export default function AudioVisualizer({ initialFile = null }: { initialFile?: File | null }) {
+export default function AudioVisualizer({
+  initialFile = null,
+  showSynthesizer = true,
+}: {
+  initialFile?: File | null;
+  showSynthesizer?: boolean;
+}) {
   const [freq, setFreq] = useState(440);
   const [waveType, setWaveType] = useState<
     'sine' | 'square' | 'sawtooth' | 'triangle'
   >('sine');
   const [volume, setVolume] = useState(0.5);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [activeMode, setActiveMode] = useState<'editor' | 'synthesizer'>(initialFile ? 'editor' : 'synthesizer');
+  const [activeMode, setActiveMode] = useState<'editor' | 'synthesizer'>(
+    initialFile || !showSynthesizer ? 'editor' : 'synthesizer',
+  );
   const [filePreviewPlaying, setFilePreviewPlaying] = useState(false);
   const [filePreviewTime, setFilePreviewTime] = useState(0);
 
@@ -341,6 +349,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
           {activeMode === 'editor' ? 'Audio Editor' : 'Audio Synthesizer'}
         </h3>
         <div className='flex items-center gap-2'>
+          {showSynthesizer && (
           <div role='group' aria-label='Audio workspace' className='flex items-center gap-1 rounded-lg bg-white/5 p-1'>
             <Button type='button' size='sm' variant={activeMode === 'editor' ? 'default' : 'ghost'} aria-pressed={activeMode === 'editor'} onClick={() => {
               if (activeMode !== 'editor') {
@@ -359,6 +368,7 @@ export default function AudioVisualizer({ initialFile = null }: { initialFile?: 
               <Music className='size-3.5' /> Synthesizer
             </Button>
           </div>
+          )}
           {activeMode === 'synthesizer' && (
             <span className={`text-[10px] px-2.5 py-1 rounded-full font-mono font-bold ${isPlaying ? 'bg-emerald-500/20 text-emerald-400 animate-pulse' : 'bg-white/5 text-pw-muted'}`}>
               {isPlaying ? 'PLAYING' : 'STOPPED'}
