@@ -29,6 +29,42 @@ test("creates isolated engines and performs adapter navigation", async () => {
   a.dispose(); b.dispose();
 });
 
+test("external HTTP(S) navigation runs global hooks and uses hard adapter dispatch without internal history", async () => {
+  const log = [];
+  const adapter = makeAdapter(log);
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  let observed = "";
+  let internalRuleRan = false;
+  engine.beforeEach(({ to }) => { observed = to; return true; });
+  engine.registerRule({ pattern: "/private/**", guard: () => { internalRuleRan = true; return false; } });
+  const result = await engine.navigate("https://docs.example.org/guide?from=ping#intro");
+  assert.equal(result.ok, true);
+  assert.equal(result.external, true);
+  assert.equal(result.url, "https://docs.example.org/guide?from=ping#intro");
+  assert.equal(observed, result.url);
+  assert.equal(internalRuleRan, false);
+  assert.equal(log[0].url, result.url);
+  assert.equal(log[0].options.hard, true);
+  assert.deepEqual(engine.getHistory(), ["/"]);
+  assert.equal((await engine.navigate("https://docs.example.org/", { allowExternal: false })).reason, "invalid-target");
+  engine.dispose();
+});
+
+test("back and forward transitions re-run route guards and new navigation clears forward history", async () => {
+  const adapter = makeAdapter();
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+  await engine.navigate("/one");
+  await engine.navigate("/two");
+  assert.equal((await engine.back()).ok, true);
+  assert.equal(adapter.getCurrentUrl(), "/one");
+  assert.equal((await engine.forward()).ok, true);
+  assert.equal(adapter.getCurrentUrl(), "/two");
+  assert.equal((await engine.back()).ok, true);
+  await engine.navigate("/three");
+  assert.equal((await engine.forward()).reason, "blocked");
+  engine.dispose();
+});
+
 test("bulk route registration rolls back earlier rules if a later rule is invalid", async () => {
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   assert.throws(() => engine.registerRules([
