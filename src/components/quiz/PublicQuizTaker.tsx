@@ -68,6 +68,7 @@ import {
   QuestionSection,
 } from './sections';
 import { toast } from 'sonner';
+import { applyPublicAppearanceStyle } from '@/lib/platform/pro-appearance';
 
 function hasQuestionAnswer(question: Question, value: any): boolean {
   if (question.type === 'upload')
@@ -105,6 +106,12 @@ function Taker() {
   const isLocalPreview = routeParamId === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id;
 
   const [quiz, setQuiz] = useState<Quiz | null>(null);
+
+  useEffect(() => {
+    if (!quiz) return;
+    applyPublicAppearanceStyle(quiz.publicAppearance || null);
+    return () => applyPublicAppearanceStyle(null);
+  }, [quiz?.id, quiz?.publicAppearance]);
   const initialDocumentTitleRef = useRef('');
   useEffect(() => {
     if (typeof document === 'undefined') return;

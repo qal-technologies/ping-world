@@ -64,6 +64,33 @@ export function getProAppearanceTokens(style: ProAppearanceStyle): Readonly<Reco
   };
 }
 
+/**
+ * Apply an owner-authorized palette to a public quiz taker without consulting
+ * the visitor's account preferences. Pass null to restore the standard palette.
+ */
+export function applyPublicAppearanceStyle(styleId: string | null | undefined): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  const selectedStyle = styleId
+    ? PRO_APPEARANCE.styles.find((style) => style.id === styleId)
+    : undefined;
+  const style = selectedStyle ?? PRO_APPEARANCE.styles.find(
+    (item) => item.id === PRO_APPEARANCE.defaultStyle,
+  ) ?? PRO_APPEARANCE.styles[0];
+
+  for (const [property, value] of Object.entries(getProAppearanceTokens(style))) {
+    root.style.setProperty(property, value);
+  }
+  root.dataset.pwProStyle = style.id;
+  root.dataset.pwProDensity = style.density;
+  root.dataset.pwProLayout = style.layout;
+  root.dataset.pwProNavigation = "standard";
+  root.dataset.pwProEffects = "none";
+  root.dataset.pwPublicAppearance = selectedStyle ? selectedStyle.id : "default";
+  root.style.removeProperty("--pw-pro-background-image");
+  delete root.dataset.pwProBackground;
+}
+
 /** Apply the shared Pro appearance model to the web document root. */
 export function applyProAppearanceToDocument(preferences: UserPreferences, enabled: boolean): void {
   if (typeof document === "undefined") return;

@@ -11,6 +11,7 @@ import {
   resolveQuizPrivacySettings,
 } from '@/lib/quiz/quiz-privacy';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
+import { PRO_APPEARANCE } from '@ping-world/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -162,6 +163,13 @@ export async function GET(
     delete publicSettings.publicResponsesId;
     delete publicSettings.moderationStatus;
     delete publicSettings.moderationPausedAt;
+    const publicAppearance =
+      ownerEntitlements.pro &&
+      typeof settings.publicAppearance === 'string' &&
+      PRO_APPEARANCE.styles.some((style) => style.id === settings.publicAppearance)
+        ? settings.publicAppearance
+        : null;
+    delete publicSettings.publicAppearance;
     const safeQuiz = {
       ...columns,
       ...publicSettings,
@@ -182,6 +190,7 @@ export async function GET(
       isPrivate,
       accessGranted,
       fromPremium: ownerEntitlements.quiz,
+      publicAppearance,
       responses: [],
     };
     return NextResponse.json(
@@ -259,11 +268,20 @@ export async function PUT(
     if (existing && existing.user_id !== user.id) {
       return NextResponse.json({ error: 'You cannot edit this assessment.' }, { status: 403 });
     }
+    const ownerEntitlements = await readQuizTierEntitlements(admin, user.id);
 
     const incomingSettings =
       body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
         ? { ...(body.settings as Record<string, unknown>) }
         : {};
+    const selectedPublicAppearance = incomingSettings.publicAppearance;
+    if (
+      !ownerEntitlements.pro ||
+      typeof selectedPublicAppearance !== 'string' ||
+      !PRO_APPEARANCE.styles.some((style) => style.id === selectedPublicAppearance)
+    ) {
+      delete incomingSettings.publicAppearance;
+    }
     // Moderation state is owned by the server. A stale offline draft must not
     // be able to unpause a quiz that was reported and paused for review.
     if (existing?.settings?.moderationStatus === 'under_review') {

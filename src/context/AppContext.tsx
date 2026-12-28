@@ -344,7 +344,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // Public creator pages must never inherit the current visitor's Pro theme.
       // Until an owner-selected public theme is resolved server-side, use the
       // standard Ping World appearance for every public profile experience.
-      if (pathname?.startsWith('/u/')) {
+      if (pathname?.startsWith('/u/') || pathname?.startsWith('/quiz/') || pathname?.startsWith('/q/')) {
         const defaultStyle = PRO_APPEARANCE.styles.find(
           (item) => item.id === PRO_APPEARANCE.defaultStyle,
         ) ?? PRO_APPEARANCE.styles[0];

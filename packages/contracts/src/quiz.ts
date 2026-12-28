@@ -461,6 +461,8 @@ export interface Quiz {
   privateKeyHash?: string;
   allowedParticipantUsernames?: string[];
   accessGranted?: boolean;
+  /** Owner-selected public taker palette; enforced against the owner's server-verified Pro tier. */
+  publicAppearance?: string;
 }
 
 /** Host-only room state; never serialize this object to participant clients. */

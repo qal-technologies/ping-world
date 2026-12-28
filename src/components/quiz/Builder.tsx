@@ -1,5 +1,6 @@
 'use client';
 
+import { PRO_APPEARANCE } from '@ping-world/config';
 import type {
   Question,
   Quiz,
@@ -1163,6 +1164,46 @@ export default function QuizBuilder({
                         )}
                     </div>
                   </QuizSettingItem>
+                </Wrapper>
+
+                {/* Public participant appearance is controlled by the assessment owner. */}
+                <Wrapper
+                  title='Public taker appearance'
+                  description='Choose the colour profile participants see when taking this assessment.'
+                  icon={<Eye className='h-4 w-4' />}
+                  color='primary'>
+                  {premiumTier === 'pro' ? (
+                    <div className='flex flex-col gap-2 py-2'>
+                      <label className='text-xs font-semibold text-pw-text' htmlFor='public-taker-appearance'>
+                        Participant colour profile
+                      </label>
+                      <select
+                        id='public-taker-appearance'
+                        value={editedQuiz.publicAppearance || 'default'}
+                        onChange={(event) => setEditedQuiz({
+                          ...editedQuiz,
+                          publicAppearance: event.target.value === 'default' ? undefined : event.target.value,
+                        })}
+                        className='w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-xs text-pw-text focus:outline-none focus:border-pw-primary'>
+                        <option value='default' className='bg-[#0A0C1B]'>Default Ping World</option>
+                        {PRO_APPEARANCE.styles.map((style) => (
+                          <option key={style.id} value={style.id} className='bg-[#0A0C1B]'>
+                            {style.name}
+                          </option>
+                        ))}
+                      </select>
+                      <p className='text-[10px] leading-relaxed text-pw-muted'>
+                        This setting belongs to the assessment owner. A participant's personal Pro profile will not override it.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className='flex flex-wrap items-center justify-between gap-3 py-2'>
+                      <p className='text-xs text-pw-muted'>Owner-selected participant themes are available with Pro.</p>
+                      <Button type='button' variant='outline' onClick={() => { window.location.href = '/pricing'; }} className='h-8 px-3 text-[11px]'>
+                        Explore Pro
+                      </Button>
+                    </div>
+                  )}
                 </Wrapper>
 
                 {/* Participant Details */}
