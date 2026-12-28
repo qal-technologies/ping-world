@@ -80,7 +80,8 @@ The root entry has no React, Next.js, React Native, Tauri or Node-specific runti
 - `resolveTarget(target)`: classify a safe internal route or external HTTP(S) destination.
 - `navigate(target, options?)`: evaluate global hooks, internal route guards, follow bounded internal redirects and call the platform adapter. External destinations always use hard navigation.
 - `forward()`: move through guarded in-app forward history.
-- `refresh()`: request a refresh through the active router adapter.
+- `refresh()`: request a soft route refresh through the active router adapter.
+- `hardRefresh()`: request a full-document refresh through the active adapter for service-worker/deployment updates.
 - `prefetch(target)`: request same-origin route prefetch through the active adapter.
 - `pushState(state)` / `replaceState(state)`: manage bounded, same-document transient state through the adapter.
 - `historyBack()` / `historyForward()`: consume transient state entries through native host history actions; these are distinct from guarded route `back()` / `forward()`.
@@ -99,7 +100,7 @@ The root entry has no React, Next.js, React Native, Tauri or Node-specific runti
 - `origin` — required canonical HTTP(S) origin without credentials, path, query or fragment.
 - `basePath` — optional mount path such as `/console`; it is applied once and stripped for route matching.
 - `defaultRoute` — safe same-origin fallback path.
-- `adapter` — explicit `getCurrentUrl()` and `navigate()` implementation, with optional `subscribe()`, `refresh()`, `prefetch()`, `pushState()`, `replaceState()`, `back()`, `forward()` and `dispose()`.
+- `adapter` — explicit `getCurrentUrl()` and `navigate()` implementation, with optional `subscribe()`, `refresh()`, `hardRefresh()`, `prefetch()`, `pushState()`, `replaceState()`, `back()`, `forward()` and `dispose()`.
 - `allowExternal` — per-navigation opt-out for external HTTP(S) destinations; defaults to `true`.
 - `storage` / `storagePrefix` — optional storage port and isolated key prefix.
 - `maxHistoryEntries` — bounded history, default 50 and maximum 500.
@@ -135,6 +136,7 @@ const adapter = createRouterAdapter({
     else window.location.assign(url);
   },
   refresh: () => router.refresh(),
+  hardRefresh: () => window.location.reload(),
   prefetch: (url) => router.prefetch(url),
   back: () => router.back(),
   forward: () => router.forward(),
