@@ -6,9 +6,7 @@ import {
   BriefcaseBusiness,
   Code2,
   GraduationCap,
-  Linkedin,
   MessageCircle,
-  Youtube,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 
@@ -40,13 +38,13 @@ const links = [
     label: 'Ping World on LinkedIn',
     detail: 'Product page',
     href: 'https://www.linkedin.com/company/ping-world',
-    icon: Linkedin,
+    icon: BriefcaseBusiness,
   },
   {
     label: 'Ping World on YouTube',
     detail: 'Product channel',
     href: 'https://www.youtube.com/@ping-world',
-    icon: Youtube,
+    icon: Play,
   },
 ];
 
@@ -132,7 +130,7 @@ export default function DeveloperProfilePage() {
               That scientific training shapes how I approach evidence, systems and problem-solving.
             </p>
             <p className='mt-4 flex items-center gap-2 text-sm text-pw-muted'>
-              <Music2 className='h-4 w-4 text-pw-primary' /> Music production and creative experimentation
+              <Music className='h-4 w-4 text-pw-primary' /> Music production and creative experimentation
             </p>
           </Card>
         </section>
