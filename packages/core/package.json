@@ -24,6 +24,7 @@
     "./live-quiz-preparation": "./src/liveQuizPreparation.ts",
     "./live-quiz-participation": "./src/liveQuizParticipation.ts",
     "./live-quiz-projection": "./src/liveQuizProjection.ts",
-    "./duration": "./src/duration.ts"
+    "./duration": "./src/duration.ts",
+    "./calculation": "./src/calculationEngine.ts"
   }
 }
