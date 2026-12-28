@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Eye, EyeOff, Key, Mail, ArrowRight, LogIn, X } from 'lucide-react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
