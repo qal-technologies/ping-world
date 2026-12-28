@@ -65,12 +65,47 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 Existing code can continue using `Navigo.to`, `Navigo.replace`, `Navigo.back`, `Navigo.secure`, `Navigo.beforeEach` and `Navigo.afterEach`. Once the provider installs the new engine, these calls use the package engine and the Next adapter. Before the provider is mounted, the compatibility facade retains its legacy fallback behaviour.
 
-The Next adapter waits for the pathname/search/hash to reflect the requested transition. It handles cancellation, adapter timeouts and cleanup. Next router state is not treated as committed merely because `router.push()` returned.
+The Next adapter waits for the pathname/search/hash to reflect an internal route transition. It handles cancellation, adapter timeouts and cleanup. External HTTP(S) destinations use `window.location.assign/replace`; Next router state is not treated as committed merely because `router.push()` returned.
+
+## Plugging in another router
+
+The core package does not import a framework. Build a callback adapter with `createRouterAdapter`, then install it on the active engine:
+
+```ts
+import { createRouterAdapter } from "@ping-world/navigo/adapters";
+import { Navigo } from "@/lib/navigo";
+
+const adapter = createRouterAdapter({
+  getCurrentUrl: () => window.location.pathname + window.location.search + window.location.hash,
+  push: (url, options) => hostRouter.push(url, options),
+  replace: (url, options) => hostRouter.replace(url, options),
+  hardNavigate: (url, options) => {
+    if (options.replace) window.location.replace(url);
+    else window.location.assign(url);
+  },
+  refresh: () => hostRouter.refresh(),
+  prefetch: (url) => hostRouter.prefetch(url),
+  subscribe: (listener) => subscribeToCommittedRoutes(listener),
+}, { origin: window.location.origin });
+
+Navigo.setEngineAdapter(adapter);
+```
+
+For a standalone non-Next application, construct `NavigationEngine` directly with the adapter. For Ping World's Next.js application, `NavigoProvider` installs the Next adapter by default and accepts an optional `adapter` prop to replace it. Custom adapters own their route-change subscription; the Next route observer is disabled when a custom adapter is supplied.
+
+Adapter contract:
+- `push` and `replace` are used only for validated same-origin routes.
+- `hardNavigate` is required for external HTTP(S) URLs and explicit hard navigation.
+- `refresh` and `prefetch` are optional and are exposed through Navigo's router facade.
+- `subscribe` reports committed host route changes and must return an idempotent cleanup function.
+- Supply `origin` when the host's `getCurrentUrl` returns a relative path.
+- Do not send external URLs to a client-side SPA router's `push` or `replace` method.
 
 ## URL and route rules
 
-- Only HTTP(S) same-origin destinations are accepted.
-- Protocol-relative, external-origin, credential-bearing and unsafe-protocol URLs are rejected.
+- Safe same-origin HTTP(S) destinations are normalized to app paths and sent to the host SPA router.
+- Safe external HTTP(S) destinations are allowed by default, run global Navigo hooks, and are dispatched through the adapter's hard-navigation callback; they are never passed to SPA `push`/`replace`.
+- Credential-bearing URLs, dangerous protocols, malformed encodings, encoded separators, traversal and ambiguous backslash URLs are rejected.
 - Backslashes, control characters, malformed percent encoding, encoded separators and dot-segment traversal are rejected.
 - Query serialization is bounded; arrays are appended in a predictable order and unsupported values fail validation.
 - Route patterns support literal segments, `:parameter`, `*` for one segment and terminal `**` for the remaining path.
@@ -124,7 +159,7 @@ The application adopts Navigo incrementally while keeping Next.js as its renderi
 1. Keep the compatibility facade while the framework-neutral engine is tested independently.
 2. Use the new engine in the Next provider and Proxy adapter.
 3. Use `NavigoLink` for internal route anchors and `useNavigoRouter` for programmatic `push`, `replace` and `back` transitions.
-4. Keep Next.js route rendering and non-navigation operations such as `refresh`, `forward` and route prefetch behind the adapter. External origins, downloads, mail/telephone links and fragment-only anchors retain native browser behavior.
+4. Keep Next.js route rendering behind the adapter. `useNavigoRouter()` routes `push`, `replace`, `back`, guarded `forward`, `refresh` and `prefetch` through Navigo. External same-tab HTTP(S) links are also policy-checked by Navigo and hard-navigated by the adapter. Downloads, modified clicks, explicit new-tab/window targets, mail/telephone actions and fragment-only anchors retain native browser behavior.
 5. Add parity tests for every behavior still supplied by the compatibility facade.
 6. Remove legacy code only after repository-wide reference search, browser E2E, clean-consumer build, test and platform checks prove it is unused.
 
