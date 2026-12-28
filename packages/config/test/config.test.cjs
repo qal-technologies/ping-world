@@ -83,6 +83,22 @@ test("Worldscapes define complete semantic palettes for the whole interface", ()
   }
 });
 
+test("Blue and red logo tints are deliberately desaturated without muting the rest of each profile", () => {
+  const blue = config.PRO_APPEARANCE.styles.find((style) => style.id === "blue");
+  const red = config.PRO_APPEARANCE.styles.find((style) => style.id === "red");
+  assert.ok(blue && red);
+  for (const style of [blue, red]) {
+    assert.notEqual(style.logoPrimary.toLowerCase(), style.primary.toLowerCase());
+    assert.notEqual(style.logoSecondary.toLowerCase(), style.secondary.toLowerCase());
+    assert.equal(style.logoOpacity, "0.84");
+    assert.match(style.logoFilter, /grayscale\\(1\\)/);
+  }
+  const white = config.PRO_APPEARANCE.styles.find((style) => style.id === "white");
+  const paper = config.PRO_APPEARANCE.styles.find((style) => style.id === "black");
+  assert.match(white.logoFilter, /grayscale/);
+  assert.match(paper.logoFilter, /grayscale/);
+});
+
 test("Pro colour profiles are visually distinct and do not duplicate primary accents", () => {
   const styles = config.PRO_APPEARANCE.styles;
   assert.equal(new Set(styles.map((style) => style.id)).size, styles.length);

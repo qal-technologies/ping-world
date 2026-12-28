@@ -34,6 +34,9 @@ export function getProAppearanceTokens(style: ProAppearanceStyle): Readonly<Reco
     "--pw-primary-rgb": [primaryRgb.r, primaryRgb.g, primaryRgb.b].map(Math.round).join(", "),
     "--pw-primary-foreground": getAccentForeground(style.primary),
     "--pw-logo-filter": style.logoFilter,
+    "--pw-logo-primary": style.logoPrimary ?? style.primary,
+    "--pw-logo-secondary": style.logoSecondary ?? style.secondary,
+    "--pw-logo-overlay-opacity": style.logoOpacity ?? "0.94",
     "--pw-gradient-brand": "linear-gradient(135deg, " + style.primary + ", " + style.secondary + ")",
     "--pw-gradient-cta": style.id === "black"
       ? "linear-gradient(135deg, color-mix(in srgb, " + style.primary + " 82%, black), color-mix(in srgb, " + style.secondary + " 82%, black))"

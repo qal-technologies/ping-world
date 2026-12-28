@@ -214,7 +214,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(135deg, var(--pw-primary), var(--pw-secondary));
+  background: linear-gradient(135deg, var(--pw-logo-primary, var(--pw-primary)), var(--pw-logo-secondary, var(--pw-secondary)));
   -webkit-mask-image: url("/images/logo.png");
   mask-image: url("/images/logo.png");
   -webkit-mask-repeat: no-repeat;
@@ -223,8 +223,8 @@
   mask-position: center;
   -webkit-mask-size: contain;
   mask-size: contain;
-  mix-blend-mode: multiply;
-  opacity: 0.34;
+  mix-blend-mode: normal;
+  opacity: var(--pw-logo-overlay-opacity, 0.94);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1937,18 +1937,4 @@ button,
   .pw-glass-trigger:active:not(:disabled) { transform: none; }
 }
 
-/* Recolour the brand mark from its alpha silhouette instead of hue-rotating
-   the original blue/violet artwork, which produced inaccurate red/green hues. */
-.pw-brand-mark {
-  filter: grayscale(1) brightness(1.12);
-  transition: filter 180ms ease;
-}
-.pw-brand-mark-wrap::after {
-  background: linear-gradient(135deg, var(--pw-primary), var(--pw-secondary));
-  mix-blend-mode: normal;
-  opacity: 0.94;
-}
-:root[data-pw-pro-style="black"] .pw-brand-mark-wrap::after {
-  background: linear-gradient(135deg, var(--pw-primary), var(--pw-secondary));
-  opacity: 0.9;
-}
+/* The logo uses a neutral source silhouette and profile-specific, controlled tint tokens. */
