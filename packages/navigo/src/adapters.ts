@@ -1,5 +1,5 @@
 import type { NavigationAdapter } from "./types.js";
-import { isExternalNavigationTarget, resolveNavigationTarget } from "./url.js";
+import { resolveNavigationTarget } from "./url.js";
 
 export interface RouterDispatchOptions {
   readonly state?: Readonly<Record<string, unknown>>;
@@ -81,12 +81,13 @@ export function createRouterAdapter(
         error.name = "AbortError";
         throw error;
       }
-      const external = isExternalNavigationTarget(url, currentOrigin());
-      if (options.hard || external) {
+      const resolved = resolveNavigationTarget(url, currentOrigin());
+      if (!resolved) throw new TypeError("Navigo router adapter rejected an unsafe navigation destination.");
+      if (options.hard || resolved.external) {
         if (!router.hardNavigate) {
           throw new Error("This router adapter must provide hardNavigate for external or hard navigation.");
         }
-        await router.hardNavigate(url, {
+        await router.hardNavigate(resolved.url, {
           replace: options.replace,
           state: options.state,
           signal: options.signal,
@@ -98,8 +99,8 @@ export function createRouterAdapter(
         signal: options.signal,
         scroll: options.scroll,
       };
-      if (options.replace) await router.replace(url, dispatchOptions);
-      else await router.push(url, dispatchOptions);
+      if (options.replace) await router.replace(resolved.url, dispatchOptions);
+      else await router.push(resolved.url, dispatchOptions);
     },
     ...(router.subscribe ? { subscribe: (listener: (url: string) => void) => router.subscribe!(listener) } : {}),
     ...(router.refresh ? { refresh: () => router.refresh!() } : {}),
