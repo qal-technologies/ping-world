@@ -72,6 +72,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import Wrapper from '../ui/wrapper';
 import { Input } from '../ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import QuizSettingItem from './quiz-setting-item';
 import {
   computeExpiry,
@@ -1177,21 +1178,23 @@ export default function QuizBuilder({
                       <label className='text-xs font-semibold text-pw-text' htmlFor='public-taker-appearance'>
                         Participant colour profile
                       </label>
-                      <select
-                        id='public-taker-appearance'
+                      <Select
                         value={editedQuiz.publicAppearance || 'default'}
-                        onChange={(event) => setEditedQuiz({
+                        onValueChange={(value) => setEditedQuiz({
                           ...editedQuiz,
-                          publicAppearance: event.target.value === 'default' ? undefined : event.target.value,
+                          publicAppearance: value === 'default' ? undefined : value,
                         })}
-                        className='w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-xs text-pw-text focus:outline-none focus:border-pw-primary'>
-                        <option value='default' className='bg-[#0A0C1B]'>Default Ping World</option>
-                        {PRO_APPEARANCE.styles.map((style) => (
-                          <option key={style.id} value={style.id} className='bg-[#0A0C1B]'>
-                            {style.name}
-                          </option>
-                        ))}
-                      </select>
+                      >
+                        <SelectTrigger id='public-taker-appearance' aria-label='Participant colour profile' className='w-full'>
+                          <SelectValue placeholder='Choose a profile' />
+                        </SelectTrigger>
+                        <SelectContent searchable searchPlaceholder='Find a colour profile…'>
+                          <SelectItem value='default'>Default Ping World</SelectItem>
+                          {PRO_APPEARANCE.styles.map((style) => (
+                            <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <p className='text-[10px] leading-relaxed text-pw-muted'>
                         This setting belongs to the assessment owner. A participant's personal Pro profile will not override it.
                       </p>
