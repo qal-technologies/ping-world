@@ -38,6 +38,20 @@ test("router adapter sends external URLs to hard navigation and never to SPA pus
   ]);
 });
 
+test("router adapter maps refresh and prefetch without framework imports", async () => {
+  const calls = [];
+  const adapter = createRouterAdapter({
+    getCurrentUrl: () => "/",
+    push: () => {},
+    replace: () => {},
+    refresh: () => calls.push("refresh"),
+    prefetch: url => calls.push(["prefetch", url]),
+  }, { origin: "https://app.example" });
+  await adapter.refresh();
+  await adapter.prefetch("/reports");
+  assert.deepEqual(calls, ["refresh", ["prefetch", "/reports"]]);
+});
+
 test("router adapter requires an origin when its current URL is relative", async () => {
   const adapter = createRouterAdapter({
     getCurrentUrl: () => "/",
@@ -84,6 +98,10 @@ test("router adapter uses the explicit hard-navigation callback", async () => {
   }, { origin: "https://example.com" });
   await assert.rejects(
     withoutHard.navigate("/hard", { replace: false, hard: true }),
+    /must provide hardNavigate/i,
+  );
+  await assert.rejects(
+    withoutHard.navigate("https://outside.example/", { replace: false }),
     /must provide hardNavigate/i,
   );
 });
