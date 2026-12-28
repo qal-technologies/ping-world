@@ -10,6 +10,7 @@ function fakeWindow() {
       origin: "https://example.com", pathname: "/", search: "", hash: "",
       assign(url) { calls.push(["assign", url]); },
       replace(url) { calls.push(["location-replace", url]); },
+      reload() { calls.push(["reload"]); },
     },
     history: {
       state: null,
@@ -76,8 +77,10 @@ test("history adapter exposes namespaced transient state and guarded host action
   assert.equal(win.history.state.__navigo.activeDialog, "quiz-builder");
   adapter.back();
   adapter.forward();
-  assert.equal(win.calls.at(-2)[0], "back");
-  assert.equal(win.calls.at(-1)[0], "forward");
+  adapter.hardRefresh();
+  assert.equal(win.calls.at(-3)[0], "back");
+  assert.equal(win.calls.at(-2)[0], "forward");
+  assert.equal(win.calls.at(-1)[0], "reload");
 });
 
 test("browser adapters require an explicit or available Window", () => {
