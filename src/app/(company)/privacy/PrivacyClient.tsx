@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { Shield, Eye, Lock } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { COMPANY } from '@/lib/config/company';
