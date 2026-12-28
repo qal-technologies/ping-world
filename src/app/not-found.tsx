@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { FileQuestion, Home, ArrowLeft } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
