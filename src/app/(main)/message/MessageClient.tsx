@@ -28,6 +28,8 @@ import { supabase } from '@/lib/supabase';
 import { useAppContext } from '@/context/AppContext';
 import { cn } from '@/lib/utils';
 import { PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
+import { PRO_APPEARANCE } from '@ping-world/config';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface MessageStorageRecord {
   id: string;
@@ -96,6 +98,7 @@ export default function MessageLandingPage() {
   const [linkId, setLinkId] = useState('');
   const [expiryDays, setExpiryDays] = useState<number>(1);
   const [isPublicInbox, setIsPublicInbox] = useState(false);
+  const [publicBoardAppearance, setPublicBoardAppearance] = useState('default');
   const [blockedWords, setBlockedWords] = useState<string[]>([]);
   const [newBlockedWord, setNewBlockedWord] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
@@ -144,6 +147,11 @@ export default function MessageLandingPage() {
               : '',
           );
           setIsPublicInbox(metadata.is_public_inbox === true);
+          setPublicBoardAppearance(
+            typeof metadata.public_inbox_appearance === 'string'
+              ? metadata.public_inbox_appearance
+              : 'default',
+          );
           setBlockedWords(
             Array.isArray(metadata.blocked_words)
               ? metadata.blocked_words.filter((word: unknown): word is string => typeof word === 'string').slice(0, 40)
@@ -204,7 +212,7 @@ export default function MessageLandingPage() {
 
     void fetchUserAndMessages();
     return () => { cancelled = true; };
-  }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier, isPremium]);
+  }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.public_inbox_appearance, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier, isPremium]);
 
 
   const addBlockedWord = () => {
@@ -257,6 +265,7 @@ export default function MessageLandingPage() {
           isPublicInbox,
           customLinkId: safeLinkId,
           blockedWords,
+          publicBoardAppearance: publicBoardAppearance === 'default' ? null : publicBoardAppearance,
         }),
       });
       if (Array.isArray(savedSettings.blockedWords)) {
@@ -268,6 +277,11 @@ export default function MessageLandingPage() {
       setExpiryDays(safeExpiryDays);
       setMessageTitle(safeQuestion);
       setLinkId(safeLinkId);
+      setPublicBoardAppearance(
+        typeof savedSettings.publicBoardAppearance === 'string'
+          ? savedSettings.publicBoardAppearance
+          : 'default',
+      );
       toast.success('Inbox configurations saved successfully.');
     } catch (err: any) {
       console.error('Failed to save settings:', err);
@@ -861,6 +875,25 @@ export default function MessageLandingPage() {
                   <p className='mt-2 text-[10px] leading-relaxed text-pw-muted'>
                     Only messages you approve individually appear on the public board. Turning the board off hides approved messages without deleting them.
                   </p>
+                  {resolveTier(premiumTier) === 'pro' && (
+                    <div className='pt-3 mt-3 border-t border-white/5 space-y-2'>
+                      <label className='text-xs font-semibold text-pw-text' htmlFor='public-board-appearance'>
+                        Visitor appearance
+                      </label>
+                      <Select value={publicBoardAppearance} onValueChange={setPublicBoardAppearance}>
+                        <SelectTrigger id='public-board-appearance' aria-label='Public board visitor appearance' className='text-xs'>
+                          <SelectValue placeholder='Choose a colour profile' />
+                        </SelectTrigger>
+                        <SelectContent searchable searchPlaceholder='Find a colour profile…'>
+                          <SelectItem value='default'>Default Ping World</SelectItem>
+                          {PRO_APPEARANCE.styles.map((style) => (
+                            <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className='text-[10px] leading-relaxed text-pw-muted'>This palette is selected by you and applies to public visitors, regardless of their own plan.</p>
+                    </div>
+                  )}
                 </Card>
               </div>
             </motion.div>
