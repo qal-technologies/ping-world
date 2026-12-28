@@ -9,6 +9,7 @@ const preferences = require("../../../.pw-core-tests/core/src/preferences.js");
 const config = require("../../../.pw-core-tests/config/src/index.js");
 const password = require("../../../.pw-core-tests/core/src/password.js");
 const piping = require("../../../.pw-core-tests/core/src/quizPiping.js");
+const quizShare = require("../../../.pw-core-tests/core/src/quizShareUrl.js");
 
 test("date helpers reject invalid values and use calendar-day arithmetic", () => {
   assert.equal(dates.toValidDate("not-a-date"), null);
@@ -1054,4 +1055,14 @@ test("quiz evaluation tokens reuse the shared calculation engine", () => {
   assert.equal(piping.resolveEvalExpressions("@eval:{sqrt(81) + 2^3}", context), "17");
   assert.equal(piping.resolveEvalExpressions("@eval:{round(10 / 3, 2)}", context), "3.33");
   assert.equal(piping.resolveEvalExpressions("@eval:{1 / 0}", context), "1 / 0");
+});
+
+test("quiz share URL normalization rejects object coercion and extracts legacy slugs", () => {
+  assert.equal(quizShare.normalizeQuizCustomUrl("my-assessment"), "my-assessment");
+  assert.equal(quizShare.normalizeQuizCustomUrl({ slug: "my-assessment" }), "my-assessment");
+  assert.equal(quizShare.normalizeQuizCustomUrl({ data: { custom_id: "legacy-id" } }), undefined);
+  assert.equal(quizShare.normalizeQuizCustomUrl({ value: 42 }), "42");
+  assert.equal(quizShare.normalizeQuizCustomUrl("[object Object]"), undefined);
+  assert.equal(quizShare.normalizeQuizCustomUrl({ id: "[object Object]" }), undefined);
+  assert.equal(quizShare.normalizeQuizCustomUrl("../outside"), undefined);
 });
