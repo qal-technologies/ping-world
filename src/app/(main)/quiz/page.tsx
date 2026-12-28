@@ -319,7 +319,7 @@ export default function QuizPage() {
       // The builder is a full-screen layer on the same route. Consume the
       // history gesture here, restore the builder's route without retaining
       // its marker, then close it. Retaining the marker would make effect
-      // cleanup call history.back() a second time and navigate away as well.
+      // cleanup call Navigo.historyBack() a second time and navigate away as well.
       void Navigo.pushState({
         quizBuilder: null,
         quizBuilderClosed: historyMarker,
