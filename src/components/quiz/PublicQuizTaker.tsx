@@ -2419,11 +2419,7 @@ function Taker() {
     const assessmentUrl = window.location.href;
     const marker = `pw-active-assessment-${quiz.id}-${Date.now()}`;
     const installGuard = () => {
-      window.history.pushState(
-        { ...(window.history.state || {}), activeAssessment: marker },
-        '',
-        assessmentUrl,
-      );
+      void Navigo.pushState({ activeAssessment: marker }, assessmentUrl);
     };
     installGuard();
     const onPopState = () => {
@@ -2433,7 +2429,7 @@ function Taker() {
         (typeof window !== 'undefined' &&
           ((window as any).__pwFileViewerClosing ||
             (window as any).__pwFileViewerOpen ||
-            window.history.state?.appFileViewer))
+            window.history.state?.__navigo?.appFileViewer))
       ) {
         return;
       }
@@ -2480,8 +2476,8 @@ function Taker() {
     return () => {
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('beforeunload', onBeforeUnload);
-      if (window.history.state?.activeAssessment === marker)
-        window.history.back();
+      if (window.history.state?.__navigo?.activeAssessment === marker)
+        void Navigo.historyBack();
     };
   }, [
     started,
