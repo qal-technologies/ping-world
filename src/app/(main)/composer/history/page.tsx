@@ -3,7 +3,7 @@
 // jules edit: Dedicated Post History Page with search, pagination, platform badges, re-post, and copy actions
 import { useState, useEffect } from 'react';
 import { NavigoLink as Link } from '@/lib/navigo';
-import { useRouter } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import {
   History,
   Search,
@@ -40,7 +40,7 @@ interface HistoryItem {
 export default function DedicatedPostHistoryPage() {
   const { user, isFeatureUnlocked, refresh } = useAppContext();
   const { dispatch } = useComposer();
-  const router = useRouter();
+  const router = useNavigoRouter();
 
   // Validate independent flexible plan entitlement for composer specifically
   const isComposerUnlocked = isFeatureUnlocked('composer');
