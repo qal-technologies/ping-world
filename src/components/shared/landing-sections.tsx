@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { motion, Variants } from 'motion/react';
 import { ArrowRight, Globe } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { tools } from '@/lib/general/data';
 
@@ -25,6 +26,35 @@ const fadeUp: Variants = {
 };
 
 export const HeroSection = () => {
+  const router = useRouter();
+  const hiddenSequence = useRef<string[]>([]);
+  const openDeveloperProfile = () => router.push('/developer');
+
+  useEffect(() => {
+    const pingCode = ['p', 'i', 'n', 'g'];
+    const konamiCode = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (
+        target.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+      )) return;
+
+      hiddenSequence.current = [...hiddenSequence.current, event.key.toLowerCase()].slice(-konamiCode.length);
+      const sequence = hiddenSequence.current;
+      if (
+        sequence.slice(-pingCode.length).join('|') === pingCode.join('|') ||
+        sequence.join('|') === konamiCode.join('|')
+      ) {
+        hiddenSequence.current = [];
+        router.push('/developer');
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [router]);
+
   const introMsg = 'Quizzes, anonymous feedback, creative tools, document utilities and everyday helpers in one workspace.';
   return (
     <section className='relative overflow-hidden min-h-[92vh] lg:h-[80vh]'>
@@ -57,6 +87,7 @@ export const HeroSection = () => {
           {/* Title */}
           <motion.h1
             variants={fadeUp}
+            onDoubleClick={openDeveloperProfile}
             className='text-4xl md:text-6xl lg:hidden font-extrabold font-display tracking-tight leading-[1.05] max-w-4xl'>
             Your world of <span className='gradient-text'>tools.</span>
           </motion.h1>
@@ -64,6 +95,7 @@ export const HeroSection = () => {
           {/* Title */}
           <motion.h1
             variants={fadeUp}
+            onDoubleClick={openDeveloperProfile}
             className='hidden lg:text-8xl lg:inline-flex font-extrabold font-display tracking-tight leading-[1.05] max-w-4xl'>
             Ping <span className='gradient-text'>World</span>
           </motion.h1>
