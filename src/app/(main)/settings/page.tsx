@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useMemo, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import {
   Settings,
   User,
@@ -47,7 +48,7 @@ function SettingsContent() {
   const { user, username, refresh, premiumTier } = useAppContext();
   const isPremium = tierAtLeast(premiumTier, resolveTier('flexible'));
   const hasProAppearance = tierAtLeast(premiumTier, resolveTier(PRO_APPEARANCE.minimumTier));
-  const router = useRouter();
+  const router = useNavigoRouter();
   const searchParams = useSearchParams();
   const { showConfirm, showPrompt } = useAppModal();
 
