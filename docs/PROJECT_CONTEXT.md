@@ -32,7 +32,8 @@ Developer brand: Poshcodes
 - Next.js 16, React 19, TypeScript, Tailwind CSS 4.
 - Existing app stays at the repository root during the initial migration.
 - Existing package manager is npm and the repository has package-lock.json. Do not introduce a second package manager or change lockfile assumptions casually.
-- Existing brand palette: navy/near-black background, violet primary (#985cff), blue secondary (#2255fd), cyan accent (#22d4fd), plus semantic success/warning/danger colors.
+- Existing brand palette (Classic profile): navy/near-black background, violet primary (#985cff), blue secondary (#2255fd), cyan accent (#22d4fd), plus semantic success/warning/danger colors.
+- Pro appearance profiles: Classic, Pink, Green, Red, Blue, Orange, White and Paper. The shared `@ping-world/pw-color` engine provides semantic CSS variables and WCAG-aware foregrounds; profile selection also themes navigation, controls, logo treatment and ambient effects.
 - Existing typography: Syne display, Space Grotesk body, JetBrains Mono.
 - Canonical product metadata and platform identity: `packages/config/data/product.json` and `packages/config/data/identity.json`, exposed through `@ping-world/config`. `src/lib/config/company.ts` is a backwards-compatible website facade; `src/lib/general/data.ts` derives legacy `companyData` from it.
 - Shared tool registry: `packages/catalogue` is the serializable source of truth. `src/lib/general/data.ts` is now a compatibility facade that exposes the web icon adapter and canonical company data. New cross-platform catalogue should use icon-name strings and platform adapters, while the web UI can keep a compatibility layer.
@@ -67,7 +68,7 @@ Availability may differ by platform depending on native capability, security, pe
 The `platforms-integration` branch contains the first cross-platform foundation layer:
 - `packages/core`: capability matching, runtime snapshot construction, adaptive layout, bounded task orchestration, safe preference normalization, related-tool ranking, reusable date/math/text helpers, standalone Unicode-aware text segmentation, text analysis, codec-independent image processing and QR payload builders.
 - `packages/catalogue`: serializable tool metadata plus curated cross-tool discovery relationships.
-- `packages/config` and `packages/tokens`: shared product metadata and compact brand/design tokens.
+- `packages/config`, `packages/tokens` and `packages/pw-color`: shared product metadata, brand/design tokens, semantic colour palettes, contrast and theme state.
 - `packages/contracts`: platform-neutral interaction, feedback, preferences, file, storage and media contracts.
 - `packages/platform-web`: browser capability detection, opt-in Web Audio unlock, haptics, local storage, preference and chunked file adapters, reusable Web Audio analysis/editing, Canvas image crop/color-key with adjustable edge feathering/transparent-edge-trim/export operations, ImageBitmap/Canvas codecs and a WebP-first/JPEG-fallback storage optimizer that preserves animated/vector assets and PNG transparency.
 - `apps/mobile/src/platform`: native runtime/accessibility detection, Expo Audio feedback, Expo Haptics, AsyncStorage, preferences, chunked file/share and themed interaction adapters.

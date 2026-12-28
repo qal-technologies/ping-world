@@ -79,14 +79,14 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
     gradient:{angle:135,stops:["#34D399","#059669","#22D3EE"]}
   },
   red: {
-    id:"red",name:"Red",description:"A strong crimson and coral palette with restrained charcoal-red surfaces.",
+    id:"red",name:"Red",description:"Clear red and coral with dark garnet surfaces.",
     colors:{
-      primary:"#FB7185",secondary:"#E11D48",background:"#15070B",surface:"#210B12",
+      primary:"#EF4444",secondary:"#F87171",background:"#15070B",surface:"#210B12",
       surfaceElevated:"#30111B",surfaceMuted:"#451827",text:"#FFF5F6",muted:"#C9A0AA",
-      border:"rgba(251,113,133,0.2)",accent:"#5A1B2A",accentSoft:"rgba(251,113,133,0.15)",
-      sidebar:"#1B0910",success:"#34D399",warning:"#FBBF24",danger:"#FB7185",cyan:"#E11D48"
+      border:"rgba(239,68,68,0.2)",accent:"#5A1B1B",accentSoft:"rgba(239,68,68,0.15)",
+      sidebar:"#1B0910",success:"#34D399",warning:"#FBBF24",danger:"#EF4444",cyan:"#F87171"
     },
-    gradient:{angle:135,stops:["#FB7185","#E11D48","#F97316"]}
+    gradient:{angle:135,stops:["#EF4444","#F87171","#B91C1C"]}
   },
   blue: {
     id:"blue",name:"Blue",description:"A confident sky-blue and cobalt palette over deep navy surfaces.",

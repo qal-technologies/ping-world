@@ -6,7 +6,7 @@ Ping World is a hybrid, adaptive multi-utility platform. The existing Next.js ap
 
 ## Non-negotiable architecture principles
 
-1. **Shared domain, separate presentation.** Share pure TypeScript business logic, tool metadata, validation, task orchestration, settings contracts and design tokens. Do not force web, desktop and mobile to share every UI component.
+1. **Shared domain, separate presentation.** Share pure TypeScript business logic, tool metadata, validation, task orchestration, settings contracts, design tokens and the semantic colour engine. Do not force web, desktop and mobile to share every UI component.
 2. **Progressive capability.** Every capability declares what it needs (browser API, native file access, worker, network, storage, GPU, etc.). The app selects the best available implementation and falls back safely.
 3. **Adaptive by context.** Layout and interaction respond to available width/height, orientation, pointer/touch/keyboard, safe areas, reduced motion/transparency, memory and processing capability.
 4. **Local-first where practical.** Prefer local processing for private files and media. Network-dependent features state their requirements clearly. Never silently upload user files.
@@ -69,6 +69,7 @@ packages/
   config/      # canonical product metadata
   contracts/   # platform ports and capability types
   tokens/      # brand and semantic design tokens
+  pw-color/    # framework-independent palettes, WCAG contrast and mutable theme state
   catalogue/   # serializable tool definitions and discovery metadata
   platform-web/# browser runtime, feedback and storage adapters
   navigo/      # framework-agnostic navigation engine and adapters

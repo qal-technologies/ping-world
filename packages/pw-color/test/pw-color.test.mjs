@@ -38,6 +38,7 @@ test("exposes distinct semantic palettes with valid colors and gradients",()=>{
       assert.ok(getContrastRatio(foreground,palette.colors[role])>=4.5,palette.id+" "+role+" foreground contrast");
     }
   }
+  assert.equal(getPwColorPalette("black").name,"Paper");
   assert.equal(getPwColorPalette("missing"),null);
 });
 
