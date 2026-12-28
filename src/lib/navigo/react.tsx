@@ -115,7 +115,6 @@ export function NavigoProvider({ children, config, adapter: suppliedAdapter }: N
     return () => {
       Navigo.setEngine(null, runtime);
       runtime.dispose();
-      adapter.dispose?.();
     };
   }, [router, suppliedAdapter, config?.basePath, config?.defaultHomeRoute, config?.maxStackDepth, config?.storagePrefix]);
 
