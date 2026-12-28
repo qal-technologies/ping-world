@@ -150,12 +150,12 @@ export default function RootLayout({
           position="bottom-right"
           toastOptions={{
             style: {
-              background: "rgba(41, 49, 106, 0.45)",
-              border: "0.5px solid rgba(92,111,255,0.1)",
-              backdropFilter: "blur(10px)",
-              color: "#ffff",
+              background: "color-mix(in srgb, var(--pw-surface-elevated) 84%, transparent)",
+              border: "1px solid var(--pw-border)",
+              backdropFilter: "blur(12px)",
+              color: "var(--pw-text)",
               fontFamily: "var(--font-body)",
-              boxShadow: "0px 1px 10px rgba(7, 0, 11, 0.3)",
+              boxShadow: "0 1px 12px color-mix(in srgb, var(--pw-primary) 14%, transparent)",
               borderRadius: "18px",
             },
           }}

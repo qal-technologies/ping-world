@@ -89,6 +89,22 @@
   --sidebar-ring: var(--pw-primary);
 }
 
+
+/* Normalize remaining legacy hard-coded navy surfaces to the selected profile. */
+:root[data-pw-pro-style] [class~="bg-[#12152E]"],
+:root[data-pw-pro-style] [class~="bg-[#141735]"],
+:root[data-pw-pro-style] [class~="bg-[#1a1f40]"],
+:root[data-pw-pro-style] [class~="bg-[#020311]"],
+:root[data-pw-pro-style] [class~="bg-[#030612]"],
+:root[data-pw-pro-style] [class~="bg-[#0d0f22]"] {
+  background-color: var(--pw-surface-elevated) !important;
+}
+:root[data-pw-pro-style] [class~="hover:text-pw-cyan"]:hover,
+:root[data-pw-pro-style] [class~="focus:text-pw-cyan"]:focus,
+:root[data-pw-pro-style] .group:hover [class~="group-hover:text-pw-cyan"] {
+  color: var(--pw-primary) !important;
+}
+
 /* Native controls follow the selected monochrome light profile. */
 :root { color-scheme: dark; }
 :root[data-pw-pro-style="black"] {
