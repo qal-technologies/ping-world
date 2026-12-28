@@ -14,7 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { NavigoLink as Link } from '@/lib/navigo';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { cn } from '@/lib/utils';
 import { tools } from '@/lib/general/data';
 import { useAppContext } from '@/context/AppContext';
@@ -44,7 +45,7 @@ export default function ToolsHubPage() {
   }, [category, tool]);
 
   const [large, setLarge] = useState(false);
-  const router = useRouter();
+  const router = useNavigoRouter();
 
   const [wrappedCategories, setWrappedCategories] = useState<
     Record<string, boolean>
