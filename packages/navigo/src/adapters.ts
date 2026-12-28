@@ -30,6 +30,11 @@ export interface RouterAdapterPort {
   ): void | Promise<void>;
   /** Refreshes the currently rendered route without changing its URL. */
   refresh?(): void | Promise<void>;
+  /** Native history actions used only for transient same-document entries. */
+  back?(): void | Promise<void>;
+  forward?(): void | Promise<void>;
+  pushState?(url: string, state: Readonly<Record<string, unknown>>): void | Promise<void>;
+  replaceState?(url: string, state: Readonly<Record<string, unknown>>): void | Promise<void>;
   /** Speculatively loads a validated same-origin route. */
   prefetch?(url: string): void | Promise<void>;
   subscribe?(listener: (url: string) => void): () => void;
@@ -52,6 +57,10 @@ export function createRouterAdapter(
     (router.subscribe !== undefined && typeof router.subscribe !== "function") ||
     (router.hardNavigate !== undefined && typeof router.hardNavigate !== "function") ||
     (router.refresh !== undefined && typeof router.refresh !== "function") ||
+    (router.back !== undefined && typeof router.back !== "function") ||
+    (router.forward !== undefined && typeof router.forward !== "function") ||
+    (router.pushState !== undefined && typeof router.pushState !== "function") ||
+    (router.replaceState !== undefined && typeof router.replaceState !== "function") ||
     (router.prefetch !== undefined && typeof router.prefetch !== "function")
   ) {
     throw new TypeError("Navigo router adapter requires getCurrentUrl, push and replace callbacks.");
@@ -104,6 +113,22 @@ export function createRouterAdapter(
     },
     ...(router.subscribe ? { subscribe: (listener: (url: string) => void) => router.subscribe!(listener) } : {}),
     ...(router.refresh ? { refresh: () => router.refresh!() } : {}),
+    ...(router.back ? { back: () => router.back!() } : {}),
+    ...(router.forward ? { forward: () => router.forward!() } : {}),
+    ...(router.pushState ? {
+      pushState: (url: string, state: Readonly<Record<string, unknown>>) => {
+        const resolved = resolveNavigationTarget(url, currentOrigin());
+        if (!resolved || resolved.external) throw new TypeError("Transient history state requires a same-origin URL.");
+        return router.pushState!(resolved.url, state);
+      },
+    } : {}),
+    ...(router.replaceState ? {
+      replaceState: (url: string, state: Readonly<Record<string, unknown>>) => {
+        const resolved = resolveNavigationTarget(url, currentOrigin());
+        if (!resolved || resolved.external) throw new TypeError("Transient history state requires a same-origin URL.");
+        return router.replaceState!(resolved.url, state);
+      },
+    } : {}),
     ...(router.prefetch ? { prefetch: (url: string) => router.prefetch!(url) } : {}),
   };
 }
