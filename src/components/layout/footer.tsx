@@ -99,6 +99,7 @@ export const Footer = () => {
                 width={40}
                 height={40}
                 src='/images/logo.png'
+                className='pw-brand-mark'
                 alt='Ping World Logo'
                 className='h-10 w-10 object-contain'
               />
