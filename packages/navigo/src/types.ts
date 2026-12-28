@@ -56,6 +56,12 @@ export interface NavigationAdapter {
   subscribe?(listener: (url: string) => void): () => void;
   /** Optional host refresh action, routed through the active adapter. */
   refresh?(): void | Promise<void>;
+  /** Optional native history actions for transient same-document state entries. */
+  back?(): void | Promise<void>;
+  forward?(): void | Promise<void>;
+  /** Pushes or replaces a same-document history state without changing route policy. */
+  pushState?(url: string, state: Readonly<Record<string, unknown>>): void | Promise<void>;
+  replaceState?(url: string, state: Readonly<Record<string, unknown>>): void | Promise<void>;
   /** Optional speculative prefetch for validated same-origin destinations. */
   prefetch?(url: string): void | Promise<void>;
 }
