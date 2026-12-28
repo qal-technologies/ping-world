@@ -81,7 +81,7 @@ function tokenize(source: string): Token[] {
         tokens.push({ type: "identifier", value: identifier[0] });
         cursor += identifier[0].length;
       } else if ("+-*/%^".includes(character)) {
-        tokens.push({ type: "operator", value: character as Token & never });
+        tokens.push({ type: "operator", value: character as "+" | "-" | "*" | "/" | "%" | "^" });
         cursor += 1;
       } else if (character === "(") {
         tokens.push({ type: "left-paren", value: character });
