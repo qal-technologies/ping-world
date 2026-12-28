@@ -40,6 +40,7 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { useAppModal } from '@/components/ui/AppModalProvider';
 import { remainingPlanLabel } from '@/lib/config/plan-expiry';
+import { Navigo } from '@/lib/navigo';
 
 const TIER_ICONS: Record<PremiumTier, React.ReactNode> = {
   free: <Zap className='h-6 w-6' />,
@@ -280,7 +281,11 @@ export default function PricingPage() {
       if (sessionData.url) {
         toast.dismiss();
         toast.loading('Redirecting to payment...');
-        window.location.href = sessionData.url;
+        const redirected = await Navigo.to(sessionData.url, {
+          hard: true,
+          allowExternal: true,
+        });
+        if (!redirected) throw new Error('The checkout destination could not be opened safely.');
         return;
       }
 
