@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { HybridStorage } from "@/lib/storage-utils";
 import { supabase } from "@/lib/supabase";
+import { Navigo } from "@/lib/navigo";
 
 interface TeamRow {
   id: string;
@@ -143,7 +144,7 @@ export default function GamesTablePage({ tournamentId, readOnly = false }: Games
 
       if (typeof window !== "undefined") {
         const newUrl = `${window.location.pathname}?admin=${newUUID}`;
-        window.history.pushState({ path: newUrl }, "", newUrl);
+        void Navigo.to(newUrl, { state: { path: newUrl } });
       }
       toast.success("Tournament created and synced to cloud!");
     } catch (e) {
