@@ -12,7 +12,7 @@ export function evaluateArithmeticExpression(expression: string): number {
   const source = expression;
 
   const skipWhitespace = (): void => {
-    while (cursor < source.length && /\\s/.test(source[cursor]!)) cursor += 1;
+    while (cursor < source.length && /\s/.test(source[cursor]!)) cursor += 1;
   };
 
   const parsePrimary = (): number => {
@@ -34,7 +34,7 @@ export function evaluateArithmeticExpression(expression: string): number {
       return value;
     }
 
-    const match = /^(?:\\d+(?:\\.\\d*)?|\\.\\d+)/.exec(source.slice(cursor));
+    const match = /^(?:\d+(?:\.\d*)?|\.\d+)/.exec(source.slice(cursor));
     if (!match) throw new SyntaxError("Enter a valid arithmetic expression.");
     cursor += match[0].length;
     const value = Number(match[0]);
