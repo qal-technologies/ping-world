@@ -119,12 +119,13 @@ The package is prepared inside the monorepo and is exercised by the repository's
 
 ## Migration policy
 
-Do not replace every legacy call site in one sweep. The migration order is:
+The application adopts Navigo incrementally while keeping Next.js as its rendering framework:
 
-1. Keep the compatibility facade and verify the package engine independently.
+1. Keep the compatibility facade while the framework-neutral engine is tested independently.
 2. Use the new engine in the Next provider and Proxy adapter.
-3. Migrate direct legacy core calls to the facade.
-4. Add parity tests for each behaviour still provided by the compatibility layer.
-5. Remove legacy code only after repository-wide reference search, build, test and platform checks prove it is unused.
+3. Use `NavigoLink` for internal route anchors and `useNavigoRouter` for programmatic `push`, `replace` and `back` transitions.
+4. Keep Next.js route rendering and non-navigation operations such as `refresh`, `forward` and route prefetch behind the adapter. External origins, downloads, mail/telephone links and fragment-only anchors retain native browser behavior.
+5. Add parity tests for every behavior still supplied by the compatibility facade.
+6. Remove legacy code only after repository-wide reference search, browser E2E, clean-consumer build, test and platform checks prove it is unused.
 
-The package is the target implementation; compatibility remains until each dependent behaviour has an equivalent tested implementation.
+The root test pipeline includes `verify:navigo-links` to prevent new `next/link` imports and direct Next router push/replace/back calls outside the adapter. The package remains private until its external-consumer and release checks are complete.
