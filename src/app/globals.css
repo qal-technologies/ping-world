@@ -196,7 +196,7 @@
 }
 :root[data-pw-pro-style] .btn-primary :where(*),
 :root[data-pw-pro-style] .btn-premium :where(*),
-:root[data-pw-pro-style] .gradient-dark :where([class~="text-white"]) {
+:root[data-pw-pro-style] .gradient-dark :where(*) {
   color: inherit !important;
 }
 :root[data-pw-pro-style="black"] .gradient-dark,
@@ -1116,7 +1116,7 @@ pre {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(2, 4, 15, 0.5);
+  background: color-mix(in srgb, var(--pw-surface) 72%, transparent);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   border-radius: inherit;
@@ -1164,9 +1164,9 @@ pre {
 .skeleton {
   background: linear-gradient(
     90deg,
-    rgba(139, 146, 184, 0.08) 25%,
-    rgba(139, 146, 184, 0.16) 50%,
-    rgba(139, 146, 184, 0.08) 75%
+    color-mix(in srgb, var(--pw-muted) 9%, transparent) 25%,
+    color-mix(in srgb, var(--pw-muted) 18%, transparent) 50%,
+    color-mix(in srgb, var(--pw-muted) 9%, transparent) 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.5s linear infinite;

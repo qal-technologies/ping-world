@@ -99,9 +99,8 @@ export const Footer = () => {
                 width={40}
                 height={40}
                 src='/images/logo.png'
-                className='pw-brand-mark'
                 alt='Ping World Logo'
-                className='h-10 w-10 object-contain'
+                className='pw-brand-mark h-10 w-10 object-contain'
               />
               <span className='text-lg font-bold font-display text-pw-text'>
                 {COMPANY.name}

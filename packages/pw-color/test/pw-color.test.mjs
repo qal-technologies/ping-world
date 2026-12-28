@@ -52,6 +52,8 @@ test("mutable theme store publishes immutable snapshots and CSS variables",()=>{
   assert.equal(vars["--pw-primary"],"#FF00AA");
   assert.equal(vars["--pw-gradient-brand"],"linear-gradient(45deg, #000000, #FFFFFF)");
   assert.ok(vars["--pw-primary-foreground"]);
+  assert.ok(vars["--pw-gradient-cta"]);
+  assert.ok(vars["--pw-gradient-foreground"]);
   assert.equal(notifications,3);
   unsubscribe();unsubscribe();
   store.reset();

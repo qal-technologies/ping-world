@@ -172,8 +172,8 @@
     },
     {
       "id": "black",
-      "name": "Black",
-      "description": "A clean light workspace with ink-black accents.",
+      "name": "Paper",
+      "description": "A bright workspace with clean white surfaces and ink-black accents.",
       "primary": "#111827",
       "secondary": "#374151",
       "background": "#F8FAFC",

@@ -277,7 +277,11 @@ function cssVariables(snapshot: PwColorSnapshot): Readonly<Record<string,string>
     "--pw-primary-foreground":getAccessibleForeground(colors.primary).color,
     "--pw-secondary-foreground":getAccessibleForeground(colors.secondary).color,
     "--pw-accent-foreground":getAccessibleForeground(colors.accent).color,
-    "--pw-gradient-brand":"linear-gradient("+snapshot.gradient.angle+"deg, "+snapshot.gradient.stops.join(", ")+")"
+    "--pw-gradient-brand":"linear-gradient("+snapshot.gradient.angle+"deg, "+snapshot.gradient.stops.join(", ")+")",
+    "--pw-gradient-cta":snapshot.paletteId === "black"
+      ? "linear-gradient(135deg, color-mix(in srgb, "+colors.primary+" 82%, black), color-mix(in srgb, "+colors.secondary+" 82%, black))"
+      : "linear-gradient(135deg, color-mix(in srgb, "+colors.primary+" 85%, white), color-mix(in srgb, "+colors.secondary+" 85%, white))",
+    "--pw-gradient-foreground":snapshot.paletteId === "black" ? "#FFFFFF" : "#080B12"
   });
 }
 
