@@ -163,11 +163,12 @@ export const Navbar = () => {
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger>
               <div
+                data-active={toolLinks.some((l) => pathname === l.href) ? 'true' : undefined}
                 className={cn(
-                  'flex items-center gap-2 px-3.5 py-1.5 text-sm font-semibold rounded-lg transition-all hover:bg-white/5 cursor-pointer',
+                  'pw-tools-trigger flex items-center gap-2 px-3.5 py-1.5 text-sm font-semibold rounded-lg transition-all hover:bg-white/5 cursor-pointer',
                   toolLinks.some((l) => pathname === l.href) ?
                     'text-pw-primary bg-pw-primary/5'
-                  : 'hover:text-pw-text text-pw-muted',
+                  : 'hover:text-pw-primary text-pw-muted',
                 )}>
                 <Wrench className='h-3.5 w-3.5' />
                 Tools
@@ -381,7 +382,7 @@ export const Navbar = () => {
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto', overflowY: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          className='lg:hidden border-t border-white/5 min-h-screen relative'
+          className='pw-mobile-nav-panel lg:hidden border-t border-white/5 min-h-screen relative'
           style={{ backdropFilter: 'brightness(50%) blur(12px)' }}>
           <div className='flex flex-col gap-1 px-6 py-6'>
             <div

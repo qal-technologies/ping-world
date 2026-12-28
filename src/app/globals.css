@@ -1559,6 +1559,22 @@ button,
     0 8px 28px color-mix(in srgb, var(--pw-bg) 28%, transparent),
     0 1px 18px color-mix(in srgb, var(--pw-primary) 9%, transparent);
 }
+
+:root[data-pw-pro-style] [data-pw-navbar] .pw-mobile-nav-panel {
+  color: var(--pw-text);
+  background: color-mix(in srgb, var(--pw-sidebar) 90%, transparent);
+  border-color: color-mix(in srgb, var(--pw-primary) 18%, var(--pw-border));
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-tools-trigger {
+  color: var(--pw-muted);
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-tools-trigger[data-active="true"],
+:root[data-pw-pro-style] [data-pw-navbar] .pw-tools-trigger:hover {
+  color: var(--pw-primary) !important;
+  background: color-mix(in srgb, var(--pw-primary) 10%, var(--pw-surface));
+}
 :root[data-pw-pro-style] [data-pw-navbar] .pw-nav-link {
   color: var(--pw-muted);
   background-color: transparent;
