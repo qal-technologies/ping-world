@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useNavigoRouter } from '@/lib/navigo';
+import { Navigo, useNavigoRouter } from '@/lib/navigo';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Puzzle,
@@ -314,21 +314,16 @@ export default function QuizPage() {
     if (!isCreating) return;
     const historyMarker = `pw-quiz-builder-${Date.now()}`;
     const builderUrl = window.location.href;
-    window.history.pushState(
-      { ...(window.history.state || {}), quizBuilder: historyMarker },
-      '',
-      builderUrl,
-    );
+    void Navigo.pushState({ quizBuilder: historyMarker }, builderUrl);
     const onPopState = () => {
       // The builder is a full-screen layer on the same route. Consume the
       // history gesture here, restore the builder's route without retaining
       // its marker, then close it. Retaining the marker would make effect
       // cleanup call history.back() a second time and navigate away as well.
-      window.history.pushState(
-        { ...(window.history.state || {}), quizBuilderClosed: historyMarker },
-        '',
-        builderUrl,
-      );
+      void Navigo.pushState({
+        quizBuilder: null,
+        quizBuilderClosed: historyMarker,
+      }, builderUrl);
       setIsCreating(false);
     };
     window.addEventListener('popstate', onPopState);
@@ -336,8 +331,8 @@ export default function QuizPage() {
       window.removeEventListener('popstate', onPopState);
       // Saving/cancelling from the builder must remove its same-route marker;
       // otherwise the next Back press appears to do nothing.
-      if (window.history.state?.quizBuilder === historyMarker)
-        window.history.back();
+      if (window.history.state?.__navigo?.quizBuilder === historyMarker)
+        void Navigo.historyBack();
     };
   }, [isCreating]);
 
