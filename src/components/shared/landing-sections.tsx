@@ -5,7 +5,7 @@ import { motion, Variants } from 'motion/react';
 import { ArrowRight, Globe } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { supabase } from '@/lib/supabase';
 import { tools } from '@/lib/general/data';
 
@@ -26,7 +26,7 @@ const fadeUp: Variants = {
 };
 
 export const HeroSection = () => {
-  const router = useRouter();
+  const router = useNavigoRouter();
   const hiddenSequence = useRef<string[]>([]);
   const openDeveloperProfile = () => router.push('/developer');
 
