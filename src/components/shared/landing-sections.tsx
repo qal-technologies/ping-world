@@ -7,9 +7,6 @@ import { Card } from '@/components/ui/card';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { tools } from '@/lib/general/data';
-import { useRouter } from 'next/navigation';
-import { useAppContext } from '@/context/AppContext';
-import { COMPANY } from '@/lib/config/company';
 
 const stagger: Variants = {
   hidden: {},
@@ -28,24 +25,7 @@ const fadeUp: Variants = {
 };
 
 export const HeroSection = () => {
-  const router = useRouter();
-  const { isLoggedIn } = useAppContext();
-  let toolClicked = 0;
-  let devClicked = 0;
-
-  const introMsg: {
-    type: 'new' | 'info';
-    info: string;
-    link?: { href?: string; title?: string };
-  } = {
-    type: 'info',
-    info: 'Quiz builder, Anonymous messaging, Image toolkit, URL shortener, creator hub.',
-  };
-
-  useEffect(() => {
-    devClicked = 0;
-    toolClicked = 0;
-  }, []);
+  const introMsg = 'Quizzes, anonymous feedback, creative tools, document utilities and everyday helpers in one workspace.';
   return (
     <section className='relative overflow-hidden min-h-[92vh] lg:h-[80vh]'>
       {/** Black hole effect */}
@@ -83,62 +63,27 @@ export const HeroSection = () => {
 
           {/* Title */}
           <motion.h1
-            onDoubleClick={() => {
-              devClicked++;
-
-              if (devClicked === 4) {
-                window.open(COMPANY.developer.contact);
-              }
-            }}
             variants={fadeUp}
             className='hidden lg:text-8xl lg:inline-flex font-extrabold font-display tracking-tight leading-[1.05] max-w-4xl'>
             Ping <span className='gradient-text'>World</span>
           </motion.h1>
 
           <motion.h4
-            onDoubleClick={() => {
-              toolClicked++;
-
-              if (toolClicked === 2) {
-                router.push(isLoggedIn ? '/dashboard' : '/tools');
-              }
-            }}
             variants={fadeUp}
             className='hidden text-2xl lg:block font-display tracking-tight leading-[1.05] max-w-2xl'>
             Your world of{' '}
-            <span
-              className='gradient-text'
-              onDoubleClick={() => router.push('/tools')}>
-              tools.
-            </span>
+            <span className='gradient-text'>tools.</span>
           </motion.h4>
 
           {/* Information */}
-          <motion.p
-            variants={fadeUp}
-            className='mt-6 mx-4 max-w-2xl flex flex-col items-center gap-0.5'>
-            <motion.p
-              variants={fadeUp}
-              className='flex items-start p-0 gap-1 leading-tight justify-center w-fit text-md md:text-base text-pw-muted '>
-              {introMsg.type === 'new' ?
-                <div className='w-2 h-2 bg-pw-cyan rounded-full mt-1' />
-              : null}
-              <span className='w-fit'>{introMsg.info}</span>
-            </motion.p>
-            {introMsg.link && introMsg.link?.href?.trim() && (
-              <motion.a
-                href={introMsg.link.href}
-                target='_blank'
-                className='text-xs p-0 border-b border-dashed border-pw-muted/20 text-pw-cyan hover:text-pw-cyan hover:border-pw-muted'>
-                {'>>'} {introMsg.link?.title || 'Explore'}
-              </motion.a>
-            )}
-          </motion.p>
+          <motion.div variants={fadeUp} className='mt-6 mx-4 max-w-2xl'>
+            <p className='text-sm leading-relaxed text-pw-muted md:text-base'>{introMsg}</p>
+          </motion.div>
 
           {/* CTA Buttons */}
           <motion.div
             variants={fadeUp}
-            className='mt-30 lg:mt-20 flex flex-col gap-4 sm:flex-row'>
+            className='mt-12 lg:mt-16 flex flex-col gap-4 sm:flex-row'>
             <Link
               href='/tools'
               className='btn-primary text-base px-10 py-3 w-[300px]'>
@@ -154,11 +99,11 @@ export const HeroSection = () => {
           {/* Stats */}
           <motion.div
             variants={fadeUp}
-            className='mt-20 lg:mt-10 grid grid-cols-3 gap-15 md:gap-20 lg:gap-30'>
+            className='mt-14 lg:mt-10 grid grid-cols-3 gap-5 md:gap-10 lg:gap-16'>
             {[
-              { value: '20+', label: 'Free Tools' },
-              { value: '∞', label: 'No Limits' },
-              { value: '0', label: 'Cost' },
+              { value: '20+', label: 'Available tools' },
+              { value: 'Free', label: 'To get started' },
+              { value: 'Web', label: 'Works in your browser' },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -180,7 +125,7 @@ export const HeroSection = () => {
 
 export const ToolsGrid = () => {
   return (
-    <section className='relative py-30 md:py-48 px-6 overflow-hidden gap-4 flex flex-col'>
+    <section className='relative py-16 md:py-24 px-3 sm:px-6 overflow-hidden gap-4 flex flex-col'>
       <div className='absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-pw-primary/5 rounded-full blur-[150px] -z-10' />
 
       <div className='mx-auto max-w-7xl items-center'>
@@ -188,14 +133,13 @@ export const ToolsGrid = () => {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className='text-center mb-24'>
+          className='text-center mb-12 md:mb-16'>
           <h2 className='text-4xl md:text-6xl font-extrabold font-display leading-[1.1]'>
             Powerful tools for <br />
             <span className='gradient-text'>Everyone.</span>
           </h2>
-          <p className='mt-6 max-w-2xl mx-auto leading-tight justify-center w-fit text-md md:text-base text-pw-muted'>
-            Take a test drive of our core utility suite. Built with speed,
-            privacy, and user experience at the forefront.
+          <p className='mt-4 max-w-2xl mx-auto leading-relaxed text-sm md:text-base text-pw-muted'>
+            Explore practical tools for creating, editing, sharing and organizing your work.
           </p>
         </motion.div>
 
@@ -270,15 +214,11 @@ export const ToolsGrid = () => {
 export const CTASection = () => {
   const [isUser, setIsUser] = useState(false);
   useEffect(() => {
-    const getUser = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
-        setIsUser(true);
-      }
-    };
-    getUser();
+    let active = true;
+    void supabase.auth.getUser().then(({ data, error }) => {
+      if (active && !error) setIsUser(Boolean(data.user));
+    }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
   return (
     <section className='relative py-20 md:py-28'>
@@ -301,7 +241,7 @@ export const CTASection = () => {
               <p className='mt-4 text-white/70 max-w-xl mx-auto text-sm'>
                 {isUser ?
                   'Navigate to your dashboard to access and use the tools and features available to you.'
-                : 'Sign up for free and unlock cloud synced workflow, premium tools and more.'
+                : 'Create a free account to access account features and keep your workspace organized.'
                 }
               </p>
               <div className='mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center'>
