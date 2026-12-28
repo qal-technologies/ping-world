@@ -262,6 +262,38 @@ export const Navigo = {
     if (typeof window !== "undefined") window.history.forward();
   },
 
+  /** Adds a validated transient history entry through the active adapter. */
+  async pushState(
+    state: Readonly<Record<string, unknown>>,
+    target?: string | URL,
+  ): Promise<boolean> {
+    return activeEngine ? activeEngine.pushState(state, target) : false;
+  },
+
+  /** Replaces a validated transient history entry through the active adapter. */
+  async replaceState(
+    state: Readonly<Record<string, unknown>>,
+    target?: string | URL,
+  ): Promise<boolean> {
+    return activeEngine ? activeEngine.replaceState(state, target) : false;
+  },
+
+  /** Performs a native back action for a transient state entry. */
+  async historyBack(): Promise<boolean> {
+    if (activeEngine) return activeEngine.historyBack();
+    if (typeof window === "undefined") return false;
+    window.history.back();
+    return true;
+  },
+
+  /** Performs a native forward action for a transient state entry. */
+  async historyForward(): Promise<boolean> {
+    if (activeEngine) return activeEngine.historyForward();
+    if (typeof window === "undefined") return false;
+    window.history.forward();
+    return true;
+  },
+
   /** Refreshes the active route through the registered host-router adapter. */
   async refresh(): Promise<boolean> {
     if (activeEngine) return activeEngine.refresh();
