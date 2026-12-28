@@ -2,7 +2,8 @@
 
 import { PRODUCT } from "@ping-world/config";
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import {
   FileText,
   Image as ImageIcon,
@@ -258,7 +259,7 @@ export default function PdfToolStudioPage() {
   const { isFeatureUnlocked, isPremium, user } = useAppContext();
   const hasProPdf = isFeatureUnlocked('pdf');
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const router = useNavigoRouter();
   const { showConfirm, showPrompt } = useAppModal();
 
   // ── URL-driven Tab Routing ──────────────────────────────────────
