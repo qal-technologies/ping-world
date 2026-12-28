@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import {
   Calculator,
   Percent,
@@ -39,7 +40,7 @@ const parseFormattedFloat = (val: string): number => {
 
 export default function CalculatorPage() {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const router = useNavigoRouter();
 
   // Tab control synced with URL query param `?tab=tabId`
   const urlTab = searchParams.get('tab');
