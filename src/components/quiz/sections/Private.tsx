@@ -63,7 +63,7 @@ export default function Private({
         );
       setPrivateAccessKey('');
       quizHaptic(30);
-      void Navigo.refresh();
+      void Navigo.hardRefresh();
     } catch (error) {
       toast.error(
         error instanceof Error ?
