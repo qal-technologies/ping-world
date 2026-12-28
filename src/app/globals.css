@@ -167,6 +167,13 @@
 :root[data-pw-pro-style="black"] .btn-premium [class~="text-white"],
 :root[data-pw-pro-style="black"] [class~="text-white"].btn-primary,
 :root[data-pw-pro-style="black"] [class~="text-white"].btn-premium,
+:root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-primary"] {
+  color: var(--pw-primary-foreground) !important;
+}
+:root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-secondary"],
+:root[data-pw-pro-style] [class~="text-white"][class~="bg-pw-cyan"] {
+  color: var(--pw-secondary-foreground) !important;
+}
 :root[data-pw-pro-style="black"] [class~="text-white"][class~="bg-pw-danger"],
 :root[data-pw-pro-style="black"] [class~="text-white"][class~="bg-pw-success"] {
   color: #ffffff !important;

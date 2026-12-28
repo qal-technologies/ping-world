@@ -316,7 +316,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       root.dataset.pwProEffects = effectStyle;
       root.style.setProperty('--pw-logo-filter', styleConfig.logoFilter);
 
-      const colorStore = createPwColorStore();
+      const colorStore = createPwColorStore(styleConfig.id);
       for (const role of colorRoles) {
         colorStore.setColor(role, styleConfig[role]);
       }
