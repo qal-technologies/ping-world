@@ -19,6 +19,37 @@ test("router adapter dispatches push and replace through explicit callbacks", as
   ]);
 });
 
+test("router adapter sends external URLs to hard navigation and never to SPA push", async () => {
+  const calls = [];
+  const adapter = createRouterAdapter({
+    getCurrentUrl: () => "/",
+    push: url => calls.push(["push", url]),
+    replace: url => calls.push(["replace", url]),
+    hardNavigate: (url, options) => calls.push(["hard", url, options.replace]),
+  }, { origin: "https://app.example" });
+
+  await adapter.navigate("https://docs.example/guide", { replace: false });
+  await adapter.navigate("//cdn.example/assets", { replace: true });
+  await adapter.navigate("/inside", { replace: false });
+  assert.deepEqual(calls, [
+    ["hard", "https://docs.example/guide", false],
+    ["hard", "https://cdn.example/assets", true],
+    ["push", "/inside"],
+  ]);
+});
+
+test("router adapter requires an origin when its current URL is relative", async () => {
+  const adapter = createRouterAdapter({
+    getCurrentUrl: () => "/",
+    push: () => {},
+    replace: () => {},
+    hardNavigate: () => {},
+  }, { origin: "https://app.example" });
+  await assert.doesNotReject(
+    adapter.navigate("https://outside.example", { replace: false }),
+  );
+});
+
 test("router adapter rejects malformed callback ports and honors pre-aborted signals", async () => {
   assert.throws(() => createRouterAdapter({}), /getCurrentUrl/i);
   const adapter = createRouterAdapter({
@@ -53,6 +84,6 @@ test("router adapter uses the explicit hard-navigation callback", async () => {
   });
   await assert.rejects(
     withoutHard.navigate("/hard", { replace: false, hard: true }),
-    /does not support hard navigation/i,
+    /must provide hardNavigate/i,
   );
 });
