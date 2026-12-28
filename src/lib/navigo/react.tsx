@@ -121,9 +121,11 @@ export function NavigoProvider({ children, config, adapter: suppliedAdapter }: N
 
   return (
     <NavigoEngineContext.Provider value={engine}>
-      <Suspense fallback={null}>
-        <NavigoRouteObserver engine={engine} />
-      </Suspense>
+      {!suppliedAdapter ? (
+        <Suspense fallback={null}>
+          <NavigoRouteObserver engine={engine} />
+        </Suspense>
+      ) : null}
       {children}
     </NavigoEngineContext.Provider>
   );
