@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Send,
