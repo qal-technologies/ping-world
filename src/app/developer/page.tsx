@@ -10,7 +10,6 @@ import {
   MessageCircle,
   Youtube,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
 export const metadata: Metadata = {
@@ -91,7 +90,7 @@ export default function DeveloperProfilePage() {
                 <BriefcaseBusiness className='h-6 w-6' />
               </div>
               <div>
-                <p className='text-xs uppercase tracking-widest text-pw-muted'>Founder</p>
+                <p className='text-xs uppercase tracking-widest text-pw-muted'>Founder &amp; CEO</p>
                 <h2 className='text-xl font-bold'>PoshCodes</h2>
               </div>
             </div>
