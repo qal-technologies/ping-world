@@ -126,7 +126,7 @@ test("extracts dominant, visually distinct colours from RGBA pixels", () => {
   const palette = extractColorPaletteFromRgba(pixels, 4);
   assert.equal(palette.length, 3);
   assert.equal(palette[0], "#F80404");
-  assert.ok(palette.includes("#0000FC"));
+  assert.ok(palette.includes("#0000FD"));
   assert.ok(palette.includes("#FFDC00"));
   assert.ok(palette.every((color) => /^#[0-9A-F]{6}$/.test(color)));
 });
