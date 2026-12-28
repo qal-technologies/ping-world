@@ -375,6 +375,7 @@ test("preferences normalize Pro appearance, navigation and effects safely", () =
     appearance: { proStyle: "compact" },
   });
   assert.equal(compactLegacy.appearance.proStyle, "classic");
+  assert.equal(compactLegacy.appearance.density, "compact");
 });
 
 test("shared quiz scoring ignores keyless essays and untrusted client correctness flags", () => {

@@ -757,7 +757,7 @@ function SettingsContent() {
           <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 sm:bg-[#0c0d1c]/70 sm:bkblur sm:border sm:border-white/5 sm:rounded-2xl space-y-3 sm:shadow-xl max-w-2xl mb-4'>
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div>
-                <h3 className='text-lg font-bold font-display text-white'>Pro interface experience</h3>
+                <h3 className='text-lg font-bold font-display text-white'>Pro colour profiles</h3>
                 <p className='text-xs text-pw-muted'>Choose one of eight distinct colour profiles. Each updates navigation, buttons, borders, surfaces and workspace accents.</p>
               </div>
               <span className='rounded-full border border-pw-primary/25 bg-pw-primary/10 px-2.5 py-1 text-[10px] font-bold text-pw-primary'>

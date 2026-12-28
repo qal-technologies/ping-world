@@ -73,8 +73,11 @@ export function applyProAppearanceToDocument(preferences: UserPreferences, enabl
   }
 
   root.dataset.pwProStyle = enabled ? selectedStyle.id : "classic";
-  root.dataset.pwProDensity = selectedStyle.density;
-  root.dataset.pwProLayout = selectedStyle.layout;
+  const selectedDensity = preferences.appearance.density === "system"
+    ? selectedStyle.density
+    : preferences.appearance.density;
+  root.dataset.pwProDensity = selectedDensity;
+  root.dataset.pwProLayout = selectedDensity === "compact" ? "compact" : selectedStyle.layout;
   root.dataset.pwProNavigation = enabled ? preferences.appearance.navigationStyle : "standard";
   root.dataset.pwProEffects = enabled ? preferences.appearance.effectStyle : "none";
 

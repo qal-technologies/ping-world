@@ -59,6 +59,10 @@ export function normalizePreferences(input: unknown): UserPreferences {
   const appearance = value.appearance && typeof value.appearance === "object" ? value.appearance as Record<string, unknown> : {};
   const feedback = value.feedback && typeof value.feedback === "object" ? value.feedback as Record<string, unknown> : {};
   const privacy = value.privacy && typeof value.privacy === "object" ? value.privacy as Record<string, unknown> : {};
+  const legacyCompactStyle = appearance.proStyle === "compact";
+  const savedDensity = legacyCompactStyle && (appearance.density === undefined || appearance.density === "system")
+    ? "compact"
+    : appearance.density;
   const legacyProStyleAliases: Readonly<Record<string, ProInterfaceStyle>> = {
     violet: "classic",
     cyan: "blue",
@@ -73,7 +77,7 @@ export function normalizePreferences(input: unknown): UserPreferences {
     version: 1,
     appearance: {
       theme: oneOf(appearance.theme, ["system", "dark", "light"], DEFAULT_PREFERENCES.appearance.theme),
-      density: oneOf(appearance.density, ["system", "compact", "comfortable"], DEFAULT_PREFERENCES.appearance.density),
+      density: oneOf(savedDensity, ["system", "compact", "comfortable"], legacyCompactStyle ? "compact" : DEFAULT_PREFERENCES.appearance.density),
       motion: oneOf(appearance.motion, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.motion),
       transparency: oneOf(appearance.transparency, ["system", "reduced", "full"], DEFAULT_PREFERENCES.appearance.transparency),
       proStyle: oneOf(

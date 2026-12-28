@@ -307,11 +307,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       navigationStyle: string,
       effectStyle: string,
       backgroundImage: string | null,
+      densityOverride?: string,
     ) => {
       const root = document.documentElement;
       root.dataset.pwProStyle = styleConfig.id;
-      root.dataset.pwProDensity = styleConfig.density;
-      root.dataset.pwProLayout = styleConfig.layout;
+      root.dataset.pwProDensity = densityOverride ?? styleConfig.density;
+      root.dataset.pwProLayout = densityOverride === "compact" ? "compact" : styleConfig.layout;
       root.dataset.pwProNavigation = navigationStyle;
       root.dataset.pwProEffects = effectStyle;
       root.style.setProperty('--pw-logo-filter', styleConfig.logoFilter);
@@ -359,6 +360,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           hasProAppearance ? preferences.appearance.navigationStyle : 'standard',
           hasProAppearance ? preferences.appearance.effectStyle : 'none',
           hasProAppearance ? preferences.appearance.backgroundImageDataUrl : null,
+          hasProAppearance && preferences.appearance.density !== "system"
+            ? preferences.appearance.density
+            : styleConfig.density,
         );
       }).catch(() => {
         if (!active) return;
