@@ -101,6 +101,26 @@ test("forward navigation re-evaluates the destination route guard", async () => 
   engine.dispose();
 });
 
+test("transient state actions are validated and delegated without changing route history", async () => {
+  const calls = [];
+  const adapter = makeAdapter();
+  adapter.pushState = (url, state) => calls.push(["pushState", url, state]);
+  adapter.replaceState = (url, state) => calls.push(["replaceState", url, state]);
+  adapter.back = () => calls.push(["back"]);
+  adapter.forward = () => calls.push(["forward"]);
+  const engine = new NavigationEngine({ origin: "https://example.com", adapter });
+
+  assert.equal(await engine.pushState({ quizBuilder: "marker" }), true);
+  assert.equal(await engine.replaceState({ quizBuilder: "updated" }), true);
+  assert.equal(await engine.historyBack(), true);
+  assert.equal(await engine.historyForward(), true);
+  assert.equal(await engine.pushState({ tooLarge: "x".repeat(17_000) }), false);
+  assert.equal(await engine.pushState({ marker: true }, "https://outside.example/"), false);
+  assert.deepEqual(calls.map(call => call[0]), ["pushState", "replaceState", "back", "forward"]);
+  assert.deepEqual(engine.getHistory(), ["/"]);
+  engine.dispose();
+});
+
 test("bulk route registration rolls back earlier rules if a later rule is invalid", async () => {
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter() });
   assert.throws(() => engine.registerRules([
