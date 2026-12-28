@@ -2,8 +2,12 @@ import type {
   NavigationAdapter, NavigationContext, NavigationEngineOptions,
   NavigationHook, NavigationResult, NavigateOptions, RouteRule, StoragePort,
 } from "./types.js";
-import { appendQueryParams, matchRoutePattern, resolveSafeUrl, validateRoutePattern } from "./url.js";
+import { appendQueryParams, matchRoutePattern, resolveNavigationTarget, resolveSafeUrl, validateRoutePattern } from "./url.js";
 import { MemoryStorage } from "./storage.js";
+
+function isExternalNavigation(target: string, origin: string): boolean {
+  return resolveNavigationTarget(target, origin)?.external === true;
+}
 
 /**
  * Isolated navigation policy engine with explicit adapters, fail-closed guards,
@@ -164,7 +168,7 @@ export class NavigationEngine {
     return () => { if (active) { active = false; this.afterHooks.delete(hook); } };
   }
 
-  /** Resolves a target to a safe same-origin path and applies basePath once. */
+  /** Resolves internal routes only and applies basePath once. */
   resolve(target: string | URL): string | null {
     const resolved = resolveSafeUrl(target, this.origin, this.maxUrlLength);
     if (!resolved || resolved.length > this.maxUrlLength) return null;
@@ -178,21 +182,37 @@ export class NavigationEngine {
   }
 
   /**
+   * Resolves any safe HTTP(S) destination. Internal URLs receive basePath;
+   * external URLs remain absolute and are dispatched as full-document navigation.
+   */
+  resolveTarget(target: string | URL): { readonly url: string; readonly external: boolean } | null {
+    const resolved = resolveNavigationTarget(target, this.origin, this.maxUrlLength);
+    if (!resolved) return null;
+    if (resolved.external) return resolved;
+    const internal = this.resolve(resolved.url);
+    return internal ? Object.freeze({ url: internal, external: false }) : null;
+  }
+
+  /**
    * Evaluates guards and hooks, following validated redirects up to maxRedirects.
    * Latest navigation wins. Guards receive an AbortSignal and have a hard timeout.
    */
   async navigate(target: string | URL, options: NavigateOptions = {}): Promise<NavigationResult> {
     this.assertActive();
-    let initial = this.resolve(target);
-    if (!initial) return { ok: false, reason: "invalid-target" };
-    try {
-      if (options.params) initial = appendQueryParams(initial, options.params, this.maxUrlLength);
-    } catch {
+    const resolvedInitial = this.resolveTarget(target);
+    if (!resolvedInitial || (resolvedInitial.external && options.allowExternal === false)) {
       return { ok: false, reason: "invalid-target" };
     }
-    if (initial.length > this.maxUrlLength || !this.resolve(initial)) {
-      return { ok: false, reason: "invalid-target" };
+    let initial = resolvedInitial.url;
+    if (options.params) {
+      if (resolvedInitial.external) return { ok: false, reason: "invalid-target" };
+      try {
+        initial = appendQueryParams(initial, options.params, this.maxUrlLength);
+      } catch {
+        return { ok: false, reason: "invalid-target" };
+      }
     }
+    if (initial.length > this.maxUrlLength) return { ok: false, reason: "invalid-target" };
 
     const navigationStateResult = this.sanitizeNavigationState(options.state);
     if (navigationStateResult === null) return { ok: false, reason: "invalid-target" };
@@ -214,10 +234,18 @@ export class NavigationEngine {
           return { ok: false, reason: "redirect-loop", url: destination, redirectChain };
         }
 
-        const pathname = new URL(destination, this.origin).pathname;
-        const routePath = this.basePath === "/" ? pathname :
-          pathname === this.basePath ? "/" :
-          pathname.startsWith(this.basePath + "/") ? pathname.slice(this.basePath.length) : pathname;
+        const destinationInfo = resolveNavigationTarget(destination, this.origin, this.maxUrlLength);
+        if (!destinationInfo || (destinationInfo.external && options.allowExternal === false)) {
+          return { ok: false, reason: "invalid-target", url: destination, redirectChain };
+        }
+        const routePath = destinationInfo.external
+          ? null
+          : (() => {
+              const pathname = new URL(destinationInfo.url, this.origin).pathname;
+              return this.basePath === "/" ? pathname :
+                pathname === this.basePath ? "/" :
+                pathname.startsWith(this.basePath + "/") ? pathname.slice(this.basePath.length) : pathname;
+            })();
         const baseContext: Omit<NavigationContext, "params"> = {
           to: destination, from, signal: controller.signal, meta: options.meta,
         };
@@ -237,7 +265,7 @@ export class NavigationEngine {
           else if (result.value !== true) return { ok: false, reason: "blocked", url: destination, redirectChain };
         }
 
-        if (!redirect) {
+        if (!redirect && routePath !== null) {
           for (const rule of [...this.rules.values()]) {
             const match = matchRoutePattern(rule.pattern, routePath);
             if (!match.matches) continue;
@@ -308,11 +336,41 @@ export class NavigationEngine {
           }
         }
         this.emitChange();
-        return { ok: true, url: destination, ...(redirectChain.length ? { redirectedFrom: [...redirectChain] } : {}) };
+        return {
+          ok: true,
+          url: destination,
+          ...(destinationInfo.external ? { external: true } : {}),
+          ...(redirectChain.length ? { redirectedFrom: [...redirectChain] } : {}),
+        };
       }
     } finally {
       options.signal?.removeEventListener("abort", abortFromCaller);
       if (this.activeNavigation === controller) this.activeNavigation = null;
+    }
+  }
+
+  /** Refreshes the current host route through the registered router adapter. */
+  async refresh(): Promise<boolean> {
+    this.assertActive();
+    if (!this.adapter?.refresh) return false;
+    try {
+      await this.adapter.refresh();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Prefetches a validated same-origin route through the registered adapter. */
+  prefetch(target: string | URL): boolean {
+    this.assertActive();
+    const destination = this.resolve(target);
+    if (!destination || !this.adapter?.prefetch) return false;
+    try {
+      void Promise.resolve(this.adapter.prefetch(destination)).catch(() => {});
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -538,7 +596,7 @@ export class NavigationEngine {
               state: options.state,
               signal: controller.signal,
               scroll: options.scroll ?? true,
-              hard: options.hard === true,
+              hard: options.hard === true || isExternalNavigation(destination, this.origin),
             })).then(
               () => finish({ kind: "committed" }),
               error => finish(
