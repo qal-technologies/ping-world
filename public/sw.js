@@ -2,13 +2,13 @@
  * Cache only immutable same-origin shell assets. Never cache API responses,
  * authenticated page HTML, form submissions, or user-specific remote data.
  */
-const STATIC_CACHE = "pw-static-v1";
+const STATIC_CACHE = "pw-static-v2";
 const OFFLINE_CACHE = "pw-offline-v1";
 const OFFLINE_URL = "/offline.html";
 const MAX_STATIC_ENTRIES = 240;
 
 const STATIC_PREFIXES = ["/_next/static/", "/images/", "/fonts/"];
-const STATIC_PATHS = new Set(["/manifest.webmanifest", "/favicon.ico"]);
+const STATIC_PATHS = new Set(["/manifest.webmanifest", "/favicon.ico", "/pdf.worker.min.mjs"]);
 
 /** Return true only for safe, same-origin static GET requests. */
 function isCacheableStaticRequest(request, url) {

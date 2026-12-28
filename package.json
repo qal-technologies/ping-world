@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:core": "tsc -p packages/core/tsconfig.test.json && node scripts/write-esm-test-marker.mjs .pw-core-tests && node --test packages/core/test/*.test.cjs",
     "test:platform-web": "tsc -p packages/platform-web/tsconfig.test.json && node scripts/write-esm-test-marker.mjs .pw-platform-tests && node --test packages/platform-web/test/*.test.cjs",
-    "test": "npm run check:package-esm && npm run test:core && npm run test:platform-web && npm run test:config && npm run test:index-mapping && npm run test:navigo && npm run test:security && npm run test:pw-color && npm run test:service-worker",
+    "test": "npm run check:package-esm && npm run test:core && npm run test:platform-web && npm run test:config && npm run test:index-mapping && npm run test:navigo && npm run test:security && npm run test:pw-color && npm run test:service-worker && npm run test:pdfjs",
     "test:config": "tsc -p packages/config/tsconfig.test.json && node scripts/write-esm-test-marker.mjs .pw-config-tests && node --test packages/config/test/*.test.cjs",
     "test:index-mapping": "npm run build --prefix packages/index-mapping && node --test packages/index-mapping/test/*.test.cjs && npm run pack:dry-run --prefix packages/index-mapping",
     "test:navigo": "npm test --prefix packages/navigo",
@@ -18,9 +18,11 @@
     "check:package-esm": "node scripts/normalize-package-esm-imports.mjs",
     "fix:package-esm": "node scripts/normalize-package-esm-imports.mjs --write",
     "check:next-imports": "node scripts/verify-next-package-imports.mjs",
-    "prebuild": "npm run check:next-imports",
+    "prebuild": "npm run check:next-imports && node scripts/copy-pdf-worker.mjs",
     "test:pw-color": "npm test --prefix packages/pw-color",
-    "test:service-worker": "node --test scripts/service-worker.test.mjs"
+    "test:service-worker": "node --test scripts/service-worker.test.mjs",
+    "predev": "node scripts/copy-pdf-worker.mjs",
+    "test:pdfjs": "node --test scripts/pdfjs.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
@@ -63,7 +65,8 @@
     "@fontsource-variable/space-grotesk": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "motion": "^15.0.3",
-    "react-icons": "^5.7.0"
+    "react-icons": "^5.7.0",
+    "pdfjs-dist": "~6.5.438"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

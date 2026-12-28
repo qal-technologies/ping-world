@@ -118,6 +118,17 @@ test("caches same-origin immutable assets and reuses the cached response", async
   const second = await dispatchFetch(listener, request);
   assert.equal(await second.text(), "asset-1");
   assert.equal(fetchCount, 1);
+
+  const workerRequest = {
+    method: "GET",
+    mode: "cors",
+    url: `${origin}/pdf.worker.min.mjs`,
+  };
+  const workerFirst = await dispatchFetch(listener, workerRequest);
+  assert.equal(await workerFirst.text(), "asset-2");
+  const workerSecond = await dispatchFetch(listener, workerRequest);
+  assert.equal(await workerSecond.text(), "asset-2");
+  assert.equal(fetchCount, 2);
 });
 
 test("cache storage failures do not block successful static network responses", async () => {

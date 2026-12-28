@@ -74,6 +74,7 @@ import BookReaderModal from '@/components/pdf/BookReaderModal';
 import ImagePaletteDialog from '@/components/pdf/ImagePaletteDialog';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
 import { tagJsPdfDocument, tagPdfLibDocument, tagHtmlDocument, tagTextExport, tagZipExport } from '@/lib/pingworld-attribution';
+import { loadPdfJs } from '@/lib/pdf/pdfjs';
 
 interface PDFImagePage {
   id: string;
@@ -1267,39 +1268,23 @@ export default function PdfToolStudioPage() {
       if (fromFormat === 'pdf' && toFormat === 'word') {
         // High-fidelity PDF to Word conversion via PDF.js with scanned image fallback
         const arrayBuffer = await conversionFile.arrayBuffer();
-
-        if (typeof window !== 'undefined' && !(window as any).pdfjsLib) {
-          await new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src =
-              'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-            script.onload = resolve;
-            script.onerror = reject;
-            document.head.appendChild(script);
-          });
-        }
-
-        const pdfjsLib = (window as any).pdfjsLib;
+        const pdfjsLib = await loadPdfJs();
+        const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         let extractedHtml = '';
 
-        if (pdfjsLib) {
-          pdfjsLib.GlobalWorkerOptions.workerSrc =
-            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-          const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
-          const pdfDoc = await loadingTask.promise;
-
+        try {
           for (let i = 1; i <= pdfDoc.numPages; i++) {
             const page = await pdfDoc.getPage(i);
             const textContent = await page.getTextContent();
             const pageText = textContent.items
-              .map((item: any) => item.str)
-              .join(' ');
+              .map((item) => "str" in item && typeof item.str === "string" ? item.str : "")
+              .join(" ");
 
             if (pageText.trim()) {
               const safeText = pageText.replace(/[&<>"']/g, (char: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char);
               extractedHtml += `<h3 style="color:#3b82f6; margin-top:24px;">Page ${i}</h3><p style="text-indent:24px; line-height:1.6; white-space:pre-wrap;">${safeText}</p>`;
             } else {
-              // Scanned page rendering
+              // Preserve scanned pages as images; OCR is not claimed or attempted.
               const viewport = page.getViewport({ scale: 1.5 });
               const canvas = document.createElement('canvas');
               canvas.width = viewport.width;
@@ -1310,8 +1295,12 @@ export default function PdfToolStudioPage() {
                 const imgData = canvas.toDataURL('image/jpeg', 0.85);
                 extractedHtml += `<h3 style="color:#3b82f6; margin-top:24px;">Page ${i} (Scanned Image)</h3><div style="text-align:center;"><img src="${imgData}" style="max-width:100%; border:1px solid #ccc; margin:10px auto;" /></div>`;
               }
+              canvas.width = 0;
+              canvas.height = 0;
             }
           }
+        } finally {
+          await pdfDoc.destroy().catch(() => undefined);
         }
 
         if (!extractedHtml.trim()) throw new Error('No readable PDF pages were found.');
@@ -1382,25 +1371,21 @@ export default function PdfToolStudioPage() {
         toast.success(`${files.length} image${files.length === 1 ? '' : 's'} exported to PDF.`);
       } else if (fromFormat === 'pdf' && toFormat === 'txt') {
         const arrayBuffer = await conversionFile.arrayBuffer();
-        if (!(window as any).pdfjsLib) {
-          await new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-            script.onload = resolve;
-            script.onerror = reject;
-            document.head.appendChild(script);
-          });
-        }
-        const pdfjsLib = (window as any).pdfjsLib;
-        if (!pdfjsLib) throw new Error('PDF text reader could not be loaded.');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const pdfjsLib = await loadPdfJs();
         const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
         const pages: string[] = [];
-        for (let pageNo = 1; pageNo <= pdfDoc.numPages; pageNo++) {
-          const page = await pdfDoc.getPage(pageNo);
-          const content = await page.getTextContent();
-          const pageText = content.items.map((item: any) => item.str || '').join(' ').trim();
-          pages.push(`--- Page ${pageNo} ---\n${pageText}`);
+        try {
+          for (let pageNo = 1; pageNo <= pdfDoc.numPages; pageNo++) {
+            const page = await pdfDoc.getPage(pageNo);
+            const content = await page.getTextContent();
+            const pageText = content.items
+              .map((item) => "str" in item && typeof item.str === "string" ? item.str : "")
+              .join(" ")
+              .trim();
+            pages.push(`--- Page ${pageNo} ---\n${pageText}`);
+          }
+        } finally {
+          await pdfDoc.destroy().catch(() => undefined);
         }
         const { saveAs } = await import('file-saver');
         saveAs(new Blob([tagTextExport(pages.join('\n\n'), 'text')], { type: 'text/plain;charset=utf-8' }), `${conversionFile.name.replace(/\.[^/.]+$/, '')}.txt`);
