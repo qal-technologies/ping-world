@@ -12,9 +12,11 @@ function fakeWindow() {
       replace(url) { calls.push(["location-replace", url]); },
     },
     history: {
-      pushState(state, title, url) { calls.push(["push", state, url]); win.location.pathname = new URL(url, win.location.origin).pathname; },
-      replaceState(state, title, url) { calls.push(["replace", state, url]); win.location.pathname = new URL(url, win.location.origin).pathname; },
+      state: null,
+      pushState(state, title, url) { calls.push(["push", state, url]); win.history.state = state; win.location.pathname = new URL(url, win.location.origin).pathname; },
+      replaceState(state, title, url) { calls.push(["replace", state, url]); win.history.state = state; win.location.pathname = new URL(url, win.location.origin).pathname; },
       back() { calls.push(["back"]); },
+      forward() { calls.push(["forward"]); },
     },
     addEventListener: target.addEventListener.bind(target),
     removeEventListener: target.removeEventListener.bind(target),
@@ -63,6 +65,19 @@ test("history and location adapters delegate external HTTP(S) URLs to native nav
   const locationAdapter = createLocationAdapter(locationWindow);
   locationAdapter.navigate("https://outside.example/docs", { replace: false });
   assert.deepEqual(locationWindow.calls[0], ["assign", "https://outside.example/docs"]);
+});
+
+test("history adapter exposes namespaced transient state and guarded host actions", () => {
+  const win = fakeWindow();
+  const adapter = createHistoryAdapter(win);
+  adapter.pushState("/", { activeDialog: "file-viewer" });
+  assert.equal(win.history.state.__navigo.activeDialog, "file-viewer");
+  adapter.replaceState("/", { activeDialog: "quiz-builder" });
+  assert.equal(win.history.state.__navigo.activeDialog, "quiz-builder");
+  adapter.back();
+  adapter.forward();
+  assert.equal(win.calls.at(-2)[0], "back");
+  assert.equal(win.calls.at(-1)[0], "forward");
 });
 
 test("browser adapters require an explicit or available Window", () => {
