@@ -4,7 +4,7 @@ import {useEffect} from 'react';
 import { AlertCircle, RotateCcw, Home } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 export default function Error({
   error,
