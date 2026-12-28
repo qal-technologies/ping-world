@@ -1,8 +1,8 @@
 'use client';
 import { ThemedSlider } from '@/components/ui/themed-slider';
 
-import { useState } from 'react';
-import { generateSecurePassword } from '@ping-world/core';
+import { useEffect, useRef, useState } from 'react';
+import { estimateSecurePasswordEntropy, generateSecurePassword } from '@ping-world/core';
 import { getBrowserRandomBytes } from '@ping-world/platform-web';
 import SimilarTools from '@/components/shared/SimilarTools';
 import {
@@ -14,6 +14,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,8 @@ export default function PasswordGeneratorPage() {
   const [includeNumbers, setIncludeNumbers] = useState(true);
   const [includeSymbols, setIncludeSymbols] = useState(true);
   const [isCopied, setIsCopied] = useState(false);
+  const [entropyBits, setEntropyBits] = useState<number | null>(null);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const generatePassword = () => {
     const selectedSets = [
@@ -41,7 +44,12 @@ export default function PasswordGeneratorPage() {
     }
 
     try {
-      setPassword(generateSecurePassword(length, selectedSets, getBrowserRandomBytes));
+      const generated = generateSecurePassword(length, selectedSets, getBrowserRandomBytes);
+      setPassword(generated);
+      setEntropyBits(estimateSecurePasswordEntropy(length, selectedSets));
+      setIsCopied(false);
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = null;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Secure password generation failed.');
     }
@@ -53,62 +61,52 @@ export default function PasswordGeneratorPage() {
       await navigator.clipboard.writeText(password);
       setIsCopied(true);
       toast.success('Password copied to clipboard!');
-      setTimeout(() => setIsCopied(false), 2000);
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = setTimeout(() => {
+        setIsCopied(false);
+        copyTimeoutRef.current = null;
+      }, 2000);
     } catch {
       toast.error('Clipboard access was unavailable. Select and copy the password manually.');
     }
   };
 
   const getStrength = () => {
-    if (!password)
-      return { score: 0, label: 'Empty', color: 'text-pw-muted bg-pw-surface' };
-    let score = 0;
-    if (password.length >= 8) score++;
-    if (password.length >= 12) score++;
-    if (/[A-Z]/.test(password)) score++;
-    if (/[0-9]/.test(password)) score++;
-    if (/[^A-Za-z0-9]/.test(password)) score++;
-
-    if (score <= 2)
-      return {
-        score,
-        label: 'Weak',
-        color: 'text-pw-danger bg-pw-danger/10 border-pw-danger/20',
-      };
-    if (score <= 4)
-      return {
-        score,
-        label: 'Medium',
-        color: 'text-pw-warning bg-pw-warning/10 border-pw-warning/20',
-      };
-    return {
-      score,
-      label: 'Strong',
-      color: 'text-pw-success bg-pw-success/10 border-pw-success/20',
-    };
+    if (!password || entropyBits === null)
+      return { label: 'Not generated', color: 'text-pw-muted bg-pw-surface' };
+    if (entropyBits < 40)
+      return { label: 'Weak', color: 'text-pw-danger bg-pw-danger/10 border-pw-danger/20' };
+    if (entropyBits < 60)
+      return { label: 'Fair', color: 'text-pw-warning bg-pw-warning/10 border-pw-warning/20' };
+    if (entropyBits < 80)
+      return { label: 'Strong', color: 'text-pw-success bg-pw-success/10 border-pw-success/20' };
+    return { label: 'Very strong', color: 'text-pw-success bg-pw-success/10 border-pw-success/20' };
   };
 
   const strength = getStrength();
 
+  useEffect(() => () => {
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+  }, []);
+
   return (
-    <div className='container mx-auto px-6 py-12 max-w-4xl min-h-[calc(100vh-64px)] pb-20'>
-      <div className='flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12'>
+    <div className='container mx-auto max-w-4xl min-h-[calc(100vh-64px)] px-3 py-8 pb-16 sm:px-6 sm:py-12'>
+      <div className='mb-8 flex flex-col justify-between gap-6 sm:mb-12 md:flex-row md:items-end'>
         <div>
           <div className='badge mb-4'>
             <Lock className='h-3.5 w-3.5' />
             Cyber Suite
           </div>
           <h1 className='text-4xl font-extrabold font-display leading-[1.1]'>
-            Safe <span className='gradient-text'>Passkey.</span>
+            Secure <span className='gradient-text'>Password Generator.</span>
           </h1>
           <p className='mt-2 text-pw-muted'>
-            Generate robust, customizable, and cryptographically secure
-            passwords locally.
+            Create strong passwords with browser cryptography. Nothing is uploaded or persisted by this tool.
           </p>
         </div>
       </div>
 
-      <div className='grid grid-cols-1 md:grid-cols-12 gap-8'>
+      <div className='grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-12 md:gap-8'>
         {/* Output Panel */}
         <div className='md:col-span-7 space-y-6'>
           <Card className='bg-transparent ring-0 sm:ring-1 p-0 sm:card-glow sm:p-1'>
@@ -133,7 +131,7 @@ export default function PasswordGeneratorPage() {
                 <div className='flex items-center gap-3'>
                   <div>
                     <p className='text-xs text-pw-muted font-bold uppercase'>
-                      Password Strength
+                      Strength estimate
                     </p>
                     <span
                       className={cn(
@@ -142,6 +140,7 @@ export default function PasswordGeneratorPage() {
                       )}>
                       {strength.label}
                     </span>
+                    <p className='mt-1 text-[10px] text-pw-muted'>~{Math.round(entropyBits ?? 0)} bits estimated</p>
                   </div>
                 </div>
 
@@ -161,12 +160,10 @@ export default function PasswordGeneratorPage() {
           {/* Quick Info */}
           <div className='p-4 sm:p-6 rounded-2xl border border-pw-primary/20 bg-pw-primary/5'>
             <h3 className='text-sm font-bold flex items-center gap-2 mb-2 text-pw-primary'>
-              <Key className='h-4 w-4' /> Client-Side Entropy
+              <Key className='h-4 w-4' /> Generated on this device
             </h3>
             <p className='text-xs text-pw-muted leading-relaxed'>
-              This passkey is mathematically randomized and structured entirely
-              inside your browser. No password data is ever sent over the
-              network or saved anywhere.
+              Uses cryptographic random bytes from your browser. Passwords remain in page memory; this tool does not upload or persist them.
             </p>
           </div>
         </div>
@@ -202,43 +199,20 @@ export default function PasswordGeneratorPage() {
 
             {/* Checkboxes */}
             <div className='space-y-3 pt-2'>
-              <label className='flex items-center gap-3 cursor-pointer select-none text-sm text-pw-text font-medium'>
-                <input
-                  type='checkbox'
-                  checked={includeUppercase}
-                  onChange={(e) => setIncludeUppercase(e.target.checked)}
-                  className='rounded border-white/10 bg-white/5 h-4 w-4 text-pw-primary accent-pw-primary'
-                />
+              <label htmlFor='password-uppercase' className='flex cursor-pointer select-none items-center gap-3 text-sm font-medium text-pw-text'>
+                <Checkbox id='password-uppercase' checked={includeUppercase} onCheckedChange={setIncludeUppercase} ariaLabel='Include uppercase letters' compact />
                 Uppercase (A-Z)
               </label>
-
-              <label className='flex items-center gap-3 cursor-pointer select-none text-sm text-pw-text font-medium'>
-                <input
-                  type='checkbox'
-                  checked={includeLowercase}
-                  onChange={(e) => setIncludeLowercase(e.target.checked)}
-                  className='rounded border-white/10 bg-white/5 h-4 w-4 text-pw-primary accent-pw-primary'
-                />
+              <label htmlFor='password-lowercase' className='flex cursor-pointer select-none items-center gap-3 text-sm font-medium text-pw-text'>
+                <Checkbox id='password-lowercase' checked={includeLowercase} onCheckedChange={setIncludeLowercase} ariaLabel='Include lowercase letters' compact />
                 Lowercase (a-z)
               </label>
-
-              <label className='flex items-center gap-3 cursor-pointer select-none text-sm text-pw-text font-medium'>
-                <input
-                  type='checkbox'
-                  checked={includeNumbers}
-                  onChange={(e) => setIncludeNumbers(e.target.checked)}
-                  className='rounded border-white/10 bg-white/5 h-4 w-4 text-pw-primary accent-pw-primary'
-                />
+              <label htmlFor='password-numbers' className='flex cursor-pointer select-none items-center gap-3 text-sm font-medium text-pw-text'>
+                <Checkbox id='password-numbers' checked={includeNumbers} onCheckedChange={setIncludeNumbers} ariaLabel='Include numbers' compact />
                 Numbers (0-9)
               </label>
-
-              <label className='flex items-center gap-3 cursor-pointer select-none text-sm text-pw-text font-medium'>
-                <input
-                  type='checkbox'
-                  checked={includeSymbols}
-                  onChange={(e) => setIncludeSymbols(e.target.checked)}
-                  className='rounded border-white/10 bg-white/5 h-4 w-4 text-pw-primary accent-pw-primary'
-                />
+              <label htmlFor='password-symbols' className='flex cursor-pointer select-none items-center gap-3 text-sm font-medium text-pw-text'>
+                <Checkbox id='password-symbols' checked={includeSymbols} onCheckedChange={setIncludeSymbols} ariaLabel='Include symbols' compact />
                 Symbols (!@#$%)
               </label>
             </div>

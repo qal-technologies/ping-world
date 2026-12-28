@@ -7,6 +7,7 @@ const text = require("../../../.pw-core-tests/core/src/textUtils.js");
 const segments = require("../../../.pw-core-tests/core/src/textSegmentation.js");
 const preferences = require("../../../.pw-core-tests/core/src/preferences.js");
 const config = require("../../../.pw-core-tests/config/src/index.js");
+const password = require("../../../.pw-core-tests/core/src/password.js");
 
 test("date helpers reject invalid values and use calendar-day arithmetic", () => {
   assert.equal(dates.toValidDate("not-a-date"), null);
@@ -43,6 +44,13 @@ test("math helpers handle statistics and invalid boundaries", () => {
     count: 4, sum: 10, mean: 2.5, median: 2.5, minimum: 1, maximum: 4,
     range: 3, populationStandardDeviation: Math.sqrt(1.25),
   });
+});
+
+test("password entropy estimates use the selected sets and reject invalid ranges", () => {
+  assert.equal(password.estimateSecurePasswordEntropy(8, ["ab", "12"]), 14);
+  assert.ok(password.estimateSecurePasswordEntropy(16, ["ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz", "0123456789"]) > 80);
+  assert.throws(() => password.estimateSecurePasswordEntropy(1, ["ab", "12"]), /too short/i);
+  assert.throws(() => password.estimateSecurePasswordEntropy(8, []), /at least one/i);
 });
 
 test("text helpers preserve unicode and enforce chunk bounds", () => {
