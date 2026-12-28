@@ -26,5 +26,8 @@
     }
   ],
   "buildCommand": "npm run build",
-  "$schema": "https://openapi.vercel.sh/vercel.json"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": false
+  }
 }
