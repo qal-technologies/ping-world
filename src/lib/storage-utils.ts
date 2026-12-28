@@ -1,4 +1,5 @@
 import type { Quiz } from '@ping-world/contracts';
+import { normalizeQuizCustomUrl } from '@ping-world/core';
 import { supabase, supabaseStorage } from './supabase';
 import { optimizeImageForStorage } from './media-optimization';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
@@ -796,7 +797,7 @@ function normalizeQuizRow(row: any) {
       Array.isArray(row?.questions) ? row.questions : settings.questions || [],
     responses:
       Array.isArray(row?.responses) ? row.responses : settings.responses || [],
-    customUrl: row?.custom_id || settings.customUrl || row?.customUrl || '',
+    customUrl: normalizeQuizCustomUrl(row?.custom_id) ?? normalizeQuizCustomUrl(settings.customUrl) ?? normalizeQuizCustomUrl(row?.customUrl) ?? '',
   };
 }
 
@@ -1089,7 +1090,7 @@ async function buildSupabasePayload(
       enforceIdentity: remoteContent.enforceIdentity,
       endScreen: remoteContent.endScreen,
       expires_at: remoteContent.expires_at,
-      custom_id: remoteContent.customUrl || remoteContent.custom_id || null,
+      custom_id: normalizeQuizCustomUrl(remoteContent.customUrl) ?? normalizeQuizCustomUrl(remoteContent.custom_id) ?? null,
       settings,
       updated_at: timestamp,
     };
