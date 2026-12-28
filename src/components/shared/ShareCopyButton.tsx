@@ -134,7 +134,7 @@ export function ShareCopyButton({
         <DialogContent
           showCloseButton={false}
           className={cn(
-            'fixed inset-x-0 bottom-0 top-auto left-0 z-[70] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[28px] rounded-b-none border border-white/10 bg-pw-surface/95 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-pw-text shadow-2xl backdrop-blur-xl transition-opacity duration-500 sm:left-1/2 sm:right-auto sm:bottom-5 sm:w-[min(92vw,420px)] sm:-translate-x-1/2 sm:rounded-[28px]',
+            'fixed inset-x-0 bottom-0 top-auto left-0 z-[var(--pw-z-dialog)] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[28px] rounded-b-none border border-white/10 pw-glass-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-pw-text shadow-2xl transition-opacity duration-500 sm:left-1/2 sm:right-auto sm:bottom-5 sm:w-[min(92vw,420px)] sm:-translate-x-1/2 sm:rounded-[28px]',
             fading && 'pointer-events-none opacity-0',
           )}>
           <div className='mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden' />

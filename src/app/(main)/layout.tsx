@@ -43,7 +43,7 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       {!hideNavbar && <Navbar />}
       <main className={cn('flex-1 transition-all duration-300', paddingTop)}>
         {children}
-        <RelatedTools />
+        {!hideNavbar && <RelatedTools />}
       </main>
       {!hideFooter && <Footer />}
     </>
