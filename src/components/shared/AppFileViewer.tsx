@@ -31,6 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
+import { Navigo } from '@/lib/navigo';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -243,10 +244,10 @@ export function AppFileViewerProvider({ children }: { children: ReactNode }) {
         (window as any).__pwFileViewerClosing = false;
       }, 500);
     }
-    if (marker && window.history.state?.appFileViewer === marker) {
+    if (marker && window.history.state?.__navigo?.appFileViewer === marker) {
       // The viewer adds a same-URL entry so a hardware/browser Back gesture
       // dismisses the overlay instead of leaving the underlying page.
-      window.history.back();
+      void Navigo.historyBack();
       return;
     }
     viewerHistoryMarkerRef.current = null;
@@ -307,11 +308,7 @@ export function AppFileViewerProvider({ children }: { children: ReactNode }) {
     if (!isFileOpen || viewerHistoryMarkerRef.current) return;
     const marker = `pw-file-viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     viewerHistoryMarkerRef.current = marker;
-    window.history.pushState(
-      { ...(window.history.state || {}), appFileViewer: marker },
-      '',
-      window.location.href,
-    );
+    void Navigo.pushState({ appFileViewer: marker }, window.location.href);
     const onPopState = () => {
       viewerHistoryMarkerRef.current = null;
       if (typeof window !== 'undefined') {
