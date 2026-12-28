@@ -1,4 +1,5 @@
 import type { NavigationAdapter } from "./types.js";
+import { isExternalNavigationTarget, resolveNavigationTarget } from "./url.js";
 
 export interface RouterDispatchOptions {
   readonly state?: Readonly<Record<string, unknown>>;
@@ -6,22 +7,40 @@ export interface RouterDispatchOptions {
   readonly scroll?: boolean | ScrollBehavior;
 }
 
-/** Framework-neutral router callbacks for Next.js, other SPAs and native shells. */
+export interface RouterActionOptions {
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * Framework-neutral router callbacks for Next.js, React Router, Vue Router,
+ * TanStack Router, native shells and custom application routers.
+ *
+ * The host supplies its own route state and action mapping. Navigo owns URL
+ * validation, route policy, cancellation, lifecycle hooks and action ordering.
+ */
 export interface RouterAdapterPort {
   getCurrentUrl(): string;
   push(url: string, options: RouterDispatchOptions): void | Promise<void>;
   replace(url: string, options: RouterDispatchOptions): void | Promise<void>;
-  /** Optional implementation for requests that must leave the SPA router. */
+  /** Full-document navigation for external destinations or explicit hard routes. */
   hardNavigate?(
     url: string,
     options: { readonly replace: boolean; readonly state?: Readonly<Record<string, unknown>>; readonly signal?: AbortSignal },
   ): void | Promise<void>;
+  /** Optional native back/forward actions for host-managed history. */
+  back?(options?: RouterActionOptions): void | Promise<void>;
+  forward?(options?: RouterActionOptions): void | Promise<void>;
+  /** Refreshes the currently rendered route without changing its URL. */
+  refresh?(options?: RouterActionOptions): void | Promise<void>;
+  /** Speculatively loads a validated same-origin route. */
+  prefetch?(url: string): void | Promise<void>;
   subscribe?(listener: (url: string) => void): () => void;
 }
 
 /**
- * Adapts router callbacks to Navigo without importing a framework package.
- * The host remains responsible for observing its own route changes.
+ * Adapts framework callbacks to Navigo without importing a framework package.
+ * External HTTP(S) URLs are always delegated to hardNavigate and never sent to
+ * a client-side router's push/replace implementation.
  */
 export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapter {
   if (
@@ -30,10 +49,19 @@ export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapte
     typeof router.push !== "function" ||
     typeof router.replace !== "function" ||
     (router.subscribe !== undefined && typeof router.subscribe !== "function") ||
-    (router.hardNavigate !== undefined && typeof router.hardNavigate !== "function")
+    (router.hardNavigate !== undefined && typeof router.hardNavigate !== "function") ||
+    (router.back !== undefined && typeof router.back !== "function") ||
+    (router.forward !== undefined && typeof router.forward !== "function") ||
+    (router.refresh !== undefined && typeof router.refresh !== "function") ||
+    (router.prefetch !== undefined && typeof router.prefetch !== "function")
   ) {
     throw new TypeError("Navigo router adapter requires getCurrentUrl, push and replace callbacks.");
   }
+
+  const currentOrigin = () => {
+    const current = new URL(router.getCurrentUrl());
+    return current.origin;
+  };
 
   return {
     getCurrentUrl: () => router.getCurrentUrl(),
@@ -43,8 +71,11 @@ export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapte
         error.name = "AbortError";
         throw error;
       }
-      if (options.hard) {
-        if (!router.hardNavigate) throw new Error("This router adapter does not support hard navigation.");
+      const external = isExternalNavigationTarget(url, currentOrigin());
+      if (options.hard || external) {
+        if (!router.hardNavigate) {
+          throw new Error("This router adapter must provide hardNavigate for external or hard navigation.");
+        }
         await router.hardNavigate(url, {
           replace: options.replace,
           state: options.state,
@@ -60,6 +91,20 @@ export function createRouterAdapter(router: RouterAdapterPort): NavigationAdapte
       if (options.replace) await router.replace(url, dispatchOptions);
       else await router.push(url, dispatchOptions);
     },
-    subscribe: router.subscribe ? listener => router.subscribe!(listener) : undefined,
+    ...(router.subscribe ? { subscribe: (listener: (url: string) => void) => router.subscribe!(listener) } : {}),
+    ...(router.refresh ? { refresh: () => router.refresh!() } : {}),
+    ...(router.prefetch ? { prefetch: (url: string) => router.prefetch!(url) } : {}),
   };
+}
+
+/**
+ * Creates an adapter for a router object whose methods resemble push/replace.
+ * Supply URL readers and hard navigation explicitly when a router uses a
+ * different state model; no framework globals are accessed by this helper.
+ */
+export const createMappedRouterAdapter = createRouterAdapter;
+
+/** Validates a destination before exposing it to a host router integration. */
+export function resolveRouterDestination(target: string, origin: string): string | null {
+  return resolveNavigationTarget(target, origin)?.url ?? null;
 }
