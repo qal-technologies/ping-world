@@ -124,7 +124,7 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "pw-glass-surface max-h-(--available-height) min-w-(--anchor-width) overflow-hidden rounded-xl p-1 text-popover-foreground shadow-xl",
+            "max-h-(--available-height) min-w-(--anchor-width) overflow-hidden rounded-xl p-1 text-popover-foreground shadow-xl",
             showBorder && "border border-border",
             showBackground && "pw-glass-surface",
             className,
