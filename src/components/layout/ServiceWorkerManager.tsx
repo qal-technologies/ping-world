@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import { Navigo } from '@/lib/navigo';
 
 /** Register the shared worker and let users choose when an available update activates. */
 export function ServiceWorkerManager() {
@@ -23,7 +24,7 @@ export function ServiceWorkerManager() {
     const onControllerChange = () => {
       // Do not reload the first visit when the initial worker claims the page.
       // If another tab accepts an update, refresh this already-controlled tab too.
-      if (hadController) window.location.reload();
+      if (hadController) void Navigo.hardRefresh();
     };
 
     const showUpdatePrompt = () => {
