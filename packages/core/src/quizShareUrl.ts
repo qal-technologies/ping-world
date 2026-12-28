@@ -15,6 +15,8 @@ export function normalizeQuizCustomUrl(
     const normalized = value.trim();
     if (
       !normalized ||
+      normalized === "undefined" ||
+      normalized === "null" ||
       normalized.length > 256 ||
       /^\[object\s+object\]$/i.test(normalized) ||
       /[\u0000-\u001f\u007f/\\]/.test(normalized)
