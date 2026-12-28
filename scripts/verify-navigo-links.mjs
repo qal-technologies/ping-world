@@ -6,6 +6,7 @@ const extensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const ignoredDirectories = new Set([".next", "node_modules", "dist", "build"]);
 const importPattern = /\bfrom\s*["']next\/link["']|\bimport\s*\(\s*["']next\/link["']\s*\)/g;
 const directNextRouterImport = /import\s*\{[^}]*\buseRouter\b[^}]*\}\s*from\s*["']next\/navigation["']/;
+const directBrowserNavigation = /\b(?:window\.)?location\.(?:assign|replace)\s*\(|\bwindow\.location\.href\s*=|\b(?:window\.)?history\.(?:pushState|replaceState|back|forward)\s*\(/g;
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -30,6 +31,16 @@ for (const file of await walk(sourceRoot)) {
   }
   importPattern.lastIndex = 0;
 
+  // Browser history/location mutations are adapter internals, not feature
+  // component APIs. Feature code must use Navigo's navigation/state methods.
+  if (
+    !relativePath.startsWith(path.join("src", "lib", "navigo") + path.sep) &&
+    directBrowserNavigation.test(content)
+  ) {
+    violations.push(`${relativePath} (direct browser navigation/history mutation)`);
+  }
+  directBrowserNavigation.lastIndex = 0;
+
   // Next's router remains the rendering adapter inside Navigo itself. App
   // components must use useNavigoRouter for push/replace/back transitions.
   if (
@@ -45,5 +56,5 @@ if (violations.length) {
   for (const file of violations) console.error(` - ${file}`);
   process.exitCode = 1;
 } else {
-  console.log("No next/link imports or direct useRouter imports remain outside the Navigo integration.");
+  console.log("No next/link imports, direct useRouter imports, or feature-level browser navigation mutations remain outside Navigo.");
 }
