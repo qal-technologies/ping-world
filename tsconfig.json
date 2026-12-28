@@ -88,6 +88,15 @@
       ],
       "@ping-world/pw-color": [
         "./packages/pw-color/src/index.ts"
+      ],
+      "@ping-world/security": [
+        "./packages/security/src/index.ts"
+      ],
+      "@ping-world/security/*": [
+        "./packages/security/src/*"
+      ],
+      "@ping-world/platform-web/security": [
+        "./packages/platform-web/src/security.ts"
       ]
     }
   },
