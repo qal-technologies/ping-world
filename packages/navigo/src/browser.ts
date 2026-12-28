@@ -63,9 +63,46 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
       if (event) win.dispatchEvent(event);
     },
 
-    /** Uses the browser's native back stack. */
+    /** Uses the browser's native back stack for transient state entries. */
     back() {
       win.history.back();
+    },
+
+    /** Uses the browser's native forward stack for transient state entries. */
+    forward() {
+      win.history.forward();
+    },
+
+    /** Pushes same-document state while keeping Navigo metadata namespaced. */
+    pushState(url, state) {
+      const resolved = resolveTarget(url);
+      if (resolved.external) throw new TypeError("Transient history state requires a same-origin URL.");
+      const existing = win.history.state && typeof win.history.state === "object" ? win.history.state as Record<string, unknown> : {};
+      win.history.pushState({
+        ...existing,
+        __navigo: {
+          ...(existing.__navigo && typeof existing.__navigo === "object" ? existing.__navigo as Record<string, unknown> : {}),
+          ...state,
+        },
+      }, "", resolved.url);
+      const EventConstructor = (win as Window & typeof globalThis).Event ?? globalThis.Event;
+      if (EventConstructor) win.dispatchEvent(new EventConstructor("navigo:navigate"));
+    },
+
+    /** Replaces same-document state while keeping Navigo metadata namespaced. */
+    replaceState(url, state) {
+      const resolved = resolveTarget(url);
+      if (resolved.external) throw new TypeError("Transient history state requires a same-origin URL.");
+      const existing = win.history.state && typeof win.history.state === "object" ? win.history.state as Record<string, unknown> : {};
+      win.history.replaceState({
+        ...existing,
+        __navigo: {
+          ...(existing.__navigo && typeof existing.__navigo === "object" ? existing.__navigo as Record<string, unknown> : {}),
+          ...state,
+        },
+      }, "", resolved.url);
+      const EventConstructor = (win as Window & typeof globalThis).Event ?? globalThis.Event;
+      if (EventConstructor) win.dispatchEvent(new EventConstructor("navigo:navigate"));
     },
 
     /** Subscribes to browser traversal and Navigo programmatic transitions. */
