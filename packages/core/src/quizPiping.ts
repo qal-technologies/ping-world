@@ -3,6 +3,8 @@
  * The legacy HTML flag on resolvePipedText is retained for compatibility;
  * this engine returns plain text. Sanitize HTML only at the rendering boundary.
  */
+import { evaluateCalculationExpression } from "./calculationEngine.js";
+
 export interface QuizPipingOption {
   id?: string | number;
   text?: string;
@@ -279,65 +281,8 @@ function evaluateOperand(rawOperand: string, context: PipingContext): string {
  * division and modulo. Invalid or non-finite expressions return null.
  */
 function evaluateArithmeticExpression(expression: string): number | null {
-  const tokens = expression.match(/(?:\d+(?:\.\d*)?|\.\d+|[()+\-*/%])/g) ?? [];
-  if (!tokens.length || tokens.join("").replace(/\s+/g, "") !== expression.replace(/\s+/g, "")) {
-    return null;
-  }
-
-  let index = 0;
-  const parseExpression = (): number => {
-    let value = parseTerm();
-    while (tokens[index] === "+" || tokens[index] === "-") {
-      const operator = tokens[index++];
-      const right = parseTerm();
-      value = operator === "+" ? value + right : value - right;
-    }
-    return value;
-  };
-  const parsePrimary = (): number => {
-    const token = tokens[index];
-    if (token === "(") {
-      index += 1;
-      const value = parseExpression();
-      if (tokens[index] !== ")") throw new Error("Missing closing parenthesis");
-      index += 1;
-      return value;
-    }
-    if (token === undefined || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token)) {
-      throw new Error("Expected a number");
-    }
-    index += 1;
-    return Number(token);
-  };
-  const parseUnary = (): number => {
-    if (tokens[index] === "+") {
-      index += 1;
-      return parseUnary();
-    }
-    if (tokens[index] === "-") {
-      index += 1;
-      return -parseUnary();
-    }
-    return parsePrimary();
-  };
-  const parseTerm = (): number => {
-    let value = parseUnary();
-    while (tokens[index] === "*" || tokens[index] === "/" || tokens[index] === "%") {
-      const operator = tokens[index++];
-      const right = parseUnary();
-      if ((operator === "/" || operator === "%") && right === 0) {
-        throw new Error("Division by zero");
-      }
-      value = operator === "*" ? value * right
-        : operator === "/" ? value / right
-        : value % right;
-    }
-    return value;
-  };
-
   try {
-    const value = parseExpression();
-    return index === tokens.length && Number.isFinite(value) ? value : null;
+    return evaluateCalculationExpression(expression);
   } catch {
     return null;
   }
