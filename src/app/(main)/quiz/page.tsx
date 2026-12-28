@@ -202,7 +202,13 @@ export default function QuizPage() {
   );
 
   const sortQuizCards = (items: Quiz[]) =>
-    [...items].sort((left, right) => {
+    items.map((item) => {
+      const stored = item as Quiz & { custom_id?: unknown };
+      return {
+        ...item,
+        customUrl: normalizeCustomQuizUrl(stored.customUrl ?? stored.custom_id),
+      };
+    }).sort((left, right) => {
       const leftTemplate =
         left.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id || left.isTemplate;
       const rightTemplate =
