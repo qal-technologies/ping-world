@@ -12,6 +12,7 @@ export * from "./textAnalysis.js";
 export * from "./dateUtils.js";
 export * from "./duration.js";
 export * from "./mathUtils.js";
+export * from "./calculationEngine.js";
 export * from "./textUtils.js";
 export * from "./imageProcessing.js";
 export * from "./qrPayload.js";
