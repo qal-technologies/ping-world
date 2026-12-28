@@ -18,6 +18,7 @@
 :root {
   /* === Ping World Brand === */
   --pw-primary: #985cff;
+  --pw-primary-rgb: 152, 92, 255;
   --pw-secondary: #2255fd;
   --pw-bg: #020311;
   --pw-surface: #030612;
@@ -747,6 +748,20 @@ pre {
 }
 
 /* ─── Card Glow ─────────────────────────────────────────────── */
+.pw-profile-glow-shadow {
+  box-shadow: 0 0 50px color-mix(in srgb, var(--pw-primary) 30%, transparent);
+}
+.pw-notification-glow {
+  box-shadow:
+    0 20px 70px rgba(0, 0, 0, 0.48),
+    0 0 28px color-mix(in srgb, var(--pw-primary) 13%, transparent);
+}
+.pw-notification-glow-wash {
+  background:
+    radial-gradient(ellipse at top left, color-mix(in srgb, var(--pw-primary) 16%, transparent), transparent 55%),
+    linear-gradient(130deg, color-mix(in srgb, var(--pw-text) 5%, transparent), transparent 50%);
+}
+
 .card-glow {
   background: linear-gradient(145deg, color-mix(in srgb, var(--pw-surface-elevated) 94%, transparent), color-mix(in srgb, var(--pw-surface-muted) 88%, transparent));
   border: 1px solid var(--pw-border);

@@ -590,7 +590,7 @@ export default function QrCodeGeneratorPage() {
             <Card className='bg-transparent sm:card-glow sm:p-8 sm:bg-pw-surface/50 flex flex-col items-center justify-center min-h-[400px] ring-0 sm:ring-1 mt-10 sm:mt-0'>
               <div className='relative group'>
                 <div className='absolute -inset-8 bg-pw-primary/20 blur-3xl rounded-full opacity-0 group-hover:opacity-100 transition-opacity' />
-                <div className='relative p-4 bg-white rounded-3xl shadow-[0_0_50px_rgba(92,111,255,0.3)]'>
+                <div className='relative p-4 bg-white rounded-3xl pw-profile-glow-shadow'>
                   {data ?
                     <QRCodeSVG
                       id='qr-svg'

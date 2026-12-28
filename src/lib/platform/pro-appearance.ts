@@ -1,6 +1,6 @@
 import { PRO_APPEARANCE } from "@ping-world/config";
 import type { UserPreferences } from "@ping-world/core";
-import { getAccessibleForeground } from "@ping-world/pw-color";
+import { getAccessibleForeground, parseColor } from "@ping-world/pw-color";
 
 type ProAppearanceStyle = (typeof PRO_APPEARANCE.styles)[number];
 
@@ -28,8 +28,10 @@ export function resolveProAppearanceStyle(styleId: string | undefined, enabled: 
 
 /** Convert a Worldscape into the complete semantic Ping World token palette. */
 export function getProAppearanceTokens(style: ProAppearanceStyle): Readonly<Record<string, string>> {
+  const primaryRgb = parseColor(style.primary);
   return {
     "--pw-primary": style.primary,
+    "--pw-primary-rgb": [primaryRgb.r, primaryRgb.g, primaryRgb.b].map(Math.round).join(", "),
     "--pw-primary-foreground": getAccentForeground(style.primary),
     "--pw-logo-filter": style.logoFilter,
     "--pw-gradient-brand": "linear-gradient(135deg, " + style.primary + ", " + style.secondary + ")",
@@ -73,9 +75,9 @@ export function applyProAppearanceToDocument(preferences: UserPreferences, enabl
   }
 
   root.dataset.pwProStyle = enabled ? selectedStyle.id : "classic";
-  const selectedDensity = preferences.appearance.density === "system"
-    ? selectedStyle.density
-    : preferences.appearance.density;
+  const selectedDensity = enabled && preferences.appearance.density !== "system"
+    ? preferences.appearance.density
+    : selectedStyle.density;
   root.dataset.pwProDensity = selectedDensity;
   root.dataset.pwProLayout = selectedDensity === "compact" ? "compact" : selectedStyle.layout;
   root.dataset.pwProNavigation = enabled ? preferences.appearance.navigationStyle : "standard";

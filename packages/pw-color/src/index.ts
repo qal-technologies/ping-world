@@ -119,7 +119,7 @@ const palettes: Readonly<Record<string, PwColorPalette>> = Object.freeze({
     gradient:{angle:135,stops:["#FFFFFF","#CBD5E1","#64748B"]}
   },
   black: {
-    id:"black",name:"Black",description:"A minimal monochrome light workspace with ink-black controls and text.",
+    id:"black",name:"Paper",description:"A bright workspace with clean white surfaces and ink-black accents.",
     colors:{
       primary:"#111827",secondary:"#374151",background:"#F8FAFC",surface:"#FFFFFF",
       surfaceElevated:"#FFFFFF",surfaceMuted:"#E2E8F0",text:"#111827",muted:"#475569",
@@ -267,8 +267,10 @@ export function createPwColorStore(initialPalette = "classic"): PwColorStore {
 
 function cssVariables(snapshot: PwColorSnapshot): Readonly<Record<string,string>> {
   const colors = snapshot.colors;
+  const primaryRgb = parseColor(colors.primary);
   return Object.freeze({
     "--pw-primary":colors.primary,"--pw-secondary":colors.secondary,"--pw-bg":colors.background,
+    "--pw-primary-rgb":[primaryRgb.r,primaryRgb.g,primaryRgb.b].map(Math.round).join(", "),
     "--pw-surface":colors.surface,"--pw-surface-elevated":colors.surfaceElevated,
     "--pw-surface-muted":colors.surfaceMuted,"--pw-text":colors.text,"--pw-muted":colors.muted,
     "--pw-border":colors.border,"--pw-accent":colors.accent,"--pw-accent-soft":colors.accentSoft,

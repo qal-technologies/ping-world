@@ -143,8 +143,8 @@ export default function InAppNotificationToast() {
                 duration: reduceMotion ? 0.12 : 0.28,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className='group relative w-[min(96vw,450px)] overflow-hidden rounded-[20px] border border-pw-primary/10 bg-pw-surface/60 p-2 text-pw-text shadow-[0_20px_70px_rgba(0,0,0,.48),0_0_28px_rgba(152,92,255,.13)] bkblur backdrop-blur-2xl'>
-              <div className='pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(152,92,255,.16),transparent_55%),linear-gradient(130deg,rgba(255,255,255,.05),transparent_50%)]' />
+              className='group relative w-[min(96vw,450px)] overflow-hidden rounded-[20px] border border-pw-primary/10 bg-pw-surface/60 p-2 text-pw-text pw-notification-glow bkblur backdrop-blur-2xl'>
+              <div className='pointer-events-none absolute inset-0 pw-notification-glow-wash' />
               <div className='relative w-full flex'>
                 <div className='min-w-0 flex-1'>
                   <div className='flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.2em] text-pw-primary'>
