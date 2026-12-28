@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
@@ -38,7 +38,7 @@ type InAppNotification = {
 export default function InAppNotificationCenter() {
   const { isLoggedIn, user } = useAppContext();
   const userId = user?.id;
-  const router = useRouter();
+  const router = useNavigoRouter();
   const [items, setItems] = useState<InAppNotification[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
