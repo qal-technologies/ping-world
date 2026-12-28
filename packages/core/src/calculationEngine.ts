@@ -225,7 +225,11 @@ export function evaluateCalculationExpression(
       if (!Object.prototype.hasOwnProperty.call(variables, token.value)) {
         throw new ReferenceError(`Unknown calculation variable "${token.value}".`);
       }
-      const value = variables[token.value];
+      const descriptor = Object.getOwnPropertyDescriptor(variables, token.value);
+      if (!descriptor || !("value" in descriptor)) {
+        throw new TypeError(`Calculation variable "${token.value}" must be a plain data value.`);
+      }
+      const value = descriptor.value;
       if (typeof value !== "number" || !Number.isFinite(value)) {
         throw new TypeError(`Calculation variable "${token.value}" must be a finite number.`);
       }
