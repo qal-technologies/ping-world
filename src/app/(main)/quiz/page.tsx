@@ -108,7 +108,7 @@ const normalizeQuizRecord = (quiz: any): Quiz => ({
   createdAt:
     Number(quiz.createdAt) ||
     (quiz.created_at ? new Date(quiz.created_at).getTime() : Date.now()),
-  customUrl: normalizeCustomQuizUrl(quiz.custom_id ?? quiz.customUrl),
+  customUrl: normalizeCustomQuizUrl(quiz.custom_id) ?? normalizeCustomQuizUrl(quiz.customUrl),
 });
 
 // --- Components ---
@@ -206,7 +206,7 @@ export default function QuizPage() {
       const stored = item as Quiz & { custom_id?: unknown };
       return {
         ...item,
-        customUrl: normalizeCustomQuizUrl(stored.customUrl ?? stored.custom_id),
+        customUrl: normalizeCustomQuizUrl(stored.customUrl) ?? normalizeCustomQuizUrl(stored.custom_id),
       };
     }).sort((left, right) => {
       const leftTemplate =
