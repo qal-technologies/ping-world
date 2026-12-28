@@ -37,7 +37,7 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "inline-flex min-w-0 items-center justify-between gap-2 rounded-lg text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/45 disabled:pointer-events-none disabled:opacity-50",
+        "pw-glass-trigger inline-flex min-w-0 items-center justify-between gap-2 rounded-lg text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/45 disabled:pointer-events-none disabled:opacity-50",
         compact ? "h-8 px-2" : "h-9 px-2.5",
         fullWidth && "w-full",
         showBorder && "border border-input",
@@ -120,13 +120,13 @@ function SelectContent({
 
   return (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Positioner side={side} align={align} sideOffset={sideOffset} className="z-50 outline-none">
+      <SelectPrimitive.Positioner side={side} align={align} sideOffset={sideOffset} className="z-[var(--pw-z-dropdown)] outline-none">
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "max-h-(--available-height) min-w-(--anchor-width) overflow-hidden rounded-xl p-1 text-popover-foreground shadow-xl backdrop-blur-xl",
+            "pw-glass-surface max-h-(--available-height) min-w-(--anchor-width) overflow-hidden rounded-xl p-1 text-popover-foreground shadow-xl",
             showBorder && "border border-border",
-            showBackground && "bg-popover/95",
+            showBackground && "pw-glass-surface",
             className,
           )}
           {...props}

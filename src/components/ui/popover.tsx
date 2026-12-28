@@ -38,15 +38,15 @@ function PopoverContent({
 }) {
   return (
     <PopoverPortal>
-      <PopoverPrimitive.Positioner sideOffset={sideOffset} align={align}>
+      <PopoverPrimitive.Positioner sideOffset={sideOffset} align={align} className="z-[var(--pw-z-dropdown)] outline-none">
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-50 rounded-xl text-popover-foreground shadow-md outline-none",
+            "rounded-xl text-popover-foreground shadow-xl outline-none duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0",
             fullWidth ? "w-full" : "w-72",
             compact ? "p-2" : "p-4",
             showBorder && "ring-1 ring-foreground/10",
-            showBackground && "bg-popover",
+            showBackground && "pw-glass-surface",
             className
           )}
           {...props}
