@@ -98,9 +98,24 @@ function SettingsContent() {
   const preferencesPort = useMemo(() => createBrowserPreferencesPort(), []);
   const [platformPreferences, setPlatformPreferences] = useState<UserPreferences>(() => normalizePreferences(DEFAULT_PREFERENCES));
   const selectedProStyle = PRO_APPEARANCE.styles.find((style) => style.id === platformPreferences.appearance.proStyle) ?? PRO_APPEARANCE.styles[0];
+  const [publicInboxAppearance, setPublicInboxAppearance] = useState<string>(() => {
+    const saved = user?.user_metadata?.public_inbox_appearance;
+    return typeof saved === 'string' && PRO_APPEARANCE.styles.some((style) => style.id === saved)
+      ? saved
+      : 'default';
+  });
   const [isUpdatingPush, setIsUpdatingPush] = useState(false);
   const [pushPermission, setPushPermission] =
     useState<NotificationPermission>('default');
+
+  useEffect(() => {
+    const saved = user?.user_metadata?.public_inbox_appearance;
+    setPublicInboxAppearance(
+      typeof saved === 'string' && PRO_APPEARANCE.styles.some((style) => style.id === saved)
+        ? saved
+        : 'default',
+    );
+  }, [user?.id, user?.user_metadata?.public_inbox_appearance]);
 
   useEffect(() => {
     let active = true;
@@ -270,6 +285,29 @@ function SettingsContent() {
 
   const persistProStyle = async (style: ProInterfaceStyle) =>
     persistProAppearance({ proStyle: style });
+
+  /** Save a visitor-facing board theme; the public API rechecks the owner's Pro entitlement. */
+  const persistPublicInboxAppearance = async (value: string) => {
+    if (!user?.id) return;
+    if (!hasProAppearance) {
+      toast.error('Public board themes are available to Pro owners.');
+      return;
+    }
+    const selected = value === 'default' ? null : value;
+    if (selected && !PRO_APPEARANCE.styles.some((style) => style.id === selected)) {
+      toast.error('Choose a valid public board profile.');
+      return;
+    }
+    const { error } = await supabase.auth.updateUser({
+      data: { public_inbox_appearance: selected },
+    });
+    if (error) {
+      toast.error('Could not save the public board appearance.');
+      return;
+    }
+    setPublicInboxAppearance(selected || 'default');
+    toast.success('Public board appearance saved.');
+  };
 
   const handleProBackgroundUpload = async (file?: File) => {
     if (!file) return;
@@ -869,6 +907,35 @@ function SettingsContent() {
                 {selectedProStyle.density} density
               </span>
             </div>
+          </Card>
+          <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 sm:bg-[#0c0d1c]/70 sm:bkblur sm:border sm:border-white/5 sm:rounded-2xl space-y-3 sm:shadow-xl max-w-2xl'>
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <div>
+                <h3 className='text-lg font-bold font-display text-white'>Public board appearance</h3>
+                <p className='text-xs text-pw-muted'>Set the visitor-facing colours for your anonymous message board.</p>
+              </div>
+              {!hasProAppearance && (
+                <Button type='button' variant='outline' onClick={() => router.push('/pricing')} className='h-8 px-3 text-[11px]'>
+                  Explore Pro
+                </Button>
+              )}
+            </div>
+            <Select
+              value={publicInboxAppearance}
+              onValueChange={(value) => void persistPublicInboxAppearance(value)}
+              disabled={!hasProAppearance}
+            >
+              <SelectTrigger aria-label='Public board appearance' className='w-full sm:max-w-xs'>
+                <SelectValue placeholder='Choose a profile' />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='default'>Default Ping World</SelectItem>
+                {PRO_APPEARANCE.styles.map((style) => (
+                  <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className='text-[10px] text-pw-muted'>Only your active Pro entitlement can publish a custom board palette. Visitors' own profiles are ignored.</p>
           </Card>
           <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 sm:bg-[#0c0d1c]/70 sm:bkblur sm:border sm:border-white/5 sm:rounded-2xl space-y-2 sm:shadow-xl max-w-2xl'>
             <div>

@@ -5,6 +5,8 @@ import {
   activeFlexibleEntitlements,
   resolveTier,
 } from "@/lib/config/premium";
+import { readQuizTierEntitlements } from "@/lib/quiz/quiz-privacy";
+import { PRO_APPEARANCE } from "@ping-world/config";
 
 export async function GET(request: NextRequest) {
   const rateLimit = await checkSharedRateLimit(request, "api:public-inbox-read", 60, 60_000);
@@ -77,6 +79,16 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const ownerEntitlements = await readQuizTierEntitlements(admin, profile.id);
+    const publicAppearance =
+      ownerEntitlements.pro &&
+      typeof authResult.user.user_metadata?.public_inbox_appearance === "string" &&
+      PRO_APPEARANCE.styles.some(
+        (style) => style.id === authResult.user.user_metadata.public_inbox_appearance,
+      )
+        ? authResult.user.user_metadata.public_inbox_appearance
+        : null;
+
     const now = new Date().toISOString();
     const { data: rows, error: messagesError } = await admin
       .from("messages")
@@ -104,7 +116,7 @@ export async function GET(request: NextRequest) {
     }));
 
     return NextResponse.json(
-      { isPublic: true, messages },
+      { isPublic: true, messages, publicAppearance },
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch {

@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { COMPANY } from '@/lib/config/company';
+import { applyPublicAppearanceStyle } from '@/lib/platform/pro-appearance';
 
 interface Profile {
   id: string;
@@ -55,19 +56,25 @@ export default function PublicBoardClient({ profile, username }: Props) {
           { cache: 'no-store' },
         );
         const result = (await response.json().catch(() => null)) as
-          | { isPublic?: boolean; messages?: MessageRow[] }
+          | { isPublic?: boolean; messages?: MessageRow[]; publicAppearance?: string | null }
           | null;
         if (cancelled) return;
         if (!response.ok) {
+          applyPublicAppearanceStyle(null);
           setIsPublic(false);
           setMessages([]);
           return;
         }
-        setIsPublic(result?.isPublic === true);
+        const publicBoardEnabled = result?.isPublic === true;
+        setIsPublic(publicBoardEnabled);
         setMessages(Array.isArray(result?.messages) ? result.messages : []);
+        applyPublicAppearanceStyle(
+          publicBoardEnabled ? result?.publicAppearance || null : null,
+        );
       } catch (error) {
         if (!cancelled) {
           console.error('[PublicBoardClient] error:', error);
+          applyPublicAppearanceStyle(null);
           setIsPublic(false);
           setMessages([]);
         }
@@ -77,7 +84,10 @@ export default function PublicBoardClient({ profile, username }: Props) {
     };
 
     void fetchPublicData();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      applyPublicAppearanceStyle(null);
+    };
   }, [profile?.id, username]);
 
   if (!profile) {
