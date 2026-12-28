@@ -230,14 +230,13 @@ export const ToolsGrid = () => {
       <div
         className='min-w-full flex-col flex items-center mt-1'
         style={{ placeSelf: 'center' }}>
-        <a
+        <Link
           title='Browse other Ping World Tools'
           className='w-1/2 max-w-[350px] p-2 rounded-full text-center bg-pw-primary/30 bkblur border border-transparent hover:border-pw-primary/20 hover:scale-[1.05]'
-          target='_self'
           href='/tools'
           about='Tools'>
           Browse Tools
-        </a>
+        </Link>
       </div>
     </section>
   );
