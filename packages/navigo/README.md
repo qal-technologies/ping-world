@@ -99,7 +99,7 @@ The root entry has no React, Next.js, React Native, Tauri or Node-specific runti
 - `origin` — required canonical HTTP(S) origin without credentials, path, query or fragment.
 - `basePath` — optional mount path such as `/console`; it is applied once and stripped for route matching.
 - `defaultRoute` — safe same-origin fallback path.
-- `adapter` — explicit `getCurrentUrl()` and `navigate()` implementation, with optional `subscribe()`, `refresh()`, `prefetch()`, `pushState()`, `replaceState()`, `back()` and `forward()`.
+- `adapter` — explicit `getCurrentUrl()` and `navigate()` implementation, with optional `subscribe()`, `refresh()`, `prefetch()`, `pushState()`, `replaceState()`, `back()`, `forward()` and `dispose()`.
 - `allowExternal` — per-navigation opt-out for external HTTP(S) destinations; defaults to `true`.
 - `storage` / `storagePrefix` — optional storage port and isolated key prefix.
 - `maxHistoryEntries` — bounded history, default 50 and maximum 500.
@@ -136,7 +136,12 @@ const adapter = createRouterAdapter({
   },
   refresh: () => router.refresh(),
   prefetch: (url) => router.prefetch(url),
+  back: () => router.back(),
+  forward: () => router.forward(),
+  pushState: (url, state) => window.history.pushState({ __navigo: state }, "", url),
+  replaceState: (url, state) => window.history.replaceState({ __navigo: state }, "", url),
   subscribe: (listener) => subscribeToHostRouteChanges(listener),
+  dispose: () => releaseHostRouterResources(),
 }, { origin: window.location.origin });
 
 const navigo = new NavigationEngine({
@@ -156,7 +161,7 @@ await navigo.pushState({ activeDialog: "file-viewer" }); // transient same-route
 await navigo.historyBack(); // consume that transient entry
 ```
 
-Pass an explicit `origin` when `getCurrentUrl()` returns a relative pathname. The adapter does not import Next.js, React Router, Vue Router or any framework. Map the host router's push/replace/refresh/prefetch functions to the callbacks shown above. Provide `hardNavigate` for external HTTP(S) links and explicit full-document navigation.
+Pass an explicit `origin` when `getCurrentUrl()` returns a relative pathname. Adapter subscriptions are cleaned up on replacement/disposal, then the optional `dispose()` callback releases any remaining host resources. The adapter does not import Next.js, React Router, Vue Router or any framework. Map the host router's push/replace/refresh/prefetch functions to the callbacks shown above. Provide `hardNavigate` for external HTTP(S) links and explicit full-document navigation.
 
 For Ping World's Next.js app, `useNavigoRouter()` maps `push`, `replace`, guarded `back`/`forward`, `refresh` and `prefetch` through Navigo. `Navigo.pushState`, `replaceState`, `historyBack` and `historyForward` manage transient same-route overlays and assessment markers through the adapter. `NavigoProvider` accepts an optional custom adapter; when supplied, it does not install the Next route observer. Same-tab external HTTP(S) links rendered with `NavigoLink` also pass through Navigo. Downloads, modified clicks, explicit new-tab/window targets and browser-native actions such as `mailto:` and `tel:` retain native browser behavior.
 
