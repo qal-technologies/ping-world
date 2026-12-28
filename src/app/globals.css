@@ -1545,6 +1545,87 @@ button,
 }
 
 
+
+/* The navigation surface and its text stay legible on every Worldscape,
+   including the light monochrome profile, without sacrificing glass blur. */
+:root[data-pw-pro-style] [data-pw-navbar] .nav-glass {
+  color: var(--pw-text);
+  background: color-mix(in srgb, var(--pw-sidebar) 84%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--pw-primary) 22%, var(--pw-border));
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  backdrop-filter: blur(18px) saturate(155%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--pw-text) 7%, transparent),
+    0 8px 28px color-mix(in srgb, var(--pw-bg) 28%, transparent),
+    0 1px 18px color-mix(in srgb, var(--pw-primary) 9%, transparent);
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-nav-link {
+  color: var(--pw-muted);
+  background-color: transparent;
+  border-color: transparent;
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-nav-link[data-active="true"] {
+  color: var(--pw-primary) !important;
+  background: color-mix(in srgb, var(--pw-primary) 12%, var(--pw-surface)) !important;
+  border-color: color-mix(in srgb, var(--pw-primary) 24%, transparent);
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-nav-link:hover {
+  color: var(--pw-primary) !important;
+  background: color-mix(in srgb, var(--pw-primary) 8%, var(--pw-surface));
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-mobile-nav-link {
+  color: var(--pw-muted);
+  background-color: transparent;
+  border: 1px solid transparent;
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-mobile-nav-link[data-active="true"] {
+  color: var(--pw-primary) !important;
+  background: color-mix(in srgb, var(--pw-primary) 14%, var(--pw-surface)) !important;
+  border-color: color-mix(in srgb, var(--pw-primary) 28%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pw-text) 8%, transparent);
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-mobile-nav-link:hover {
+  color: var(--pw-primary) !important;
+  background: color-mix(in srgb, var(--pw-primary) 8%, var(--pw-surface));
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-mobile-section-title {
+  color: var(--pw-primary) !important;
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-underline {
+  width: 100%;
+  height: 2px;
+  margin-top: 0.35rem;
+  border: 0;
+  background: linear-gradient(90deg, var(--pw-primary), var(--pw-secondary));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--pw-primary) 22%, transparent);
+  opacity: 0.9;
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-pro-bottom-nav {
+  color: var(--pw-text);
+  background: color-mix(in srgb, var(--pw-sidebar) 86%, transparent);
+  border-color: color-mix(in srgb, var(--pw-primary) 24%, var(--pw-border));
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  backdrop-filter: blur(24px) saturate(155%);
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-pro-bottom-nav__item.is-active {
+  color: var(--pw-primary);
+  background: color-mix(in srgb, var(--pw-primary) 14%, var(--pw-surface));
+}
+:root[data-pw-pro-style] [data-pw-navbar] .pw-pro-bottom-nav__item:not(.is-active):hover {
+  color: var(--pw-primary);
+  background: color-mix(in srgb, var(--pw-primary) 7%, var(--pw-surface));
+}
+:root[data-pw-pro-style] [data-pw-navbar] [role="menu"],
+:root[data-pw-pro-style] [data-pw-navbar] [data-radix-popper-content-wrapper] > * {
+  color: var(--pw-text);
+}
+:root[data-pw-pro-style] [data-pw-navbar] [class~="bg-pw-surface"] {
+  background: color-mix(in srgb, var(--pw-surface-elevated) 88%, transparent) !important;
+  border-color: var(--pw-border) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
 /* Pro workspace navigation arrangements and restrained visual treatments. */
 .pw-pro-bottom-nav {
   display: none;

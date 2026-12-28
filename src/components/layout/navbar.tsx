@@ -453,12 +453,14 @@ export const Navbar = () => {
                 <Link
                   key={link?.href}
                   href={link?.href as any}
+                  data-active={isActive ? 'true' : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    'flex items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
+                    'pw-mobile-nav-link flex items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
                     isActive ?
-                      'text-pw-cyan bg-pw-cyan/10 nav-glass bkblur'
-                    : 'text-pw-muted hover:text-pw-text hover:bg-white/5',
+                      'text-pw-primary bg-pw-primary/10 nav-glass bkblur'
+                    : 'text-pw-muted hover:text-pw-primary hover:bg-white/5',
                   )}>
                   {link && 'icon' in link && <link.icon className='h-4 w-4' />}
                   {link?.label}
@@ -466,9 +468,9 @@ export const Navbar = () => {
               );
             })}
 
-            <div className='px-3 mt-5 text-[14px] font-bold uppercase tracking-widest text-pw-cyan w-fit'>
+            <div className='pw-mobile-section-title px-3 mt-5 text-[14px] font-bold uppercase tracking-widest text-pw-primary w-fit'>
               QUICK TOOLS
-              <div className='pw-underline opacity-50' />
+              <div className='pw-underline' />
             </div>
             {[...toolLinks].map((link) => {
               const isActive =
@@ -477,12 +479,14 @@ export const Navbar = () => {
                 <Link
                   key={link.href}
                   href={link.href}
+                  data-active={isActive ? 'true' : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    'flex items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
+                    'pw-mobile-nav-link flex items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
                     isActive ?
-                      'text-pw-cyan bg-pw-cyan/10'
-                    : 'text-pw-muted hover:text-pw-text hover:bg-white/5',
+                      'text-pw-primary bg-pw-primary/10'
+                    : 'text-pw-muted hover:text-pw-primary hover:bg-white/5',
                   )}>
                   {'icon' in link && <link.icon className='h-4 w-4' />}
                   {link.label}
