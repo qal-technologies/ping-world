@@ -96,7 +96,7 @@ For a standalone non-Next application, construct `NavigationEngine` directly wit
 Adapter contract:
 - `push` and `replace` are used only for validated same-origin routes.
 - `hardNavigate` is required for external HTTP(S) URLs and explicit hard navigation.
-- `refresh` and `prefetch` are optional and are exposed through Navigo's router facade.
+- `refresh` (soft route refresh), `hardRefresh` (full-document reload) and `prefetch` are optional and are exposed through Navigo's router facade.
 - `pushState` / `replaceState` and native `back` / `forward` are optional transient-entry actions for overlays, active assessments and similar same-route state. These are separate from guarded route back/forward.
 - `subscribe` reports committed host route changes and must return an idempotent cleanup function. An optional `dispose` callback releases adapter-owned resources after the subscription is removed.
 - Supply `origin` when the host's `getCurrentUrl` returns a relative path.
