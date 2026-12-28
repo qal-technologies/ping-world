@@ -73,7 +73,7 @@ test("router adapter uses the explicit hard-navigation callback", async () => {
     push: () => { calls.push("push"); },
     replace: () => { calls.push("replace"); },
     hardNavigate: async (url, options) => calls.push(["hard", url, options.replace]),
-  });
+  }, { origin: "https://example.com" });
   await adapter.navigate("/external-document", { replace: true, hard: true });
   assert.deepEqual(calls, [["hard", "/external-document", true]]);
 
