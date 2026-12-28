@@ -287,7 +287,7 @@ function SettingsContent() {
     persistProAppearance({ proStyle: style });
 
   /** Save a visitor-facing board theme; the public API rechecks the owner's Pro entitlement. */
-  const persistPublicInboxAppearance = async (value: string) => {
+  const persistPublicInboxAppearance = async (value: string | null) => {
     if (!user?.id) return;
     if (!hasProAppearance) {
       toast.error('Public board themes are available to Pro owners.');
