@@ -22,6 +22,16 @@ Ping World is a hybrid, adaptive multi-utility platform. The existing Next.js ap
 - **Mobile:** Expo / React Native with native navigation, safe-area-aware layouts, native pickers and touch-first controls. Do not treat the web app as the mobile UI.
 - **Shared:** Framework-agnostic core, product configuration, design tokens, platform contracts and tool catalogue. Web-specific browser APIs live in `packages/platform-web`; native mobile adapters live with the Expo app.
 
+## Navigation architecture
+
+- `@ping-world/navigo` is the navigation policy and orchestration layer; the host framework router is an execution adapter, not the application's navigation authority.
+- Internal HTTP(S) routes are normalized and dispatched to the active SPA router. Safe external HTTP(S) destinations run global Navigo hooks and are delegated to a full-document navigation action; they are never sent to an SPA router's push/replace methods.
+- Credentials, dangerous schemes, malformed URLs, encoded path separators, traversal and ambiguous backslash URLs are rejected. External origins do not inherit internal route guards; only global navigation hooks apply.
+- Framework adapters are explicit callback mappings. `createRouterAdapter` supports host URL reading, push/replace, hard navigation, route refresh, prefetch and committed-location subscriptions without importing a framework.
+- The Next.js integration maps push/replace/back/forward/refresh/prefetch through Navigo. Back and forward use guarded in-app history; downloads, modified clicks, explicit new-window targets and native mail/telephone actions retain browser semantics.
+- A custom adapter can replace the default Next adapter without replacing the engine's policies, hooks or history. Custom adapters own their location subscription and lifecycle cleanup.
+- Client route guards are UX controls only. Server APIs, protected pages, server actions and data access must independently authorize requests.
+
 ## Capability model
 
 A tool describes its capabilities and supported execution modes. A runtime adapter reports what the current platform can do. A resolver chooses the highest-priority compatible implementation and returns a clear unsupported result when none is available. Capability detection must be feature-based, not based only on user-agent strings. Detection reports API availability only; it must not silently request permissions or claim that a camera, microphone or filesystem operation is authorized.
