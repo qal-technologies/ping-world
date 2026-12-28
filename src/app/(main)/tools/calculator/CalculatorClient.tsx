@@ -21,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { capFirst, cn } from '@/lib/utils';
 import { evaluateArithmeticExpression } from '@ping-world/core';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 const formatAsUserTypes = (val: string): string => {
   const clean = val.replace(/,/g, '').replace(/[^0-9.]/g, '');
