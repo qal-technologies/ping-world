@@ -76,23 +76,9 @@ import { QuizAnalyticsPanel } from '@/components/quiz/QuizAnalyticsPanel';
 import { capFirst, cn } from '@/lib/utils';
 import { countQuestions, seedTemplateStorageKey, computeQuizExpiry, quizExpiryCountdown } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
-import { calculateQuizAnalytics, quizHasBranching, resolveQuizAnswerToText, validateQuizDraft } from '@ping-world/core';
+import { calculateQuizAnalytics, normalizeQuizCustomUrl, quizHasBranching, resolveQuizAnswerToText, validateQuizDraft } from '@ping-world/core';
 import { downloadBlob } from '@/lib/image/download-blob';
 import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
-
-function normalizeCustomQuizUrl(value: unknown): string | undefined {
-  if (typeof value === 'string') {
-    const normalized = value.trim();
-    return normalized.length > 0 ? normalized : undefined;
-  }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const record = value as Record<string, unknown>;
-  for (const key of ['slug', 'customUrl', 'custom_id', 'id', 'value']) {
-    const candidate = record[key];
-    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
-  }
-  return undefined;
-}
 
 const normalizeQuizRecord = (quiz: any): Quiz => ({
   ...quiz,
@@ -108,7 +94,7 @@ const normalizeQuizRecord = (quiz: any): Quiz => ({
   createdAt:
     Number(quiz.createdAt) ||
     (quiz.created_at ? new Date(quiz.created_at).getTime() : Date.now()),
-  customUrl: normalizeCustomQuizUrl(quiz.custom_id) ?? normalizeCustomQuizUrl(quiz.customUrl),
+  customUrl: normalizeQuizCustomUrl(quiz.custom_id) ?? normalizeQuizCustomUrl(quiz.customUrl),
 });
 
 // --- Components ---
@@ -206,7 +192,7 @@ export default function QuizPage() {
       const stored = item as Quiz & { custom_id?: unknown };
       return {
         ...item,
-        customUrl: normalizeCustomQuizUrl(stored.customUrl) ?? normalizeCustomQuizUrl(stored.custom_id),
+        customUrl: normalizeQuizCustomUrl(stored.customUrl) ?? normalizeQuizCustomUrl(stored.custom_id),
       };
     }).sort((left, right) => {
       const leftTemplate =
