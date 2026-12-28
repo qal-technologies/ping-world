@@ -30,6 +30,7 @@ import {
   LinkedInIcon,
 } from '@/components/icons/brand-icons';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 const cleanExportFeature = PREMIUM_FEATURES.find(
   (f) => f.id === 'clean_preview',
@@ -315,11 +316,11 @@ export function SavePreviewPanel() {
                 <div className='px-4 pb-4'>
                   <p className='text-[10px] text-pw-muted text-center'>
                     Free exports include PingWorld watermark.{' '}
-                    <a
+                    <Link
                       href='/pricing'
                       className='text-pw-primary hover:underline'>
                       Upgrade
-                    </a>{' '}
+                    </Link>{' '}
                     for clean exports.
                   </p>
                 </div>
