@@ -1734,10 +1734,15 @@ function Taker() {
     )
       return;
 
-    const preventDefault = (e: Event) => {
-      e.preventDefault();
+    let lastControlNoticeAt = 0;
+    const preventDefault = (event: Event) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+      const now = Date.now();
+      if (now - lastControlNoticeAt < 1500) return;
+      lastControlNoticeAt = now;
       toast.warning(
-        'Security Mode: Clipboard actions & right-clicks are disabled.',
+        'Assessment controls: this browser interaction is limited in security mode.',
       );
     };
 
@@ -1747,9 +1752,7 @@ function Taker() {
       'paste',
       'contextmenu',
       'selectstart',
-      'drag',
       'dragstart',
-      'securitypolicyviolation',
       'drop',
     ] as const;
     blockedEvents.forEach((evt) =>
