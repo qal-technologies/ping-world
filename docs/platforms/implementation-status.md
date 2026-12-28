@@ -17,6 +17,11 @@
 - [x] Framework-agnostic serial request queue with exactly-once settlement, mode-aware cancellation and cleanup; covered by shared-core tests.
 - [x] Web, desktop and mobile alert, confirmation, prompt and toast renderers backed by the shared interaction contract and request queue.
 - [x] Shared Ping World product metadata and compact brand tokens, including semantic surfaces, spacing, motion and elevation.
+- [x] Framework-independent `@ping-world/pw-color` engine with eight distinct palettes, immutable theme snapshots, subscriptions, semantic CSS variables and WCAG contrast helpers.
+- [x] Eight Pro colour profiles in settings: Classic, Pink, Green, Red, Blue, Orange, White and Paper; retired profile IDs migrate safely, with legacy Compact preserved as compact density.
+- [x] Accessible foreground tokens for primary, secondary, accent, success, warning, danger and cyan roles; CTA gradient foreground contrast is covered by automated AA regression tests.
+- [x] Profile-aware navbar titles and underlines, shared buttons and borders, logo tinting, toast/QR glows, ambient orbs, glitter and background shades.
+- [x] Preserved glass blur and surface transparency; legacy translucent backgrounds and borders retain their original opacity while adopting profile colours.
 - [x] Serializable cross-platform tool catalogue.
 - [x] Curated tool relationships and shared recommendation ranking by curated links, category, tag and keyword similarity.
 - [x] Web recommendation section automatically appended to catalogue-matched tool routes.
@@ -24,7 +29,7 @@
 - [x] Browser/WebView local storage and versioned preferences adapters for lightweight, non-secret state.
 - [x] Mobile AsyncStorage and preference adapters.
 - [x] Tauri 2 desktop shell with least-privilege base capabilities.
-- [x] Replaced the Vite renderer with a dedicated Next.js App Router static-export renderer; fresh typecheck/build validation is pending.
+- [x] Replaced the Vite renderer with a dedicated Next.js App Router static-export renderer; typecheck, static export and Tauri native-host validation pass in the latest CI run.
 - [x] Expo / React Native mobile shell with safe-area-aware navigation and adaptive grid density.
 - [x] Desktop keyboard search shortcut and Escape-to-close behavior.
 - [x] Offline desktop font fallback and navigation/search accessibility semantics.
@@ -32,19 +37,16 @@
 
 ## Latest GitHub Actions validation
 
-The latest platform foundation validation completed successfully on commit `8b236de6053f7fa35e7d9339b3e84273d65b3098`.
+The latest colour-profile and cross-platform validation completed successfully on commit `9c33602b69318ba25170a7f34c1044517de01b54`.
 
-- [x] Root Next.js TypeScript check.
-- [x] Full repository test pipeline, including Navigo and Security package tests.
-- [x] Root Next.js production build and static generation (67 routes).
+- [x] Root Next.js TypeScript check and full repository test pipeline, including colour parsing, palette distinctness, semantic foreground contrast and CTA gradient AA tests.
+- [x] Root Next.js production build.
 - [x] Desktop Next.js typecheck and static export.
-- [x] Desktop shared-core, platform-web and config regression tests.
-- [x] Tauri icon generation and native host compile check.
+- [x] Desktop shared-core, platform-web and config regression tests, including legacy Pro preference migration.
+- [x] Tauri icon generation and native-host compile check.
 - [x] Mobile TypeScript check and Expo SDK dependency compatibility check.
-- [x] Navigo internal back/replace history regression: replacing an earlier internal entry no longer leaves a duplicate forward entry.
-- [x] Next.js route observer is isolated behind Suspense; `useNavigo` exposes a framework-neutral, read-only query snapshot so global navigation does not force unrelated static routes into client rendering.
 
-GitHub Actions: platform client checks `52141677838`; Quiz quality checks `52141677922`. These are independent repository checks. Re-check Vercel separately for deployment-provider build limits and preview status.
+GitHub Actions: [platform client checks](https://github.com/qal-technologies/ping-world/actions/runs/52198367979). Vercel deployment status remains separate from these repository checks.
 
 ## Still required before calling platform foundations complete
 
