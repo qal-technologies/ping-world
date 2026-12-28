@@ -30,7 +30,6 @@ import InAppNotificationCenter from '@/components/notifications/InAppNotificatio
 
 export default function GeneralDashboard() {
   const { premiumTier, username, user, refresh } = useAppContext();
-  const router = useRouter();
 
   const tierConfig = PREMIUM_TIERS[premiumTier];
   const [stats, setStats] = useState({
