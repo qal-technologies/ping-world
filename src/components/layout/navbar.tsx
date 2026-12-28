@@ -1,7 +1,8 @@
 'use client';
 
 import { NavigoLink as Link } from '@/lib/navigo';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { Navigo } from '@/lib/navigo';
 import { motion } from 'motion/react';
 import {
@@ -76,7 +77,7 @@ const toolLinks = [
 
 export const Navbar = () => {
   const pathname = usePathname();
-  const router = useRouter();
+  const router = useNavigoRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const { isLoggedIn } = useAppContext();
