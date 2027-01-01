@@ -204,7 +204,7 @@ export default function ToolsHubPage() {
         </div>
         <div className='flex w-full items-center gap-3 sm:ml-auto sm:max-w-sm'>
           <span className='shrink-0 text-[11px] font-semibold uppercase tracking-wider text-pw-muted'>Quick open</span>
-          <Select onValueChange={(targetHref) => {
+          <Select onValueChange={(targetHref:any) => {
             if (typeof targetHref !== 'string' || !targetHref) return;
             const toolObj = TOOLS.find((item) => item.href === targetHref);
             if (toolObj && !canOpenTool(toolObj)) {
