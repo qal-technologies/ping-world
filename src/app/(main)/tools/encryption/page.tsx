@@ -1,33 +1,15 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
 import { Suspense } from "react";
 import EncryptionClient from "./EncryptionClient";
 
-export const metadata: Metadata = {
+export const metadata = createProductPageMetadata({
   title: "Encryption & Decryption",
-  description:
-    "Securely encrypt and decrypt messages entirely client-side using robust AES, TripleDES, and RC4 algorithms. Powering private communications with Qal Technologies & Poshcodes.",
-  keywords: [
-    "AES Encryption",
-    "TripleDES Decryption",
-    "RC4 Browser Cipher",
-    "Cryptographically Secure Link Sharing",
-    "Ping World Encryption",
-    "Qal Technologies"
-  ],
-  openGraph: {
-    title: "Encryption & Decryption | Ping World",
-    description: "Securely encrypt and decrypt messages entirely client-side using robust AES, TripleDES, and RC4 algorithms. Powered by Qal Technologies.",
-    url: `${COMPANY.domain}/tools/encryption`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Encryption & Decryption | Ping World",
-    description: "Securely encrypt and decrypt messages entirely client-side using robust AES, TripleDES, and RC4 algorithms. Powered by Qal Technologies.",
-  }
-};
+  description: "Encrypt and decrypt text locally using authenticated AES-256-GCM with PBKDF2-SHA-256 key derivation. Your passphrase is never embedded in a share link.",
+  path: "/tools/encryption",
+  keywords: ["AES encryption","text encryption","decrypt text","browser cryptography"],
+  
+});
 
 export default function EncryptionPage() {
   return (

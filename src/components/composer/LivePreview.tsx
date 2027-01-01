@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import Image from 'next/image';
 import {
   Heart,
@@ -14,13 +14,15 @@ import {
   MoreHorizontal,
   Globe,
   Eye,
-  Instagram,
-  Facebook,
-  Linkedin,
   Sun,
   Moon,
 } from 'lucide-react';
 import { XIcon } from '@/components/ui/XIcon';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+} from '@/components/icons/brand-icons';
 import { useComposer } from '@/lib/composer/useComposerStore';
 import { useAppContext } from '@/context/AppContext';
 import { getPlatform } from '@/lib/composer/constants';
@@ -312,7 +314,7 @@ function InstagramPreview({
             </span>
           </div>
         ) : (
-          <Instagram className='h-12 w-12 text-gray-300 animate-pulse' />
+          <InstagramIcon className='h-12 w-12 text-gray-300 animate-pulse' />
         )}
       </div>
 

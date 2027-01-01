@@ -1,0 +1,31 @@
+{
+  "name": "@ping-world/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./capabilities": "./src/capabilities.ts",
+    "./tasks": "./src/tasks.ts",
+    "./adaptive": "./src/adaptive.ts",
+    "./recommendations": "./src/recommendations.ts",
+    "./preferences": "./src/preferences.ts",
+    "./date": "./src/dateUtils.ts",
+    "./math": "./src/mathUtils.ts",
+    "./text": "./src/textUtils.ts",
+    "./files": "./src/fileUtils.ts",
+    "./image": "./src/imageProcessing.ts",
+    "./qr": "./src/qrPayload.ts",
+    "./text-segmentation": "./src/textSegmentation.ts",
+    "./ranking": "./src/ranking.ts",
+    "./live-quiz-editing": "./src/liveQuizEditing.ts",
+    "./live-room-requests": "./src/liveRoomRequests.ts",
+    "./index-mapping": "./src/indexMapping.ts",
+    "./live-quiz-preparation": "./src/liveQuizPreparation.ts",
+    "./live-quiz-participation": "./src/liveQuizParticipation.ts",
+    "./live-quiz-projection": "./src/liveQuizProjection.ts",
+    "./duration": "./src/duration.ts",
+    "./calculation": "./src/calculationEngine.ts",
+    "./quiz-share-url": "./src/quizShareUrl.ts"
+  }
+}

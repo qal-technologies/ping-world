@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "rootDir": ".",
+    "outDir": "../../.pw-config-tests",
+    "noEmit": false,
+    "incremental": false,
+    "declaration": false,
+    "composite": false
+  },
+  "include": [
+    "src/**/*.ts",
+    "data/**/*.json"
+  ],
+  "exclude": [
+    "node_modules",
+    "test"
+  ]
+}

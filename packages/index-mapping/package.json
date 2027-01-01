@@ -1,0 +1,48 @@
+{
+  "name": "@ping-world/index-mapping",
+  "version": "0.1.0",
+  "description": "Framework-independent stable source/display index mapping and grouped collection navigation.",
+  "type": "module",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "prepack": "npm run build",
+    "pack:dry-run": "npm pack --dry-run"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qal-technologies/ping-world.git",
+    "directory": "packages/index-mapping"
+  },
+  "homepage": "https://github.com/qal-technologies/ping-world/tree/platforms-integration/packages/index-mapping",
+  "bugs": {
+    "url": "https://github.com/qal-technologies/ping-world/issues"
+  },
+  "keywords": [
+    "index-mapping",
+    "grouped-collections",
+    "source-index",
+    "display-index",
+    "typescript",
+    "framework-agnostic"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

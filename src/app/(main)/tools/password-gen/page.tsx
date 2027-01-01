@@ -1,32 +1,14 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
 import PasswordGenClient from "./PasswordGenClient";
 
-export const metadata: Metadata = {
+export const metadata = createProductPageMetadata({
   title: "Random Password Generator",
-  description:
-    "Instantly generate cryptographically secure, randomized passwords locally inside your browser. No data ever leaves your device. Designed by Qal Technologies and developer Poshcodes.",
-  keywords: [
-    "Password Generator",
-    "Secure Key Maker",
-    "Crypto Passkey",
-    "Local Password Maker",
-    "Ping World Password",
-    "Qal Technologies"
-  ],
-  openGraph: {
-    title: "Random Password Generator | Ping World",
-    description: "Instantly generate cryptographically secure, randomized passwords locally inside your browser. No data ever leaves your device.",
-    url: `${COMPANY.domain}/tools/password-gen`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Random Password Generator | Ping World",
-    description: "Instantly generate cryptographically secure, randomized passwords locally inside your browser. No data ever leaves your device.",
-  }
-};
+  description: "Generate cryptographically secure passwords locally on your device. Configure length and character sets without sending generated secrets to a server.",
+  path: "/tools/password-gen",
+  keywords: ["password generator","secure password","random password","local password generator"],
+  
+});
 
 export default function PasswordGeneratorPage() {
   return <PasswordGenClient />;

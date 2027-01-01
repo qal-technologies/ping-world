@@ -1,52 +1,65 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
-  Image as ImageIcon,
   Upload,
   UserCircle,
   CreditCard,
   Wand2,
   X,
-  Lightbulb,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FilePicker, FilePickerButton } from '@/components/ui/file-picker';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import ProfilePicMaker from '@/components/media/ProfilePicMaker';
 import BusinessCardMaker from '@/components/media/BusinessCardMaker';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useAppContext } from '@/context/AppContext';
+import { useSearchParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
+import AudioVisualizer from '@/components/dev-engines/AudioVisualizer';
+import VideoEditor from '@/components/media/VideoEditor';
+import { classifyMediaFile } from '@ping-world/core';
+import { MEDIA_UPLOAD_LIMITS_MB } from '@ping-world/platform-web/media-limits';
 import ImageEditor, {
   DEFAULT_FILTER_VALUES,
 } from '@/components/media/ImageEditor';
+import type { CanvasElement } from '@/components/media/types';
+export type { CanvasElement } from '@/components/media/types';
+
+
+function MediaUploadPanel({ onFileSelected }: { onFileSelected: (file: File) => void }) {
+  return (
+    <FilePicker
+      accept="image/*,audio/*,video/*"
+      label="Choose media to edit"
+      description="Images, audio and video. Files stay on this device."
+      className="mx-auto max-w-3xl"
+      onFilesSelected={(files) => {
+        const file = files[0];
+        if (file) onFileSelected(file);
+      }}
+    />
+  );
+}
 
 type StudioMode = 'editor' | 'profile' | 'bizcard';
 
-export type CanvasElement = {
-  id: string;
-  type: 'rectangle' | 'circle' | 'text';
-  x: number;
-  y: number;
-  color: string;
-  text?: string;
-};
-
 export default function ImageToolkitPage() {
-  const { isFeatureUnlocked, isPremium } = useAppContext();
-  const hasProImage = isFeatureUnlocked('images');
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const router = useNavigoRouter();
 
   // ── URL-driven Tab Routing ──────────────────────────────────────
   const urlTab = searchParams.get('tab');
   const [studioMode, setStudioMode] = useState<StudioMode>(
-    (urlTab as StudioMode) || 'editor',
+    urlTab === 'profile' || urlTab === 'bizcard' ? urlTab : 'editor',
   );
+  const [selectedMediaFile, setSelectedMediaFile] = useState<File | null>(null);
 
   const handleTabChange = (val: StudioMode) => {
     setStudioMode(val);
+    if (val === 'profile' || val === 'bizcard') setSelectedMediaFile(null);
+    setIsEditorFullscreen(false);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', val);
     router.replace(url.pathname + url.search, { scroll: false });
@@ -64,9 +77,40 @@ export default function ImageToolkitPage() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [canvasElements, setCanvasElements] = useState<CanvasElement[]>([]);
+  const selectedMediaKind = selectedMediaFile
+    ? classifyMediaFile(selectedMediaFile)
+    : null;
 
-  const [editFor, setEditFor] = useState<'image' | 'video' | 'audio'>('image');
+  const handleMediaFile = (file: File) => {
+    const kind = classifyMediaFile(file);
+    if (kind === 'unsupported') {
+      toast.error('Choose an image, audio or video file. Other file types are not accepted here.');
+      return;
+    }
+    const limits = MEDIA_UPLOAD_LIMITS_MB;
+    if (file.size > limits[kind] * 1024 * 1024) {
+      toast.error(`Choose a ${kind} file under ${limits[kind]} MB for local editing.`);
+      return;
+    }
 
+    setSelectedMediaFile(file);
+    setImage(null);
+    setIsEditorFullscreen(false);
+    setShowToolbar(true);
+    setRotation(0);
+    setFlipH(false);
+    setFlipV(false);
+    setFilters(DEFAULT_FILTER_VALUES);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setCanvasElements([]);
+
+    const nextMode: StudioMode = 'editor';
+    setStudioMode(nextMode);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', nextMode);
+    router.replace(url.pathname + url.search, { scroll: false });
+  };
 
   return (
     <AnimatePresence>
@@ -84,18 +128,28 @@ export default function ImageToolkitPage() {
             isEditorFullscreen && 'hidden',
           )}>
           <div>
-            <div className='badge mb-4'>
-              <Lightbulb className='h-3.5 w-3.5' />
-              Workspace
-            </div>
             <h1 className='text-4xl font-extrabold font-display leading-[1.1]'>
               Media <span className='gradient-text'>Studio.</span>
             </h1>
             <p className='mt-2 text-pw-muted'>
-              Professional filters, avatar maker, business cards &amp; more.
-              100% in-browser.
+              Edit images, audio and video in one workspace.
             </p>
           </div>
+          {selectedMediaFile && (
+            <div className='flex items-center gap-2'>
+              <FilePickerButton
+                accept='image/*,audio/*,video/*'
+                onFilesSelected={(files) => {
+                  const file = files[0];
+                  if (file) handleMediaFile(file);
+                }}
+                className='h-9 px-3 text-xs font-bold'
+              >
+                <Upload className='h-4 w-4' />
+                Change media
+              </FilePickerButton>
+            </div>
+          )}
         </div>
 
         <div
@@ -113,7 +167,7 @@ export default function ImageToolkitPage() {
               [
                 {
                   id: 'editor',
-                  label: 'Image Editor',
+                  label: 'Editor',
                   icon: <Wand2 className='h-4 w-4' />,
                   only: isEditorFullscreen,
                 },
@@ -127,7 +181,7 @@ export default function ImageToolkitPage() {
                   label: 'Business Card',
                   icon: <CreditCard className='h-4 w-4' />,
                 },
-              ] as { id: StudioMode; label: string; icon: React.ReactNode }[]
+              ] as { id: StudioMode; label: string; icon: React.ReactNode; only?: boolean }[]
             ).map((m) => (
               <Button
                 key={m.id}
@@ -177,13 +231,26 @@ export default function ImageToolkitPage() {
           </motion.div>
         )}
 
-        {studioMode === 'editor' &&
-           <ImageEditor
+        {studioMode === 'editor' && selectedMediaKind === 'audio' && (
+          <AudioVisualizer initialFile={selectedMediaFile} />
+        )}
+
+        {studioMode === 'editor' && selectedMediaKind === 'video' && (
+          <VideoEditor initialFile={selectedMediaFile} />
+        )}
+
+        {studioMode === 'editor' && (selectedMediaKind === null || selectedMediaKind === 'unsupported') && (
+          <MediaUploadPanel onFileSelected={handleMediaFile} />
+        )}
+
+        {studioMode === 'editor' && selectedMediaKind === 'image' && (
+          <ImageEditor
               canvasElements={canvasElements}
               filters={filters}
               flipH={flipH}
               flipV={flipV}
               image={image}
+              initialFile={selectedMediaFile}
               isEditorFullscreen={isEditorFullscreen}
               pan={pan}
               rotation={rotation}
@@ -199,9 +266,9 @@ export default function ImageToolkitPage() {
               setZoom={setZoom}
               showToolbar={showToolbar}
               zoom={zoom}
-              key={'image-editor-in-play'}
+              key={selectedMediaFile?.lastModified ?? 'image-editor'}
           />
-        }
+        )}
       </div>
     </AnimatePresence>
   );

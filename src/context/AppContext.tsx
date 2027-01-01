@@ -9,9 +9,13 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
+import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
+import { activeFlexibleEntitlements, normalizeFlexibleToolId, resolveTier, tierAtLeast, type FlexibleFeature, type PremiumTier,FLEXIBLE_FEATURES, } from '@/lib/config/premium';
 import { HybridStorage } from '@/lib/storage-utils';
+import { createBrowserPreferencesPort } from '@ping-world/platform-web/preferences';
+import { PRO_APPEARANCE } from '@ping-world/config/appearance';
+import { colorRoles, createPwColorStore } from '@ping-world/pw-color';
 import type { User } from '@supabase/supabase-js';
 
 // ─── Types ──────────────────────────────────────────────────────
@@ -47,6 +51,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 // ─── Provider ───────────────────────────────────────────────────
 export function AppProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [username, setUsername] = useState('');
   const [premiumTier, setPremiumTier] = useState<PremiumTier>('free');
@@ -295,6 +300,99 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.unsubscribe();
   }, [loadSession, checkCache]);
+
+  useEffect(() => {
+    let active = true;
+    const preferencesPort = createBrowserPreferencesPort();
+    const applyStyle = (
+      styleConfig: (typeof PRO_APPEARANCE.styles)[number],
+      navigationStyle: string,
+      effectStyle: string,
+      backgroundImage: string | null,
+      densityOverride?: string,
+    ) => {
+      const root = document.documentElement;
+      root.dataset.pwProStyle = styleConfig.id;
+      root.dataset.pwProDensity = densityOverride ?? styleConfig.density;
+      root.dataset.pwProLayout = densityOverride === "compact" ? "compact" : styleConfig.layout;
+      root.dataset.pwProNavigation = navigationStyle;
+      root.dataset.pwProEffects = effectStyle;
+      root.style.setProperty('--pw-logo-filter', styleConfig.logoFilter);
+
+      const colorStore = createPwColorStore(styleConfig.id);
+      for (const role of colorRoles) {
+        colorStore.setColor(role, styleConfig[role]);
+      }
+      colorStore.setGradient({
+        angle: 135,
+        stops: [styleConfig.primary, styleConfig.secondary],
+      });
+      for (const [variable, value] of Object.entries(colorStore.getCssVariables())) {
+        root.style.setProperty(variable, value);
+      }
+
+      if (backgroundImage) {
+        root.dataset.pwProBackground = 'custom';
+        root.style.setProperty('--pw-pro-background-image', `url("${backgroundImage}")`);
+      } else {
+        delete root.dataset.pwProBackground;
+        root.style.removeProperty('--pw-pro-background-image');
+      }
+    };
+
+    const applyAppearance = () => {
+      // Public creator pages must never inherit the current visitor's Pro theme.
+      // Until an owner-selected public theme is resolved server-side, use the
+      // standard Ping World appearance for every public profile experience.
+      if (pathname?.startsWith('/u/') || pathname?.startsWith('/quiz/') || pathname?.startsWith('/q/')) {
+        const defaultStyle = PRO_APPEARANCE.styles.find(
+          (item) => item.id === PRO_APPEARANCE.defaultStyle,
+        ) ?? PRO_APPEARANCE.styles[0];
+        applyStyle(defaultStyle, 'standard', 'none', null);
+        return;
+      }
+
+      void preferencesPort.load().then((preferences) => {
+        if (!active) return;
+        const hasProAppearance = tierAtLeast(premiumTier, resolveTier(PRO_APPEARANCE.minimumTier));
+        const savedStyleId = preferences.appearance.proStyle;
+        const legacyStyleAliases: Readonly<Record<string, string>> = {
+          violet: "classic",
+          cyan: "blue",
+          amber: "orange",
+          compact: "classic",
+        };
+        const styleId = hasProAppearance
+          ? legacyStyleAliases[savedStyleId] ?? savedStyleId
+          : PRO_APPEARANCE.defaultStyle;
+        const styleConfig = PRO_APPEARANCE.styles.find((item) => item.id === styleId)
+          ?? PRO_APPEARANCE.styles[0];
+
+        applyStyle(
+          styleConfig,
+          hasProAppearance ? preferences.appearance.navigationStyle : 'standard',
+          hasProAppearance ? preferences.appearance.effectStyle : 'none',
+          hasProAppearance ? preferences.appearance.backgroundImageDataUrl : null,
+          hasProAppearance && preferences.appearance.density !== "system"
+            ? preferences.appearance.density
+            : styleConfig.density,
+        );
+      }).catch(() => {
+        if (!active) return;
+        const defaultStyle = PRO_APPEARANCE.styles.find(
+          (item) => item.id === PRO_APPEARANCE.defaultStyle,
+        ) ?? PRO_APPEARANCE.styles[0];
+        applyStyle(defaultStyle, 'standard', 'none', null);
+      });
+    };
+
+    applyAppearance();
+    window.addEventListener('pw_platform_preferences', applyAppearance);
+    return () => {
+      active = false;
+      window.removeEventListener('pw_platform_preferences', applyAppearance);
+    };
+  }, [premiumTier, pathname]);
 
   const value: AppContextValue = {
     user,

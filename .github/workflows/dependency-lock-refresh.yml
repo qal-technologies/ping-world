@@ -1,0 +1,111 @@
+name: Refresh dependency lockfiles
+
+on:
+  push:
+    branches: [platforms-integration]
+    paths:
+      - "package.json"
+      - "apps/desktop/package.json"
+      - "apps/mobile/package.json"
+      - "apps/desktop/src-tauri/Cargo.toml"
+      - "apps/desktop/src-tauri/rust-toolchain.toml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dependency-lock-refresh-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Resolve and commit platform lockfiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26.15.1"
+
+      - name: Refresh root web dependencies
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Generate desktop dependency lock
+        run: npm install --prefix apps/desktop --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Generate mobile dependency lock
+        run: npm install --prefix apps/mobile --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - uses: dtolnay/rust-toolchain@1.97.0
+
+      - name: Generate or update Tauri Cargo lock
+        run: |
+          if [ -f apps/desktop/src-tauri/Cargo.lock ]; then
+            cargo update --manifest-path apps/desktop/src-tauri/Cargo.toml
+          else
+            cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+          fi
+
+      - name: Normalize package ESM import specifiers
+        run: npm run fix:package-esm
+
+      - name: Validate root web application
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Validate desktop renderer and shared packages
+        run: |
+          npm ci --prefix apps/desktop --no-audit --no-fund
+          npm run verify:config --prefix apps/desktop
+          npm run typecheck --prefix apps/desktop
+          npm run build --prefix apps/desktop
+          npm run test:core --prefix apps/desktop
+          npm run test:platform --prefix apps/desktop
+          npm run test:config --prefix apps/desktop
+
+      - name: Validate mobile Expo client
+        working-directory: apps/mobile
+        run: |
+          npm ci --no-audit --no-fund
+          npx expo install --check
+          npm run typecheck
+
+      - name: Install Tauri Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl file libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf
+
+      - name: Generate Tauri icons
+        run: npm run generate:icons --prefix apps/desktop
+
+      - name: Validate Tauri native host
+        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+      - name: Verify package ESM specifiers are normalized
+        run: npm run check:package-esm
+
+      - name: Ensure deprecated animation imports are gone
+        run: |
+          if git grep -n "framer-motion" -- src; then
+            echo "Legacy framer-motion imports remain; migrate them to motion/react before committing lockfiles."
+            exit 1
+          fi
+
+      - name: Commit lockfiles when changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json apps/desktop/package-lock.json apps/mobile/package-lock.json apps/desktop/src-tauri/Cargo.lock packages/core/src packages/platform-web/src packages/config/src
+          if git diff --cached --quiet; then
+            echo "All dependency lockfiles are already current."
+          else
+            git commit -m "chore(deps): refresh platform lockfiles"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

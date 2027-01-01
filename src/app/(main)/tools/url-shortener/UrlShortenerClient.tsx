@@ -1,7 +1,7 @@
 'use client';
 
 import {useState, useEffect} from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Link as LinkIcon,
   Scissors,
@@ -27,6 +27,9 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { useAppContext } from '@/context/AppContext';
 import { formatDate } from '@/lib/utils';
+import { generateSecureRandomString } from '@ping-world/core';
+import { getBrowserRandomBytes } from '@ping-world/platform-web';
+import { NavigoLink as Link, useNavigoRouter } from '@/lib/navigo';
 
 interface ClickLog {
   clicked_at: string;
@@ -46,6 +49,7 @@ interface ShortLink {
 }
 
 export default function UrlShortenerPage() {
+  const router = useNavigoRouter();
   const { user, isPremium, premiumTier } = useAppContext();
   const [url, setUrl] = useState('');
   const [customSuffix, setCustomSuffix] = useState('');
@@ -88,7 +92,7 @@ export default function UrlShortenerPage() {
     const linkId =
       customSuffix.trim() ?
         customSuffix.trim().replace(/[^a-zA-Z0-9-_]/g, '')
-      : Math.random().toString(36).substring(2, 8);
+      : generateSecureRandomString(10, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', getBrowserRandomBytes);
 
     // Validate custom suffix (premium only check)
     if (customSuffix.trim() && !isPremium) {
@@ -188,11 +192,13 @@ export default function UrlShortenerPage() {
   return (
     <div className='container mx-auto px-6 py-12 max-w-6xl min-h-[calc(100vh-64px)] pb-20'>
       <div className='flex flex-col items-center text-center mb-12'>
-        <div className='badge mb-4'>
+        <Link
+          className='badge mb-4'
+          href='/tools?category=utility'>
           <LinkIcon className='h-3.5 w-3.5' />
-          Link Workspace
-        </div>
-        <h1 className='text-4xl md:text-5xl font-extrabold font-display leading-[1.1] mb-4'>
+          Utility
+        </Link>
+        <h1 className='text-3xl md:text-5xl font-extrabold font-display leading-tight mb-4'>
           URL <span className='gradient-text'>Shortener & Analytics.</span>
         </h1>
         <p className='max-w-xl text-pw-muted text-sm leading-relaxed'>
@@ -541,7 +547,7 @@ export default function UrlShortenerPage() {
                         locations, referrers, and device breakdowns.
                       </p>
                       <Button
-                        onClick={() => (window.location.href = '/pricing')}
+                        onClick={() => router.push('/pricing')}
                         className='btn-premium h-8 text-[11px] px-4 rounded-full font-bold'>
                         Upgrade to Premium
                       </Button>

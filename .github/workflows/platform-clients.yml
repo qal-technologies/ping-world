@@ -1,0 +1,110 @@
+name: Platform client checks
+
+on:
+  push:
+    branches: [platforms-integration]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "src/**"
+      - "scripts/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
+      - "tsconfig.json"
+      - "vercel.json"
+      - ".github/workflows/platform-clients.yml"
+      - "!package.json"
+      - "!apps/desktop/package.json"
+      - "!apps/mobile/package.json"
+      - "!apps/desktop/src-tauri/Cargo.toml"
+      - "!apps/desktop/src-tauri/rust-toolchain.toml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
+      - "tsconfig.json"
+      - ".github/workflows/platform-clients.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-clients-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-app:
+    name: Web app typecheck and production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  desktop-renderer:
+    name: Desktop Next.js typecheck and static export
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install root shared package dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: .
+      - run: npm ci --no-audit --no-fund
+      - run: npm run verify:config
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run test:core
+      - run: npm run test:platform
+      - run: npm run test:config
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - name: Install Tauri Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl file libayatana-appindicator3-dev librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf
+      - name: Generate Tauri native icons
+        run: npm run generate:icons
+      - name: Check Tauri native host
+        run: cd src-tauri && cargo check
+
+  mobile-client:
+    name: Mobile typecheck and Expo compatibility
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo install --check
+      - run: npm run typecheck

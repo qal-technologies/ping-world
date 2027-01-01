@@ -1,9 +1,9 @@
 'use client';
 
-import {motion} from 'framer-motion';
+import {motion} from 'motion/react';
 import { Lock, Crown, Sparkles, ArrowRight, LockIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useRouter } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import type { PremiumFeatureDef } from '@/lib/composer/constants';
 
 interface PremiumGateProps {
@@ -21,7 +21,7 @@ export function PremiumGate({
   showPartial = true,
   className,
 }: PremiumGateProps) {
-  const router = useRouter();
+  const router = useNavigoRouter();
 
   const handleRedirect = (e: React.MouseEvent) => {
     // Prevent underlying triggers/clicks on children or parents

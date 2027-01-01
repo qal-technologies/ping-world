@@ -1,9 +1,13 @@
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import EmailPreviewer from '@/components/dev-engines/EmailPreviewer';
 
-export const metadata = {
-  title: 'Responsive Email Template Builder',
-  description: 'Visually arrange elements, buttons, headers, and footer downlinks to compose beautiful emails ready for Gmail and Outlook.',
-};
+export const metadata = createProductPageMetadata({
+  title: "Responsive Email Template Builder",
+  description: "Compose responsive HTML email layouts with reusable sections, buttons, headers and footers.",
+  path: "/tools/email-engine",
+  keywords: ["email template builder","HTML email","responsive email"],
+  
+});
 
 export default function EmailEngineUserPage() {
   return (

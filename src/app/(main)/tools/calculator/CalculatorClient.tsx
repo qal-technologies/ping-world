@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import {
   Calculator,
   Percent,
@@ -15,9 +16,12 @@ import {
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { capFirst, cn } from '@/lib/utils';
+import { evaluateArithmeticExpression } from '@ping-world/core';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 const formatAsUserTypes = (val: string): string => {
   const clean = val.replace(/,/g, '').replace(/[^0-9.]/g, '');
@@ -36,7 +40,7 @@ const parseFormattedFloat = (val: string): number => {
 
 export default function CalculatorPage() {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const router = useNavigoRouter();
 
   // Tab control synced with URL query param `?tab=tabId`
   const urlTab = searchParams.get('tab');
@@ -146,11 +150,11 @@ export default function CalculatorPage() {
   const calculateResult = () => {
     if (!calcDisplay || calcDisplay.toString() === '0') return;
     try {
-      const res = eval(calcDisplay);
+      const result = evaluateArithmeticExpression(calcDisplay);
       setPrevCalc(calcDisplay);
-      setCalcDisplay(String(Number(res.toFixed(6))));
-    } catch (e) {
-      toast.error('Invalid Math Equation');
+      setCalcDisplay(String(Number(result.toFixed(6))));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Invalid math equation.');
     }
   };
 
@@ -424,10 +428,13 @@ export default function CalculatorPage() {
     <div className='container mx-auto px-6 py-12 max-w-5xl min-h-[calc(100vh-64px)] pb-20'>
       <div className='flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12'>
         <div>
-          <div className='badge mb-4'>
+        
+          <Link
+            className='badge mb-4'
+            href='/tools?category=utility'>
             <Calculator className='h-3.5 w-3.5' />
             Utility
-          </div>
+          </Link>
           <h1 className='text-4xl font-extrabold font-display leading-[1.1]'>
             Multi <span className='gradient-text'>Calculator.</span>
           </h1>
@@ -1168,11 +1175,11 @@ export default function CalculatorPage() {
                 <label className='text-xs font-bold text-pw-muted uppercase block mb-1'>
                   Date of Birth
                 </label>
-                <Input
-                  type='date'
+                <DatePicker
                   value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className='bg-white/5 border-white/10 h-10 text-pw-text cursor-pointer'
+                  onValueChange={setBirthDate}
+                  placeholder='Choose date of birth'
+                  className='h-10 w-full bg-white/5 text-pw-text'
                 />
               </div>
 

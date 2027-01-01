@@ -1,6 +1,7 @@
 'use client';
 
-import { quizHaptic, type Quiz } from '@/app/(main)/quiz';
+import { vibrate as quizHaptic } from '@ping-world/platform-web';
+import type { Quiz } from '@ping-world/contracts';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,6 +10,7 @@ import { LoaderCircle, Lock } from 'lucide-react';
 import type React from 'react';
 import {useState} from 'react';
 import { toast } from 'sonner';
+import { Navigo } from '@/lib/navigo';
 
 export default function Private({
   quiz,
@@ -61,7 +63,7 @@ export default function Private({
         );
       setPrivateAccessKey('');
       quizHaptic(30);
-      window.location.reload();
+      void Navigo.hardRefresh();
     } catch (error) {
       toast.error(
         error instanceof Error ?

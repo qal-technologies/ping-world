@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState, type MutableRefObject, type RefObject } from 'react';
-import type { Question, Quiz, QuizOption } from '@/app/(main)/quiz';
+import type { Question, Quiz, QuizOption } from '@ping-world/contracts';
 import { Card } from '@/components/ui/card';
 import { ThemedSlider } from '@/components/ui/themed-slider';
 import { cn } from '@/lib/utils';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
   BookOpen,

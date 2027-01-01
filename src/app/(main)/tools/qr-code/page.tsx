@@ -1,32 +1,14 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
 import QrCodeClient from "./QrCodeClient";
 
-export const metadata: Metadata = {
+export const metadata = createProductPageMetadata({
   title: "QR Code Generator",
-  description:
-    "Design customizable, high-resolution QR codes for websites, WiFi networks, SMS, contact numbers, and custom templates. Created by Qal Technologies and developer Poshcodes.",
-  keywords: [
-    "QR Code Generator",
-    "WiFi QR Code Generator",
-    "Email to QR Code",
-    "High-Res QR Code",
-    "Ping World QR Generator",
-    "Qal Technologies"
-  ],
-  openGraph: {
-    title: "QR Code Generator | Ping World",
-    description: "Design customizable, high-resolution QR codes for websites, WiFi networks, SMS, contact numbers, and custom templates.",
-    url: `${COMPANY.domain}/tools/qr-code`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "QR Code Generator | Ping World",
-    description: "Design customizable, high-resolution QR codes for websites, WiFi networks, SMS, contact numbers, and custom templates.",
-  }
-};
+  description: "Create customizable QR codes for links, Wi-Fi, email, SMS and contact details, with export options.",
+  path: "/tools/qr-code",
+  keywords: ["QR code generator","Wi-Fi QR code","vCard QR code","QR code maker"],
+  
+});
 
 export default function QrCodePage() {
   return <QrCodeClient />;

@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Shield,
   AlertTriangle,
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { useComposer } from '@/lib/composer/useComposerStore';
 import type { Platform } from '@/lib/composer/types';
 import { getPlatform } from '@/lib/composer/constants';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 const PERMISSIONS: Record<Platform, string[]> = {
   x: [
@@ -178,17 +179,17 @@ export function PrivacyPermissionModal() {
               />
               <span className='text-xs text-pw-muted group-hover:text-pw-text transition-colors'>
                 I agree to PingWorld&apos;s{' '}
-                <a
+                <Link
                   href='/terms'
                   className='text-pw-primary hover:underline'>
                   Terms of Service
-                </a>{' '}
+                </Link>{' '}
                 and{' '}
-                <a
+                <Link
                   href='/privacy'
                   className='text-pw-primary hover:underline'>
                   Privacy Policy
-                </a>
+                </Link>
               </span>
             </label>
 

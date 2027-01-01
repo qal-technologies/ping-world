@@ -190,7 +190,7 @@ export const toolDocsDb: Record<string, ToolDoc> = {
     id: "anonlink",
     title: "Anonymous Link (AnonLink)",
     category: "Engagement",
-    summary: "AnonLink allows you to receive secure, anonymous confessions, feedback, and questions from your friends or community followers. You generate a public profile link, share it on your social media bios, and collect letters securely inside a private inbox.",
+    summary: "AnonLink lets you receive messages without sharing the sender's account identity with you. Request metadata is used for abuse prevention, while raw IP addresses are not stored in message records. You generate a public profile link, share it on your social media bios, and collect letters securely inside a private inbox.",
     audience: "Individuals, social media users, curious creators, and community organizers",
     usageCount: "340,000+ anonymous submissions processed",
     versions: ["1.0", "2.0"],
@@ -217,7 +217,7 @@ export const toolDocsDb: Record<string, ToolDoc> = {
       },
       {
         title: "Anonymous Inbox Reader (Message Cards)",
-        description: "Open the 'Inbox' tab to view submissions. Messages appear as styling note blocks with timestamps, sorted by newest first. Since it's fully anonymous, no IP or identity logs are displayed.",
+        description: "Open the 'Inbox' tab to view submissions. Messages appear as styling note blocks with timestamps, sorted by newest first. The recipient never sees a sender account identity. The service uses limited request metadata for abuse prevention; raw IP addresses are not written to message records, and rate-limit storage uses a one-way hash.",
         introduced: "1.0"
       },
       {

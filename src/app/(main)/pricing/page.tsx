@@ -1,6 +1,7 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
+import { BILLING } from '@ping-world/config/billing';
 import {
   CheckCircle,
   X,
@@ -38,6 +39,8 @@ import {
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { useAppModal } from '@/components/ui/AppModalProvider';
+import { remainingPlanLabel } from '@/lib/config/plan-expiry';
+import { Navigo } from '@/lib/navigo';
 
 const TIER_ICONS: Record<PremiumTier, React.ReactNode> = {
   free: <Zap className='h-6 w-6' />,
@@ -46,155 +49,35 @@ const TIER_ICONS: Record<PremiumTier, React.ReactNode> = {
   pro: <Rocket className='h-6 w-6' />,
 };
 
-const FEATURES: {
-  label: string;
-  tiers: Record<PremiumTier, string | boolean>;
-}[] = [
-  {
-    label: 'Quiz Builder',
-    tiers: {
-      free: '5 quizzes',
-      flexible: '20 quizzes',
-      standard: '100 quizzes',
-      pro: 'Unlimited',
-    },
-  },
-  {
-    label: 'Quiz / Message Expiry',
-    tiers: {
-      free: '2 days',
-      flexible: '3–7 days',
-      standard: '7–14 days',
-      pro: 'Up to 30 days',
-    },
-  },
-  {
-    label: 'Anonymous Messages',
-    tiers: {
-      free: '20 messages',
-      flexible: '100 messages',
-      standard: '500 messages',
-      pro: 'Unlimited',
-    },
-  },
-  {
-    label: 'Public Message Board',
-    tiers: { free: false, flexible: true, standard: true, pro: true },
-  },
-  {
-    label: 'AI Requests / day',
-    tiers: { free: '5', flexible: '15', standard: '30', pro: '60' },
-  },
-  {
-    label: 'Pro-exclusive Tools',
-    tiers: { free: false, flexible: false, standard: false, pro: true },
-  },
-  {
-    label: 'CSV Export',
-    tiers: { free: true, flexible: true, standard: true, pro: true },
-  },
-  {
-    label: 'Priority Support',
-    tiers: { free: false, flexible: false, standard: true, pro: true },
-  },
-];
+const FEATURES = BILLING.comparisonFeatures.map((feature) => ({
+  label: feature.label,
+  tiers: feature.values as Record<PremiumTier, string | boolean>,
+}));
+const TIER_ORDER = [...BILLING.tierOrder] as PremiumTier[];
 
-const TIER_ORDER: PremiumTier[] = ['free', 'flexible', 'standard', 'pro'];
+const TOOL_BENEFIT_ICONS = {
+  quiz: Brain,
+  composer: Sparkles,
+  anonlink: MessageCircle,
+  pdf: FileText,
+  'text-editor': Type,
+  images: ImageIcon,
+} as const;
 
-export function remainingPlanLabel(
-  expiresAt: unknown,
-  billingCycle: unknown,
-  autoRenew?: boolean,
-) {
-  const end = typeof expiresAt === 'string' ? new Date(expiresAt) : null;
-  if (!end || !Number.isFinite(end.getTime())) return '';
-  const now = new Date();
-  if (end <= now) return 'Plan expired';
-  if (billingCycle !== 'yearly') {
-    const days = Math.max(
-      1,
-      Math.ceil((end.getTime() - now.getTime()) / 86_400_000),
-    );
-    return `${days} ${days === 1 ? 'day' : 'days'} remaining till ${autoRenew ? 'renewal' : 'expiry'}.`;
-  }
-  let months = Math.max(
-    0,
-    (end.getFullYear() - now.getFullYear()) * 12 +
-      end.getMonth() -
-      now.getMonth(),
-  );
-  const monthAnchor = new Date(now);
-  monthAnchor.setMonth(monthAnchor.getMonth() + months);
-  if (monthAnchor > end) months -= 1;
-  const remainderAnchor = new Date(now);
-  remainderAnchor.setMonth(remainderAnchor.getMonth() + months);
-  const days = Math.max(
-    0,
-    Math.ceil((end.getTime() - remainderAnchor.getTime()) / 86_400_000),
-  );
-  const parts = [
-    months > 0 ? `${months} ${months === 1 ? 'month' : 'months'}` : '',
-    days > 0 ? `${days} ${days === 1 ? 'day' : 'days'}` : '',
-  ].filter(Boolean);
-  return `${parts.join(', ') || 'Less than a day'} remaining till ${autoRenew ? 'renewal' : 'expiry'}.`;
-}
+const TOOL_BENEFIT_COLORS: Record<string, string> = {
+  quiz: 'text-pw-primary',
+  composer: 'text-pw-secondary',
+  anonlink: 'text-pw-success',
+  pdf: 'text-pw-warning',
+  'text-editor': 'text-pw-cyan',
+  images: 'text-pw-primary',
+};
 
-const TOOL_BENEFITS = [
-  {
-    id: 'quiz',
-    title: 'Quizzable Pro',
-    icon: Brain,
-    textColor: 'text-pw-primary',
-    free: 'Create 5 quizzes with up to 4 options/question.',
-    premium:
-      'Unlock unlimited questions, more than 4 options, full responsive background images, local logo uploads, and 30-day lifespans.',
-  },
-  {
-    id: 'composer',
-    title: 'Creator Hub (Post Composer)',
-    icon: Sparkles,
-    textColor: 'text-pw-secondary',
-    free: 'Basic writing with platform previews.',
-    premium:
-      'Unlock AI suggestions, translation, branding overlays, draggable logos, and unlimited post draft history syncing.',
-  },
-  {
-    id: 'anonlink',
-    title: 'Anonymous Feedback Link',
-    icon: MessageCircle,
-    textColor: 'text-pw-success',
-    free: 'Standard inbox, 2-day lifespan limit.',
-    premium:
-      'Custom link-id alias, personalized questions, 30-day lifespan, and guest-read Public Message Boards.',
-  },
-  {
-    id: 'pdf',
-    title: 'PDF Tool Studio',
-    icon: FileText,
-    textColor: 'text-pw-warning',
-    free: 'Basic document compilation.',
-    premium:
-      'Chapter-to-page book flow, automatic metrics, title & footer editing, and true textual stream extraction converters.',
-  },
-  {
-    id: 'text-editor',
-    title: 'Rich Notes & Editor Pro',
-    icon: Type,
-    textColor: 'text-pw-cyan',
-    free: 'Local markdown & rich document creation with basic exports.',
-    premium:
-      'Cloud synchronization & backup across devices, unlimited categorized notes, postcard creation, and custom filename exports.',
-  },
-  {
-    id: 'images',
-    title: 'Media Editor & Bizzcard Pro',
-    icon: ImageIcon,
-    textColor: 'text-pw-primary',
-    free: 'Standard media manipulation with watermark.',
-    premium:
-      'Unlocks all luxury business card architectures, watermark removal, custom object vector overlays, and 300 DPI ultra-high-res exports.',
-  },
-];
+const TOOL_BENEFITS = BILLING.featureBenefits.map((benefit) => ({
+  ...benefit,
+  icon: TOOL_BENEFIT_ICONS[benefit.id as keyof typeof TOOL_BENEFIT_ICONS],
+  textColor: TOOL_BENEFIT_COLORS[benefit.id] ?? 'text-pw-primary',
+}));
 
 export default function PricingPage() {
   const { premiumTier, refresh, user, isLoggedIn } = useAppContext();
@@ -398,7 +281,11 @@ export default function PricingPage() {
       if (sessionData.url) {
         toast.dismiss();
         toast.loading('Redirecting to payment...');
-        window.location.href = sessionData.url;
+        const redirected = await Navigo.to(sessionData.url, {
+          hard: true,
+          allowExternal: true,
+        });
+        if (!redirected) throw new Error('The checkout destination could not be opened safely.');
         return;
       }
 
@@ -571,10 +458,6 @@ export default function PricingPage() {
       <div className='container relative mx-auto px-4 sm:px-6 pt-14 max-w-7xl'>
         {/* Header */}
         <div className='text-center mb-16'>
-          <div className='badge border-pw-primary/20 bg-pw-primary/10 text-pw-primary mb-4 mx-auto'>
-            <Sparkles className='h-3.5 w-3.5' />
-            Pricing
-          </div>
           <h1 className='text-4xl sm:text-5xl font-extrabold font-display mb-4 leading-[1.1]'>
             Simple, <span className='gradient-text'>transparent</span> pricing.
           </h1>
@@ -630,7 +513,7 @@ export default function PricingPage() {
                       <span
                         className='text-[9px] font-black uppercase tracking-widest'
                         style={{ color: tier.color }}>
-                        {tier.badge}
+                        {tier.label.toLowerCase() !== 'free' && tier.badge}
                       </span>
                     </div>
                   </div>

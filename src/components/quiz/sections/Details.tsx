@@ -1,6 +1,6 @@
 'use client';
 
-import type { Quiz } from '@/app/(main)/quiz';
+import type { Quiz } from '@ping-world/contracts';
 import { useAppModal } from '@/components/ui/AppModalProvider';
 import { Button } from '@/components/ui/button';
 import {

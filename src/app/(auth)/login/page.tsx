@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Eye, EyeOff, Key, Mail, ArrowRight, LogIn, X } from 'lucide-react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
@@ -127,13 +127,12 @@ export default function LoginPage() {
       await refresh();
 
       // Broadcast login to all open tabs so gated pages auto-unlock
-      Navigo.broadcastAuth('logged_in', {
-        id: result.session?.user?.id,
-        email: result.session?.user?.email,
-      });
+      Navigo.broadcastAuth('logged_in');
 
       toast.success(`${user?.user_metadata?.display_name ?? 'Hello'}, Welcome back!`);
-      await Navigo.resume('/dashboard');
+      // The auth-state effect owns resume navigation. Calling resume here too
+      // can consume the saved destination twice and send the second call to
+      // the dashboard fallback.
     } catch (err: any) {
       if (!navigator.onLine) toast.error('No internet connection, Try again!');
       else toast.error(err.message || 'Failed to login');

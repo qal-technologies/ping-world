@@ -1,31 +1,13 @@
-import { COMPANY } from "@/lib/config/company";
-import type { Metadata } from "next";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
+export const metadata = createProductPageMetadata({
   title: "Text Notes",
-  description:
-    "Keep local-first offline text notes categorized, searchable, and fully secured on your device. Backup to cloud seamlessly. Created by Qal Technologies and developer Poshcodes.",
-  keywords: [
-    "Offline Notes",
-    "Local Text Notes",
-    "Markdown Editor",
-    "Note Stacking Tracker",
-    "Ping World Notes",
-    "Qal Technologies"
-  ],
-  openGraph: {
-    title: "Text Notes | Ping World",
-    description: "Keep local-first offline text notes categorized, searchable, and fully secured on your device. Backup to cloud seamlessly.",
-    url: `${COMPANY.domain}/tools/notes`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Text Notes | Ping World",
-    description: "Keep local-first offline text notes categorized, searchable, and fully secured on your device. Backup to cloud seamlessly.",
-  }
-};
+  description: "This legacy notes route redirects to the canonical text editor and notes workspace.",
+  path: "/tools/notes",
+  keywords: ["notes","text editor"],
+  noIndex: true,
+});
 
 export default function NotesPage() {
   // Redirect legacy notes tool route to the canonical rich text editor route

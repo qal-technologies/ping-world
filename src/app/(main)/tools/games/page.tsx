@@ -1,36 +1,14 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import { Suspense } from 'react';
-import type { Metadata } from 'next';
 import GamesClient from './GamesClient';
 
-export const metadata: Metadata = {
-  title: 'Tournament Table',
-  description:
-    'Auto-calculate sports league ranks, tournament points, game statistics, wins, draws, and goals in real-time. Built by Qal Technologies and developer Poshcodes.',
-  keywords: [
-    'Tournament Table',
-    'Tournament',
-    'Games Table',
-    'Standings Calculator',
-    'League Table Generator',
-    'Tournament Points Calculator',
-    'Ping World Games',
-    'Qal Technologies',
-  ],
-  openGraph: {
-    title: 'Tournament Table | Ping World',
-    description:
-      'Auto-calculate sports league ranks, tournament points, game statistics, wins, draws, and goals in real-time.',
-    url: `${COMPANY.domain}/tools/games`,
-    siteName: 'Ping World',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Tournament Table | Ping World',
-    description:
-      'Auto-calculate sports league ranks, tournament points, game statistics, wins, draws, and goals in real-time.',
-  },
-};
+export const metadata = createProductPageMetadata({
+  title: "Tournament Table",
+  description: "Build tournament and league tables with standings, points, wins, draws, losses and goal statistics.",
+  path: "/tools/games",
+  keywords: ["tournament table","league table","standings calculator","sports tournament"],
+  
+});
 
 export default function GamesTablePage() {
   return (

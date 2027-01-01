@@ -1,12 +1,8 @@
 'use client';
 
 import { useRef, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
-  Twitter,
-  Instagram,
-  Facebook,
-  Linkedin,
   Smile,
   Hash,
   ImageIcon,
@@ -21,12 +17,18 @@ import { getPlatform, PLATFORMS, FREE_LIMITS } from '@/lib/composer/constants';
 import type { Platform } from '@/lib/composer/types';
 import { EmojiPicker } from './EmojiPicker';
 import { toast } from 'sonner';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+  XBrandIcon,
+} from '@/components/icons/brand-icons';
 
 const PLATFORM_ICONS: Record<Platform, React.ElementType> = {
-  x: Twitter,
-  instagram: Instagram,
-  facebook: Facebook,
-  linkedin: Linkedin,
+  x: XBrandIcon,
+  instagram: InstagramIcon,
+  facebook: FacebookIcon,
+  linkedin: LinkedInIcon,
 };
 
 interface PlatformEditorProps {

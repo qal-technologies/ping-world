@@ -1,8 +1,9 @@
 'use client';
 
 import { ThemedSlider } from '@/components/ui/themed-slider';
+import { MAX_IMAGE_UPLOAD_BYTES } from '@ping-world/platform-web/media-limits';
 
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
 import {
   Upload,
@@ -26,13 +27,14 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
-import { makeHtml2CanvasCloneColorSafe } from '@/lib/image/html2canvas-color-safety';
+import { downloadBlob } from '@/lib/image/download-blob';
 import { cn } from '@/lib/utils';
 import {
   TRENDY_OBJECT_MOCKS,
   ObjectMockItem,
 } from '@/components/profile/ProfileAvatarDesigner';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
+import { captureElementToBlob } from '@ping-world/platform-web/dom-capture';
 
 const BORDER_PALETTES = [
   { name: 'Angel White', stops: ['#615B5B', '#ffff'] },
@@ -102,21 +104,68 @@ export default function ProfilePicMaker() {
   const [activeTab, setActiveTab] = useState('overlay');
 
   const previewRef = useRef<HTMLDivElement>(null);
+  const avatarObjectUrlRef = useRef<string | null>(null);
+  const pendingAvatarUrlsRef = useRef(new Set<string>());
+  const uploadSequenceRef = useRef(0);
+
+  useEffect(() => () => {
+    uploadSequenceRef.current += 1;
+    if (avatarObjectUrlRef.current) URL.revokeObjectURL(avatarObjectUrlRef.current);
+    for (const url of pendingAvatarUrlsRef.current) URL.revokeObjectURL(url);
+    pendingAvatarUrlsRef.current.clear();
+  }, []);
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setAvatar(ev.target?.result as string);
-      // Reset positioning for new photo
+    if (!file.type.startsWith('image/')) {
+      toast.error('Choose an image file to create your profile picture.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      toast.error(`Choose an image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB.`);
+      return;
+    }
+
+    const sequence = ++uploadSequenceRef.current;
+    const objectUrl = URL.createObjectURL(file);
+    pendingAvatarUrlsRef.current.add(objectUrl);
+    const probe = new window.Image();
+    probe.onload = () => {
+      pendingAvatarUrlsRef.current.delete(objectUrl);
+      if (sequence !== uploadSequenceRef.current) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      if (
+        !probe.naturalWidth ||
+        !probe.naturalHeight ||
+        probe.naturalWidth * probe.naturalHeight > 40_000_000
+      ) {
+        URL.revokeObjectURL(objectUrl);
+        toast.error('This image exceeds the 40-megapixel editing limit.');
+        return;
+      }
+
+      const previousUrl = avatarObjectUrlRef.current;
+      avatarObjectUrlRef.current = objectUrl;
+      setAvatar(objectUrl);
+      if (previousUrl && previousUrl !== objectUrl) URL.revokeObjectURL(previousUrl);
       setZoom(100);
       setPanX(0);
       setPanY(0);
       setRotation(0);
       toast.success('Image uploaded!');
     };
-    reader.readAsDataURL(file);
+    probe.onerror = () => {
+      pendingAvatarUrlsRef.current.delete(objectUrl);
+      URL.revokeObjectURL(objectUrl);
+      if (sequence === uploadSequenceRef.current) {
+        toast.error('This image could not be decoded.');
+      }
+    };
+    probe.src = objectUrl;
   };
 
   const handleSelectMock = (mock: ObjectMockItem) => {
@@ -128,6 +177,14 @@ export default function ProfilePicMaker() {
       setMockY(mock.defaultY || 0);
       setMockX(0);
     }
+  };
+
+  const clearAvatar = () => {
+    uploadSequenceRef.current += 1;
+    if (avatarObjectUrlRef.current) URL.revokeObjectURL(avatarObjectUrlRef.current);
+    avatarObjectUrlRef.current = null;
+    setAvatar(null);
+    resetFraming();
   };
 
   const handleRotate = () => {
@@ -143,39 +200,24 @@ export default function ProfilePicMaker() {
   };
 
   const handleExport = async () => {
-    if (!previewRef.current) return;
-    previewRef.current.dataset.captureRoot ||= crypto.randomUUID();
+    const source = previewRef.current;
+    if (!source || exporting) return;
     setExporting(true);
     try {
-      const { default: html2canvas } = await import('html2canvas');
-
-      const canvas = await html2canvas(previewRef.current, {
+      const blob = await captureElementToBlob(source, {
         backgroundColor: null,
         scale: 4,
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        foreignObjectRendering: true,
-        onclone: (clonedDoc) =>
-          makeHtml2CanvasCloneColorSafe(previewRef.current!, clonedDoc),
+        maxPixels: 8_000_000,
+        type: 'image/png',
       });
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (value) =>
-            value ?
-              resolve(value)
-            : reject(new Error('Could not encode image.')),
-          'image/png',
-        ),
-      );
-      const url = URL.createObjectURL(await tagImageBlob(blob));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `pingworld-avatar-${Date.now()}.png`;
-      a.click();
+      const attributedBlob = await tagImageBlob(blob);
+      if (attributedBlob.type !== 'image/png') {
+        throw new Error('The export metadata step changed the PNG format.');
+      }
+      downloadBlob(attributedBlob, `pingworld-avatar-${Date.now()}.png`);
       toast.success('Profile avatar exported!');
-    } catch (e) {
-      toast.error(`Export failed. Please try again. ${e}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? `Export failed: ${error.message}` : 'Profile image export failed. Please try again.');
     } finally {
       setExporting(false);
     }
@@ -499,7 +541,7 @@ export default function ProfilePicMaker() {
                       className='flex flex-col items-center justify-center text-white/80 p-4 text-center bg-transparent border-none w-fit h-fit text-xs w-6 h-6 rounded-full bg-white/2 bkblur'
                       onClick={() => {
                         if(avatar) {
-                          setAvatar(null);
+                          clearAvatar();
                         } else {
                           document.getElementById('profile-upload-input')?.click();
                         }

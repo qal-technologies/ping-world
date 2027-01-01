@@ -1,0 +1,68 @@
+{
+  "name": "Ping World",
+  "shortName": "Ping World",
+  "tagline": "Your world of tools.",
+  "description": "A hybrid multi-utility and creator platform for productivity, media, content and everyday digital workflows.",
+  "version": "1.0.0",
+  "launchDate": "2026-08-01",
+  "urls": {
+    "web": "https://ping-world.vercel.app",
+    "support": "mailto:ping.world@gmail.com",
+    "developer": "https://pascodes-tech.netlify.app"
+  },
+  "supportEmail": "ping.world@gmail.com",
+  "developer": {
+    "name": "Poshcodes",
+    "contact": "https://wa.me/2349016561308",
+    "website": "https://pascodes-tech.netlify.app"
+  },
+  "social": {
+    "youtube": "https://www.youtube.com/@ping-world",
+    "x": "https://x.com/ping_world",
+    "instagram": "https://www.instagram.com/ping.world",
+    "linkedin": "https://www.linkedin.com/company/ping-world"
+  },
+  "legal": {
+    "privacyPath": "/privacy",
+    "termsPath": "/terms"
+  },
+  "website": {
+    "locale": "en",
+    "category": "Productivity & Utilities",
+    "classification": "Web Application",
+    "themeColor": "#0A0C1B",
+    "logoPath": "/images/logo.png",
+    "manifestPath": "/manifest.webmanifest",
+    "applicationDescription": "A collection of productivity, content creation, media and utility tools for everyday digital workflows.",
+    "keywords": [
+      "Ping World tools",
+      "online productivity tools",
+      "quiz builder",
+      "PDF tool",
+      "image editor",
+      "image editing tool",
+      "URL shortener",
+      "QR code generator",
+      "anonymous messaging",
+      "image toolkit",
+      "content creation tools",
+      "quiz",
+      "quiz taker",
+      "social media platform",
+      "creator hub",
+      "calculator",
+      "currency converter",
+      "free tools",
+      "media editor",
+      "document tools"
+    ],
+    "countryName": "Nigeria",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Web",
+    "browserRequirements": "Requires JavaScript and a modern web browser.",
+    "backgroundColor": "#02040f",
+    "display": "standalone",
+    "orientation": "portrait",
+    "startUrl": "/"
+  }
+}

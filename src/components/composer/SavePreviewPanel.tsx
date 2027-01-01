@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Download,
   Eye,
@@ -11,9 +11,6 @@ import {
   Loader2,
   Image as ImageIcon,
   Crown,
-  Instagram,
-  Facebook,
-  Linkedin,
   ToggleLeft,
   ToggleRight,
   Moon,
@@ -27,7 +24,13 @@ import { PremiumGate } from './PremiumGate';
 import { LivePreview } from './LivePreview';
 import { toast } from 'sonner';
 import { XIcon } from '@/components/ui/XIcon';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+} from '@/components/icons/brand-icons';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 const cleanExportFeature = PREMIUM_FEATURES.find(
   (f) => f.id === 'clean_preview',
@@ -35,9 +38,9 @@ const cleanExportFeature = PREMIUM_FEATURES.find(
 
 const PLATFORM_ICONS: Record<Platform, React.ElementType> = {
   x: XIcon,
-  instagram: Instagram,
-  facebook: Facebook,
-  linkedin: Linkedin,
+  instagram: InstagramIcon,
+  facebook: FacebookIcon,
+  linkedin: LinkedInIcon,
 };
 
 export function SavePreviewPanel() {
@@ -313,11 +316,11 @@ export function SavePreviewPanel() {
                 <div className='px-4 pb-4'>
                   <p className='text-[10px] text-pw-muted text-center'>
                     Free exports include PingWorld watermark.{' '}
-                    <a
+                    <Link
                       href='/pricing'
                       className='text-pw-primary hover:underline'>
                       Upgrade
-                    </a>{' '}
+                    </Link>{' '}
                     for clean exports.
                   </p>
                 </div>

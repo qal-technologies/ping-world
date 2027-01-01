@@ -1,36 +1,13 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
 import EditorClient from "./EditorClient";
 
-export const metadata: Metadata = {
-  title: "Text Editor",
-  description:
-    "Switch seamlessly between rich document editing and modern visual social media post card creation. Provided by Qal Technologies and engineered by Poshcodes.",
-  keywords: [
-    "Text Editor",
-    "Post Card Maker",
-    "Social Card Generator",
-    "Ping World Editor",
-    "Tiptap Editor",
-    "Canvas Editor",
-    'Ping World',
-  ],
-  openGraph: {
-    title: "Text Editor | Ping World",
-    description: "Switch seamlessly between rich document editing and modern visual social media post card creation. Provided by Basic Alley LLC.",
-    url: `${COMPANY.domain}/text-editor`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Text Editor| Ping World",
-    description: "Switch seamlessly between rich document editing and modern visual social media post card creation. Provided by Basic Alley LLC.",
-  },
-  alternates: {
-    canonical:'/text-editor',
-  },
-};
+export const metadata = createProductPageMetadata({
+  title: "Text Editor & Document Workspace",
+  description: "Create and edit rich-text documents, notes and visual post cards with local-first editing and export workflows.",
+  path: "/text-editor",
+  keywords: ["text editor", "rich text editor", "notes", "post card maker", "document editor"],
+});
 
 export default function EditorPage() {
   return <EditorClient />;

@@ -132,7 +132,7 @@ const PROFANITY_WORDS = [
   'dick',
 ];
 
-export function analyzeFeedback(comment: string, rating?: number) {
+function analyzeFeedback(comment: string, rating?: number) {
   const lower = comment.toLowerCase();
 
   let positiveScore = 0;

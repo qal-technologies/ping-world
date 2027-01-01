@@ -1,4 +1,5 @@
-import type { Quiz } from '@/app/(main)/quiz/';
+import type { Quiz } from '@ping-world/contracts';
+import { normalizeQuizCustomUrl } from '@ping-world/core';
 import { supabase, supabaseStorage } from './supabase';
 import { optimizeImageForStorage } from './media-optimization';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
@@ -796,7 +797,7 @@ function normalizeQuizRow(row: any) {
       Array.isArray(row?.questions) ? row.questions : settings.questions || [],
     responses:
       Array.isArray(row?.responses) ? row.responses : settings.responses || [],
-    customUrl: row?.custom_id || settings.customUrl || row?.customUrl || '',
+    customUrl: normalizeQuizCustomUrl(row?.custom_id) ?? normalizeQuizCustomUrl(settings.customUrl) ?? normalizeQuizCustomUrl(row?.customUrl) ?? '',
   };
 }
 
@@ -858,11 +859,19 @@ async function persistQuizMedia(value: any, path: string) {
   const blob = await optimizeImageForStorage(await response.blob());
   if (blob.size > 50 * 1024 * 1024)
     throw new Error('Quiz images must be smaller than 50 MB to upload.');
-  const extension =
-    (blob.type.split('/')[1] || 'bin')
-      .split(';')[0]
-      .replace(/[^a-zA-Z0-9]/g, '')
-      .slice(0, 12) || 'bin';
+  const imageExtensions: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/apng': 'apng',
+    'image/avif': 'avif',
+    'image/svg+xml': 'svg',
+    'image/bmp': 'bmp',
+  };
+  const normalizedType = blob.type.toLowerCase().split(';')[0];
+  const extension = imageExtensions[normalizedType] ||
+    (normalizedType.split('/')[1] || 'bin').replace(/[^a-zA-Z0-9]/g, '').slice(0, 12) || 'bin';
   const storagePath = `${path}-${await blobFingerprint(blob)}.${extension}`;
   const contentType = blob.type || unpacked.type || 'application/octet-stream';
   const {
@@ -978,6 +987,39 @@ async function externalizeQuizMedia(quiz: any, userId: string) {
   return output;
 }
 
+async function saveQuizPayloadThroughApi(payload: Record<string, unknown>): Promise<void> {
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) {
+    throw new Error('Sign in again to sync this assessment.');
+  }
+
+  const response = await fetch(
+    `/api/quizzes/${encodeURIComponent(String(payload.id || ''))}`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+    },
+  );
+  const result = await response.json().catch(() => null) as
+    | { error?: unknown }
+    | null;
+  if (!response.ok) {
+    throw new Error(
+      typeof result?.error === 'string'
+        ? result.error
+        : 'The assessment could not be synced.',
+    );
+  }
+}
+
 async function buildSupabasePayload(
   type: StorageItem['type'],
   content: any,
@@ -989,23 +1031,10 @@ async function buildSupabasePayload(
   if (type === 'quiz') {
     const remoteContent = await externalizeQuizMedia(content, userId);
     const settings = { ...remoteContent };
-    // Moderation state is server-owned and survives ordinary quiz edits. Never
-    // let a stale local draft accidentally unpause an assessment under review.
-    try {
-      const { data: existing } = await supabase
-        .from('quizzes')
-        .select('settings')
-        .eq('id', baseId)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (existing?.settings?.moderationStatus === 'under_review') {
-        settings.moderationStatus = 'under_review';
-        settings.moderationPausedAt = existing.settings.moderationPausedAt;
-      }
-    } catch {
-      // If the moderation flag cannot be read, continue with the save; the
-      // normal owner RLS and server report route still control public access.
-    }
+    // Moderation state is server-owned. The quiz persistence API preserves it
+    // atomically so offline drafts cannot unpause an assessment under review.
+    delete settings.moderationStatus;
+    delete settings.moderationPausedAt;
     [
       'id',
       'user_id',
@@ -1061,7 +1090,7 @@ async function buildSupabasePayload(
       enforceIdentity: remoteContent.enforceIdentity,
       endScreen: remoteContent.endScreen,
       expires_at: remoteContent.expires_at,
-      custom_id: remoteContent.customUrl || remoteContent.custom_id || null,
+      custom_id: normalizeQuizCustomUrl(remoteContent.customUrl) ?? normalizeQuizCustomUrl(remoteContent.custom_id) ?? null,
       settings,
       updated_at: timestamp,
     };
@@ -1152,12 +1181,48 @@ async function syncFromRemote(
     // Prevent anonymous full-table scans for private data
     if (!session) return;
 
+    if (!session.user.email_confirmed_at) return;
+
+    if (type === 'quiz') {
+      const rows: any[] = [];
+      let offset = 0;
+      while (true) {
+        const response = await fetch(
+          `/api/quizzes?offset=${offset}&limit=500`,
+          {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            cache: 'no-store',
+          },
+        );
+        if (!response.ok) {
+          console.warn('[HybridStorage] Could not load quiz library through the API:', response.status);
+          return;
+        }
+        const payload = await response.json() as {
+          quizzes?: unknown[];
+          nextOffset?: number | null;
+        };
+        if (!Array.isArray(payload.quizzes)) return;
+        rows.push(...payload.quizzes);
+        if (
+          typeof payload.nextOffset !== 'number' ||
+          payload.nextOffset <= offset
+        ) break;
+        offset = payload.nextOffset;
+        if (activeStorageUserId !== cacheOwner) return;
+      }
+      if (activeStorageUserId !== cacheOwner) return;
+      const merged = await mergeIntoLocal('quiz', rows, cacheOwner);
+      onUpdate?.(flattenItems(merged));
+      return;
+    }
+
     const rows: any[] = [];
     let offset = 0;
     let remoteReadComplete = false;
     while (true) {
       const orderColumn =
-        type === 'message' || type === 'link' || type === 'quiz' ?
+        type === 'message' || type === 'link' ?
           'created_at'
         : 'updated_at';
       let query = supabase
@@ -1646,12 +1711,15 @@ async function insertQuizResponse(quizId: string, response: any) {
     await HybridStorage.saveQuizAttemptDraft(quizId, draft);
   }
   const { data: authSession } = await supabase.auth.getSession();
+  const accessToken = authSession.session?.access_token || '';
   const result = await fetch('/api/quiz-responses', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
     body: JSON.stringify({
       quizId,
-      accessToken: authSession.session?.access_token || '',
       response: {
         ...response,
         answers,
@@ -1721,7 +1789,9 @@ async function externalizeResponseMedia(quizId: string, response: any) {
         'image/png': 'png',
         'image/webp': 'webp',
         'image/gif': 'gif',
+        'image/apng': 'apng',
         'image/avif': 'avif',
+        'image/svg+xml': 'svg',
         'image/bmp': 'bmp',
       };
       const extension =
@@ -1731,7 +1801,7 @@ async function externalizeResponseMedia(quizId: string, response: any) {
           ?.replace(/[^a-zA-Z0-9]/g, '')
           .slice(0, 12) ||
         'bin';
-      const path = `${safeStorageSegment(quizId)}/${safeStorageSegment(String(response.submissionId || response.attemptId || 'pending'))}/${safeStorageSegment(String(answer.questionId || index))}-${await blobFingerprint(blob)}.${extension}`;
+      const path = `${safeStorageSegment(quizId)}/${safeStorageSegment(String(response.attemptId))}/${safeStorageSegment(String(answer.questionId || index))}-${await blobFingerprint(blob)}.${extension}`;
       if (!response.attemptId || !response.attemptToken) {
         throw new Error(
           'This response upload has no active attempt authorization. Keep the response saved locally and retry from the assessment.',
@@ -1749,6 +1819,7 @@ async function externalizeResponseMedia(quizId: string, response: any) {
           questionId: String(answer.questionId || ''),
           objectPath: path,
           contentType,
+          fileSize: blob.size,
         }),
       });
       const signed = await signingResponse.json().catch(() => null);
@@ -2019,9 +2090,36 @@ export const HybridStorage = {
         ) + attempts
       );
     }
+    if (type === 'quiz' && isOnline()) {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.access_token && session.user.email_confirmed_at) {
+          const response = await fetch(
+            `/api/quizzes?count=1${id ? `&id=${encodeURIComponent(id)}` : ''}`,
+            {
+              headers: { Authorization: `Bearer ${session.access_token}` },
+              cache: 'no-store',
+            },
+          );
+          if (response.ok) {
+            const payload = await response.json() as { totalCount?: unknown };
+            if (typeof payload.totalCount === 'number') {
+              const pendingLocal = (
+                await readLocal('quiz', activeStorageUserId)
+              ).filter((item) => !item.is_synced && (!id || item.id === id)).length;
+              return payload.totalCount + pendingLocal;
+            }
+          }
+        }
+      } catch {
+        /* Fall back to the local cache when the quiz API is unavailable. */
+      }
+    }
     const localMatch = (item: StorageItem) => !id || item.id === id;
     const table = storageNames[type].table;
-    if (table && !LOCAL_ONLY_TYPES.includes(type) && isOnline()) {
+    if (type !== 'quiz' && table && !LOCAL_ONLY_TYPES.includes(type) && isOnline()) {
       try {
         const {
           data: { session },
@@ -2679,8 +2777,13 @@ export const HybridStorage = {
             userId,
             timestamp,
           );
-          let { error } = await supabase.from(tableName(type)).upsert(payload);
-          if (error?.code === '23503' && error.message.includes('profiles')) {
+          let error: { code?: string; message?: string } | null = null;
+          if (type === 'quiz') {
+            await saveQuizPayloadThroughApi(payload);
+          } else {
+            ({ error } = await supabase.from(tableName(type)).upsert(payload));
+          }
+          if (error?.code === '23503' && error.message?.includes('profiles')) {
             await supabase.from('profiles').upsert({
               id: userId,
               username: 'user_' + userId.substring(0, 8),
@@ -2767,14 +2870,17 @@ export const HybridStorage = {
               timestamp,
             );
 
-            let { error } = await supabase
-              .from(tableName(type))
-              .upsert(payload);
+            let error: { code?: string; message?: string } | null = null;
+            if (type === 'quiz') {
+              await saveQuizPayloadThroughApi(payload);
+            } else {
+              ({ error } = await supabase.from(tableName(type)).upsert(payload));
+            }
 
             if (activeStorageUserId !== saveOwner) return;
 
             // Auto-heal missing profile if trigger failed
-            if (error?.code === '23503' && error.message.includes('profiles')) {
+            if (error?.code === '23503' && error.message?.includes('profiles')) {
               await supabase.from('profiles').upsert({
                 id: userId,
                 username: 'user_' + userId.substring(0, 8),
@@ -2850,6 +2956,40 @@ export const HybridStorage = {
     }
 
     return localFlat;
+  },
+
+  /** Update a cached record after its remote mutation has already succeeded. */
+  async updateLocal(
+    id: string,
+    type: StorageItem['type'],
+    updates: Record<string, unknown>,
+  ): Promise<boolean> {
+    const owner = activeStorageUserId;
+    const rows = await readLocal(type, owner);
+    const item = rows.find((entry) => entry.id === id);
+    if (!item || activeStorageUserId !== owner) return false;
+    item.content = {
+      ...(item.content && typeof item.content === 'object' ? item.content : {}),
+      ...updates,
+    };
+    item.updated_at = new Date().toISOString();
+    item.is_synced = true;
+    return writeLocal(type, rows, owner);
+  },
+
+  /** Remove a cached record after its remote deletion has already succeeded. */
+  async removeLocal(
+    id: string,
+    type: StorageItem['type'],
+  ): Promise<boolean> {
+    const owner = activeStorageUserId;
+    const rows = await readLocal(type, owner);
+    if (activeStorageUserId !== owner) return false;
+    return writeLocal(
+      type,
+      rows.filter((entry) => entry.id !== id),
+      owner,
+    );
   },
 
   /* A way to get an exact quiz by it's id without reading an entire collection from it */

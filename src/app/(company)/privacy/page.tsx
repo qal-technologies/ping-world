@@ -1,17 +1,12 @@
-import type { Metadata } from 'next';
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import PrivacyClient from './PrivacyClient';
 
-export const metadata: Metadata = {
-  title: 'Privacy Policy',
-  description:
-    'Review our standard cookies policy and client-side on-device security guidelines. Operated by Basic Alley LLC.',
-  keywords: [
-    'Privacy Policy',
-    'Data Protection',
-    'No tracking policy',
-    'Basic Alley LLC',
-  ],
-};
+export const metadata = createProductPageMetadata({
+  title: "Privacy Policy",
+  description: "Understand how Ping World handles account information, local processing, connected services and privacy controls.",
+  path: "/privacy",
+  keywords: ["privacy policy","data protection","local-first privacy"],
+});
 
 export default function PrivacyPage() {
   return <PrivacyClient />;

@@ -1,11 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
-  Instagram,
-  Facebook,
-  Linkedin,
   Plus,
   Check,
   ChevronRight,
@@ -13,16 +10,22 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Navigo } from '@/lib/navigo';
 import { useComposer } from '@/lib/composer/useComposerStore';
 import { PLATFORMS, OAUTH_CONFIG } from '@/lib/composer/constants';
 import type { Platform, ConnectedAccount } from '@/lib/composer/types';
 import { XIcon } from '@/components/ui/XIcon';
+import {
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
+} from '@/components/icons/brand-icons';
 
 const PLATFORM_ICONS: Record<Platform, React.ElementType> = {
   x: XIcon,
-  instagram: Instagram,
-  facebook: Facebook,
-  linkedin: Linkedin,
+  instagram: InstagramIcon,
+  facebook: FacebookIcon,
+  linkedin: LinkedInIcon,
 };
 
 const DEMO_ACCOUNTS: Record<Platform, ConnectedAccount> = {
@@ -80,11 +83,8 @@ export function AccountConnector() {
     const hasRealKey = !config.clientId.startsWith('PLACEHOLDER');
 
     if (hasRealKey) {
-      // Real OAuth redirect — assign inside a regular function to satisfy linter
-      const redirect = () => {
-        window.location.href = config.redirectUri;
-      };
-      redirect();
+      // External OAuth navigation is validated and delegated by Navigo.
+      void Navigo.to(config.redirectUri, { hard: true, allowExternal: true });
     } else {
       // Demo mode — connect with demo account
       dispatch({

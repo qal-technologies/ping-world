@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   Puzzle,
   MessageSquare,
@@ -19,18 +19,16 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { toast } from 'sonner';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { HybridStorage } from '@/lib/storage-utils';
 import { useAppContext } from '@/context/AppContext';
 import { PREMIUM_TIERS } from '@/lib/config/premium';
 import { SITE } from '@/lib/config/site';
-import { useRouter } from 'next/navigation';
 import { Navigo } from '@/lib/navigo';
 import InAppNotificationCenter from '@/components/notifications/InAppNotificationCenter';
 
 export default function GeneralDashboard() {
   const { premiumTier, username, user, refresh } = useAppContext();
-  const router = useRouter();
 
   const tierConfig = PREMIUM_TIERS[premiumTier];
   const [stats, setStats] = useState({
@@ -266,12 +264,12 @@ export default function GeneralDashboard() {
               </div>
 
               {stats.messages > 0 && (
-                <Link href='/message mt-4'>
+                <Link href='/message'>
                   <div className='p-2 bg-pw-primary/10 border border-pw-primary/20 rounded-xl flex items-center justify-between hover:bg-pw-primary/20 transition-colors cursor-pointer bkblur'>
                     <div className='flex items-center gap-2'>
                       <BellDot className='h-4 w-4 text-pw-primary' />
                       <span className='text-xs font-bold text-pw-primary'>
-                        Unread Messages
+                        Open Inbox
                       </span>
                     </div>
                     <span className='w-5 h-5 rounded-full bg-pw-primary text-white text-[10px] font-bold grid place-items-center'>

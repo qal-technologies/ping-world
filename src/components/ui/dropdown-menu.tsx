@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 
 import { cn } from '@/lib/utils';
+import type { ControlAppearanceProps } from './control-appearance';
 import { ChevronRightIcon, CheckIcon } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
@@ -41,16 +42,21 @@ function DropdownMenuContent({
   side = 'bottom',
   sideOffset = 4,
   className,
+  showBorder = true,
+  showBackground = true,
+  compact = false,
+  showShadow = true,
   ...props
-}: MenuPrimitive.Popup.Props &
-  Pick<
+}: MenuPrimitive.Popup.Props & Pick<ControlAppearanceProps, 'showBorder' | 'showBackground' | 'compact'> & {
+    showShadow?: boolean;
+  } & Pick<
     MenuPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset'
   >) {
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
-        className='isolate z-50 outline-none'
+        className='isolate z-[var(--pw-z-dropdown)] outline-none'
         align={align}
         alignOffset={alignOffset}
         side={side}
@@ -58,7 +64,11 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot='dropdown-menu-content'
           className={cn(
-            'z-50 max-h-(--available-height) w-(--anchor-width) min-w-35 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl bg-popover/70 bkblur p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95',
+            'max-h-(--available-height) w-(--anchor-width) min-w-35 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl text-popover-foreground duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95',
+            showBorder && 'ring-1 ring-foreground/10',
+            showBackground && 'pw-glass-surface',
+            showShadow && 'shadow-lg',
+            compact ? 'p-0.5' : 'p-1',
             className,
           )}
           {...props}
@@ -139,9 +149,11 @@ function DropdownMenuSubTrigger({
   className,
   inset,
   children,
+  showChevron = true,
   ...props
 }: MenuPrimitive.SubmenuTrigger.Props & {
   inset?: boolean;
+  showChevron?: boolean;
 }) {
   return (
     <MenuPrimitive.SubmenuTrigger
@@ -153,7 +165,7 @@ function DropdownMenuSubTrigger({
       )}
       {...props}>
       {children}
-      <ChevronRightIcon className='ml-auto' />
+      {showChevron && <ChevronRightIcon className='ml-auto' />}
     </MenuPrimitive.SubmenuTrigger>
   );
 }
@@ -170,7 +182,7 @@ function DropdownMenuSubContent({
     <DropdownMenuContent
       data-slot='dropdown-menu-sub-content'
       className={cn(
-        'w-auto min-w-[96px] rounded-lg bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+        'w-auto min-w-[96px] rounded-lg p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-200 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
         className,
       )}
       align={align}
@@ -187,9 +199,11 @@ function DropdownMenuCheckboxItem({
   children,
   checked,
   inset,
+  showIndicator = true,
   ...props
 }: MenuPrimitive.CheckboxItem.Props & {
   inset?: boolean;
+  showIndicator?: boolean;
 }) {
   return (
     <MenuPrimitive.CheckboxItem
@@ -201,13 +215,13 @@ function DropdownMenuCheckboxItem({
       )}
       checked={checked}
       {...props}>
-      <span
+      {showIndicator && <span
         className='pointer-events-none absolute right-2 flex items-center justify-center'
         data-slot='dropdown-menu-checkbox-item-indicator'>
         <MenuPrimitive.CheckboxItemIndicator>
           <CheckIcon />
         </MenuPrimitive.CheckboxItemIndicator>
-      </span>
+      </span>}
       {children}
     </MenuPrimitive.CheckboxItem>
   );
@@ -226,9 +240,11 @@ function DropdownMenuRadioItem({
   className,
   children,
   inset,
+  showIndicator = true,
   ...props
 }: MenuPrimitive.RadioItem.Props & {
   inset?: boolean;
+  showIndicator?: boolean;
 }) {
   return (
     <MenuPrimitive.RadioItem
@@ -239,13 +255,13 @@ function DropdownMenuRadioItem({
         className,
       )}
       {...props}>
-      <span
+      {showIndicator && <span
         className='pointer-events-none absolute right-2 flex items-center justify-center'
         data-slot='dropdown-menu-radio-item-indicator'>
         <MenuPrimitive.RadioItemIndicator>
           <CheckIcon />
         </MenuPrimitive.RadioItemIndicator>
-      </span>
+      </span>}
       {children}
     </MenuPrimitive.RadioItem>
   );

@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useSearchParams } from 'next/navigation';
+import { Navigo, useNavigoRouter } from '@/lib/navigo';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Puzzle,
   Plus,
@@ -17,7 +18,6 @@ import {
   MessageSquare,
   RefreshCw,
   Play,
-  BarChart2,
   Crown,
   CloudCheck,
   EyeOff,
@@ -26,6 +26,7 @@ import {
   LoaderCircle,
   Copy,
   Clock,
+  Radio,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -49,7 +50,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { HybridStorage } from '@/lib/storage-utils';
 import { useAppContext } from '@/context/AppContext';
-import { computeExpiry } from '@/lib/config/premium';
+import { computeExpiry, PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
 import ActivityIndicator from '@/components/ui/ActivityIndicator';
 import { DEFAULT_PINGWORLD_SHOWCASE_QUIZ } from '@/lib/quiz/default-quiz-template';
 import {
@@ -65,61 +66,20 @@ import {
 import { decodeStoredCorrectAnswer } from '@/lib/quiz/quiz-evaluation';
 import { exportQuizFeedbackPdf } from '@/lib/quiz/pdf-export';
 import { useAppFileViewer } from '@/components/shared/AppFileViewer';
-import { type Quiz, type QuestionType, quizHaptic } from '.';
+import ShareCopyButton from '@/components/shared/ShareCopyButton';
+import { vibrate as quizHaptic } from '@ping-world/platform-web';
+import type { Quiz } from '@ping-world/contracts';
 import { supabase } from '@/lib/supabase';
 import { useInAppNotification } from '@/lib/notifications/useInAppNotification';
 import NextImage from 'next/image';
 import QuizBuilder from '@/components/quiz/Builder';
+import { QuizAnalyticsPanel } from '@/components/quiz/QuizAnalyticsPanel';
 import { capFirst, cn } from '@/lib/utils';
-import { countQuestions } from '@/components/quiz/func';
+import { countQuestions, seedTemplateStorageKey, computeQuizExpiry, quizExpiryCountdown } from '@/components/quiz/func';
 import { COMPANY } from '@/lib/config/company';
-
-const seedTemplateStorageKey = () => `pw_quiz_template_v1`;
-
-// Helper: compute a capped expiry date max 3 days out
-export function computeQuizExpiry(daysUntilExpiry: number): string {
-  const capped = Math.min(Math.max(daysUntilExpiry, 1), 3);
-  const d = new Date();
-  d.setDate(d.getDate() + capped);
-  return d.toISOString();
-}
-
-// Helper: human-readable countdown from now to expiry
-export function quizExpiryCountdown(expires_at: string): {
-  label: string;
-  urgent: boolean;
-} {
-  const diff = new Date(expires_at).getTime() - Date.now();
-  if (diff <= 0) return { label: 'Expired', urgent: true };
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const days = Math.floor(hours / 24);
-  const remHours = hours % 24;
-  if (days >= 1)
-    return { label: `${days}d ${remHours}h left`, urgent: days === 0 };
-  return { label: `${hours}h left`, urgent: hours < 6 };
-}
-
-const isExpired = async (quiz: Quiz): Promise<boolean> => {
-  const now = Date.now();
-  if (quiz.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id || quiz.isTemplate)
-    return false;
-  if (quiz.expires_at) {
-    const expiresAt = new Date(quiz.expires_at).getTime();
-    const isExpired = expiresAt < now;
-    return isExpired;
-  } else {
-    return false;
-  }
-};
-
-const generateQuizId = () => {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto)
-    return crypto.randomUUID();
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
-    const random = (Math.random() * 16) | 0;
-    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
-  });
-};
+import { calculateQuizAnalytics, normalizeQuizCustomUrl, quizHasBranching, resolveQuizAnswerToText, validateQuizDraft } from '@ping-world/core';
+import { downloadBlob } from '@/lib/image/download-blob';
+import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
 
 const normalizeQuizRecord = (quiz: any): Quiz => ({
   ...quiz,
@@ -135,13 +95,13 @@ const normalizeQuizRecord = (quiz: any): Quiz => ({
   createdAt:
     Number(quiz.createdAt) ||
     (quiz.created_at ? new Date(quiz.created_at).getTime() : Date.now()),
-  customUrl: quiz.custom_id || quiz.customUrl || undefined,
+  customUrl: normalizeQuizCustomUrl(quiz.customUrl) ?? normalizeQuizCustomUrl(quiz.custom_id),
 });
 
 // --- Components ---
 
 export default function QuizPage() {
-  const router = useRouter();
+  const router = useNavigoRouter();
   const searchParams = useSearchParams();
   const { openFile } = useAppFileViewer();
   const [isNameModalOpen, setIsNameModalOpen] = useState(false);
@@ -156,7 +116,12 @@ export default function QuizPage() {
   const { premiumTier, isFeatureUnlocked, user, username, isLoading } =
     useAppContext();
   const quizUnlocked = isFeatureUnlocked('quiz');
-  const assessmentTier = quizUnlocked ? premiumTier : 'free';
+  const configuredAssessmentTier = resolveTier(premiumTier);
+  const assessmentTier = !quizUnlocked
+    ? 'free'
+    : configuredAssessmentTier === 'free'
+      ? 'flexible'
+      : configuredAssessmentTier;
 
   const triggerExport = (
     defaultName: string,
@@ -181,6 +146,13 @@ export default function QuizPage() {
   };
 
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const savedAssessmentCount = useMemo(
+    () => quizzes.filter(
+      (item) => !item.isTemplate && item.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id,
+    ).length,
+    [quizzes],
+  );
+  const maxSavedAssessments = PREMIUM_TIERS[assessmentTier].maxQuizzes;
   const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(true);
   const [responseCounts, setResponseCounts] = useState<Record<string, number>>(
     {},
@@ -191,6 +163,17 @@ export default function QuizPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
   const [viewingResponses, setViewingResponses] = useState<Quiz | null>(null);
+  const viewingAnalytics = useMemo(() => {
+    if (!viewingResponses) return null;
+    return calculateQuizAnalytics({
+      type: viewingResponses.type,
+      surveyType: viewingResponses.surveyType,
+      questions: viewingResponses.questions || [],
+      responses: viewingResponses.responses || [],
+      responsesTotalCount: viewingResponses.responsesTotalCount,
+      isProTier: quizUnlocked,
+    });
+  }, [viewingResponses, quizUnlocked]);
   const feedbackScrollRef = useRef<HTMLDivElement | null>(null);
   const feedbackLoadMoreRef = useRef<HTMLDivElement | null>(null);
   const loadingResponseOffsetRef = useRef<string | null>(null);
@@ -206,7 +189,13 @@ export default function QuizPage() {
   );
 
   const sortQuizCards = (items: Quiz[]) =>
-    [...items].sort((left, right) => {
+    items.map((item) => {
+      const stored = item as Quiz & { custom_id?: unknown };
+      return {
+        ...item,
+        customUrl: normalizeQuizCustomUrl(stored.customUrl) ?? normalizeQuizCustomUrl(stored.custom_id),
+      };
+    }).sort((left, right) => {
       const leftTemplate =
         left.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id || left.isTemplate;
       const rightTemplate =
@@ -325,21 +314,16 @@ export default function QuizPage() {
     if (!isCreating) return;
     const historyMarker = `pw-quiz-builder-${Date.now()}`;
     const builderUrl = window.location.href;
-    window.history.pushState(
-      { ...(window.history.state || {}), quizBuilder: historyMarker },
-      '',
-      builderUrl,
-    );
+    void Navigo.pushState({ quizBuilder: historyMarker }, builderUrl);
     const onPopState = () => {
       // The builder is a full-screen layer on the same route. Consume the
       // history gesture here, restore the builder's route without retaining
       // its marker, then close it. Retaining the marker would make effect
-      // cleanup call history.back() a second time and navigate away as well.
-      window.history.pushState(
-        { ...(window.history.state || {}), quizBuilderClosed: historyMarker },
-        '',
-        builderUrl,
-      );
+      // cleanup call Navigo.historyBack() a second time and navigate away as well.
+      void Navigo.pushState({
+        quizBuilder: null,
+        quizBuilderClosed: historyMarker,
+      }, builderUrl);
       setIsCreating(false);
     };
     window.addEventListener('popstate', onPopState);
@@ -347,8 +331,8 @@ export default function QuizPage() {
       window.removeEventListener('popstate', onPopState);
       // Saving/cancelling from the builder must remove its same-route marker;
       // otherwise the next Back press appears to do nothing.
-      if (window.history.state?.quizBuilder === historyMarker)
-        window.history.back();
+      if (window.history.state?.__navigo?.quizBuilder === historyMarker)
+        void Navigo.historyBack();
     };
   }, [isCreating]);
 
@@ -815,43 +799,8 @@ export default function QuizPage() {
     return decodeStoredCorrectAnswer(str);
   };
 
-  const resolveAnswerToText = (quiz: Quiz, questionId: string, val: any) => {
-    const question = quiz.questions?.find((q) => q.id === questionId);
-    if (!question) return String(val !== undefined && val !== null ? val : '');
-    if (question.type === 'input')
-      return String(val !== undefined && val !== null ? val : '');
-
-    const options = question.options || [];
-    const findText = (id: any) => {
-      if (id === undefined || id === null) return '';
-      const idStr = String(id);
-
-      const foundById = options.find((o) => o && o.id === idStr);
-      if (foundById) return foundById.text;
-
-      // Some older/imported submissions store option positions instead of IDs.
-      if (/^(0|[1-9]\d*)$/.test(idStr)) {
-        const indexed = options[Number(idStr)];
-        if (indexed && typeof indexed === 'object') return indexed.text;
-      }
-
-      // Special Boolean/True/False check
-      if (idStr === 'true' || idStr === 'false') {
-        const foundTF = options.find(
-          (o) => typeof o !== 'string' && o && o.id.toLowerCase() === idStr,
-        );
-        if (foundTF && typeof foundTF !== 'string') return foundTF.text;
-        return idStr === 'true' ? 'True' : 'False';
-      }
-
-      return idStr;
-    };
-
-    if (Array.isArray(val)) {
-      return val.map((v) => findText(v)).join(', ');
-    }
-    return findText(val);
-  };
+  const resolveAnswerToText = (quiz: Quiz, questionId: string, value: unknown) =>
+    resolveQuizAnswerToText(quiz.questions || [], questionId, value);
 
   const resolveCorrectText = (quiz: Quiz, questionId: string) => {
     const question = quiz.questions?.find((q) => q.id === questionId);
@@ -895,14 +844,7 @@ export default function QuizPage() {
         format,
         (filename) => {
           const blob = new Blob([content], { type: mimeType });
-          const link = document.createElement('a');
-          const url = URL.createObjectURL(blob);
-          link.setAttribute('href', url);
-          link.setAttribute('download', `${filename}.${format}`);
-          link.style.visibility = 'hidden';
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
+          downloadBlob(blob, `${filename}.${format}`);
           toast.success(`Responses exported to ${format.toUpperCase()}!`);
         },
       );
@@ -1192,6 +1134,13 @@ export default function QuizPage() {
   // Managed by HybridStorage exclusively
 
   const handleStartNew = () => {
+    if (savedAssessmentCount >= maxSavedAssessments) {
+      toast.error(
+        `Your ${PREMIUM_TIERS[assessmentTier].label} plan allows up to ${maxSavedAssessments} saved assessments. Delete one or upgrade to create another.`,
+      );
+      return;
+    }
+
     const newQuiz: Quiz = {
       id: generateQuizId(),
       title: '',
@@ -1215,6 +1164,18 @@ export default function QuizPage() {
   };
 
   const handleSaveQuiz = async (quiz: Quiz, isImport?: boolean) => {
+    const isExistingAssessment = quizzes.some((item) => item.id === quiz.id);
+    const isNewAssessment =
+      !isExistingAssessment &&
+      !quiz.isTemplate &&
+      quiz.id !== DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id;
+    if (isNewAssessment && savedAssessmentCount >= maxSavedAssessments) {
+      toast.error(
+        `Your ${PREMIUM_TIERS[assessmentTier].label} plan allows up to ${maxSavedAssessments} saved assessments. Delete one or upgrade to create another.`,
+      );
+      return;
+    }
+
     let removedTierFeatures = false;
     const originalQuizId = quiz.id;
     const hasDatabaseUuid =
@@ -1340,31 +1301,12 @@ export default function QuizPage() {
         'Create an access key before saving a private assessment.',
       );
 
-    // Check if questions are valid
-    const optionQuestionTypes: QuestionType[] = [
-      'multiple_choice',
-      'true_false',
-      'dropdown',
-      'checkbox',
-    ];
-    const invalid = quiz.questions.some((question) => {
-      if (question.type !== 'logic') {
-        if (!question.text?.trim()) return true;
-        if (!optionQuestionTypes.includes(question.type)) return false;
-        return (
-          !question.options?.length ||
-          question.options.some(
-            (option) => !option?.id?.trim() || !option?.text?.trim(),
-          )
-        );
-      } else {
-        if (!question.logicExpression || !question.logicTrueRoute) return true;
-      }
-    });
-    if (invalid && !isImport)
+    const validation = validateQuizDraft(quiz);
+    if (!validation.valid) {
       return toast.error(
-        'Please fill in all questions, options or logic expression.',
+        validation.issues[0]?.message || 'Please review the assessment before saving.',
       );
+    }
 
     // Obfuscate answer key for security
     const securedQuestions = quiz.questions.map((q) => {
@@ -1858,6 +1800,14 @@ export default function QuizPage() {
                     )}
                   />
                 </Button>
+                <Button
+                  variant='outline'
+                  title='Open Live Rooms workspace'
+                  onClick={() => router.push('/quiz/live')}
+                  className='bg-pw-primary/10 border-pw-primary/25 text-pw-primary hover:bg-pw-primary/15 gap-2 h-10 px-4 rounded-xl'>
+                  <Radio className='h-4 w-4' />
+                  <span className='hidden sm:inline'>Live Rooms</span>
+                </Button>
                 <div className='relative'>
                   <Button
                     variant='outline'
@@ -1880,6 +1830,9 @@ export default function QuizPage() {
                   <Plus className='h-5 w-5' /> Create{' '}
                   <span className='hidden sm:inline-flex'> New Quiz</span>
                 </Button>
+                <span className='hidden sm:inline text-[10px] font-mono text-pw-muted'>
+                  {savedAssessmentCount} / {Number.isFinite(maxSavedAssessments) ? maxSavedAssessments : '∞'} saved
+                </span>
               </div>
             </div>
 
@@ -2052,6 +2005,25 @@ export default function QuizPage() {
                           }}
                         />
                         <div className='flex gap-3 flex-wrap'>
+                          {!isTemplate && !quizHasBranching(quiz.questions || []) && (
+                            <Button
+                              variant='outline'
+                              disabled={!(quiz as any).is_synced || !user?.id}
+                              title={
+                                !(quiz as any).is_synced
+                                  ? 'Sync this quiz before preparing a live room.'
+                                  : !user?.id
+                                    ? 'Sign in to host a live room.'
+                                    : 'Prepare this quiz for a live session.'
+                              }
+                              onClick={() =>
+                                router.push(`/quiz/live?quizId=${encodeURIComponent(quiz.id)}`)
+                              }
+                              className='h-10 gap-2 border-pw-primary/30 text-pw-primary hover:bg-pw-primary/10'>
+                              <Radio className='h-4 w-4' />
+                              Go Live
+                            </Button>
+                          )}
                           <Button
                             disabled={!isTemplate && !(quiz as any).is_synced}
                             title={
@@ -2067,29 +2039,25 @@ export default function QuizPage() {
                             className='btn-primary flex-1 h-10 gap-2 min-w-[120px] disabled:opacity-50'>
                             <Play className='h-4 w-4' /> Start
                           </Button>
-                          <Button
-                            disabled={!isTemplate && !(quiz as any).is_synced}
-                            variant='outline'
-                            title={
-                              !isTemplate && !(quiz as any).is_synced ?
-                                `${(quiz as any).type || 'Assessment'} is not synchronized yet. `
-                              : 'Share Link'
-                            }
-                            onClick={() => {
-                              if (!isTemplate && !(quiz as any).is_synced)
-                                return;
-
-                              const route =
-                                quiz.customUrl && username ?
-                                  `/u/${encodeURIComponent(username)}/q/${encodeURIComponent(quiz.customUrl)}`
-                                : `/q/${encodeURIComponent(quiz.id)}`;
-                              const url = `${window.location.origin}${route}`;
-                              navigator.clipboard.writeText(url);
-                              toast.success('Short link copied to clipboard!');
-                            }}
-                            className='h-10 px-4 border-pw-primary/20 hover:bg-pw-primary/5 shrink-0 gap-2 disabled:opacity-50'>
-                            <Share2 className='h-4 w-4' />
-                          </Button>
+                          {(!isTemplate && !(quiz as any).is_synced) ? (
+                            <Button
+                              disabled
+                              variant='outline'
+                              title={`${(quiz as any).type || 'Assessment'} is not synchronized yet.`}
+                              className='h-10 w-10 shrink-0 border-pw-primary/20'>
+                              <Share2 className='h-4 w-4' />
+                            </Button>
+                          ) : (
+                            <ShareCopyButton
+                              value={`${window.location.origin}${quiz.customUrl && username
+                                ? `/u/${encodeURIComponent(username)}/q/${encodeURIComponent(quiz.customUrl)}`
+                                : `/q/${encodeURIComponent(quiz.id)}`}`}
+                              label='Share quiz link'
+                              iconOnly
+                              showQrCode
+                              className='h-10 w-10 shrink-0'
+                            />
+                          )}
                         </div>
                       </Card>
                     </motion.div>
@@ -2122,6 +2090,7 @@ export default function QuizPage() {
             exit={{ opacity: 0, scale: 0.8, filter: 'blur(0px)' }}
             className='min-w-[100%] h-screen flex items-start justify-center flex-1 p-0 overflow-hidden'>
             <QuizBuilder
+              key={activeQuiz!.id}
               quiz={activeQuiz!}
               onSave={handleSaveQuiz}
               isSaving={isSavingQuiz}
@@ -2234,6 +2203,15 @@ export default function QuizPage() {
                         }
                       </Button>
                     )}
+                  {viewingResponses.responsesPublicId && (
+                    <ShareCopyButton
+                      value={`${window.location.origin}/quiz/responses/${viewingResponses.responsesPublicId}`}
+                      label='Share response page'
+                      iconOnly
+                      showQrCode
+                      className='h-9 w-9 shrink-0'
+                    />
+                  )}
                   {viewingResponses.responses &&
                     viewingResponses.responses.length > 0 && (
                       <>
@@ -2331,649 +2309,14 @@ export default function QuizPage() {
                 {/* Comprehensive Collapsible Admin Analytics Overview for Feedback Responses */}
                 {viewingResponses.responses &&
                   viewingResponses.responses.length > 0 &&
-                  (() => {
-                    const responses = viewingResponses.responses;
-                    const totalParticipants = responses.length;
-                    let totalPass = 0;
-                    let totalFail = 0;
-                    let timeouts = 0;
-                    let violations = 0;
-                    let completions = 0;
-                    let selfSubmits = 0;
-                    let quits = 0;
-
-                    const categoryStats: Record<
-                      string,
-                      { attempts: number; pass: number; fail: number }
-                    > = {};
-                    const questionStats: Record<
-                      string,
-                      {
-                        text: string;
-                        correct: number;
-                        incorrect: number;
-                        wrongChoices: Record<string, number>;
-                      }
-                    > = {};
-                    const countriesCount: Record<string, number> = {};
-                    const isProTier = quizUnlocked;
-
-                    const getTakerIdentifier = (
-                      resp: any,
-                      fallbackIdx: number,
-                    ) => {
-                      const takerLabel = `Taker #${Math.max(1, Number(resp.takerNumber) || (viewingResponses.responsesTotalCount ?? responses.length) - fallbackIdx)}`;
-                      const ud = resp.userData;
-                      if (!ud) return takerLabel;
-                      if (typeof ud === 'object') {
-                        return (
-                          ud.name ||
-                          ud.fullName ||
-                          ud.pingAuthName ||
-                          ud.pingAuthEmail ||
-                          ud.email ||
-                          ud.username ||
-                          ud.phone ||
-                          ud.userId ||
-                          ud[0] ||
-                          (Array.isArray(ud) ? ud[0] : null) ||
-                          (Object.values(ud).length > 0 ?
-                            String(Object.values(ud)[0])
-                          : null) ||
-                          takerLabel
-                        );
-                      }
-                      return String(ud) || takerLabel;
-                    };
-
-                    let bestTaker = { name: 'None', score: -1 };
-                    let worstTaker = { name: 'None', score: 999999 };
-
-                    // Survey Question stats
-                    const surveyStats: Record<
-                      string,
-                      {
-                        text: string;
-                        attempts: number;
-                        skipped: number;
-                        votes: Record<string, number>;
-                      }
-                    > = {};
-                    viewingResponses.questions.forEach((q) => {
-                      surveyStats[q.id] = {
-                        text: q.text,
-                        attempts: 0,
-                        skipped: 0,
-                        votes: {},
-                      };
-                    });
-
-                    responses.forEach((resp, rIdx) => {
-                      const reason = resp.submissionReason || 'completion';
-                      if (reason === 'timeout') timeouts++;
-                      else if (reason === 'violation') violations++;
-                      else if (reason === 'self_submit') selfSubmits++;
-                      else if (reason === 'quit') quits++;
-                      else completions++;
-
-                      const geoKey =
-                        isProTier ?
-                          resp.country || resp.continent || 'Unknown'
-                        : resp.continent || 'Global';
-                      countriesCount[geoKey] =
-                        (countriesCount[geoKey] || 0) + 1;
-
-                      const takerName = getTakerIdentifier(resp, rIdx);
-
-                      if (resp.score > bestTaker.score) {
-                        bestTaker = { name: takerName, score: resp.score };
-                      }
-                      if (resp.score < worstTaker.score) {
-                        worstTaker = { name: takerName, score: resp.score };
-                      }
-
-                      const passCutoff =
-                        (resp.scorePossible ??
-                          resp.totalQuestions ??
-                          viewingResponses.questions.length) * 0.5;
-                      if (resp.score >= passCutoff) totalPass++;
-                      else totalFail++;
-
-                      if (resp.categoryScores) {
-                        Object.entries(resp.categoryScores).forEach(
-                          ([cat, stat]) => {
-                            if (!categoryStats[cat])
-                              categoryStats[cat] = {
-                                attempts: 0,
-                                pass: 0,
-                                fail: 0,
-                              };
-                            categoryStats[cat].attempts += stat.total;
-                            categoryStats[cat].pass += stat.correct;
-                            categoryStats[cat].fail +=
-                              stat.total - stat.correct;
-                          },
-                        );
-                      }
-
-                      // Track question stats
-                      const answeredQIds = new Set(
-                        (resp.answers || []).map((a: any) => a.questionId),
-                      );
-
-                      viewingResponses.questions.forEach((q) => {
-                        if (surveyStats[q.id]) {
-                          if (answeredQIds.has(q.id)) {
-                            surveyStats[q.id].attempts++;
-                          } else {
-                            surveyStats[q.id].skipped++;
-                          }
-                        }
-                      });
-
-                      resp.answers?.forEach((ans) => {
-                        const surveyQuestion = surveyStats[ans.questionId];
-                        if (
-                          surveyQuestion &&
-                          ans.passed !== true &&
-                          ans.answer !== undefined &&
-                          ans.answer !== ''
-                        ) {
-                          const answerText =
-                            resolveAnswerToText(
-                              viewingResponses,
-                              ans.questionId,
-                              ans.answer,
-                            ) || String(ans.answer);
-                          for (const label of answerText
-                            .split(',')
-                            .map((item: string) => item.trim())
-                            .filter(Boolean))
-                            surveyQuestion.votes[label] =
-                              (surveyQuestion.votes[label] || 0) + 1;
-                        }
-                        if (typeof ans.correct !== 'boolean') return;
-                        const qObj = viewingResponses.questions.find(
-                          (q) => q.id === ans.questionId,
-                        );
-                        if (qObj) {
-                          if (!questionStats[qObj.id]) {
-                            questionStats[qObj.id] = {
-                              text: qObj.text,
-                              correct: 0,
-                              incorrect: 0,
-                              wrongChoices: {},
-                            };
-                          }
-                          if (ans.correct) {
-                            questionStats[qObj.id].correct++;
-                          } else {
-                            questionStats[qObj.id].incorrect++;
-                            const choiceText =
-                              resolveAnswerToText(
-                                viewingResponses,
-                                qObj.id,
-                                ans.answer,
-                              ) || 'Selected Incorrect Option';
-                            questionStats[qObj.id].wrongChoices[choiceText] =
-                              (questionStats[qObj.id].wrongChoices[
-                                choiceText
-                              ] || 0) + 1;
-                          }
-                        }
-                      });
-                    });
-
-                    const passPct = Math.round(
-                      (totalPass / totalParticipants) * 100,
-                    );
-                    const topFailedQuestion = Object.values(questionStats).sort(
-                      (a, b) => b.incorrect - a.incorrect,
-                    )[0];
-
-                    const sortedSurveyByAttempts = Object.values(
-                      surveyStats,
-                    ).sort((a, b) => b.attempts - a.attempts);
-                    const mostAttemptedSurveyQ = sortedSurveyByAttempts[0];
-                    const mostSkippedSurveyQ = [...sortedSurveyByAttempts].sort(
-                      (a, b) => b.skipped - a.skipped,
-                    )[0];
-
-                    const isQuizType = viewingResponses.type === 'quiz';
-                    const isPollType =
-                      viewingResponses.type === 'survey' &&
-                      viewingResponses.surveyType === 'poll';
-
-                    return (
-                      <Card className='p-3 sm:p-4 bg-black/40 backdrop-blur-xl border border-white/10 rounded-2xl space-y-4 shadow-xl'>
-                        <div className='flex items-center justify-between border-b border-white/5 p-1 pb-2'>
-                          <span className='text-xs font-bold uppercase tracking-wider text-pw-primary flex items-center gap-2'>
-                            <BarChart2 className='h-4 w-4' />{' '}
-                            {isQuizType ?
-                              'Quiz Analytics'
-                            : 'Survey Response Analytics'}
-                          </span>
-
-                          <div className='flex items-center gap-2'>
-                            <span className='text-[10px] font-mono text-pw-muted'>
-                              {totalParticipants}{' '}
-                              {isQuizType ? 'Takers' : 'Respondents'}
-                            </span>
-                            <ChevronDown
-                              onClick={() => setShowAnalytics(!showAnalytics)}
-                              className={cn(
-                                'cursor-pointer w-4 h-4 text-pw-muted hover:text-white transition-transform',
-                                showAnalytics && 'rotate-180',
-                              )}
-                            />
-                          </div>
-                        </div>
-
-                        {showAnalytics && (
-                          <div className='space-y-4 pt-1'>
-                            {/* Quiz Type Specific Pass/Fail Analytics */}
-                            {isQuizType ?
-                              <>
-                                <div className='space-y-1.5'>
-                                  <div className='flex justify-between text-xs font-mono font-bold'>
-                                    <span className='text-pw-success'>
-                                      {totalPass} Correct ({passPct}%)
-                                    </span>
-                                    <span className='text-pw-danger'>
-                                      {totalFail} Failed ({100 - passPct}%)
-                                    </span>
-                                  </div>
-                                  <div className='w-full bg-white/10 h-2.5 rounded-full overflow-hidden flex'>
-                                    <div
-                                      style={{ width: `${passPct}%` }}
-                                      className='bg-pw-success h-full transition-all duration-300'
-                                    />
-                                    <div
-                                      style={{ width: `${100 - passPct}%` }}
-                                      className='bg-pw-danger h-full transition-all duration-300'
-                                    />
-                                  </div>
-                                </div>
-
-                                {/* Metrics Grid */}
-                                <div className='grid grid-cols-2 sm:grid-cols-5 gap-2 text-center'>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Full Finishes
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-cyan'>
-                                      {completions}
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Timeouts
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-warning'>
-                                      {timeouts}
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Violations
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-danger'>
-                                      {violations}
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Self-Submits
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-primary'>
-                                      {selfSubmits}
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Quits
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-danger'>
-                                      {quits}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Participant Performance Leaders */}
-                                <div className='grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs'>
-                                  <div className='p-2.5 rounded-xl bg-white/5 border border-white/5 space-y-1'>
-                                    <span className='text-[9px] text-pw-muted uppercase font-bold block'>
-                                      Top Scoring Participant
-                                    </span>
-                                    <span className='font-bold text-pw-success block truncate'>
-                                      {bestTaker.name} ({bestTaker.score} pts)
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 rounded-xl bg-white/5 border border-white/5 space-y-1'>
-                                    <span className='text-[9px] text-pw-muted uppercase font-bold block'>
-                                      Lowest Scoring Participant
-                                    </span>
-                                    <span className='font-bold text-pw-danger block truncate'>
-                                      {worstTaker.name} ({worstTaker.score} pts)
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Most Failed Question & Top Wrong Choice */}
-                                {topFailedQuestion &&
-                                  topFailedQuestion.incorrect > 0 && (
-                                    <div className='p-3 rounded-xl bg-pw-danger/10 border border-pw-danger/20 text-xs space-y-1.5'>
-                                      <span className='text-[9px] font-bold uppercase text-pw-danger block'>
-                                        Most Missed Question
-                                      </span>
-                                      <p className='font-bold text-white line-clamp-1'>
-                                        &quot;{topFailedQuestion.text}&quot;
-                                      </p>
-                                      <div className='flex items-center justify-between text-[10px] text-pw-muted font-mono flex-wrap gap-1'>
-                                        <span>
-                                          Missed {topFailedQuestion.incorrect}{' '}
-                                          times out of{' '}
-                                          {topFailedQuestion.correct +
-                                            topFailedQuestion.incorrect}{' '}
-                                          attempts
-                                        </span>
-                                        {Object.keys(
-                                          topFailedQuestion.wrongChoices || {},
-                                        ).length > 0 && (
-                                          <span className='text-pw-danger font-bold'>
-                                            Top Wrong Option:{' '}
-                                            {
-                                              Object.entries(
-                                                topFailedQuestion.wrongChoices,
-                                              ).sort(
-                                                (a, b) =>
-                                                  (b[1] as number) -
-                                                  (a[1] as number),
-                                              )[0][0]
-                                            }
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  )}
-
-                                {/* Category Performance Analysis */}
-                                {Object.keys(categoryStats).length > 0 && (
-                                  <div className='space-y-2 pt-2 border-t border-white/5'>
-                                    <span className='text-[10px] font-bold uppercase tracking-wider text-pw-muted block'>
-                                      Category Performance Analysis
-                                    </span>
-                                    <div className='space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar pr-1'>
-                                      {Object.entries(categoryStats).map(
-                                        ([cat, stat]) => {
-                                          const catPassPct =
-                                            stat.attempts > 0 ?
-                                              Math.round(
-                                                (stat.pass / stat.attempts) *
-                                                  100,
-                                              )
-                                            : 0;
-                                          return (
-                                            <div
-                                              key={cat}
-                                              className='p-2 bg-white/5 rounded-xl flex items-center justify-between text-xs'>
-                                              <span className='font-bold text-white uppercase text-[10px]'>
-                                                {cat}
-                                              </span>
-                                              <div className='flex items-center gap-3 font-mono text-[10px]'>
-                                                <span>
-                                                  {stat.pass} Pass / {stat.fail}{' '}
-                                                  Fail
-                                                </span>
-                                                <span
-                                                  className={cn(
-                                                    'font-bold',
-                                                    catPassPct >= 50 ?
-                                                      'text-pw-success'
-                                                    : 'text-pw-danger',
-                                                  )}>
-                                                  {catPassPct}%
-                                                </span>
-                                              </div>
-                                            </div>
-                                          );
-                                        },
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-                              </>
-                            : /* Survey Specific Response Distribution & Averages */
-                              <div className='space-y-3'>
-                                {isPollType && (
-                                  <div className='space-y-2 rounded-xl border border-pw-primary/20 bg-pw-primary/5 p-3'>
-                                    <div className='flex items-center justify-between'>
-                                      <span className='text-xs font-bold text-pw-primary'>
-                                        Poll results
-                                      </span>
-                                      <span className='text-[10px] text-pw-muted'>
-                                        {viewingResponses.responsesActiveCount ||
-                                          0}{' '}
-                                        live attempts excluded
-                                      </span>
-                                    </div>
-                                    {viewingResponses.responsesPollTruncated && (
-                                      <p className='text-[10px] text-pw-muted'>
-                                        Totals include the newest 1,000
-                                        submitted votes.
-                                      </p>
-                                    )}
-                                    {Object.entries(surveyStats).map(
-                                      ([questionId, stat]) => {
-                                        const serverPoll =
-                                          viewingResponses.responsesPollResults?.find(
-                                            (result) =>
-                                              result.questionId === questionId,
-                                          );
-                                        const votes =
-                                          serverPoll ?
-                                            serverPoll.options.map(
-                                              (option) =>
-                                                [
-                                                  option.label,
-                                                  option.votes,
-                                                ] as [string, number],
-                                            )
-                                          : Object.entries(stat.votes).sort(
-                                              (a, b) => b[1] - a[1],
-                                            );
-                                        const totalVotes = votes.reduce(
-                                          (sum, [, count]) => sum + count,
-                                          0,
-                                        );
-                                        return (
-                                          <div
-                                            key={questionId}
-                                            className='border-t border-white/10 pt-2'>
-                                            <p className='text-xs font-semibold'>
-                                              {stat.text}
-                                            </p>
-                                            {votes.length ?
-                                              <div className='mt-1 space-y-1'>
-                                                {votes.map(([label, count]) => (
-                                                  <div
-                                                    key={label}
-                                                    className='flex justify-between gap-2 text-[10px]'>
-                                                    <span>{label}</span>
-                                                    <span className='text-pw-muted'>
-                                                      {count} ·{' '}
-                                                      {totalVotes ?
-                                                        Math.round(
-                                                          (count / totalVotes) *
-                                                            100,
-                                                        )
-                                                      : 0}
-                                                      %
-                                                    </span>
-                                                  </div>
-                                                ))}
-                                              </div>
-                                            : <p className='mt-1 text-[10px] text-pw-muted'>
-                                                No submitted votes yet.
-                                              </p>
-                                            }
-                                          </div>
-                                        );
-                                      },
-                                    )}
-                                  </div>
-                                )}
-                                <div className='grid grid-cols-2 sm:grid-cols-5 gap-2 text-center'>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Completed
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-cyan'>
-                                      {completions}
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Self-Submits
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-primary'>
-                                      {selfSubmits}
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Timeouts
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-warning'>
-                                      {timeouts}
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Violations
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-danger'>
-                                      {violations}
-                                    </span>
-                                  </div>
-                                  <div className='p-2.5 bg-white/5 rounded-xl border border-white/5'>
-                                    <span className='text-[8px] font-bold uppercase text-pw-muted block'>
-                                      Quits
-                                    </span>
-                                    <span className='text-lg font-bold font-mono text-pw-danger'>
-                                      {quits}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Survey Most Attempted and Most Skipped Insights */}
-                                <div className='grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs'>
-                                  {mostAttemptedSurveyQ && (
-                                    <div className='p-2.5 rounded-xl bg-pw-success/10 border border-pw-success/20 space-y-1'>
-                                      <span className='text-[9px] text-pw-success uppercase font-bold block'>
-                                        Most Attempted Question
-                                      </span>
-                                      <p className='font-bold text-white line-clamp-1'>
-                                        &quot;{mostAttemptedSurveyQ.text}&quot;
-                                      </p>
-                                      <span className='text-[10px] font-mono text-pw-muted block'>
-                                        {mostAttemptedSurveyQ.attempts} out of{' '}
-                                        {totalParticipants} respondents (
-                                        {Math.round(
-                                          (mostAttemptedSurveyQ.attempts /
-                                            totalParticipants) *
-                                            100,
-                                        )}
-                                        %)
-                                      </span>
-                                    </div>
-                                  )}
-                                  {mostSkippedSurveyQ && (
-                                    <div className='p-2.5 rounded-xl bg-pw-warning/10 border border-pw-warning/20 space-y-1'>
-                                      <span className='text-[9px] text-pw-warning uppercase font-bold block'>
-                                        Most Skipped Question
-                                      </span>
-                                      <p className='font-bold text-white line-clamp-1'>
-                                        &quot;{mostSkippedSurveyQ.text}&quot;
-                                      </p>
-                                      <span className='text-[10px] font-mono text-pw-muted block'>
-                                        {mostSkippedSurveyQ.skipped} skipped (
-                                        {Math.round(
-                                          (mostSkippedSurveyQ.skipped /
-                                            totalParticipants) *
-                                            100,
-                                        )}
-                                        %)
-                                      </span>
-                                    </div>
-                                  )}
-                                </div>
-
-                                <div className='space-y-2 pt-2 border-t border-white/5'>
-                                  <span className='text-[10px] font-bold uppercase tracking-wider text-pw-muted block'>
-                                    Survey Questions Overview (
-                                    {viewingResponses.questions.length})
-                                  </span>
-                                  <div className='space-y-1.5 max-h-40 overflow-y-auto custom-scrollbar'>
-                                    {viewingResponses.questions.map(
-                                      (quest, qIdx) => (
-                                        <div
-                                          key={quest.id}
-                                          className='p-2 bg-white/5 rounded-xl text-xs flex items-center justify-between gap-2'>
-                                          <div className='min-w-0 flex-1'>
-                                            <p className='font-bold text-white truncate'>
-                                              Q{qIdx + 1}: {quest.text}
-                                            </p>
-                                            <span className='text-[9px] text-pw-muted uppercase font-mono'>
-                                              Type: {quest.type}
-                                            </span>
-                                          </div>
-                                          {quest.category && (
-                                            <span className='px-2 py-0.5 rounded-full text-[8px] font-bold uppercase bg-pw-primary/10 text-pw-primary border border-pw-primary/20 shrink-0'>
-                                              {quest.category}
-                                            </span>
-                                          )}
-                                        </div>
-                                      ),
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            }
-
-                            {/* Geographic Locations Breakdown Tags */}
-                            {Object.keys(countriesCount).length > 0 && (
-                              <div className='pt-2 border-t border-white/5 space-y-1.5'>
-                                <div className='flex items-center justify-between'>
-                                  <span className='text-[10px] font-bold uppercase tracking-wider text-pw-muted block'>
-                                    Participant Locations (
-                                    {Object.keys(countriesCount).length})
-                                  </span>
-                                  {!isProTier && (
-                                    <span className='text-[9px] text-pw-warning font-bold'>
-                                      Upgrade to Pro for Specific Country
-                                      Breakdown
-                                    </span>
-                                  )}
-                                </div>
-                                <div className='flex items-center flex-wrap gap-1.5'>
-                                  {Object.entries(countriesCount).map(
-                                    ([loc, cnt], i) => (
-                                      <span
-                                        key={loc + i}
-                                        className='px-2.5 py-1 rounded-lg text-[10px] font-mono bg-white/5 border border-white/10 text-pw-cyan font-bold'>
-                                        📍 {loc} ({cnt})
-                                      </span>
-                                    ),
-                                  )}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </Card>
-                    );
-                  })()}
+                  viewingAnalytics && (
+                    <QuizAnalyticsPanel
+                      quiz={viewingResponses}
+                      analytics={viewingAnalytics}
+                      showAnalytics={showAnalytics}
+                      onToggle={() => setShowAnalytics((current) => !current)}
+                    />
+                  )}
 
                 {(
                   !viewingResponses.responses ||
@@ -3069,6 +2412,21 @@ export default function QuizPage() {
                           / ${resp.totalQuestions} questions`
                             }
                           </p>
+                          {resp.status === 'in_progress' && resp.currentQuestion?.text && (
+                            <div className='mt-2 max-w-xl rounded-lg border border-pw-primary/15 bg-pw-primary/5 px-2.5 py-2'>
+                              <p className='text-[9px] font-semibold uppercase tracking-wide text-pw-primary'>
+                                Currently viewing · Question {resp.currentQuestion.index} of {resp.currentQuestion.total}
+                              </p>
+                              <p className='mt-1 line-clamp-2 text-[11px] leading-relaxed text-pw-text'>
+                                {resp.currentQuestion.text}
+                              </p>
+                            </div>
+                          )}
+                          {resp.status === 'in_progress' && resp.timestamp && (
+                            <p className='mt-1 text-[9px] text-pw-muted'>
+                              Last saved {new Date(resp.timestamp).toLocaleTimeString()}
+                            </p>
+                          )}
                         </div>
 
                         {resp.status !== 'in_progress' && (
@@ -3086,33 +2444,14 @@ export default function QuizPage() {
                               }>
                               <Share2 className='h-3.5 w-3.5' />
                             </button>
-                            {viewingResponses.responsesPublicId && (
-                              <button
-                                type='button'
-                                title={`Copy taker ${resp.takerNumber ?? 'response'} link`}
-                                aria-label={`Copy taker ${resp.takerNumber ?? 'response'} link`}
-                                className='h-8 w-8 rounded-xl flex items-center justify-center bg-transparent p-1 text-pw-cyan hover:bg-white/6'
-                                onClick={async () => {
-                                  try {
-                                    const publicId =
-                                      viewingResponses.responsesPublicId;
-                                    if (!publicId || !resp.id)
-                                      throw new Error(
-                                        'This response link is unavailable.',
-                                      );
-                                    const link = `${window.location.origin}/quiz/responses/${publicId}/taker?responseId=${encodeURIComponent(String(resp.id))}`;
-                                    await navigator.clipboard.writeText(link);
-                                    toast.success(
-                                      `Taker ${resp.takerNumber ?? 'response'} link copied.`,
-                                    );
-                                  } catch {
-                                    toast.error(
-                                      'Could not copy this response link.',
-                                    );
-                                  }
-                                }}>
-                                <Copy className='h-3.5 w-3.5' />
-                              </button>
+                            {viewingResponses.responsesPublicId && resp.id && (
+                              <ShareCopyButton
+                                value={`${window.location.origin}/quiz/responses/${viewingResponses.responsesPublicId}/taker?responseId=${encodeURIComponent(String(resp.id))}`}
+                                label={`Share taker ${resp.takerNumber ?? 'response'} link`}
+                                iconOnly
+                                showQrCode
+                                className='h-8 w-8 border-transparent bg-transparent p-1 text-pw-cyan hover:bg-white/6'
+                              />
                             )}
                           </div>
                         )}
@@ -3720,4 +3059,3 @@ export default function QuizPage() {
   );
 }
 
-export { seedTemplateStorageKey, generateQuizId, isExpired, computeExpiry };

@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { EmailEngine, EmailTemplateType, ButtonConfig} from '@/lib/dev-engines/email-engine';
 import { toast } from 'sonner';
+import { ColorPicker } from '@/components/ui/color-picker';
 
 export default function EmailPreviewer() {
   const [useModular, setUseModular] = useState(true);
@@ -190,17 +191,11 @@ fetch('/api/call/email-engine', {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] text-pw-muted uppercase block font-bold mb-1">Title Color (Override)</label>
-                  <div className="flex gap-1.5 items-center">
-                    <input type="color" value={headerColor} onChange={e => setHeaderColor(e.target.value)} className="w-8 h-8 rounded bg-transparent border-none cursor-pointer" />
-                    <Input value={headerColor} onChange={e => setHeaderColor(e.target.value)} className="h-8 font-mono text-xs bg-pw-surface/50 border-white/10" />
-                  </div>
+                  <ColorPicker value={headerColor} onValueChange={setHeaderColor} />
                 </div>
                 <div>
                   <label className="text-[10px] text-pw-muted uppercase block font-bold mb-1">Bg Color (Override)</label>
-                  <div className="flex gap-1.5 items-center">
-                    <input type="color" value={headerBg} onChange={e => setHeaderBg(e.target.value)} className="w-8 h-8 rounded bg-transparent border-none cursor-pointer" />
-                    <Input value={headerBg} onChange={e => setHeaderBg(e.target.value)} className="h-8 font-mono text-xs bg-pw-surface/50 border-white/10" />
-                  </div>
+                  <ColorPicker value={headerBg} onValueChange={setHeaderBg} />
                 </div>
               </div>
             </div>

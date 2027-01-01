@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="planet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24366f"/>
+      <stop offset=".55" stop-color="#111a43"/>
+      <stop offset="1" stop-color="#080d27"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8e5cff"/>
+      <stop offset=".52" stop-color="#5f80ff"/>
+      <stop offset="1" stop-color="#25d7e8"/>
+    </linearGradient>
+    <clipPath id="globe"><circle cx="512" cy="512" r="286"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="#070b20"/>
+  <circle cx="512" cy="512" r="286" fill="url(#planet)" stroke="#7284e8" stroke-opacity=".45" stroke-width="12"/>
+  <g clip-path="url(#globe)" fill="none" stroke="#6d83d9" stroke-opacity=".5" stroke-width="9">
+    <path d="M226 512h572M512 226v572M276 370c148 84 324 84 472 0M276 654c148-84 324-84 472 0"/>
+    <ellipse cx="512" cy="512" rx="126" ry="286"/>
+    <ellipse cx="512" cy="512" rx="246" ry="286"/>
+  </g>
+  <ellipse cx="512" cy="512" rx="420" ry="164" transform="rotate(-28 512 512)" fill="none" stroke="url(#orbit)" stroke-width="34"/>
+  <path d="M777 267c42-25 85-35 126-30" fill="none" stroke="#25d7e8" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="806" cy="287" r="24" fill="#25d7e8"/>
+</svg>

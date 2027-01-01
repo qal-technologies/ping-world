@@ -1,25 +1,24 @@
 'use client';
 
+import { PRO_APPEARANCE } from '@ping-world/config';
 import type {
   Question,
   Quiz,
   InputBranchRule,
   QuizOption,
   QuestionType,
-} from '@/app/(main)/quiz';
+} from '@ping-world/contracts';
 import { type AppFileDescriptor } from '../shared/AppFileViewer';
 import { useAppContext } from '@/context/AppContext';
+import { Navigo } from '@/lib/navigo';
 import { usePageLayout } from '../layout';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppModal } from '../ui/AppModalProvider';
 import ThemedSwitch from '@/components/ui/ThemedSwitch';
 import { countQuestions, decodeStoredCorrectAnswer } from './func';
 import { DEFAULT_PINGWORLD_SHOWCASE_QUIZ } from '@/lib/quiz/default-quiz-template';
-import {
-  generateQuizId,
-  isExpired,
-  seedTemplateStorageKey,
-} from '@/app/(main)/quiz/page';
+import { generateQuizId, isQuizExpired as isExpired } from '@/lib/quiz/quiz-utils';
+import { seedTemplateStorageKey } from './func';
 import { toast } from 'sonner';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
@@ -74,24 +73,32 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import Wrapper from '../ui/wrapper';
 import { Input } from '../ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import QuizSettingItem from './quiz-setting-item';
 import {
   computeExpiry,
   PREMIUM_TIERS,
+  resolveTier,
   tierAtLeast,
 } from '@/lib/config/premium';
 import { ThemedSlider } from '../ui/themed-slider';
 import { optimizeImageForStorage } from '@/lib/media-optimization';
 import QuizLanguageModal from './QuizLanguageModal';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../ui/dialog';
 import NextImage from 'next/image';
+import {
+  validateQuizDraft,
+  groupQuizQuestions,
+  moveQuizQuestion,
+  moveQuizQuestionToEdge,
+  moveQuizCategory,
+  moveQuizGroupOrder,
+  resolveQuizGroupOrder,
+  disbandQuizCategory,
+  setQuizQuestionCategory,
+  createSerializedWriteQueue,
+} from '@ping-world/core';
+import QuizFlowAudit from './QuizFlowAudit';
+import QuestionExplanationDialog, { type QuestionExplanationPlacement } from './QuestionExplanationDialog';
 
 export default function QuizBuilder({
   quiz,
@@ -108,7 +115,12 @@ export default function QuizBuilder({
 }) {
   const { premiumTier, isFeatureUnlocked, user } = useAppContext();
   const quizUnlocked = isFeatureUnlocked('quiz');
-  const assessmentTier = quizUnlocked ? premiumTier : 'free';
+  const configuredTier = resolveTier(premiumTier);
+  const assessmentTier = !quizUnlocked
+    ? 'free'
+    : configuredTier === 'free'
+      ? 'flexible'
+      : configuredTier;
   const { setHideNavbar, setHideFooter, setPaddingTop } = usePageLayout();
   useEffect(() => {
     setHideNavbar(true);
@@ -133,12 +145,13 @@ export default function QuizBuilder({
   const [editedQuiz, setEditedQuiz] = useState<Quiz>({
     ...quiz,
     questions: decodedQuestions,
+    questionGroupOrder: resolveQuizGroupOrder(decodedQuestions, quiz.questionGroupOrder),
   });
 
   const [showQuestionExplanation, setShowQuestionExplanation] = useState(false);
   const [questionExplanationDraft, setQuestionExplanationDraft] = useState('');
   const [questionExplanationPlacement, setQuestionExplanationPlacement] =
-    useState<'in-result' | 'in-question' | 'disable'>(
+    useState<QuestionExplanationPlacement>(
       editedQuiz?.correctOptionDes || 'disable',
     );
 
@@ -148,56 +161,55 @@ export default function QuizBuilder({
   const [currentStep, setCurrentStep] = useState<number>(-1); // -1 for settings
 
   // Pre-calculate groups for sidebar rendering
-  const sidebarGroups = useMemo(() => {
-    const uncategorized: { question: Question; index: number }[] = [];
-    const categoriesMap: Record<
-      string,
-      { question: Question; index: number }[]
-    > = {};
-
-    editedQuiz.questions.forEach((q, idx) => {
-      const cat =
-        q.category && q.category.trim() !== '' ? q.category.trim() : null;
-      if (!cat) {
-        uncategorized.push({ question: q, index: idx });
-      } else {
-        if (!categoriesMap[cat]) {
-          categoriesMap[cat] = [];
-        }
-        categoriesMap[cat].push({ question: q, index: idx });
-      }
-    });
-
-    return {
-      uncategorized,
-      categories: Object.entries(categoriesMap).map(([name, list]) => ({
-        name,
-        questions: list,
-      })),
-    };
-  }, [editedQuiz.questions]);
+  const sidebarGroups = useMemo(
+    () => groupQuizQuestions(editedQuiz.questions, editedQuiz.questionGroupOrder),
+    [editedQuiz.questions, editedQuiz.questionGroupOrder],
+  );
 
   useEffect(() => {
-    // Autosave to draft storage as the user types
-    const timer = setTimeout(async () => {
-      if (editedQuiz.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id) {
-        try {
-          localStorage.setItem(
-            seedTemplateStorageKey(),
-            JSON.stringify(editedQuiz),
-          );
-        } catch {
-          toast.error(
-            'Could not save the local template draft on this device.',
-          );
-        }
-      } else {
-        await HybridStorage.saveQuizDraft(editedQuiz.id, editedQuiz);
-      }
-    }, 1000); // Debounce saves by 1 second
+    const nextOrder = resolveQuizGroupOrder(editedQuiz.questions, editedQuiz.questionGroupOrder);
+    if (
+      nextOrder.length !== (editedQuiz.questionGroupOrder ?? []).length ||
+      nextOrder.some((group, index) => group !== editedQuiz.questionGroupOrder?.[index])
+    ) {
+      setEditedQuiz((previous) => ({ ...previous, questionGroupOrder: nextOrder }));
+    }
+  }, [editedQuiz.questions, editedQuiz.questionGroupOrder]);
 
-    return () => clearTimeout(timer);
+  const draftSaveQueueRef = useRef(createSerializedWriteQueue());
+
+  useEffect(() => {
+    const draftSnapshot = editedQuiz;
+    const timer = window.setTimeout(() => {
+      void draftSaveQueueRef.current
+        .enqueue(async () => {
+          if (draftSnapshot.id === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id) {
+            localStorage.setItem(
+              seedTemplateStorageKey(),
+              JSON.stringify(draftSnapshot),
+            );
+          } else {
+            await HybridStorage.saveQuizDraft(
+              draftSnapshot.id,
+              draftSnapshot,
+            );
+          }
+        })
+        .catch(() => {
+          toast.error('Your quiz draft could not be saved on this device.');
+        });
+    }, 1000);
+
+    return () => {
+      window.clearTimeout(timer);
+      draftSaveQueueRef.current.invalidate();
+    };
   }, [editedQuiz, user?.id]);
+
+  useEffect(
+    () => () => draftSaveQueueRef.current.invalidate(),
+    [],
+  );
 
   const addQuestion = (category?: string) => {
     if (editedQuiz.questions.length >= 10 && !quizUnlocked) {
@@ -283,143 +295,36 @@ export default function QuizBuilder({
     direction: 'up' | 'down',
     catName?: string,
   ) => {
-    const questions = [...editedQuiz.questions];
-    const currentQ = questions[index];
-    if (!currentQ) return;
-
-    const targetCat = catName !== undefined ? catName : currentQ.category;
-
-    if (targetCat) {
-      // Find all questions in this category and their indices
-      const catIndices = questions
-        .map((q, idx) => (q.category === targetCat ? idx : -1))
-        .filter((idx) => idx !== -1);
-
-      const posInCat = catIndices.indexOf(index);
-      if (posInCat === -1) return;
-
-      const targetPosInCat = direction === 'up' ? posInCat - 1 : posInCat + 1;
-      if (targetPosInCat < 0 || targetPosInCat >= catIndices.length) return;
-
-      const targetIndex = catIndices[targetPosInCat];
-      [questions[index], questions[targetIndex]] = [
-        questions[targetIndex],
-        questions[index],
-      ];
-
-      setEditedQuiz({ ...editedQuiz, questions });
-      setCurrentStep(targetIndex);
-    } else {
-      // Uncategorized: scope movement to uncategorized questions only
-      const uncatIndices = questions
-        .map((q, idx) => (!q.category || q.category.trim() === '' ? idx : -1))
-        .filter((idx) => idx !== -1);
-
-      const posInUncat = uncatIndices.indexOf(index);
-      if (posInUncat === -1) return;
-
-      const targetPosInUncat =
-        direction === 'up' ? posInUncat - 1 : posInUncat + 1;
-      if (targetPosInUncat < 0 || targetPosInUncat >= uncatIndices.length)
-        return;
-
-      const targetIndex = uncatIndices[targetPosInUncat];
-      [questions[index], questions[targetIndex]] = [
-        questions[targetIndex],
-        questions[index],
-      ];
-      setEditedQuiz({ ...editedQuiz, questions });
-      setCurrentStep(targetIndex);
-    }
+    const result = moveQuizQuestion(editedQuiz.questions, index, direction, catName);
+    if (!result) return;
+    setEditedQuiz({ ...editedQuiz, questions: result.questions });
+    setCurrentStep(result.activeIndex);
   };
 
-  /**
-   * Move a question to the very top or bottom of its current stack
-   * (categorized stack OR uncategorized stack — never crossing boundaries).
-   */
   const moveToEdge = (
     index: number,
     edge: 'top' | 'bottom',
     catName?: string,
   ) => {
-    const questions = [...editedQuiz.questions];
-    const currentQ = questions[index];
-    if (!currentQ) return;
-
-    const targetCat = catName !== undefined ? catName : currentQ.category;
-
-    const stackIndices = questions
-      .map((q, idx) => {
-        if (targetCat) return q.category === targetCat ? idx : -1;
-        return !q.category || q.category.trim() === '' ? idx : -1;
-      })
-      .filter((idx) => idx !== -1);
-
-    const posInStack = stackIndices.indexOf(index);
-    if (posInStack === -1) return;
-
-    const targetStackPos = edge === 'top' ? 0 : stackIndices.length - 1;
-    if (posInStack === targetStackPos) return;
-
-    // Remove from current slot and insert at target slot within the stack
-    const reorderedSrcIndices = [...stackIndices];
-    reorderedSrcIndices.splice(posInStack, 1);
-    if (edge === 'top') {
-      reorderedSrcIndices.unshift(index);
-    } else {
-      reorderedSrcIndices.push(index);
-    }
-
-    // Rebuild full questions array: place each source question into its new slot
-    const newQuestions = [...questions];
-    stackIndices.forEach((globalSlot, slotPos) => {
-      newQuestions[globalSlot] = questions[reorderedSrcIndices[slotPos]];
-    });
-
-    setEditedQuiz({ ...editedQuiz, questions: newQuestions });
-    setCurrentStep(stackIndices[targetStackPos]);
+    const result = moveQuizQuestionToEdge(editedQuiz.questions, index, edge, catName);
+    if (!result) return;
+    setEditedQuiz({ ...editedQuiz, questions: result.questions });
+    setCurrentStep(result.activeIndex);
   };
 
   const moveCategory = (catName: string, direction: 'up' | 'down') => {
-    const questions = [...editedQuiz.questions];
-    const activeQuestionId = questions[currentStep]?.id;
-    const uniqueCats = Array.from(
-      new Set(questions.map((q) => q.category).filter(Boolean)),
-    ) as string[];
-
-    const catIdx = uniqueCats.indexOf(catName);
-    if (catIdx === -1) return;
-
-    const targetCatIdx = direction === 'up' ? catIdx - 1 : catIdx + 1;
-    if (targetCatIdx < 0 || targetCatIdx >= uniqueCats.length) return;
-
-    const targetCatName = uniqueCats[targetCatIdx];
-
-    const catQs = questions.filter((q) => q.category === catName);
-    const targetQs = questions.filter((q) => q.category === targetCatName);
-
-    // Swap in place without scattering other questions
-    const reordered: Question[] = [];
-    let insertedSwap = false;
-
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      if (q.category === catName || q.category === targetCatName) {
-        if (!insertedSwap) {
-          if (direction === 'up') {
-            reordered.push(...catQs, ...targetQs);
-          } else {
-            reordered.push(...targetQs, ...catQs);
-          }
-          insertedSwap = true;
-        }
-      } else {
-        reordered.push(q);
-      }
-    }
-
-    setEditedQuiz({ ...editedQuiz, questions: reordered });
-    const newActiveIndex = reordered.findIndex(
+    const activeQuestionId = editedQuiz.questions[currentStep]?.id;
+    const groupOrder = resolveQuizGroupOrder(editedQuiz.questions, editedQuiz.questionGroupOrder);
+    const nextGroupOrder = moveQuizGroupOrder(editedQuiz.questions, catName, direction, groupOrder);
+    if (!nextGroupOrder) return;
+    const questions = moveQuizCategory(editedQuiz.questions, catName, direction, groupOrder);
+    if (!questions) return;
+    setEditedQuiz({
+      ...editedQuiz,
+      questions,
+      questionGroupOrder: nextGroupOrder,
+    });
+    const newActiveIndex = questions.findIndex(
       (question) => question.id === activeQuestionId,
     );
     if (newActiveIndex >= 0) setCurrentStep(newActiveIndex);
@@ -427,66 +332,31 @@ export default function QuizBuilder({
   };
 
   const disband = (catName: string) => {
-    // Retain exact array positions for all questions when disbanding
-    const updatedQuestions = editedQuiz.questions.map((q) =>
-      q.category === catName ? { ...q, category: undefined } : q,
-    );
-    setEditedQuiz({ ...editedQuiz, questions: updatedQuestions });
-    toast.success(
-      `Group "${catName}" disbanded without altering question order.`,
-    );
+    setEditedQuiz({
+      ...editedQuiz,
+      questions: disbandQuizCategory(editedQuiz.questions, catName),
+    });
+    toast.success(`Group "${catName}" disbanded without altering question order.`);
   };
 
-  /**
-   * Add or remove a category tag on a single question.
-   * When added to an existing group, pushes right after the index of the last question in that group.
-   */
   const handleQuestionCategory = (
     action: 'add' | 'remove',
     questionId: string,
     newCat?: string,
   ) => {
-    const cleanCat = newCat?.trim() || '';
-    const currentList = [...editedQuiz.questions];
-    const targetIdx = currentList.findIndex((q) => q.id === questionId);
-    if (targetIdx === -1) return;
-
-    if (action === 'remove' || !cleanCat) {
-      currentList[targetIdx] = {
-        ...currentList[targetIdx],
-        category: undefined,
-      };
-      setEditedQuiz({ ...editedQuiz, questions: currentList });
-      toast.success('Question removed from group');
-      return;
-    }
-
-    // Adding to group: extract question and update category
-    const [targetQuestion] = currentList.splice(targetIdx, 1);
-    const updatedQuestion = { ...targetQuestion, category: cleanCat };
-
-    // Find the last index of cleanCat in the remaining array
-    let lastGroupIdx = -1;
-    for (let i = currentList.length - 1; i >= 0; i--) {
-      if (currentList[i].category === cleanCat) {
-        lastGroupIdx = i;
-        break;
-      }
-    }
-
-    if (lastGroupIdx !== -1) {
-      // Insert right after the last question of that group
-      currentList.splice(lastGroupIdx + 1, 0, updatedQuestion);
-      const newIndex = lastGroupIdx + 1;
-      setEditedQuiz({ ...editedQuiz, questions: currentList });
-      setCurrentStep(newIndex);
-    } else {
-      // First question in this group: restore at original position
-      currentList.splice(targetIdx, 0, updatedQuestion);
-      setEditedQuiz({ ...editedQuiz, questions: currentList });
-    }
-
-    toast.success(`Question added to group "${cleanCat}"`);
+    const result = setQuizQuestionCategory(
+      editedQuiz.questions,
+      questionId,
+      action === 'remove' ? undefined : newCat,
+    );
+    if (!result) return;
+    setEditedQuiz({ ...editedQuiz, questions: result.questions });
+    if (result.activeIndex !== null) setCurrentStep(result.activeIndex);
+    toast.success(
+      action === 'remove' || !newCat?.trim()
+        ? 'Question removed from group'
+        : `Question added to group "${newCat.trim()}"`,
+    );
   };
 
   const handleQuestionScroll = () => {
@@ -775,6 +645,21 @@ export default function QuizBuilder({
           </Button>
           <Button
             onClick={async () => {
+              const validation = validateQuizDraft(editedQuiz);
+              if (!validation.valid) {
+                const firstIssue = validation.issues[0];
+                toast.error(firstIssue?.message || 'Please review the assessment before saving.');
+                if (firstIssue?.questionId) {
+                  const invalidIndex = editedQuiz.questions.findIndex(
+                    (question) => question.id === firstIssue.questionId,
+                  );
+                  if (invalidIndex >= 0) setCurrentStep(invalidIndex);
+                } else {
+                  setCurrentStep(-1);
+                }
+                return;
+              }
+
               const hasExpired = await isExpired(editedQuiz);
               if (hasExpired) {
                 toast.warning(
@@ -786,8 +671,16 @@ export default function QuizBuilder({
                 (q) =>
                   q.skipTo ||
                   q.skipToCat ||
+                  q.elseSkipTo ||
+                  q.elseSkipToCat ||
+                  q.logicExpression ||
+                  q.logicTrueRoute ||
+                  q.logicFalseRoute ||
+                  q.inputBranchRules?.length ||
                   q.options?.some(
-                    (o) => typeof o === 'object' && (o.skipTo || o.skipToCat),
+                    (o) =>
+                      typeof o === 'object' &&
+                      (o.skipTo || o.skipToCat || o.elseSkipTo || o.elseSkipToCat || o.branchCondition),
                   ),
               );
               if (
@@ -828,6 +721,7 @@ export default function QuizBuilder({
       <div className='w-full grid grid-cols-1 lg:grid-cols-5 gap-8 sticky top-0 max-h-screen pt-1 px-5 overflow-y-auto pb-5'>
         {/* Navigation Sidebar */}
         <div className='lg:col-span-2 flex flex-col gap-4'>
+          <QuizFlowAudit questions={editedQuiz.questions} />
           <button
             onClick={() => setCurrentStep(-1)}
             className={cn(
@@ -901,10 +795,33 @@ export default function QuizBuilder({
                         {cat.questions.length})
                       </span>
 
-                      <DropdownMenu>
-                        <DropdownMenuTrigger>
-                          <MoreVertical className='p-1 rounded-xl hover:bg-white/5 text-pw-muted hover:text-pw-primary transition-all' />
-                        </DropdownMenuTrigger>
+                      <div className='flex shrink-0 items-center gap-0.5' onClick={(event) => event.stopPropagation()}>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='icon'
+                          disabled={i === 0}
+                          title={i === 0 ? 'This is the first group' : `Move ${cat.name} up`}
+                          aria-label={`Move group ${cat.name} up`}
+                          onClick={() => moveCategory(cat.name, 'up')}
+                          className='h-6 w-6 text-pw-muted hover:text-pw-primary disabled:opacity-30'>
+                          <ArrowUp className='h-3.5 w-3.5' />
+                        </Button>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='icon'
+                          disabled={i === sidebarGroups.categories.length - 1}
+                          title={i === sidebarGroups.categories.length - 1 ? 'This is the last group' : `Move ${cat.name} down`}
+                          aria-label={`Move group ${cat.name} down`}
+                          onClick={() => moveCategory(cat.name, 'down')}
+                          className='h-6 w-6 text-pw-muted hover:text-pw-primary disabled:opacity-30'>
+                          <ArrowDown className='h-3.5 w-3.5' />
+                        </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger>
+                            <MoreVertical className='p-1 rounded-xl hover:bg-white/5 text-pw-muted hover:text-pw-primary transition-all' />
+                          </DropdownMenuTrigger>
 
                         <DropdownMenuContent
                           className={'w-37 bg-pw-surface/60 bkblur'}>
@@ -928,7 +845,8 @@ export default function QuizBuilder({
                             Disband Group
                           </DropdownMenuItem>
                         </DropdownMenuContent>
-                      </DropdownMenu>
+                        </DropdownMenu>
+                      </div>
                     </div>
 
                     {/* Categorized Questions List (with visual indentation) */}
@@ -1248,6 +1166,48 @@ export default function QuizBuilder({
                         )}
                     </div>
                   </QuizSettingItem>
+                </Wrapper>
+
+                {/* Public participant appearance is controlled by the assessment owner. */}
+                <Wrapper
+                  title='Public taker appearance'
+                  description='Choose the colour profile participants see when taking this assessment.'
+                  icon={<Eye className='h-4 w-4' />}
+                  color='primary'>
+                  {premiumTier === 'pro' ? (
+                    <div className='flex flex-col gap-2 py-2'>
+                      <label className='text-xs font-semibold text-pw-text' htmlFor='public-taker-appearance'>
+                        Participant colour profile
+                      </label>
+                      <Select
+                        value={editedQuiz.publicAppearance || 'default'}
+                        onValueChange={(value) => setEditedQuiz({
+                          ...editedQuiz,
+                          publicAppearance: typeof value === 'string' && value !== 'default' ? value : undefined,
+                        })}
+                      >
+                        <SelectTrigger id='public-taker-appearance' aria-label='Participant colour profile' className='w-full'>
+                          <SelectValue placeholder='Choose a profile' />
+                        </SelectTrigger>
+                        <SelectContent searchable searchPlaceholder='Find a colour profile…'>
+                          <SelectItem value='default'>Default Ping World</SelectItem>
+                          {PRO_APPEARANCE.styles.map((style) => (
+                            <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className='text-[10px] leading-relaxed text-pw-muted'>
+                        This setting belongs to the assessment owner. A participant's personal Pro profile will not override it.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className='flex flex-wrap items-center justify-between gap-3 py-2'>
+                      <p className='text-xs text-pw-muted'>Owner-selected participant themes are available with Pro.</p>
+                      <Button type='button' variant='outline' onClick={() => { void Navigo.to('/pricing'); }} className='h-8 px-3 text-[11px]'>
+                        Explore Pro
+                      </Button>
+                    </div>
+                  )}
                 </Wrapper>
 
                 {/* Participant Details */}
@@ -2393,9 +2353,16 @@ export default function QuizBuilder({
                       (q) =>
                         q.skipTo ||
                         q.skipToCat ||
+                        q.elseSkipTo ||
+                        q.elseSkipToCat ||
+                        q.logicExpression ||
+                        q.logicTrueRoute ||
+                        q.logicFalseRoute ||
+                        q.inputBranchRules?.length ||
                         q.options?.some(
                           (o) =>
-                            typeof o === 'object' && (o.skipTo || o.skipToCat),
+                            typeof o === 'object' &&
+                            (o.skipTo || o.skipToCat || o.elseSkipTo || o.elseSkipToCat || o.branchCondition),
                         ),
                     ) &&
                       editedQuiz.randomizeOptions && (
@@ -4264,6 +4231,17 @@ export default function QuizBuilder({
                           </div>
                         </div>
 
+                        <div
+                          role='note'
+                          className='rounded-xl border border-pw-primary/20 bg-pw-primary/10 px-3 py-2 text-[11px] leading-relaxed text-pw-muted'>
+                          <span className='font-semibold text-pw-text'>
+                            Scoring note:
+                          </span>{' '}
+                          Any successfully uploaded file is currently marked as
+                          correct automatically. Ping World does not inspect or
+                          grade uploaded file contents.
+                        </div>
+
                         <div className='grid grid-cols-1 md:grid-cols-2 gap-2'>
                           <div className='space-y-1'>
                             <label className='text-[10px] font-bold text-pw-muted uppercase block'>
@@ -4343,7 +4321,7 @@ export default function QuizBuilder({
                                   parseFloat(e.target.value) || 5;
                                 if (requested > maxAllowed) {
                                   toast.error(
-                                    `Max file size for ${PREMIUM_TIERS[premiumTier].label} plan is ${maxAllowed}MB`,
+                                    `Max file size for ${PREMIUM_TIERS[assessmentTier].label} plan is ${maxAllowed}MB`,
                                   );
                                 }
                                 updateQuestion(currentStep, {
@@ -5241,99 +5219,37 @@ export default function QuizBuilder({
         open={showLanguageDocs}
         onOpenChange={setShowLanguageDocs}
       />
-      <Dialog
+      <QuestionExplanationDialog
         open={showQuestionExplanation}
-        onOpenChange={setShowQuestionExplanation}>
-        <DialogContent className='w-[96vw] max-w-xl max-h-[90dvh] overflow-y-auto border-white/10 bg-pw-surface/60 bkblur backdrop-blur-md text-pw-text sm:rounded-2xl'>
-          <DialogHeader className='pt-2'>
-            <DialogTitle>Question explanation</DialogTitle>
-            <DialogDescription>
-              Write explanation/guidance for this question and choose where
-              takers see it.
-            </DialogDescription>
-          </DialogHeader>
-          <div className='space-y-3'>
-            <div className='text-xs mb-3'>
-              <p className='mb-1 w-fit text-center text-xs uppercase px-2  rounded-full bg-pw-cyan bkblur text-black'>
-                {capFirst(
-                  editedQuiz.questions[currentStep]?.type?.replaceAll('_', ' '),
-                )}
-              </p>
-              <p className='font-semibold'>
-                {editedQuiz.questions[currentStep]?.text || 'Untitled question'}
-              </p>
-            </div>
-            <textarea
-              autoFocus
-              rows={7}
-              value={questionExplanationDraft}
-              onChange={(event) =>
-                setQuestionExplanationDraft(event.target.value)
-              }
-              placeholder='Explain the reasoning or provide learning context...'
-              className='w-full resize-y rounded-xl border border-white/10 bg-white/5 p-2 text-sm outline-none focus:border-pw-cyan'
-            />
-            <label className='block text-xs font-semibold text-pw-muted'>
-              Display correct explanation
-              <select
-                value={questionExplanationPlacement}
-                onChange={(event) =>
-                  setQuestionExplanationPlacement(
-                    event.target.value as
-                      | 'in-result'
-                      | 'in-question'
-                      | 'disable',
-                  )
-                }
-                className='mt-1 block h-10 w-full rounded-xl border border-white/10 bg-pw-surface px-3 text-sm text-pw-text'>
-                {[
-                  { title: 'In Question', id: 'in-question' },
-                  { title: 'In Result', id: 'in-result' },
-                  { title: 'Disable', id: 'disable' },
-                ].map((opt, i) => (
-                  <option value={opt.id}>{opt.title}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <DialogFooter className='rounded-2xl'>
-            <Button
-              variant='ghost'
-              onClick={() => setShowQuestionExplanation(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                const question = editedQuiz.questions[currentStep];
-                if (question) {
-                  updateQuestion(currentStep, {
-                    ...question,
-                    correctExplanation:
-                      questionExplanationDraft.trim() || undefined,
-                  });
-
-                  if (questionExplanationPlacement !== 'disable') {
-                    setEditedQuiz({
-                      ...editedQuiz,
-                      correctOption: true,
-                      correctOptionDes:
-                        questionExplanationPlacement as typeof editedQuiz.correctOptionDes,
-                    });
-                  } else {
-                    setEditedQuiz({
-                      ...editedQuiz,
-                      correctOption: false,
-                      correctOptionDes: undefined,
-                    });
-                  }
-                }
-                setShowQuestionExplanation(false);
-              }}>
-              Save explanation
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={setShowQuestionExplanation}
+        questionType={editedQuiz.questions[currentStep]?.type}
+        questionText={editedQuiz.questions[currentStep]?.text}
+        draft={questionExplanationDraft}
+        onDraftChange={setQuestionExplanationDraft}
+        placement={questionExplanationPlacement}
+        onPlacementChange={setQuestionExplanationPlacement}
+        onSave={() => {
+          setEditedQuiz((current) => {
+            const question = current.questions[currentStep];
+            if (!question) return current;
+            const questions = [...current.questions];
+            questions[currentStep] = {
+              ...question,
+              correctExplanation: questionExplanationDraft.trim() || undefined,
+            };
+            return {
+              ...current,
+              questions,
+              correctOption: questionExplanationPlacement !== 'disable',
+              correctOptionDes:
+                questionExplanationPlacement === 'disable'
+                  ? undefined
+                  : questionExplanationPlacement,
+            };
+          });
+          setShowQuestionExplanation(false);
+        }}
+      />
     </div>
   );
 }

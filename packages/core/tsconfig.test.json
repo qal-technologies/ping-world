@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "rootDir": "..",
+    "outDir": "../../.pw-core-tests",
+    "resolveJsonModule": true,
+    "esModuleInterop": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/quizEvaluation.ts",
+    "src/quizValidation.ts",
+    "src/anonymousMessages.ts",
+    "src/quizResponseMedia.ts",
+    "src/quizPiping.ts"
+  ]
+}

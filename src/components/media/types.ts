@@ -1,8 +1,4 @@
-export type CanvasElement = {
-  id: string;
-  type: 'rectangle' | 'circle' | 'text';
-  x: number;
-  y: number;
-  color: string;
-  text?: string;
-};
+import type { ImageEditorOverlay } from "@ping-world/platform-web/image-editor-engine";
+
+/** Presentation-layer alias for reusable image editor overlays. */
+export type CanvasElement = ImageEditorOverlay;

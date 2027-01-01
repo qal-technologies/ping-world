@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   FileText,
   Layout,
@@ -40,6 +40,8 @@ import { useAppContext } from '@/context/AppContext';
 import { tagJsPdfDocument, tagHtmlDocument, tagTextExport } from '@/lib/pingworld-attribution';
 import { toast } from 'sonner';
 import { tools } from '@/lib/general/data';
+import { analyzeText } from '@ping-world/core';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 // Dynamic imports for heavy editor components
 const TiptapEditor = dynamic(
@@ -179,13 +181,12 @@ export default function EditorPage() {
 
   const handleCloudSync = () => {
     if (isEditorUnlocked) {
-      // handleDbSave();
-      toast.success(
-        'Cloud sync executed! Local notes are fully secured in the PingWorld Cloud.',
+      toast.info(
+        'Cloud sync is not connected yet. Your notes remain saved on this device.',
       );
     } else {
       toast.error(
-        'Cloud backup is a Premium feature. Upgrade to enable auto cloud sync!',
+        'Cloud backup is a Premium feature. Upgrade to enable cloud sync when it becomes available.',
       );
     }
   };
@@ -324,20 +325,16 @@ export default function EditorPage() {
     reader.readAsText(file);
   };
 
-  const getStats = () => {
-    if (typeof window === 'undefined') {
-      return { words: 0, chars: 0, readingTime: 0 };
-    }
+  const textStats = useMemo(() => {
+    if (typeof document === 'undefined') return analyzeText('');
     const tempDiv = document.createElement('div');
     tempDiv.innerHTML = editContent;
-    const plainText = tempDiv.innerText || tempDiv.textContent || '';
-    const words = plainText.split(/\s+/).filter((w) => w.length > 0).length;
-    const chars = plainText.length;
-    const readingTime = Math.ceil(words / 200);
-    return { words, chars, readingTime };
-  };
+    return analyzeText(tempDiv.innerText || tempDiv.textContent || '');
+  }, [editContent]);
 
-  const { words, chars, readingTime } = getStats();
+  const words = textStats.words;
+  const chars = textStats.characters;
+  const readingTime = Math.ceil(textStats.readingTimeSeconds / 60);
 
   const categories = [
     'All',
@@ -701,7 +698,7 @@ export default function EditorPage() {
         </h2>
         <div className='grid grid-cols-1 md:grid-cols-3 gap-6'>
           {matchedSuggestions.map((tool) => (
-            <a
+            <Link
               href={tool.href}
               key={tool.id}
               className='group'>
@@ -725,7 +722,7 @@ export default function EditorPage() {
                   {tool.description}
                 </p>
               </Card>
-            </a>
+            </Link>
           ))}
         </div>
       </div>

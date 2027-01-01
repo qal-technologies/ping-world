@@ -1,13 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { getClientIp, isRateLimited } from '@/lib/rate-limiter';
+import { checkSharedRateLimit } from '@/lib/shared-rate-limiter';
 import {
   getRequestUser,
   getRequestUserFromToken,
   readJsonWithinLimit,
 } from '@/lib/api-auth';
 import { verifyQuizAccessToken } from '@/lib/quiz/private-access-token';
+import { MAX_QUIZ_ATTEMPT_QUESTIONS, isQuizAttemptQuestionOrderUnchanged, parseQuizAttemptAction, validateQuizAttemptQuestionOrder } from '@ping-world/core';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,7 @@ function sanitizeSnapshotValue(value: unknown, depth = 0): unknown {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>)
         .filter(([key]) => !/(?:base64|dataurl|bloburl|rawbytes)/i.test(key))
-        .slice(0, 200)
+        .slice(0, MAX_QUIZ_ATTEMPT_QUESTIONS)
         .flatMap(([key, entry]) => {
           const sanitized = sanitizeSnapshotValue(entry, depth + 1);
           return sanitized === undefined ?
@@ -103,7 +104,7 @@ function validIds(values: unknown, knownIds: Set<string>) {
 
 function normalizeBranchHistory(value: unknown, knownIds: Set<string>) {
   if (!Array.isArray(value)) return [] as Array<Record<string, unknown>>;
-  return value.slice(-200).flatMap((entry: any) => {
+  return value.slice(-MAX_QUIZ_ATTEMPT_QUESTIONS).flatMap((entry: any) => {
     if (
       !entry ||
       typeof entry !== 'object' ||
@@ -162,14 +163,23 @@ async function clearAttemptMedia(
 }
 
 export async function POST(request: NextRequest) {
-  const ip = getClientIp(request);
   // Progress snapshots may be sent every few hundred milliseconds while a
-  // taker edits answers. Keep abuse protection, but do not rate-limit normal
-  // live autosave below the client's legitimate update cadence.
-  if (isRateLimited(ip, 'api:quiz-attempt', 300, 60_000).limited) {
+  // taker edits answers. Use the shared atomic limiter in production so
+  // autosave protection is consistent across serverless instances.
+  const rateLimit = await checkSharedRateLimit(
+    request,
+    'api:quiz-attempt',
+    300,
+    60_000,
+  );
+  if (rateLimit.limited) {
+    const retryAfter = Math.max(1, Math.ceil((rateLimit.reset - Date.now()) / 1000));
     return NextResponse.json(
-      { error: 'Too many attempt saves. Try again shortly.' },
-      { status: 429 },
+      { error: 'Too many attempt saves. Try again shortly.', retryAfter },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(retryAfter), 'Cache-Control': 'no-store' },
+      },
     );
   }
 
@@ -187,7 +197,7 @@ export async function POST(request: NextRequest) {
     const admin = getSupabaseAdmin();
     const { data: quiz, error: quizError } = await admin
       .from('quizzes')
-      .select('id,user_id,questions,settings,expires_at,"canGoBack",allowRetry')
+      .select('id,user_id,questions,settings,expires_at,"canGoBack",allowRetry,"randomizeQuestions"')
       .eq('id', quizId)
       .maybeSingle();
     if (
@@ -207,10 +217,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const action =
-      body.action === 'start' ? 'start'
-      : body.action === 'quit' ? 'quit'
-      : 'save';
+    const action = parseQuizAttemptAction(body.action);
+    if (!action) {
+      return NextResponse.json({ error: 'Unsupported attempt action.' }, { status: 400 });
+    }
     const { data: attempt, error: attemptError } = await admin
       .from('quiz_attempts')
       .select('*')
@@ -321,12 +331,10 @@ export async function POST(request: NextRequest) {
             ),
           );
           if (
-            submittedOrder.some(
-              (id: unknown) =>
-                typeof id !== 'string' ||
-                !(attempt.question_order || []).includes(id),
+            !isQuizAttemptQuestionOrderUnchanged(
+              submittedOrder,
+              attempt.question_order || [],
             ) ||
-            new Set(submittedOrder).size !== submittedOrder.length ||
             Object.entries(answers).length > questionIds.size ||
             Object.entries(answers).some(
               ([id, value]) =>
@@ -372,7 +380,9 @@ export async function POST(request: NextRequest) {
               prior.__questionSnapshots
             : {};
           const calculateAllBranches = Boolean(
-            prior.__calculateAllBranches ?? body.calculateAllBranches,
+            prior.__calculateAllBranches ??
+              prior.__attemptSettings?.calculateAllBranches ??
+              quiz.settings?.calculateAllBranches,
           );
           const snapshotIds = new Set([
             ...Object.keys(oldSnapshots),
@@ -524,19 +534,36 @@ export async function POST(request: NextRequest) {
       const questionList = Array.isArray(quiz.questions) ? quiz.questions : [];
       const questionOrder =
         Array.isArray(body.questionOrder) ?
-          body.questionOrder.slice(0, 200)
+          body.questionOrder.slice(0, MAX_QUIZ_ATTEMPT_QUESTIONS)
         : [];
       const questionIds = new Set(
         questionList.map((question: any) => String(question.id)),
       );
-      if (
-        questionOrder.some(
-          (id: unknown) => typeof id !== 'string' || !questionIds.has(id),
-        ) ||
-        new Set(questionOrder).size !== questionOrder.length
-      ) {
+      const orderValidation = validateQuizAttemptQuestionOrder(
+        questionOrder,
+        questionList.map((question: any) => ({
+          id: String(question.id),
+          category: typeof question.category === 'string' ? question.category : null,
+        })),
+        {
+          groupOrder: Array.isArray(quiz.settings?.questionGroupOrder)
+            ? quiz.settings.questionGroupOrder.map(String)
+            : [],
+          allowRandomization: quiz.randomizeQuestions === true,
+        },
+      );
+      if (!orderValidation.valid) {
         return NextResponse.json(
-          { error: 'Invalid question order.' },
+          {
+            error:
+              orderValidation.reason === 'invalid_question_set'
+                ? 'The attempt must include every question exactly once.'
+                : orderValidation.reason === 'invalid_group_order'
+                  ? 'Question groups must follow the saved group order.'
+                  : orderValidation.reason === 'split_group'
+                    ? 'Questions from the same group must remain together.'
+                    : 'Question order does not match this assessment.',
+          },
           { status: 400 },
         );
       }
@@ -583,9 +610,7 @@ export async function POST(request: NextRequest) {
           body.userData
         : {};
       const visitedIds = validIds(body.visitedQuestionIds, questionIds);
-      const calculateAllBranches = Boolean(
-        body.calculateAllBranches || settings.calculateAllBranches,
-      );
+      const calculateAllBranches = settings.calculateAllBranches === true;
       const snapshotIds = new Set(
         questionList.map((question: any) => String(question.id)),
       );
@@ -743,21 +768,10 @@ export async function POST(request: NextRequest) {
     }
     const submittedOrder =
       Array.isArray(body.questionOrder) ?
-        body.questionOrder.slice(0, 200)
+        body.questionOrder.slice(0, MAX_QUIZ_ATTEMPT_QUESTIONS)
       : attempt.question_order || [];
     const questionOrder: string[] = attempt.question_order || [];
-    if (
-      submittedOrder.some(
-        (id: unknown) => typeof id !== 'string' || !questionOrder.includes(id),
-      ) ||
-      new Set(submittedOrder).size !== submittedOrder.length ||
-      submittedOrder.some(
-        (id: string, index: number) =>
-          index > 0 &&
-          questionOrder.indexOf(id) <=
-            questionOrder.indexOf(submittedOrder[index - 1]),
-      )
-    ) {
+    if (!isQuizAttemptQuestionOrderUnchanged(submittedOrder, questionOrder)) {
       return NextResponse.json(
         { error: 'Invalid question order.' },
         { status: 400 },
@@ -788,13 +802,17 @@ export async function POST(request: NextRequest) {
       ) ?
         body.userData
       : attempt.user_data || {};
-    const visitedIds = validIds(body.visitedQuestionIds, attemptKnownIds);
+    const submittedOrderSet = new Set(submittedOrder);
+    const visitedIds = validIds(body.visitedQuestionIds, attemptKnownIds)
+      .filter((id) => submittedOrderSet.has(id));
     const branchHistory = normalizeBranchHistory(
       body.branchHistory,
       attemptKnownIds,
     );
     const calculateAllBranches = Boolean(
-      prior.__calculateAllBranches ?? body.calculateAllBranches,
+      prior.__calculateAllBranches ??
+        prior.__attemptSettings?.calculateAllBranches ??
+        quiz.settings?.calculateAllBranches,
     );
     const snapshotIds = new Set([
       ...Object.keys(oldSnapshots),

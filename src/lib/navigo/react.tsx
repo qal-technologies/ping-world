@@ -19,13 +19,23 @@ import React, {
   useEffect,
   useState,
   useCallback,
+  useMemo,
+  Suspense,
   useRef,
   forwardRef,
+  createContext,
+  useContext,
   type AnchorHTMLAttributes,
   type ReactNode,
 } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { NavigoCore } from './core';
+import { NavigationEngine } from '@ping-world/navigo/engine';
+import type { NavigationAdapter } from '@ping-world/navigo/types';
+import { createBrowserStoragePort } from '@ping-world/navigo/browser';
+import { createNextNavigationAdapter } from './nextAdapter';
+import { isUnsafeNavigationScheme, resolveNavigationTarget } from '@ping-world/navigo/url';
+import { Navigo } from './router';
 import type {
   BroadcastFilter,
   BroadcastPayload,
@@ -41,47 +51,83 @@ import type {
 export interface NavigoProviderProps {
   children: ReactNode;
   config?: Partial<NavigoConfig>;
+  /** Optional custom host-router adapter. When omitted, the Next.js adapter is installed. */
+  adapter?: NavigationAdapter & { dispose?: () => void };
 }
 
+const NavigoEngineContext = createContext<NavigationEngine | null>(null);
+
 /**
- * Optional plug-and-play provider for Next.js and React apps.
- * Automatically binds Next.js router (`router.push` and `router.replace`) into Navigo's internal adapter.
- *
- * Note: If you do not use `<NavigoProvider>`, Navigo still works 100% out of the box using its built-in
- * window.location and history fallbacks.
- *
- * @example
- * ```tsx
- * // In src/app/layout.tsx:
- * import { NavigoProvider } from '@/lib/navigo';
- *
- * export default function RootLayout({ children }) {
- *   return (
- *     <html>
- *       <body>
- *         <NavigoProvider>{children}</NavigoProvider>
- *       </body>
- *     </html>
- *   );
- * }
- * ```
+ * Read-only query-string view returned by useNavigo. It intentionally exposes
+ * no mutating URLSearchParams methods; values are a detached URL snapshot.
  */
-export function NavigoProvider({ children, config }: NavigoProviderProps) {
-  const router = useRouter();
-  const core = NavigoCore.getInstance(config);
+export type NavigoSearchParams = Pick<
+  URLSearchParams,
+  'get' | 'getAll' | 'has' | 'forEach' | 'entries' | 'keys' | 'values' | 'toString'
+> & {
+  [Symbol.iterator]: URLSearchParams[typeof Symbol.iterator];
+};
+
+/**
+ * Installs the framework-independent NavigationEngine with a commit-aware
+ * Next.js App Router adapter. The old facade remains available during migration.
+ */
+/**
+ * Keeps the Next.js route observer isolated behind Suspense. A global
+ * useSearchParams call must not force every statically rendered page (including
+ * /404) into a client-rendering bailout.
+ */
+function NavigoRouteObserver({ engine }: { engine: NavigationEngine | null }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = searchParams?.toString() ?? '';
 
   useEffect(() => {
-    core.setAdapter({
-      push: (url) => router.push(url),
-      replace: (url) => router.replace(url),
+    if (!engine) return;
+    const currentPath = pathname || window.location.pathname;
+    const url = `${currentPath}${search ? `?${search}` : ''}${window.location.hash}`;
+    window.dispatchEvent(new CustomEvent('navigo:next-route-change', { detail: { url } }));
+  }, [engine, pathname, search]);
+
+  return null;
+}
+
+export function NavigoProvider({ children, config, adapter: suppliedAdapter }: NavigoProviderProps) {
+  const router = useRouter();
+  const [engine, setEngine] = useState<NavigationEngine | null>(null);
+
+  useEffect(() => {
+    Navigo.configure(config ?? {});
+    const adapter = suppliedAdapter ?? createNextNavigationAdapter(router);
+    const runtime = new NavigationEngine({
+      origin: window.location.origin,
+      defaultRoute: config?.defaultHomeRoute ?? '/',
+      basePath: config?.basePath ?? '/',
+      storage: createBrowserStoragePort(),
+      storagePrefix: config?.storagePrefix ?? 'navigo:',
+      maxHistoryEntries: config?.maxStackDepth ?? 50,
+      adapter,
     });
 
-    return () => {
-      core.setAdapter(null);
-    };
-  }, [core, router]);
+    Navigo.setEngine(runtime);
+    setEngine(runtime);
 
-  return <>{children}</>;
+    return () => {
+      Navigo.setEngine(null, runtime);
+      runtime.dispose();
+    };
+  }, [router, suppliedAdapter, config?.basePath, config?.defaultHomeRoute, config?.maxStackDepth, config?.storagePrefix]);
+
+  return (
+    <NavigoEngineContext.Provider value={engine}>
+      {!suppliedAdapter ? (
+        <Suspense fallback={null}>
+          <NavigoRouteObserver engine={engine} />
+        </Suspense>
+      ) : null}
+      {children}
+    </NavigoEngineContext.Provider>
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -95,7 +141,7 @@ export interface UseNavigoReturn {
   /** Current URL pathname (e.g. '/dashboard') */
   pathname: string | null;
   /** Next.js ReadonlyURLSearchParams */
-  searchParams: ReturnType<typeof useSearchParams>;
+  searchParams: NavigoSearchParams;
   /** Full current URL string including search and hash */
   currentUrl: string;
   /** Whether the user can navigate back within the internal app session */
@@ -142,7 +188,7 @@ export interface UseNavigoReturn {
     filter: string | BroadcastFilter,
     callback: (message: BroadcastPayload<T>) => void,
   ) => () => void;
-  broadcastAuth: (state: 'logged_in' | 'logged_out', sessionData?: any) => void;
+  broadcastAuth: (state: 'logged_in' | 'logged_out') => void;
 }
 
 /**
@@ -167,129 +213,98 @@ export interface UseNavigoReturn {
 * ```
 */
 export function useNavigo(): UseNavigoReturn {
-  const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const engine = useContext(NavigoEngineContext);
   const core = NavigoCore.getInstance();
-
   const [currentUrl, setCurrentUrl] = useState<string>(() =>
     typeof window !== 'undefined'
       ? `${window.location.pathname}${window.location.search}${window.location.hash}`
       : '/'
   );
+  const searchParams = useMemo(() => {
+    const queryStart = currentUrl.indexOf('?');
+    if (queryStart < 0) return new URLSearchParams();
+    const hashStart = currentUrl.indexOf('#', queryStart);
+    return new URLSearchParams(
+      currentUrl.slice(queryStart + 1, hashStart < 0 ? undefined : hashStart),
+    );
+  }, [currentUrl]);
+  const [, setHistoryRevision] = useState(0);
 
   useEffect(() => {
-    // Automatically bind router if not already bound
-    if (!core.getAdapter()) {
-      core.setAdapter({
-        push: (url) => router.push(url),
-        replace: (url) => router.replace(url),
-      });
-    }
-
     const handleNavigation = () => {
       setCurrentUrl(`${window.location.pathname}${window.location.search}${window.location.hash}`);
     };
-
     window.addEventListener('popstate', handleNavigation);
+    window.addEventListener('hashchange', handleNavigation);
+    window.addEventListener('navigo:next-route-change', handleNavigation);
     window.addEventListener('navigo_navigate', handleNavigation);
-
+    handleNavigation();
     return () => {
       window.removeEventListener('popstate', handleNavigation);
+      window.removeEventListener('hashchange', handleNavigation);
+      window.removeEventListener('navigo:next-route-change', handleNavigation);
       window.removeEventListener('navigo_navigate', handleNavigation);
     };
-  }, [core, router]);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!engine) return;
+    return engine.subscribe(() => setHistoryRevision(revision => revision + 1));
+  }, [engine]);
 
   const navigate = useCallback(
-    async (to: string, options: NavigationOptions = {}) => {
-      return core.navigate(to, options);
-    },
-    [core]
+    async (to: string, options: NavigationOptions = {}) => Navigo.to(to, options),
+    []
   );
 
   const replace = useCallback(
-    async (to: string, options: NavigationOptions = {}) => {
-      return core.navigate(to, { ...options, replace: true });
-    },
-    [core]
+    async (to: string, options: NavigationOptions = {}) => Navigo.replace(to, options),
+    []
   );
 
   const back = useCallback(
-    async (fallback?: string) => {
-      await core.back(fallback);
-    },
-    [core]
+    async (fallback?: string) => { await Navigo.back(fallback); },
+    []
   );
 
   const saveOrigin = useCallback(
-    (customOrigin?: string) => {
-      core.saveOrigin(customOrigin || currentUrl);
-    },
-    [core, currentUrl]
+    (customOrigin?: string) => Navigo.saveOrigin(customOrigin || currentUrl),
+    [currentUrl]
   );
 
   const getOrigin = useCallback(
-    (fallback?: string) => {
-      return core.getOrigin(fallback);
-    },
-    [core]
+    (fallback?: string) => Navigo.getOrigin(fallback),
+    []
   );
 
   const resume = useCallback(
-    async (fallback?: string, options: NavigationOptions = {}) => {
-      await core.resume(fallback, options);
-    },
-    [core]
+    async (fallback?: string, options: NavigationOptions = {}) => { await Navigo.resume(fallback, options); },
+    []
   );
 
-  const clearOrigin = useCallback(() => {
-    core.clearOrigin();
-  }, [core]);
+  const clearOrigin = useCallback(() => Navigo.clearOrigin(), []);
 
-  const prefetch = useCallback(
-    (url: string) => {
-      core.prefetch(url);
-    },
-    [core]
-  );
+  const prefetch = useCallback((url: string) => {
+    if (!engine?.prefetch(url)) core.prefetch(url);
+  }, [core, engine]);
 
   const saveFormState = useCallback(
-    (target?: string | HTMLElement) => {
-      return core.saveFormState(target);
-    },
+    (target?: string | HTMLElement) => core.saveFormState(target),
     [core]
   );
 
   const restoreFormState = useCallback(
-    (target?: string | HTMLElement) => {
-      return core.restoreFormState(target);
-    },
+    (target?: string | HTMLElement) => core.restoreFormState(target),
     [core]
   );
 
-  const clearFormState = useCallback(
-    (route?: string) => {
-      core.clearFormState(route);
-    },
-    [core]
-  );
-
-  const trackLastLocation = useCallback(() => {
-    core.trackLastLocation();
-  }, [core]);
-
-  const getLastLocation = useCallback(
-    (fallback?: string) => {
-      return core.getLastLocation(fallback);
-    },
-    [core]
-  );
-
+  const clearFormState = useCallback((route?: string) => core.clearFormState(route), [core]);
+  const trackLastLocation = useCallback(() => core.trackLastLocation(), [core]);
+  const getLastLocation = useCallback((fallback?: string) => core.getLastLocation(fallback), [core]);
   const resumeLastLocation = useCallback(
-    async (fallback?: string, options: NavigationOptions = {}) => {
-      return core.resumeLastLocation(fallback, options);
-    },
-    [core]
+    async (fallback?: string, options: NavigationOptions = {}) => Navigo.resumeLastLocation(fallback, options),
+    []
   );
 
   const broadcast = useCallback(
@@ -297,9 +312,7 @@ export function useNavigo(): UseNavigoReturn {
       actionOrPayload: string | Partial<BroadcastPayload<T>>,
       data?: T,
       options?: { key?: string; fromRoute?: string }
-    ) => {
-      core.broadcast(actionOrPayload, data, options);
-    },
+    ) => core.broadcast(actionOrPayload, data, options),
     [core]
   );
 
@@ -307,20 +320,16 @@ export function useNavigo(): UseNavigoReturn {
     <T = any>(
       filter: string | BroadcastFilter,
       callback: (message: BroadcastPayload<T>) => void
-    ) => {
-      return core.onBroadcast(filter, callback);
-    },
+    ) => core.onBroadcast(filter, callback),
     [core]
   );
 
   const broadcastAuth = useCallback(
-    (state: 'logged_in' | 'logged_out', sessionData?: any) => {
-      core.broadcastAuth(state, sessionData);
-    },
+    (state: 'logged_in' | 'logged_out') => core.broadcastAuth(state),
     [core]
   );
 
-  const canGoBack = core.canGoBack();
+  const canGoBack = engine ? engine.getSnapshot().canGoBack : core.canGoBack();
   const breadcrumbs = core.generateBreadcrumbs(pathname || '/');
 
   return {
@@ -347,6 +356,41 @@ export function useNavigo(): UseNavigoReturn {
     onBroadcast,
     broadcastAuth,
   };
+}
+
+
+/**
+ * Next.js App Router-compatible facade that sends push, replace, back, forward,
+ * refresh and prefetch actions through Navigo's engine and host adapter.
+ */
+export function useNavigoRouter(): ReturnType<typeof useRouter> {
+  const router = useRouter();
+  const { navigate, replace, back, prefetch: navigoPrefetch } = useNavigo();
+
+  return useMemo<ReturnType<typeof useRouter>>(
+    () => ({
+      ...router,
+      push: (href, options) => {
+        void navigate(href, { scroll: options?.scroll === false ? false : 'auto' });
+      },
+      replace: (href, options) => {
+        void replace(href, { scroll: options?.scroll === false ? false : 'auto' });
+      },
+      back: () => {
+        void back();
+      },
+      forward: () => {
+        void Navigo.forward();
+      },
+      refresh: () => {
+        void Navigo.refresh();
+      },
+      prefetch: (href) => {
+        navigoPrefetch(href);
+      },
+    }),
+    [router, navigate, replace, back, navigoPrefetch],
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -445,10 +489,8 @@ export function useFormPreservation(options: UseFormPreservationOptions = {}) {
 
   useEffect(() => {
     if (autoRestore) {
-      const timer = setTimeout(() => {
-        core.restoreFormState(selector);
-      }, 50);
-      return () => clearTimeout(timer);
+      const frame = requestAnimationFrame(() => core.restoreFormState(selector));
+      return () => cancelAnimationFrame(frame);
     }
   }, [autoRestore, core, selector]);
 
@@ -467,6 +509,20 @@ export function useFormPreservation(options: UseFormPreservationOptions = {}) {
   return { save, restore, clear };
 }
 
+function getInternalNavigoPathname(href: string): string | null {
+  if (isUnsafeNavigationScheme(href) || !href.trim() || href.startsWith('#')) return null;
+  if (href.startsWith('/') && !href.startsWith('//')) return href.split(/[?#]/, 1)[0] || '/';
+  if (typeof window === 'undefined') return null;
+  try {
+    const url = new URL(href, window.location.href);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === window.location.origin
+      ? url.pathname
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // <NavigoLink>
 // ─────────────────────────────────────────────────────────────────────────────
@@ -482,8 +538,10 @@ export interface NavigoLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement>
   preserveForm?: boolean;
   /** If true, attempts to restore form input progress on target page */
   restoreForm?: boolean;
-  /** Safe fallback URL if guard fails */
+  /** Safe fallback URL if an internal route guard fails */
   fallback?: string;
+  /** Allow external HTTP(S) navigation through the active adapter (default true). */
+  allowExternal?: boolean;
   /** Inline guard: boolean or async evaluation function */
   guard?: boolean | (() => boolean | Promise<boolean>);
   /** Automatically prefetch the route when the link is hovered or touched (default: true) */
@@ -533,34 +591,41 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     preserveForm = false,
     restoreForm = false,
     fallback = '/',
+    allowExternal = true,
     guard,
     prefetchOnHover = true,
-    prefetchOnVisible = true,
+    prefetchOnVisible = false,
     activeClassName = '',
     className = '',
     onClick,
     onMouseEnter,
     onTouchStart,
+    target,
+    download,
+    rel,
     children,
     ...rest
   },
   forwardedRef
 ) {
   const pathname = usePathname();
+  const { prefetch: navigoPrefetch } = useNavigo();
   const internalRef = useRef<HTMLAnchorElement | null>(null);
-  const core = NavigoCore.getInstance();
-
-  const isActive = pathname === href || (href !== '/' && pathname?.startsWith(`${href}/`));
+  const internalPathname = getInternalNavigoPathname(href);
+  const isActive = Boolean(internalPathname && pathname && (pathname === internalPathname || (internalPathname !== '/' && pathname.startsWith(`${internalPathname}/`))));
 
   useEffect(() => {
-    if (!prefetchOnVisible || typeof IntersectionObserver === 'undefined') return;
+    if (!prefetchOnVisible || !internalPathname || typeof IntersectionObserver === 'undefined') return;
     const el = internalRef.current;
     if (!el) return;
-
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          core.prefetch(href);
+          try {
+            navigoPrefetch(href);
+          } catch {
+            // Prefetch is an optimization; a failed hint must not block navigation.
+          }
           observer.disconnect();
         }
       },
@@ -569,11 +634,14 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [core, href, prefetchOnVisible]);
+  }, [href, internalPathname, prefetchOnVisible, navigoPrefetch]);
 
   const handlePrefetch = () => {
-    if (prefetchOnHover) {
-      core.prefetch(href);
+    if (!prefetchOnHover || !getInternalNavigoPathname(href)) return;
+    try {
+      navigoPrefetch(href);
+    } catch {
+      // Prefetch is an optimization; a failed hint must not block navigation.
     }
   };
 
@@ -581,16 +649,36 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     if (onClick) onClick(e);
     if (e.defaultPrevented) return;
 
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+    if (isUnsafeNavigationScheme(href)) {
+      e.preventDefault();
       return;
     }
 
+    // Keep native download, named-window, fragment, modified-click and
+    // non-HTTP actions intact. Same-tab HTTP(S) destinations (including
+    // external origins) pass through Navigo's URL policy and router adapter.
+    const navigableTarget = typeof window !== 'undefined'
+      ? resolveNavigationTarget(href, window.location.origin)
+      : null;
+    if (
+      (download !== undefined && download !== false) ||
+      (target !== undefined && target !== '' && target !== '_self') ||
+      href.startsWith('#') ||
+      !navigableTarget ||
+      e.button !== 0 ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.altKey
+    ) return;
+
     e.preventDefault();
 
-    await core.navigate(href, {
+    await Navigo.to(href, {
       replace,
       saveOrigin,
-      fallback,
+      fallback: navigableTarget.external ? undefined : fallback,
+      allowExternal,
       guard,
       preserveForm,
       restoreForm,
@@ -610,6 +698,10 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
         }
       }}
       href={href}
+      target={target}
+      download={download}
+      rel={target === '_blank' ? Array.from(new Set([...(rel || '').split(/\s+/).filter(Boolean), 'noopener', 'noreferrer'])).join(' ') : rel}
+      aria-current={isActive ? 'page' : rest['aria-current']}
       className={combinedClassName}
       onClick={handleClick}
       onMouseEnter={(e) => {
@@ -647,7 +739,8 @@ export interface NavigoGuardProps {
 }
 
 /**
- * Declarative route and component security wrapper.
+ * Client-side presentation guard. It improves navigation UX but is not an authorization boundary;
+ * protected data and routes must enforce access on the server as well.
  * Evaluates authorization or conditions before rendering children.
  * If unauthorized, saves origin and automatically redirects to fallback.
  *
@@ -677,31 +770,47 @@ export function NavigoGuard({
   listenAuthBroadcast = true,
   children,
 }: NavigoGuardProps) {
-  const router = useRouter();
   const [status, setStatus] = useState<'checking' | 'allowed' | 'denied'>('checking');
+  const checkGeneration = useRef(0);
+  const mounted = useRef(false);
   const core = NavigoCore.getInstance();
 
   const check = useCallback(async () => {
+    if (!mounted.current) return;
+    const generation = ++checkGeneration.current;
+    setStatus('checking');
     let allowed = false;
-    if (typeof isAllowed === 'boolean') {
-      allowed = isAllowed;
-    } else if (typeof isAllowed === 'function') {
-      allowed = await isAllowed();
+    try {
+      allowed = typeof isAllowed === 'boolean' ? isAllowed : await isAllowed();
+    } catch {
+      // Authorization checks fail closed; an unavailable check never unlocks UI.
+      allowed = false;
     }
+    if (!mounted.current || generation !== checkGeneration.current) return;
 
     if (allowed) {
       setStatus('allowed');
-    } else {
-      setStatus('denied');
-      if (redirectToFallback) {
-        core.saveOrigin();
-        await core.navigate(fallback, { replace: true });
+      return;
+    }
+
+    setStatus('denied');
+    if (redirectToFallback) {
+      try {
+        Navigo.saveOrigin();
+        await Navigo.to(fallback, { replace: true });
+      } catch {
+        // Keep the denied fallback visible if navigation itself is unavailable.
       }
     }
   }, [core, fallback, isAllowed, redirectToFallback]);
 
   useEffect(() => {
+    mounted.current = true;
     void check();
+    return () => {
+      mounted.current = false;
+      checkGeneration.current += 1;
+    };
   }, [check]);
 
   // Listen to cross-tab auth changes to auto-unlock without manual reload

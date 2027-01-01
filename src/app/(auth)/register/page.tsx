@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import Navigo from '@/lib/navigo';

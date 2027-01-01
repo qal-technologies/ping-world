@@ -11,6 +11,46 @@ import { tagTextExport } from '@/lib/pingworld-attribution';
 
 const ALLOWED_TAGS_REGEX = /<\/?(b|strong|i|em|code|pre|u|mark|a|sub|sup|br)\b[^>]*>/gi;
 
+/**
+ * Convert arbitrary stored response values into deterministic export-safe data.
+ * Objects are serialized as JSON rather than the unhelpful "[object Object]".
+ */
+function normalizeExportValue(value: any, depth = 0, seen = new WeakSet<object>()): any {
+  if (value === null || value === undefined) return value ?? null;
+  if (typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
+  if (typeof value === 'bigint') return value.toString();
+  if (typeof value !== 'object') return String(value);
+  if (depth >= 8) return '[Nested value omitted]';
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  if (seen.has(value)) return '[Circular value]';
+  seen.add(value);
+  if (Array.isArray(value)) return value.slice(0, 200).map((item) => normalizeExportValue(item, depth + 1, seen));
+  const output: Record<string, any> = {};
+  for (const key of Object.keys(value).slice(0, 100)) {
+    output[key] = normalizeExportValue(value[key], depth + 1, seen);
+  }
+  return output;
+}
+
+function formatUnknownValue(value: any): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+  try {
+    return JSON.stringify(normalizeExportValue(value)) ?? '';
+  } catch {
+    return '[Value could not be serialized]';
+  }
+}
+
+function getDetailTitle(detail: any): string {
+  if (typeof detail === 'string') return detail;
+  if (detail && typeof detail.title === 'string') return detail.title;
+  if (detail && typeof detail.label === 'string') return detail.label;
+  return '';
+}
+
 const isAnsweredResponse = (answer: any) => Boolean(
   answer && !answer.passed && (
     answer.fileUrl ||
@@ -94,11 +134,11 @@ export function formatAnswerForExport(
         const found = question.options.find(
         (opt: any) => opt.id === val,
         );
-        return cleanTextForCSV(found ? (found.text || String(found)) : String(val));
+        return cleanTextForCSV(found ? (found.text || formatUnknownValue(found)) : formatUnknownValue(val));
       });
       return exportType === 'json' ? resolved : resolved.join('; ');
     }
-    return exportType === 'json' ? answer : answer.join('; ');
+    return exportType === 'json' ? normalizeExportValue(answer) : answer.map((value) => formatUnknownValue(value)).join('; ');
   }
 
   // If answer matches option ID
@@ -107,10 +147,11 @@ export function formatAnswerForExport(
       (opt: any) => opt.id === answer,
     );
     if (found) {
-      return cleanTextForCSV(found.text || String(found));
+      return cleanTextForCSV(found.text || formatUnknownValue(found));
     }
   }
 
+  if (typeof answer === 'object') return exportType === 'json' ? normalizeExportValue(answer) : formatUnknownValue(answer);
   return cleanTextForCSV(String(answer));
 }
 
@@ -155,7 +196,7 @@ export function exportResponsesToCSV(quiz: any, responses: any[]): string {
     'Timestamp',
     ...(isQuiz ? ['Score', 'Total Questions', 'Attempted Questions', 'Score Possible', 'Percentage'] : ['Submission Status']),
     'Response Path JSON',
-    ...askDetails.map((d: any) => cleanTextForCSV(d.title || d)),
+    ...askDetails.map((detail: any) => cleanTextForCSV(getDetailTitle(detail))),
     ...questions.map((q: any, idx: number) => `Q${idx + 1} [${q.id}]: ${cleanTextForCSV(q.text)}`),
   ];
 
@@ -165,10 +206,11 @@ export function exportResponsesToCSV(quiz: any, responses: any[]): string {
     const possible = r.scorePossible !== undefined ? Math.max(0, Number(r.scorePossible) || 0) : r.userData?.scorePossible !== undefined ? Math.max(0, Number(r.userData.scorePossible) || 0) : total;
     const pct = isQuiz ? (possible > 0 ? `${Math.round((Number(score) / possible) * 100)}%` : '0%') : '';
 
-    const detailCols = askDetails.map((d: any) => {
-      const key = (d.title || d).toLowerCase().replace(/\s+/g, '');
-      const rawVal = r.userData ? (r.userData[key] || r.userData[d.title || d] || '') : '';
-      return cleanTextForCSV(String(rawVal));
+    const detailCols = askDetails.map((detail: any) => {
+      const title = getDetailTitle(detail);
+      const key = title.toLowerCase().replace(/\s+/g, '');
+      const rawVal = r.userData ? (r.userData[key] ?? r.userData[title] ?? '') : '';
+      return cleanTextForCSV(formatUnknownValue(rawVal));
     });
 
     const responseQuestions = new Map(responsePathQuestions(r, quiz).map((q: any) => [`${String(q.id)}\u0000${String(q.text ?? '')}`, q]));
@@ -240,7 +282,7 @@ export function exportResponsesToJSON(quiz: any, responses: any[]): string {
       submissionReason: r.submissionReason || 'completion',
       country: r.country || null,
       continent: r.continent || null,
-      userData: r.userData || {},
+      userData: normalizeExportValue(r.userData || {}),
       categoryScores: quiz.type === 'quiz' ? (r.categoryScores || {}) : null,
       answers: (r.answers || []).map((ansObj: any) => {
         const q = ansObj.questionSnapshot || (quiz.questions || []).find((question: any) => question.id === ansObj.questionId) || {};
@@ -287,7 +329,7 @@ export function exportResponsesToText(quiz: any, responses: any[]): string {
     if (r.userData && Object.keys(r.userData).length > 0) {
       lines.push('### Details:');
       Object.entries(r.userData).forEach(([k, v]) => {
-        lines.push(`  * ${k}: ${v}`);
+        lines.push(`  * ${k}: ${formatUnknownValue(v)}`);
       });
     }
 
@@ -296,7 +338,7 @@ export function exportResponsesToText(quiz: any, responses: any[]): string {
       const ansObj = (r.answers || []).find((answer: any) => String(answer.questionId) === String(q.id));
       const formattedAns = ansObj ? (ansObj.passed ? '(Skipped)' : formatAnswerForExport(ansObj.answer, q, 'text')) : '(Not answered)';
       const mediaUrl = typeof ansObj?.fileUrl === 'string' ? (unpackPingWorldMediaUrl(ansObj.fileUrl).url || ansObj.fileUrl) : '';
-      lines.push(`  ${qIdx + 1}. [${ansObj.questionId}] ${cleanTextForCSV(q.text)}`);
+      lines.push(`  ${qIdx + 1}. [${ansObj?.questionId ?? q.id}] ${cleanTextForCSV(q.text)}`);
       lines.push(`     Answer: ${formattedAns}${mediaUrl ? `\n     Media URL: ${mediaUrl}` : ''}`);
       if (ansObj?.correct !== undefined) lines.push(`     Correct: ${ansObj.correct ? 'Yes' : 'No'}`);
     });

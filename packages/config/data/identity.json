@@ -1,0 +1,12 @@
+{
+  "desktop": {
+    "identifier": "com.pingworld.desktop",
+    "storageNamespace": "pingworld:"
+  },
+  "mobile": {
+    "iosBundleIdentifier": "com.pingworld.mobile",
+    "androidPackage": "com.pingworld.mobile",
+    "storageNamespace": "pingworld:",
+    "scheme": "pingworld"
+  }
+}

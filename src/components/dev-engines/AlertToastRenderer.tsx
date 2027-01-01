@@ -5,6 +5,7 @@ import { Bell, Volume2, Smartphone, Zap, Sparkles, MessageSquare, CheckCircle2, 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertingToastEngine, AlertType, AlertSounds, AlertAnimation } from '@/lib/dev-engines/alerting-toast';
 import { toast } from 'sonner';
 
@@ -12,7 +13,7 @@ export default function AlertToastRenderer() {
   const [title, setTitle] = useState('System Process Complete');
   const [message, setMessage] = useState('Service cluster completed continuous database backup cycle.');
   const [type, setType] = useState<AlertType>('success');
-  const [sound, setSound] = useState<AlertSounds>('chime');
+  const [sound, setSound] = useState<Exclude<AlertSounds, boolean>>('chime');
   const [screenFlash, setScreenFlash] = useState(true);
 
   // Position choices
@@ -133,31 +134,40 @@ export default function AlertToastRenderer() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-white/5 pt-4">
         <div>
           <label className="text-xs font-bold uppercase text-pw-muted mb-2 block">Animation Style</label>
-          <select value={animType} onChange={e => setAnimType(e.target.value as any)} className="w-full h-10 rounded-xl bg-pw-surface/50 border border-white/10 px-3 text-xs text-pw-text focus:outline-none">
-            <option value="slide">Slide In (Dynamic)</option>
-            <option value="fade">Fade In</option>
-            <option value="blur">Blur In (Cinematic)</option>
-            <option value="flash">Flash In (Distracting)</option>
-          </select>
+          <Select value={animType} onValueChange={(value) => { if (value) setAnimType(value as AlertAnimation); }}>
+            <SelectTrigger className="h-10 w-full border-white/10 bg-pw-surface/50 text-xs text-pw-text"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="slide">Slide In</SelectItem>
+              <SelectItem value="fade">Fade In</SelectItem>
+              <SelectItem value="blur">Blur In</SelectItem>
+              <SelectItem value="flash">Flash In</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div>
           <label className="text-xs font-bold uppercase text-pw-muted mb-2 block">Toast Overlap Mode</label>
-          <select value={stackMode} onChange={e => setStackMode(e.target.value as any)} className="w-full h-10 rounded-xl bg-pw-surface/50 border border-white/10 px-3 text-xs text-pw-text focus:outline-none">
-            <option value="stack">Stack (Items Below Each Other)</option>
-            <option value="wrap">Wrap (Hides Behind, Stack on Click)</option>
-          </select>
+          <Select value={stackMode} onValueChange={(value) => { if (value) setStackMode(value as typeof stackMode); }}>
+            <SelectTrigger className="h-10 w-full border-white/10 bg-pw-surface/50 text-xs text-pw-text"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="stack">Stack</SelectItem>
+              <SelectItem value="wrap">Wrap</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div>
           <label className="text-xs font-bold uppercase text-pw-muted mb-2 block">Audio Chime Type</label>
-          <select value={sound as any} onChange={e => setSound(e.target.value as any)} className="w-full h-10 rounded-xl bg-pw-surface/50 border border-white/10 px-3 text-xs text-pw-text focus:outline-none">
-            <option value="chime">Multi-tone Chime</option>
-            <option value="beep">Standard Beep</option>
-            <option value="alarm">Urgent Siren Alarm</option>
-            <option value="pop">Light Pop</option>
-            <option value="none">Mute (No sound)</option>
-          </select>
+          <Select value={sound} onValueChange={(value) => { if (value) setSound(value as Exclude<AlertSounds, boolean>); }}>
+            <SelectTrigger className="h-10 w-full border-white/10 bg-pw-surface/50 text-xs text-pw-text"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="chime">Multi-tone chime</SelectItem>
+              <SelectItem value="beep">Standard beep</SelectItem>
+              <SelectItem value="alarm">Urgent alarm</SelectItem>
+              <SelectItem value="pop">Light pop</SelectItem>
+              <SelectItem value="none">Mute</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -173,14 +183,17 @@ export default function AlertToastRenderer() {
         {positionMode === 'preset' ? (
           <div>
             <label className="text-xs font-bold uppercase text-pw-muted mb-2 block">Select Preset Position</label>
-            <select value={positionPreset} onChange={e => setPositionPreset(e.target.value as any)} className="w-full h-10 rounded-xl bg-pw-surface/50 border border-white/10 px-3 text-xs text-pw-text focus:outline-none">
-              <option value="top-right">Top-Right Corner</option>
-              <option value="top-left">Top-Left Corner</option>
-              <option value="top-center">Top-Center</option>
-              <option value="bottom-right">Bottom-Right Corner</option>
-              <option value="bottom-left">Bottom-Left Corner</option>
-              <option value="bottom-center">Bottom-Center</option>
-            </select>
+            <Select value={positionPreset} onValueChange={(value) => { if (value) setPositionPreset(value as typeof positionPreset); }}>
+              <SelectTrigger className="h-10 w-full border-white/10 bg-pw-surface/50 text-xs text-pw-text"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="top-right">Top right</SelectItem>
+                <SelectItem value="top-left">Top left</SelectItem>
+                <SelectItem value="top-center">Top centre</SelectItem>
+                <SelectItem value="bottom-right">Bottom right</SelectItem>
+                <SelectItem value="bottom-left">Bottom left</SelectItem>
+                <SelectItem value="bottom-center">Bottom centre</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2">

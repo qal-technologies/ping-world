@@ -6,13 +6,15 @@ import React from 'react';
 import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import Image from 'next/image';
-import {usePageLayout} from '@/components/layout';
+import { usePageLayout } from '@/components/layout';
+import Loading from '@/app/loading';
 
 const textAlign: 'center' | 'left' | 'right' = 'center';
 const completionIcon: 'check' | 'diamond' | 'badge' | 'trophy' = 'diamond';
 const endTitle = "You're all set!";
 const endMsg = 'Thank you for completing...';
-export default function TestPage() {
+
+function Completion() {
   const { setHideNavbar, setHideFooter, setPaddingTop } = usePageLayout();
   setHideNavbar(true);
   setHideFooter(true);
@@ -29,8 +31,7 @@ export default function TestPage() {
           textAlign === 'center' && 'text-center',
           textAlign === 'left' && 'text-left',
           textAlign === 'right' && 'text-right',
-              )}>
-              
+        )}>
         <div className='flex flex-col item-center sticky top-0 z-50 space-y-2 bg-[#0A0C1B]/80 bkblur w-full h-full p-2 pt-3'>
           <div
             className={cn(
@@ -115,10 +116,9 @@ export default function TestPage() {
                 </span>
               </div>
             </div>
-                  </Card>
-                  
-          
-                  <div className='divider my-4 sm:hidden' />
+          </Card>
+
+          <div className='divider my-4 sm:hidden' />
 
           {/* Per-question explanation review */}
 
@@ -219,10 +219,10 @@ export default function TestPage() {
             </div>
           </Card>
         </div>
-              
+
         {/* PingWorld compliance disclaimer footer on completion screen */}
-              <div className='text-[10px] text-pw-muted leading-tight max-w-sm mx-auto text-center font-body'>
-                  <div className='divider my-4'/>
+        <div className='text-[10px] text-pw-muted leading-tight max-w-sm mx-auto text-center font-body'>
+          <div className='divider my-4' />
           <p>
             {' '}
             PingWorld is a service provider hosting this assessment. We are not
@@ -233,4 +233,8 @@ export default function TestPage() {
       </div>
     </div>
   );
+}
+
+export default function TestPage() {
+  return <Loading />;
 }

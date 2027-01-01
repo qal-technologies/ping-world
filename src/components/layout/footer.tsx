@@ -2,15 +2,14 @@
 
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
+import { Mail, ChevronDown, ChevronUp } from 'lucide-react';
 import {
-  Instagram,
-  Linkedin,
-  Mail,
-  Youtube,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
+  InstagramIcon,
+  LinkedInIcon,
+  YouTubeIcon,
+  XBrandIcon,
+} from '@/components/icons/brand-icons';
 import { COMPANY } from '@/lib/config/company';
 import { tools } from '@/lib/general/data';
 import { useAppContext } from '@/context/AppContext';
@@ -25,21 +24,45 @@ const companyLinks = [
 ];
 
 const SOCIALS = [
-  { name: 'Youtube', link: COMPANY.socials.youtube, icon: Youtube },
-  { name: 'Email', link: COMPANY.socials.email, icon: Mail },
-  { name: 'X / Twitter', link: COMPANY.socials.x, icon: XIcon },
-  { name: 'Instagram', link: COMPANY.socials.instagram, icon: Instagram },
-  { name: 'LinkedIn', link: COMPANY.socials.linkedin, icon: Linkedin },
+  {
+    name: 'Youtube',
+    link: COMPANY.socials.youtube,
+    icon: YouTubeIcon,
+    color: 'pw-danger',
+  },
+  {
+    name: 'Email',
+    link: COMPANY.socials.email,
+    icon: Mail,
+    color: 'pw-secondary',
+  },
+  {
+    name: 'X / Twitter',
+    link: COMPANY.socials.x,
+    icon: XIcon,
+    color: 'pw-text',
+  },
+  {
+    name: 'Instagram',
+    link: COMPANY.socials.instagram,
+    icon: InstagramIcon,
+    color: 'pw-primary',
+  },
+  {
+    name: 'LinkedIn',
+    link: COMPANY.socials.linkedin,
+    icon: LinkedInIcon,
+    color: 'pw-cyan',
+  },
 ];
 
-
 const FOOTER_DEV_TOOLS = [
-  { href: '/api/autocorrect', label: 'AutoCorrect API' },
-  { href: '/api/tone-correction', label: 'Tone Correction API' },
-  { href: '/api/pdf-doc', label: 'PDF & Word API' },
-  { href: '/api/encryption', label: 'Encryption API' },
-  { href: '/api/image-editing', label: 'Image Editing API' },
-  { href: '/api/styling-engine', label: 'Styling Engine' },
+  { href: '/dev/autocorrect', label: 'AutoCorrect API' },
+  { href: '/dev/tone-correction', label: 'Tone Correction API' },
+  { href: '/dev/pdf-doc', label: 'PDF & Word API' },
+  { href: '/dev/encryption', label: 'Encryption API' },
+  { href: '/dev/image-editing', label: 'Image Editing API' },
+  { href: '/dev/styling-engine', label: 'Styling Engine' },
 ];
 
 export const Footer = () => {
@@ -72,35 +95,28 @@ export const Footer = () => {
             <Link
               href='/'
               className='flex items-center gap-2 mb-4 flex-wrap'>
-              <Image
-                width={40}
-                height={40}
-                src='/images/logo.png'
-                alt='Ping World Logo'
-                className='h-10 w-10 object-contain'
-              />
+              <span className='pw-brand-mark-wrap h-10 w-10 shrink-0'>
+                <Image
+                  width={40}
+                  height={40}
+                  src='/images/logo.png'
+                  alt='Ping World Logo'
+                  className='pw-brand-mark h-full w-full object-contain'
+                />
+              </span>
               <span className='text-lg font-bold font-display text-pw-text'>
                 {COMPANY.name}
+                <div className='pw-underline' />
               </span>
             </Link>
             <p className='text-sm text-pw-muted leading-relaxed max-w-xs'>
               {COMPANY.description}
             </p>
-            <p className='text-xs text-pw-muted mt-3'>
-              A{' '}
-              <Link
-                href={COMPANY.parent.url}
-                target='_blank'
-                className='font-bold text-pw-primary'>
-                {COMPANY.parent.name}
-              </Link>{' '}
-              brand
-            </p>
           </div>
 
           {/* Navigation */}
           <div>
-            <h2 className='text-sm font-semibold text-pw-text mb-3'>
+            <h2 className='text-sm font-semibold text-pw-text mb-2'>
               Navigate
             </h2>
             <ul className='space-y-2'>
@@ -118,7 +134,7 @@ export const Footer = () => {
 
           {/* Tools */}
           <div>
-            <h2 className='text-sm font-semibold text-pw-text mb-3'>Tools</h2>
+            <h2 className='text-md font-semibold text-pw-text mb-2'>Tools</h2>
             <ul className='space-y-2'>
               {visibleTools.map((tool) => (
                 <li key={tool.href}>
@@ -163,7 +179,7 @@ export const Footer = () => {
           </div>
 
           <div>
-            <h2 className='text-sm font-semibold text-pw-text mb-3 flex items-center gap-1.5'>
+            <h2 className='text-md font-semibold text-pw-text mb-2 flex items-center gap-1.5'>
               Developer APIs
             </h2>
             <ul className='space-y-2 flex flex-col flex-wrap max-w-full'>
@@ -180,8 +196,8 @@ export const Footer = () => {
               ))}
               <li>
                 <Link
-                  href='/api'
-                  className='text-xs text-pw-primary font-bold hover:underline transition-all block mt-2'>
+                  href='/dev'
+                  className='text-xs text-pw-primary font-bold hover:underline transition-all block mt-1'>
                   All Dev APIs &rarr;
                 </Link>
               </li>
@@ -190,7 +206,7 @@ export const Footer = () => {
 
           {/* Company */}
           <div>
-            <h2 className='text-sm font-semibold text-pw-text mb-3'>Company</h2>
+            <h2 className='text-md font-semibold text-pw-text mb-2'>Company</h2>
             <ul className='space-y-2'>
               {companyLinks.map((link) => (
                 <li key={link.href}>
@@ -216,7 +232,7 @@ export const Footer = () => {
               target='_blank'
               rel='noopener noreferrer'
               aria-label={`Follow ${COMPANY.name} on ${s.name}`}
-              className='text-pw-muted hover:text-pw-primary hover:scale-110 transition-all hover:-translate-y-2'>
+              className={`text-pw-muted hover:text-pw-primagry hover:scale-110 transition-all hover:-translate-y-2 hover:text-${s.color}`}>
               <s.icon className='w-5 h-5' />
             </Link>
           ))}
@@ -233,8 +249,8 @@ export const Footer = () => {
               href={COMPANY.developer.contact}
               target='_blank'
               rel='noopener noreferrer'
-              className='gradient-text underline cursor-pointer font-medium'
-              style={{ letterSpacing: 0.5 }}>
+              className='gradient-text underline cursor-pointer font-medium hover:ml-1'
+              style={{ letterSpacing: 0.8 }}>
               {COMPANY.developer.name}
             </Link>
           </p>

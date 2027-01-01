@@ -1,5 +1,6 @@
 'use client';
 
+import { MAX_IMAGE_UPLOAD_BYTES } from '@ping-world/platform-web/media-limits';
 import {
   ChevronDown,
   Circle,
@@ -37,18 +38,25 @@ import { Button } from '../ui/button';
 import { cn } from '@/lib/utils';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
-import { motion } from 'framer-motion';
+import { ColorPicker } from '@/components/ui/color-picker';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { motion } from 'motion/react';
 import {
   useEffect,
+  useCallback,
   useRef,
   useState,
   type Dispatch,
   type SetStateAction,
 } from 'react';
 import { toast } from 'sonner';
+import { classifyMediaFile } from '@ping-world/core';
+import { cropImageToCanvas, detectBrowserRuntime, removeColorBackground, trimTransparentCanvas } from '@ping-world/platform-web';
+import { exportEditedImage } from '@ping-world/platform-web/image-editor-engine';
 import { tagImageBlob } from '@/lib/pingworld-attribution';
+import { downloadBlob } from '@/lib/image/download-blob';
 import { ThemedSlider } from '../ui/themed-slider';
-import type { CanvasElement } from '@/app/(main)/media/page';
+import type { CanvasElement } from '@/components/media/types';
 
 interface Filter {
   name: string;
@@ -64,6 +72,11 @@ interface Filter {
     invert: number;
   };
 }
+
+const getMaxImagePixels = () =>
+  detectBrowserRuntime().memoryClass === 'constrained'
+    ? 12_000_000
+    : 40_000_000;
 
 const DEFAULT_FILTER_VALUES = {
   brightness: 100,
@@ -180,6 +193,7 @@ export default function ImageEditor ({
   isEditorFullscreen,
   setIsEditorFullscreen,
   image,
+  initialFile = null,
   setImage,
   setShowToolbar,
   showToolbar,
@@ -199,6 +213,7 @@ export default function ImageEditor ({
   setCanvasElements,
 }: {
   image: string | null;
+  initialFile?: File | null;
   setImage: (v: string | null) => void;
   isEditorFullscreen: boolean;
   setIsEditorFullscreen: (v: boolean) => void;
@@ -246,6 +261,7 @@ export default function ImageEditor ({
   // Background removal / Key color tolerance state
   const [bgRemoveColor, setBgRemoveColor] = useState<string>('#ffffff');
   const [bgTolerance, setBgTolerance] = useState<number>(40);
+  const [bgFeather, setBgFeather] = useState<number>(0);
   const [preset, setPreset] = useState('');
 
   // Crop states
@@ -265,13 +281,14 @@ export default function ImageEditor ({
   } | null>(null);
 
   const [fileName, setFileName] = useState<string>('');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   // Format states
   const [exportFormat, setExportFormat] = useState<
     'image/png' | 'image/jpeg' | 'image/webp'
   >('image/png');
+  const [canvasBackgroundColor, setCanvasBackgroundColor] = useState<string | null>(null);
 
   useEffect(() => {
     if(!isEditorFullscreen) return;
@@ -287,9 +304,15 @@ export default function ImageEditor ({
 
   // Extract dimensions when img loads
   const handleImageLoad = () => {
-    if(imgRef.current) {
+    if (imgRef.current) {
       const w = imgRef.current.naturalWidth;
       const h = imgRef.current.naturalHeight;
+      if (w * h > getMaxImagePixels()) {
+        setImage(null);
+        setFileName('');
+        toast.error('This image exceeds the safe pixel limit for the current device.');
+        return;
+      }
       setOriginalWidth(w);
       setOriginalHeight(h);
       setResizeWidth(w);
@@ -353,72 +376,62 @@ export default function ImageEditor ({
     // }
   };
 
-  // Perform background color thresholding (Local client background removal)
+  // Run reusable pixel color-keying locally in the browser.
   const performBgRemoval = () => {
-    if(!image || !canvasRef.current || !imgRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    if(!ctx) return;
-
-    const img = imgRef.current;
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    ctx.drawImage(img, 0, 0);
-
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const data = imgData.data;
-
-    // Parse the hex tolerance color
-    const targetHex = bgRemoveColor.replace('#', '');
-    const tr = parseInt(targetHex.substring(0, 2), 16);
-    const tg = parseInt(targetHex.substring(2, 4), 16);
-    const tb = parseInt(targetHex.substring(4, 6), 16);
-
-    for(let i = 0; i < data.length; i += 4) {
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-
-      const diff = Math.sqrt(
-        Math.pow(r - tr, 2) + Math.pow(g - tg, 2) + Math.pow(b - tb, 2),
+    if (!image || !imgRef.current) return;
+    try {
+      const processed = removeColorBackground(
+        imgRef.current,
+        bgRemoveColor,
+        bgTolerance,
+        getMaxImagePixels(),
+        bgFeather,
       );
-
-      if(diff < bgTolerance) {
-        data[i + 3] = 0; // Make transparent
-      }
+      setImage(processed.toDataURL('image/png'));
+      toast.success('Color-key background removal applied.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Background removal failed.');
     }
-
-    ctx.putImageData(imgData, 0, 0);
-    setImage(canvas.toDataURL('image/png'));
-    toast.success('Background pixels removed successfully!');
   };
 
-  // Apply crop selection locally
+  const performTrimTransparent = () => {
+    if (!image || !imgRef.current) return;
+    try {
+      const processed = trimTransparentCanvas(
+        imgRef.current,
+        1,
+        getMaxImagePixels(),
+      );
+      setImage(processed.toDataURL('image/png'));
+      toast.success('Transparent edges trimmed successfully!');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Transparent edges could not be trimmed.');
+    }
+  };
+
+  // Apply crop selection through the shared browser image engine.
   const performCrop = () => {
-    if(!image || !canvasRef.current || !imgRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    if(!ctx) return;
-
-    const img = imgRef.current;
-    const sourceW = img.naturalWidth;
-    const sourceH = img.naturalHeight;
-
-    const cropX = (cropBox.x / 100) * sourceW;
-    const cropY = (cropBox.y / 100) * sourceH;
-    const cropW = (cropBox.w / 100) * sourceW;
-    const cropH = (cropBox.h / 100) * sourceH;
-
-    canvas.width = cropW;
-    canvas.height = cropH;
-
-    // Apply active filters onto cropped drawing
-    ctx.filter = filterString;
-    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-
-    setImage(canvas.toDataURL('image/png'));
-    setCropBox({x: 10, y: 10, w: 80, h: 80});
-    toast.success('Image cropped successfully!');
+    if (!image || !imgRef.current) return;
+    const sourceW = imgRef.current.naturalWidth;
+    const sourceH = imgRef.current.naturalHeight;
+    try {
+      const processed = cropImageToCanvas(
+        imgRef.current,
+        {
+          x: (cropBox.x / 100) * sourceW,
+          y: (cropBox.y / 100) * sourceH,
+          width: (cropBox.w / 100) * sourceW,
+          height: (cropBox.h / 100) * sourceH,
+        },
+        filterString,
+        getMaxImagePixels(),
+      );
+      setImage(processed.toDataURL('image/png'));
+      setCropBox({ x: 10, y: 10, w: 80, h: 80 });
+      toast.success('Image cropped successfully!');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The browser could not process this crop.');
+    }
   };
 
   const filterString = `
@@ -432,15 +445,14 @@ export default function ImageEditor ({
         invert(${filters.invert}%)
       `;
 
-  const handleDownload = () => {
-    if(!image || !canvasRef.current || !imgRef.current) return;
-
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    if(!ctx) return;
-
+  const handleDownload = async () => {
     const img = imgRef.current;
-    // Swap output dimensions for quarter-turn rotations so the image stays inside the canvas.
+    if (!image || !img || isExporting) return;
+    if (!img.complete || !img.naturalWidth || !img.naturalHeight) {
+      toast.error('Wait for the image to finish loading before exporting.');
+      return;
+    }
+
     const sourceWidth = Math.max(
       1,
       Math.min(8192, Math.round(resizeWidth || img.naturalWidth)),
@@ -449,82 +461,49 @@ export default function ImageEditor ({
       1,
       Math.min(8192, Math.round(resizeHeight || img.naturalHeight)),
     );
-    if(sourceWidth * sourceHeight > 40_000_000) {
-      toast.error(
-        'Requested export exceeds the 40-megapixel limit. Reduce the dimensions first.',
-      );
-      return;
-    }
-    const quarterTurn = Math.abs(rotation % 180) === 90;
-    canvas.width = quarterTurn ? sourceHeight : sourceWidth;
-    canvas.height = quarterTurn ? sourceWidth : sourceHeight;
 
-    ctx.save();
-
-    // Setup transformation matrix inside canvas
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((rotation * Math.PI) / 180);
-    if(flipH) ctx.scale(-1, 1);
-    if(flipV) ctx.scale(1, -1);
-
-    // Apply CSS-like filters directly onto HTML Canvas export context
-    ctx.filter = filterString;
-
-    ctx.drawImage(
-      img,
-      -sourceWidth / 2,
-      -sourceHeight / 2,
-      sourceWidth,
-      sourceHeight,
-    );
-    canvasElements.forEach((element) => {
-      const x = (element.x / 100) * sourceWidth - sourceWidth / 2;
-      const y = (element.y / 100) * sourceHeight - sourceHeight / 2;
-      ctx.fillStyle = element.color;
-      if(element.type === 'rectangle')
-        ctx.fillRect(
-          x - sourceWidth * 0.08,
-          y - sourceHeight * 0.06,
-          sourceWidth * 0.16,
-          sourceHeight * 0.12,
-        );
-      else if(element.type === 'circle') {
-        ctx.beginPath();
-        ctx.arc(
-          x,
-          y,
-          Math.min(sourceWidth, sourceHeight) * 0.07,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      } else {
-        ctx.font = `bold ${Math.max(16, sourceWidth * 0.045)}px sans-serif`;
-        ctx.fillText(element.text || 'Text', x, y, sourceWidth * 0.8);
-      }
-    });
-    ctx.restore();
-
+    setIsExporting(true);
     const formatLabel = exportFormat.split('/')[1] || 'png';
-
-    // Native HTML5 toBlob saving prevents download truncation on large images
-    canvas.toBlob(async (blob) => {
-      if(!blob) {
-        toast.error('Export failed. Could not generate image blob.');
-        return;
-      }
+    try {
+      const blob = await exportEditedImage({
+        source: img,
+        width: sourceWidth,
+        height: sourceHeight,
+        rotation,
+        flipHorizontal: flipH,
+        flipVertical: flipV,
+        zoom,
+        panX: pan.x,
+        panY: pan.y,
+        previewWidth: img.clientWidth || img.naturalWidth,
+        previewHeight: img.clientHeight || img.naturalHeight,
+        filter: filterString.trim().replace(/\s+/g, ' '),
+        overlays: canvasElements,
+        format: exportFormat,
+        backgroundColor: canvasBackgroundColor,
+        quality: 0.92,
+        maxPixels: getMaxImagePixels(),
+      });
       const attributedBlob = await tagImageBlob(blob);
-      const downloadUrl = URL.createObjectURL(attributedBlob);
-      const link = document.createElement('a');
-      link.download = `pingworld-${fileName.split('.')[0] || 'img'}${Date.now()}.${formatLabel}`;
-      link.href = downloadUrl;
-      link.click();
+      if (attributedBlob.type !== exportFormat) {
+        throw new Error('The image metadata step changed the selected export format.');
+      }
 
-      setTimeout(() => URL.revokeObjectURL(downloadUrl), 100);
-      toast.success(
-        `Image exported as ${formatLabel.toUpperCase()} successfully!`,
+      const baseName = fileName.replace(/\.[^/.]+$/, '') || 'img';
+      downloadBlob(
+        attributedBlob,
+        `pingworld-${baseName}-${Date.now()}.${formatLabel}`,
       );
-    }, exportFormat);
+      toast.success(`Image exported as ${formatLabel.toUpperCase()} successfully!`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'The browser could not prepare this image for download.',
+      );
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   // Dynamic slider input fallback styling for extreme compatibility
@@ -566,59 +545,65 @@ export default function ImageEditor ({
     </div>
   );
 
-    const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-  
-      if (!file.type.startsWith('image/')) {
-        // if(file.type.startsWith('video/') || ['video', 'mp4'].includes(file.type)) {
-        //   setEditFor('video');
-        // }else  if(file.type.startsWith('audio/') || ['audio', 'mp3'].includes(file.type)) {
-        //   setEditFor('audio');
-        // } else {
-        e.target.value = '';
-        return toast.error('Please upload an image or video file.');
-        // }
+  const loadImageFile = useCallback((file: File) => {
+    if (classifyMediaFile(file) !== 'image') {
+      toast.error('This editor accepts image files only.');
+      return;
+    }
+    if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
+      toast.error('SVG files are not supported by this pixel editor yet. Export the SVG as PNG or WebP first.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      toast.error(`Choose an image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB for in-browser editing.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const result = event.target?.result;
+      if (typeof result !== 'string') {
+        toast.error('Could not read this image.');
+        return;
       }
-      if (file.size > 25 * 1024 * 1024) {
-        e.target.value = '';
-        return toast.error('Choose an image under 25 MB for in-browser editing.');
-      }
-  
-      setFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result;
-        if (typeof result !== 'string')
-          return toast.error('Could not read this image.');
-        const probe = new Image();
-        probe.onload = () => {
-          if (
-            !probe.naturalWidth ||
-            !probe.naturalHeight ||
-            probe.naturalWidth * probe.naturalHeight > 40_000_000
-          ) {
-            setImage(null);
-            return toast.error(
-              'This image exceeds the 40-megapixel editing limit.',
-            );
-          }
-          setImage(result);
-          setIsEditorFullscreen(true);
-          setCanvasElements([]);
-          setFilters(DEFAULT_FILTER_VALUES);
-          setRotation(0);
-          setFlipH(false);
-          setFlipV(false);
-          setZoom(1);
-          setPan({ x: 0, y: 0 });
-        };
-        probe.onerror = () => toast.error('This image could not be decoded.');
-        probe.src = result;
+      const probe = new Image();
+      probe.onload = () => {
+        if (
+          !probe.naturalWidth ||
+          !probe.naturalHeight ||
+          probe.naturalWidth * probe.naturalHeight > getMaxImagePixels()
+        ) {
+          setImage(null);
+          toast.error('This image exceeds the safe editing pixel limit for this device.');
+          return;
+        }
+        setFileName(file.name);
+        setImage(result);
+        setIsEditorFullscreen(true);
+        setCanvasElements([]);
+        setFilters(DEFAULT_FILTER_VALUES);
+        setRotation(0);
+        setFlipH(false);
+        setFlipV(false);
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
       };
-      reader.onerror = () => toast.error('Could not read this image.');
-      reader.readAsDataURL(file);
+      probe.onerror = () => toast.error('This image could not be decoded.');
+      probe.src = result;
     };
+    reader.onerror = () => toast.error('Could not read this image.');
+    reader.readAsDataURL(file);
+  }, [setFileName, setImage, setIsEditorFullscreen, setCanvasElements, setFilters, setRotation, setFlipH, setFlipV, setZoom, setPan]);
+
+  useEffect(() => {
+    if (initialFile) loadImageFile(initialFile);
+  }, [initialFile, loadImageFile]);
+
+  const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) loadImageFile(file);
+  };
 
   if(!image ){
     return (
@@ -671,8 +656,11 @@ export default function ImageEditor ({
               <Button
                 variant='ghost'
                 onClick={handleDownload}
+                disabled={isExporting}
+                aria-label={isExporting ? 'Exporting image' : 'Export image'}
+                title={isExporting ? 'Exporting image' : 'Export image'}
                 className='rounded-full'>
-                <Download className='h-4 w-4' />
+                <Download className={cn('h-4 w-4', isExporting && 'animate-pulse')} />
               </Button>
 
               <Button
@@ -1085,10 +1073,6 @@ export default function ImageEditor ({
                 </div>
               )}
 
-              <canvas
-                ref={canvasRef}
-                className='hidden'
-              />
             </div>
           </Card>
         </div>
@@ -1328,21 +1312,20 @@ export default function ImageEditor ({
                           (item) => item.id === selectedCanvasElementId,
                         ) && (
                           <>
-                            <input
-                              aria-label='Selected element color'
-                              type='color'
-                              className='h-8 w-9 rounded border-0 bg-transparent p-0'
+                            <ColorPicker
+                              ariaLabel='Selected element color'
+                              className='h-8 min-w-24'
                               value={
                                 canvasElements.find(
                                   (item) => item.id === selectedCanvasElementId,
                                 )?.color || '#f97316'
                               }
-                              onChange={(event) =>
+                              onValueChange={(color) =>
                                 setCanvasElements((items) =>
                                   items.map((item) =>
-                                    item.id === selectedCanvasElementId ?
-                                      { ...item, color: event.target.value }
-                                    : item,
+                                    item.id === selectedCanvasElementId
+                                      ? { ...item, color }
+                                      : item,
                                   ),
                                 )
                               }
@@ -1441,62 +1424,38 @@ export default function ImageEditor ({
                       <p className='text-xs font-bold text-white/80 uppercase text-shadow-md'>
                         Image Resizing
                       </p>
-                      <select
+                      <Select
                         value={preset}
-                        aria-label='Resize preset'
-                        defaultValue=''
-                        onChange={(e) => {
-                          const preset = e.target.value;
-                          setPreset(preset);
-                          if (preset === 'original') {
+                        onValueChange={(selectedPreset) => {
+                          if (!selectedPreset) return;
+                          if (selectedPreset === 'original') {
                             setResizeWidth(originalWidth);
                             setResizeHeight(originalHeight);
-                          } else if (preset) {
-                            const [width, height] = preset
-                              .split('x')
-                              .map(Number);
-                            if (
-                              maintainAspect &&
-                              originalWidth &&
-                              originalHeight
-                            ) {
-                              const scale = Math.min(
-                                width / originalWidth,
-                                height / originalHeight,
-                              );
-                              setResizeWidth(
-                                Math.max(1, Math.round(originalWidth * scale)),
-                              );
-                              setResizeHeight(
-                                Math.max(1, Math.round(originalHeight * scale)),
-                              );
+                          } else {
+                            const [width, height] = selectedPreset.split('x').map(Number);
+                            if (maintainAspect && originalWidth && originalHeight) {
+                              const scale = Math.min(width / originalWidth, height / originalHeight);
+                              setResizeWidth(Math.max(1, Math.round(originalWidth * scale)));
+                              setResizeHeight(Math.max(1, Math.round(originalHeight * scale)));
                             } else {
                               setResizeWidth(width);
                               setResizeHeight(height);
                             }
                           }
-                          e.currentTarget.value = '';
+                          setPreset('');
                         }}
-                        className='h-9 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-xs text-white focus:border-pw-primary focus:outline-none cursor-pointer'>
-                        <option
-                          value=''
-                          disabled>
-                          Quick size preset…
-                        </option>
-                        <option value='original'>
-                          Original · {originalWidth} × {originalHeight}
-                        </option>
-                        <option value='512x512'>
-                          Avatar · 512 × 512 (fit)
-                        </option>
-                        <option value='1080x1080'>
-                          Social square · 1080 × 1080 (fit)
-                        </option>
-                        <option value='1280x720'>HD · 1280 × 720 (fit)</option>
-                        <option value='1920x1080'>
-                          Full HD · 1920 × 1080 (fit)
-                        </option>
-                      </select>
+                      >
+                        <SelectTrigger aria-label='Resize preset' className='h-9 w-full border-white/10 bg-pw-surface text-xs text-white'>
+                          <SelectValue placeholder='Quick size preset…' />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value='original'>Original · {originalWidth} × {originalHeight}</SelectItem>
+                          <SelectItem value='512x512'>Avatar · 512 × 512 (fit)</SelectItem>
+                          <SelectItem value='1080x1080'>Social square · 1080 × 1080 (fit)</SelectItem>
+                          <SelectItem value='1280x720'>HD · 1280 × 720 (fit)</SelectItem>
+                          <SelectItem value='1920x1080'>Full HD · 1920 × 1080 (fit)</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <div className='grid grid-cols-2 gap-4'>
                         <div>
                           <label className='text-[10px] text-pw-muted font-bold block mb-1'>
@@ -1544,23 +1503,43 @@ export default function ImageEditor ({
                       <p className='text-xs font-bold text-pw-muted uppercase'>
                         Export Format
                       </p>
-                      <select
-                        aria-label='Export image format'
+                      <Select
                         value={exportFormat}
-                        onChange={(e) =>
-                          setExportFormat(e.target.value as typeof exportFormat)
-                        }
-                        className='h-10 w-full rounded-lg border border-white/10 bg-pw-surface px-3 text-xs font-semibold text-white focus:border-pw-primary focus:outline-none bkblur'>
-                        <option value='image/png'>
-                          PNG · lossless transparency
-                        </option>
-                        <option value='image/jpeg'>
-                          JPEG · smaller photos
-                        </option>
-                        <option value='image/webp'>
-                          WebP · compact modern image
-                        </option>
-                      </select>
+                        onValueChange={(value) => {
+                          if (value) setExportFormat(value as typeof exportFormat);
+                        }}
+                      >
+                        <SelectTrigger aria-label='Export image format' className='h-10 w-full border-white/10 bg-pw-surface text-xs font-semibold text-white'>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value='image/png'>PNG · lossless transparency</SelectItem>
+                          <SelectItem value='image/jpeg'>JPEG · smaller photos</SelectItem>
+                          <SelectItem value='image/webp'>WebP · compact modern image</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <div className='mt-3 flex flex-wrap items-center justify-between gap-2'>
+                        <div className='min-w-0'>
+                          <p className='text-xs font-semibold text-pw-text'>Canvas background</p>
+                          <p className='text-[10px] text-pw-muted'>
+                            {canvasBackgroundColor
+                              ? canvasBackgroundColor
+                              : exportFormat === 'image/jpeg' ? 'White by default' : 'Transparent'}
+                          </p>
+                        </div>
+                        <div className='flex items-center gap-2'>
+                          <ColorPicker
+                            value={canvasBackgroundColor ?? '#FFFFFF'}
+                            onValueChange={setCanvasBackgroundColor}
+                            ariaLabel='Canvas background colour'
+                          />
+                          {canvasBackgroundColor && (
+                            <Button type='button' size='sm' variant='ghost' onClick={() => setCanvasBackgroundColor(null)}>
+                              Clear
+                            </Button>
+                          )}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1632,19 +1611,12 @@ export default function ImageEditor ({
                           <label className='text-xs text-white/80 font-bold block mb-1'>
                             Target Eraser Color
                           </label>
-                          <div className='flex gap-2'>
-                            <input
-                              type='color'
-                              value={bgRemoveColor}
-                              onChange={(e) => setBgRemoveColor(e.target.value)}
-                              className='w-10 h-10 rounded cursor-pointer border-none bg-transparent'
-                            />
-                            <Input
-                              value={bgRemoveColor}
-                              onChange={(e) => setBgRemoveColor(e.target.value)}
-                              className='bg-white/5 border-white/10 h-10 text-xs font-mono bkblur'
-                            />
-                          </div>
+                          <ColorPicker
+                            value={bgRemoveColor}
+                            onValueChange={setBgRemoveColor}
+                            className='w-full'
+                            ariaLabel='Background removal target colour'
+                          />
                         </div>
                       </div>
 
@@ -1656,11 +1628,27 @@ export default function ImageEditor ({
                         onChange={(val) => setBgTolerance(val)}
                       />
 
-                      <Button
-                        onClick={performBgRemoval}
-                        className='w-full btn-primary h-11 gap-2 mt-4'>
-                        <Eraser className='h-4 w-4' /> Erase Background
-                      </Button>
+                      <SliderInput
+                        label='Edge Feather'
+                        min={0}
+                        max={50}
+                        value={bgFeather}
+                        onChange={(val) => setBgFeather(val)}
+                      />
+
+                      <div className='grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4'>
+                        <Button
+                          onClick={performBgRemoval}
+                          className='w-full btn-primary h-11 gap-2'>
+                          <Eraser className='h-4 w-4' /> Apply Color Key
+                        </Button>
+                        <Button
+                          onClick={performTrimTransparent}
+                          variant='outline'
+                          className='w-full h-11 gap-2'>
+                          Trim Transparent Edges
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 )}

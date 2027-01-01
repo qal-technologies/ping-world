@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 import { History, Edit3, Trash2, LogIn, Clock, RefreshCw, ExternalLink } from 'lucide-react';
 import { useComposer } from '@/lib/composer/useComposerStore';
 import { supabase } from '@/lib/supabase';

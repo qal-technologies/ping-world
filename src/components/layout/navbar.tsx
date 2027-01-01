@@ -1,9 +1,10 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { NavigoLink as Link } from '@/lib/navigo';
+import { usePathname } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { Navigo } from '@/lib/navigo';
-import { motion } from 'framer-motion';
+import { motion } from 'motion/react';
 import {
   Wrench,
   Menu,
@@ -76,7 +77,7 @@ const toolLinks = [
 
 export const Navbar = () => {
   const pathname = usePathname();
-  const router = useRouter();
+  const router = useNavigoRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const { isLoggedIn } = useAppContext();
@@ -129,24 +130,26 @@ export const Navbar = () => {
   const navLinks = [
     { href: '/', label: 'Home', icon: Home },
     { href: '/tools', label: 'Browse Tools', icon: Wrench },
-    { href: '/api', label: 'Developer APIs', icon: Code },
+    { href: '/dev', label: 'Developer APIs', icon: Code },
   ];
 
   return (
-    <header className='fixed top-0 left-0 right-0 z-50'>
+    <header data-pw-navbar className='fixed top-0 left-0 right-0 z-[var(--pw-z-navbar)]'>
       {/* Main Navbar Bar */}
       <nav className='mx-auto w-[100%] flex items-center justify-between px-6 py-5 nav-glass'>
         {/* Logo */}
         <Link
           href='/'
           className='flex items-center gap-1 group'>
-          <Image
-            width={40}
-            height={40}
-            src='/images/logo.png'
-            alt='Ping World Logo'
-            className='h-9 w-9 object-fit'
-          />
+          <span className='pw-brand-mark-wrap h-9 w-9 shrink-0'>
+            <Image
+              width={40}
+              height={40}
+              src='/images/logo.png'
+              alt='Ping World Logo'
+              className='pw-brand-mark h-full w-full object-contain'
+            />
+          </span>
 
           <span className='text-lg sm:text-xl font-bold font-display tracking-tight text-pw-text group-hover:text-pw-primary transition-colors duration-300 text-shadow-md'>
             Ping World
@@ -161,11 +164,12 @@ export const Navbar = () => {
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger>
               <div
+                data-active={toolLinks.some((l) => pathname === l.href) ? 'true' : undefined}
                 className={cn(
-                  'flex items-center gap-2 px-3.5 py-1.5 text-sm font-semibold rounded-lg transition-all hover:bg-white/5 cursor-pointer',
+                  'pw-tools-trigger flex items-center gap-2 px-3.5 py-1.5 text-sm font-semibold rounded-lg transition-all hover:bg-white/5 cursor-pointer',
                   toolLinks.some((l) => pathname === l.href) ?
                     'text-pw-primary bg-pw-primary/5'
-                  : 'hover:text-pw-text text-pw-muted',
+                  : 'hover:text-pw-primary text-pw-muted',
                 )}>
                 <Wrench className='h-3.5 w-3.5' />
                 Tools
@@ -176,7 +180,7 @@ export const Navbar = () => {
               align='start'
               className='w-65 p-1 bg-pw-surface border-white/10 glass shadow-2xl rounded-2xl bkblur backdrop-blur-md'>
               <div className='px-2 py-1 mb-1 text-[10px] font-bold uppercase tracking-widest text-pw-muted'>
-                Utility Suite
+                QUICK TOOLS
               </div>
               {toolLinks.map((tool) => {
                 const active =
@@ -199,7 +203,7 @@ export const Navbar = () => {
                         <span
                           className={cn(
                             'text-[10px] text-pw-muted',
-                            active && 'text-white',
+                            active && 'text-pw-primary',
                           )}>
                           {tool.description}
                         </span>
@@ -218,11 +222,12 @@ export const Navbar = () => {
               <Link
                 key={link?.href}
                 href={link?.href}
+                data-active={isActive ? 'true' : undefined}
                 className={cn(
-                  'relative px-3.5 py-1.5 lg:text-xs xl:text-sm font-semibold rounded-lg text-pw-text transition-colors duration-200 li-glass',
+                  'pw-nav-link relative px-3.5 py-1.5 lg:text-xs xl:text-sm font-semibold rounded-lg text-pw-text transition-colors duration-200 li-glass',
                   isActive ?
-                    'text-pw-cyan bg-pw-cyan/5'
-                  : 'hover:text-pw-cyan hover:bg-white/2',
+                    'text-pw-primary bg-pw-primary/5'
+                  : 'hover:text-pw-primary hover:bg-white/2',
                 )}>
                 {link?.label}
               </Link>
@@ -378,7 +383,7 @@ export const Navbar = () => {
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto', overflowY: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          className='lg:hidden border-t border-white/5 min-h-screen relative'
+          className='pw-mobile-nav-panel lg:hidden border-t border-white/5 min-h-screen relative'
           style={{ backdropFilter: 'brightness(50%) blur(12px)' }}>
           <div className='flex flex-col gap-1 px-6 py-6'>
             <div
@@ -450,12 +455,14 @@ export const Navbar = () => {
                 <Link
                   key={link?.href}
                   href={link?.href as any}
+                  data-active={isActive ? 'true' : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    'flex items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
+                    'pw-mobile-nav-link flex items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
                     isActive ?
-                      'text-pw-cyan bg-pw-cyan/10 nav-glass bkblur'
-                    : 'text-pw-muted hover:text-pw-text hover:bg-white/5',
+                      'text-pw-primary bg-pw-primary/10 nav-glass bkblur'
+                    : 'text-pw-muted hover:text-pw-primary hover:bg-white/5',
                   )}>
                   {link && 'icon' in link && <link.icon className='h-4 w-4' />}
                   {link?.label}
@@ -463,8 +470,9 @@ export const Navbar = () => {
               );
             })}
 
-            <div className='px-3 mt-5 text-[14px] font-bold uppercase tracking-widest text-pw-cyan'>
-              UTILITY
+            <div className='pw-mobile-section-title px-3 mt-5 text-[14px] font-bold uppercase tracking-widest text-pw-primary w-fit'>
+              QUICK TOOLS
+              <div className='pw-underline' />
             </div>
             {[...toolLinks].map((link) => {
               const isActive =
@@ -473,12 +481,14 @@ export const Navbar = () => {
                 <Link
                   key={link.href}
                   href={link.href}
+                  data-active={isActive ? 'true' : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
-                    'flex items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
+                    'pw-mobile-nav-link flex items-center gap-3 rounded-xl px-4 py-2 text-sm font-medium transition-colors',
                     isActive ?
-                      'text-pw-cyan bg-pw-cyan/10'
-                    : 'text-pw-muted hover:text-pw-text hover:bg-white/5',
+                      'text-pw-primary bg-pw-primary/10'
+                    : 'text-pw-muted hover:text-pw-primary hover:bg-white/5',
                   )}>
                   {'icon' in link && <link.icon className='h-4 w-4' />}
                   {link.label}
@@ -510,6 +520,26 @@ export const Navbar = () => {
           </div>
         </motion.div>
       )}
+      <nav aria-label='Pro quick navigation' className='pw-pro-bottom-nav'>
+        {[
+          { href: '/', label: 'Home', icon: Home },
+          { href: '/tools', label: 'Tools', icon: Wrench },
+          { href: '/quiz', label: 'Quiz', icon: Brain },
+          { href: '/media', label: 'Media', icon: ImageIcon },
+        ].map((item) => {
+          const active = pathname === item.href || pathname.startsWith(item.href + '/');
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className={cn('pw-pro-bottom-nav__item', active && 'is-active')}>
+              <item.icon className='h-4 w-4' />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </header>
   );
 };

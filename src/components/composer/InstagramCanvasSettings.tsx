@@ -5,7 +5,7 @@ import { useComposer } from '@/lib/composer/useComposerStore';
 import { splitTextIntoSlides } from '@/lib/composer/canvas-utils';
 import { AlertCircle, Type, Palette, ChevronDown, ChevronUp, Sparkles, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 
 const INSTA_THEMES = [
   {

@@ -1,42 +1,91 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   MessageCircle,
   Clock,
   Unlock,
   Lock,
   Trash2,
-  Copy,
   Check,
   Settings2,
   Sparkles,
   Inbox,
   CornerDownRight,
   LockIcon,
+  Eye,
+  EyeOff,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import ShareCopyButton from '@/components/shared/ShareCopyButton';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { HybridStorage } from '@/lib/storage-utils';
 import { supabase } from '@/lib/supabase';
+import { useAppContext } from '@/context/AppContext';
+import { cn } from '@/lib/utils';
+import { PREMIUM_TIERS, resolveTier } from '@/lib/config/premium';
+
+interface MessageStorageRecord {
+  id: string;
+  content?: string | null;
+  is_seen?: boolean;
+  isSeen?: boolean;
+  is_approved?: boolean;
+  isApproved?: boolean;
+  timestamp?: string;
+  created_at?: string;
+  expires_at?: string | null;
+  recipient_id?: string;
+  sender_tag?: string | null;
+  pre_reply?: string | null;
+}
 
 interface MessageRow {
   id: string;
   content: string;
   isSeen: boolean;
+  isApproved: boolean;
   timestamp: string;
-  expires_at?: string;
-  sender_country?: string;
-  sender_timezone?: string;
+  expires_at?: string | null;
+  recipient_id?: string;
   pre_reply?: string;
 }
 
-import { useAppContext } from '@/context/AppContext';
-import { cn } from '@/lib/utils';
+const messageApiRequest = async (
+  endpoint: string,
+  init: RequestInit = {},
+): Promise<Record<string, unknown>> => {
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) {
+    throw new Error('Your session has expired. Sign in again.');
+  }
+  const headers = new Headers(init.headers);
+  headers.set('Authorization', `Bearer ${session.access_token}`);
+  if (init.body) headers.set('Content-Type', 'application/json');
+  const response = await fetch(endpoint, {
+    ...init,
+    headers,
+    cache: 'no-store',
+  });
+  const result = await response.json().catch(() => null) as
+    | Record<string, unknown>
+    | null;
+  if (!response.ok) {
+    throw new Error(
+      typeof result?.error === 'string'
+        ? result.error
+        : 'The message request could not be completed.',
+    );
+  }
+  return result ?? {};
+};
 
 export default function MessageLandingPage() {
   const { premiumTier, user, isFeatureUnlocked, username } = useAppContext();
@@ -47,6 +96,8 @@ export default function MessageLandingPage() {
   const [linkId, setLinkId] = useState('');
   const [expiryDays, setExpiryDays] = useState<number>(1);
   const [isPublicInbox, setIsPublicInbox] = useState(false);
+  const [blockedWords, setBlockedWords] = useState<string[]>([]);
+  const [newBlockedWord, setNewBlockedWord] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
 
   // const [selectedReplies, setSelectedReplies] = useState<string[]>([
@@ -60,12 +111,25 @@ export default function MessageLandingPage() {
 
   const [messageTitle, setMessageTitle] = useState('');
   const [messages, setMessages] = useState<MessageRow[]>([]);
-  const [copiedLink, setCopiedLink] = useState<'inbox' | 'public' | null>(null);
+
+  const configuredInboxTier = resolveTier(premiumTier);
+  const inboxTier =
+    configuredInboxTier === 'free' && isPremium ? 'flexible' : configuredInboxTier;
+  const maxActiveMessages = PREMIUM_TIERS[inboxTier].maxMessages;
+  const activeMessageUsage = Number.isFinite(maxActiveMessages)
+    ? Math.min(100, (messages.length / Math.max(1, maxActiveMessages)) * 100)
+    : 0;
 
   const [loading, setLoading] = useState(false);
+  const [origin, setOrigin] = useState('');
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
   // Load username & messages
   useEffect(() => {
+    let cancelled = false;
     const fetchUserAndMessages = async () => {
       setLoading(true);
       try {
@@ -73,68 +137,93 @@ export default function MessageLandingPage() {
         if (user) {
           userId = user.id;
 
-          HybridStorage.getAll('message');
-
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('is_public_inbox, custom_question, message_expiry_days')
-            .eq('id', user.id)
-            .single();
-
-          const cachedLinkId =
-            user.user_metadata?.custom_link_id ||
-            localStorage.getItem('pw_anon_custom_link_id') ||
-            '';
-          setLinkId(cachedLinkId);
-
-          if (profile) {
-            setIsPublicInbox(!!profile.is_public_inbox);
-            setMessageTitle(profile.custom_question || '');
-            if (profile.message_expiry_days) {
-              setExpiryDays(profile.message_expiry_days);
-            }
+          const metadata = user.user_metadata || {};
+          setLinkId(
+            typeof metadata.custom_link_id === 'string'
+              ? metadata.custom_link_id
+              : '',
+          );
+          setIsPublicInbox(metadata.is_public_inbox === true);
+          setBlockedWords(
+            Array.isArray(metadata.blocked_words)
+              ? metadata.blocked_words.filter((word: unknown): word is string => typeof word === 'string').slice(0, 40)
+              : [],
+          );
+          setMessageTitle(
+            typeof metadata.custom_question === 'string'
+              ? metadata.custom_question.slice(0, 160)
+              : '',
+          );
+          const configuredExpiry = Number(metadata.message_expiry_days);
+          if (Number.isFinite(configuredExpiry) && configuredExpiry > 0) {
+            const configuredTier = resolveTier(premiumTier);
+            const expiryTier = configuredTier === 'free' && isPremium ? 'flexible' : configuredTier;
+            const maxDays = PREMIUM_TIERS[expiryTier].maxExpiryDays;
+            setExpiryDays(Math.max(1, Math.min(maxDays, Math.round(configuredExpiry))));
           }
         }
 
-        if (!userId) return;
+        if (!userId) {
+          if (!cancelled) setMessages([]);
+          return;
+        }
 
-        const formatMsgs = (list: any[]): MessageRow[] =>
-          (list || []).map((m: any) => ({
-            id: m.id,
-            content: m.content || '',
-            isSeen: !!(m.is_seen || m.isSeen),
-            timestamp: m.created_at || m.timestamp || new Date().toISOString(),
-            expires_at: m.expires_at,
-            sender_country: m.sender_country || 'Unknown',
-            sender_timezone: m.sender_timezone || 'Local',
-            pre_reply: m.pre_reply,
-          }));
+        const formatMsgs = (list: MessageStorageRecord[] | null | undefined): MessageRow[] =>
+          (list ?? [])
+            .filter((message) => {
+              if (!message.expires_at) return true;
+              const expiry = Date.parse(message.expires_at);
+              return Number.isFinite(expiry) && expiry > Date.now();
+            })
+            .map((m) => ({
+              id: m.id,
+              content: m.content || '',
+              isSeen: typeof m.is_seen === 'boolean' ? m.is_seen : m.isSeen === true,
+              isApproved: typeof m.is_approved === 'boolean' ? m.is_approved : m.isApproved === true,
+              timestamp: m.created_at || m.timestamp || new Date().toISOString(),
+              expires_at: m.expires_at,
+              pre_reply: m.sender_tag || m.pre_reply || undefined,
+            }));
 
-        // Fetch messages via HybridStorage (instant local + background sync)
-        const initial = await HybridStorage.getAll('message', (fresh) => {
-          setMessages(formatMsgs(fresh));
-        });
-        setMessages(formatMsgs(initial));
+        try {
+          const result = await messageApiRequest('/api/anonymous-messages');
+          if (!cancelled) setMessages(formatMsgs(result.messages as MessageStorageRecord[]));
+        } catch {
+          // Keep the local-first inbox available when the API or network is down.
+          const initial = await HybridStorage.getAll('message', (fresh) => {
+            if (!cancelled) setMessages(formatMsgs(fresh));
+          });
+          if (!cancelled) setMessages(formatMsgs(initial));
+        }
       } catch (err) {
         console.error('Failed to load messages:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchUserAndMessages();
-  }, []);
+    void fetchUserAndMessages();
+    return () => { cancelled = true; };
+  }, [user?.id, user?.user_metadata?.custom_link_id, user?.user_metadata?.is_public_inbox, user?.user_metadata?.custom_question, user?.user_metadata?.message_expiry_days, premiumTier, isPremium]);
 
-  const handleCopy = (type: 'inbox' | 'public') => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const path =
-      type === 'inbox' ? `/u/${username}` : `/u/${username}/messages`;
-    navigator.clipboard.writeText(`${origin}${path}`);
-    setCopiedLink(type);
-    toast.success(
-      `${type === 'inbox' ? 'Inbox input' : 'Public board'} link copied!`,
-    );
-    setTimeout(() => setCopiedLink(null), 2000);
+
+  const addBlockedWord = () => {
+    const word = newBlockedWord.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!word) return;
+    if (word.length > 48) {
+      toast.error('Each filter can be up to 48 characters.');
+      return;
+    }
+    if (blockedWords.includes(word)) {
+      setNewBlockedWord('');
+      return;
+    }
+    if (blockedWords.length >= 40) {
+      toast.error('You can add up to 40 custom filters.');
+      return;
+    }
+    setBlockedWords((current) => [...current, word]);
+    setNewBlockedWord('');
   };
 
   const saveInboxSettings = async () => {
@@ -147,20 +236,39 @@ export default function MessageLandingPage() {
     try {
       if (!user) throw new Error('Not authenticated');
 
-      // 1. Update profiles table with verified columns
-      await HybridStorage.save(
-        'message',
-        {
-          custom_question: messageTitle.trim() || null,
-          message_expiry_days: expiryDays,
-          is_public_inbox: isPublicInbox,
-          custom_link_id: linkId.trim() || null,
-          is_anonymous: true,
-        },
-        'message',
-      );
+      if (isPublicInbox && !isPremium) {
+        throw new Error('A paid AnonLink entitlement is required to publish a message board.');
+      }
+      const configuredTier = resolveTier(premiumTier);
+      const expiryTier = configuredTier === 'free' && isPremium ? 'flexible' : configuredTier;
+      const maxDays = PREMIUM_TIERS[expiryTier].maxExpiryDays;
+      const safeExpiryDays = Math.max(1, Math.min(maxDays, Math.round(Number(expiryDays) || 1)));
+      const safeQuestion = messageTitle.trim().slice(0, 160);
+      const safeLinkId = linkId.trim().toLowerCase();
+      if (safeLinkId && !/^[a-z0-9_-]{3,40}$/.test(safeLinkId)) {
+        throw new Error('Custom link IDs must be 3–40 characters using lowercase letters, numbers, hyphens or underscores.');
+      }
 
-      toast.success('Inbox configurations saved successfully!');
+      const savedSettings = await messageApiRequest('/api/anonlink/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          customQuestion: safeQuestion,
+          messageExpiryDays: safeExpiryDays,
+          isPublicInbox,
+          customLinkId: safeLinkId,
+          blockedWords,
+        }),
+      });
+      if (Array.isArray(savedSettings.blockedWords)) {
+        setBlockedWords(savedSettings.blockedWords.filter(
+          (word): word is string => typeof word === 'string',
+        ));
+      }
+
+      setExpiryDays(safeExpiryDays);
+      setMessageTitle(safeQuestion);
+      setLinkId(safeLinkId);
+      toast.success('Inbox configurations saved successfully.');
     } catch (err: any) {
       console.error('Failed to save settings:', err);
       toast.error('Failed to save configurations: ' + (err.message || err));
@@ -170,30 +278,79 @@ export default function MessageLandingPage() {
   };
 
   const markAsRead = async (id: string) => {
+    if (!user?.id) {
+      toast.error('Sign in to update this message.');
+      return;
+    }
     try {
-      const target = messages.find((m) => m.id === id);
-      if (target) {
-        await HybridStorage.save(
-          id,
-          { ...target, isSeen: true, is_seen: true },
-          'message',
-        );
-      }
-      setMessages(
-        messages.map((m) => (m.id === id ? { ...m, isSeen: true } : m)),
+      await messageApiRequest(
+        `/api/anonymous-messages/${encodeURIComponent(id)}`,
+        { method: 'PATCH', body: JSON.stringify({ action: 'seen' }) },
       );
-    } catch (err) {
-      toast.error('Failed to update status');
+      await HybridStorage.updateLocal(id, 'message', { isSeen: true, is_seen: true });
+      setMessages((current) =>
+        current.map((message) => message.id === id ? { ...message, isSeen: true } : message),
+      );
+    } catch {
+      toast.error('Could not update this message. Check your connection and try again.');
     }
   };
 
   const deleteMessage = async (id: string) => {
+    if (!user?.id) {
+      toast.error('Sign in to delete this message.');
+      return;
+    }
     try {
-      await HybridStorage.delete(id, 'message');
-      setMessages(messages.filter((m) => m.id !== id));
-      toast.success('Secret message deleted');
+      await messageApiRequest(
+        `/api/anonymous-messages/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      );
+      await HybridStorage.removeLocal(id, 'message');
+      setMessages((current) => current.filter((message) => message.id !== id));
+      toast.success('Anonymous message deleted.');
     } catch {
-      toast.error('Failed to delete message');
+      toast.error('Could not delete this message. Check your connection and try again.');
+    }
+  };
+
+  const toggleMessageApproval = async (id: string, approved: boolean) => {
+    if (!user?.id) {
+      toast.error('Sign in to manage public board visibility.');
+      return;
+    }
+    if (!isPremium) {
+      toast.error('Public board moderation requires an unlocked AnonLink plan.');
+      return;
+    }
+
+    try {
+      await messageApiRequest(
+        `/api/anonymous-messages/${encodeURIComponent(id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ action: 'approval', approved }),
+        },
+      );
+
+      await HybridStorage.updateLocal(id, 'message', {
+        is_approved: approved,
+        isApproved: approved,
+      });
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === id
+            ? { ...message, isApproved: approved }
+            : message,
+        ),
+      );
+      toast.success(
+        approved
+          ? 'Message approved for your public board.'
+          : 'Message hidden from your public board.',
+      );
+    } catch {
+      toast.error('Could not update public board visibility. Please try again.');
     }
   };
 
@@ -300,30 +457,12 @@ export default function MessageLandingPage() {
                         {/* Meta Row */}
                         <div className='flex items-center justify-between gap-4 text-[10px] text-pw-muted font-mono mb-4 border-b border-white/5 pb-3'>
                           <div className='flex flex-wrap items-center gap-3'>
-                            <span className='flex items-center gap-1.5 font-bold text-pw-primary border border-pw-primary/20 bg-pw-primary/10 rounded px-2 py-1'>
-                              {(
-                                msg.sender_country &&
-                                msg.sender_country !== 'Unknown'
-                              ) ?
-                                <Image
-                                  src={`https://flagcdn.com/w20/${msg.sender_country.toLowerCase()}.png`}
-                                  alt={msg.sender_country}
-                                  width={16}
-                                  height={12}
-                                  className='w-4 h-3 object-cover rounded-sm border border-white/10 shrink-0'
-                                  unoptimized
-                                  onError={(e) => {
-                                    (
-                                      e.currentTarget as HTMLImageElement
-                                    ).style.display = 'none';
-                                  }}
-                                />
-                              : null}
-                              {msg.sender_country || 'Unknown'}
+                            <span className='font-bold text-pw-primary border border-pw-primary/20 bg-pw-primary/10 rounded px-2 py-1'>
+                              Anonymous
                             </span>
                             <span className='flex items-center gap-1'>
                               <Clock className='h-3 w-3' />{' '}
-                              {msg.sender_timezone}
+                              {new Date(msg.timestamp).toLocaleString()}
                             </span>
                             {msg.expires_at && (
                               <span className='hidden sm:inline-flex items-center gap-1 text-pw-warning'>
@@ -336,13 +475,32 @@ export default function MessageLandingPage() {
                                 NEW
                               </span>
                             )}
+                            {msg.isApproved && (
+                              <span className='inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-pw-success bg-pw-success/10 font-bold'>
+                                <Eye className='h-3 w-3' />
+                                APPROVED
+                              </span>
+                            )}
                           </div>
 
                           <div className='flex items-center gap-2'>
+                            {isPremium && (
+                              <button
+                                onClick={() => toggleMessageApproval(msg.id, !msg.isApproved)}
+                                className='text-pw-primary hover:text-pw-primary/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1 flex items-center gap-1'
+                                title={msg.isApproved ? 'Remove approval from public board' : 'Approve for public board'}
+                                aria-label={msg.isApproved ? 'Remove public board approval' : 'Approve message for public board'}
+                              >
+                                {msg.isApproved ? <EyeOff className='h-4 w-4' /> : <Eye className='h-4 w-4' />}
+                                <span className='font-bold uppercase text-[9px] hidden sm:inline'>
+                                  {msg.isApproved ? 'Unapprove' : 'Approve'}
+                                </span>
+                              </button>
+                            )}
                             {!msg.isSeen && (
                               <button
                                 onClick={() => markAsRead(msg.id)}
-                                className='text-pw-success hover:text-pw-success/80 opacity-0 group-hover:opacity-100 transition-opacity p-1 flex items-center gap-1'
+                                className='text-pw-success hover:text-pw-success/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1 flex items-center gap-1'
                                 title='Mark as read'>
                                 <Check className='h-3 w-3' />
                                 <span className='font-bold uppercase text-[9px]'>
@@ -352,7 +510,7 @@ export default function MessageLandingPage() {
                             )}
                             <button
                               onClick={() => deleteMessage(msg.id)}
-                              className='text-pw-danger hover:text-pw-danger/80 opacity-0 group-hover:opacity-100 transition-opacity p-1'
+                              className='text-pw-danger hover:text-pw-danger/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity p-1'
                               title='Delete secret message'>
                               <Trash2 className='h-4 w-4' />
                             </button>
@@ -402,6 +560,32 @@ export default function MessageLandingPage() {
                       </p>
                     </div>
                   </div>
+                  <div className='space-y-2 px-1 pt-1'>
+                    <div className='flex items-center justify-between gap-3 text-[10px] font-bold uppercase tracking-wide text-pw-muted'>
+                      <span>Active inbox capacity</span>
+                      <span className='font-mono text-pw-text'>
+                        {messages.length} / {Number.isFinite(maxActiveMessages) ? maxActiveMessages : 'Unlimited'}
+                      </span>
+                    </div>
+                    {Number.isFinite(maxActiveMessages) && (
+                      <div
+                        className='h-1.5 overflow-hidden rounded-full bg-white/10'
+                        role='progressbar'
+                        aria-label='Active inbox capacity'
+                        aria-valuemin={0}
+                        aria-valuemax={maxActiveMessages}
+                        aria-valuenow={Math.min(messages.length, maxActiveMessages)}
+                      >
+                        <div
+                          className='h-full rounded-full bg-pw-primary transition-[width]'
+                          style={{ width: `${activeMessageUsage}%` }}
+                        />
+                      </div>
+                    )}
+                    <p className='text-[10px] text-pw-muted'>
+                      Expired or deleted messages free up capacity.
+                    </p>
+                  </div>
                 </Card>
 
                 <Card className='bg-transparent ring-0 sm:ring-1 sm:p-4 space-y-2 sm:bkblur'>
@@ -415,18 +599,16 @@ export default function MessageLandingPage() {
                           Send Message Link
                         </span>
                         <span className='text-xs font-medium text-pw-primary truncate'>
-                          /u/{username}
+                          /u/{linkId || username}
                         </span>
                       </div>
-                      <Button
-                        size='icon'
-                        variant='ghost'
-                        onClick={() => handleCopy('inbox')}
-                        className='h-8 w-8 text-pw-muted hover:text-pw-primary'>
-                        {copiedLink === 'inbox' ?
-                          <Check className='h-4 w-4 text-pw-success' />
-                        : <Copy className='h-4 w-4' />}
-                      </Button>
+                      <ShareCopyButton
+                        value={origin ? `${origin}/u/${encodeURIComponent(linkId.trim() || username || '')}` : ''}
+                        label='Share inbox link'
+                        iconOnly
+                        showQrCode
+                        className='h-8 w-8 border-transparent bg-transparent p-1 text-pw-muted hover:bg-white/6 hover:text-pw-primary'
+                      />
                     </div>
 
                     {isPremium && (
@@ -445,22 +627,16 @@ export default function MessageLandingPage() {
                               'text-xs font-medium text-pw-secondary truncate',
                               !isPremium && 'slection-none opacity-90',
                             )}>
-                            /u/{username}/messages
+                            /u/{linkId || username}/messages
                           </span>
                         </div>
-                        <Button
-                          disabled={!isPremium}
-                          size='icon'
-                          variant='ghost'
-                          onClick={() => {
-                            if (!isPremium) return;
-                            handleCopy('public');
-                          }}
-                          className='h-8 w-8 text-pw-muted hover:text-pw-secondary'>
-                          {copiedLink === 'public' ?
-                            <Check className='h-4 w-4 text-pw-success' />
-                          : <Copy className='h-4 w-4' />}
-                        </Button>
+                        <ShareCopyButton
+                          value={origin ? `${origin}/u/${encodeURIComponent(linkId.trim() || username || '')}/messages` : ''}
+                          label='Share public board link'
+                          iconOnly
+                          showQrCode
+                          className='h-8 w-8 border-transparent bg-transparent p-1 text-pw-muted hover:bg-white/6 hover:text-pw-secondary'
+                        />
                       </div>
                     )}
                   </div>
@@ -558,15 +734,14 @@ export default function MessageLandingPage() {
                         id='link-id'
                         value={linkId}
                         onChange={(e) =>
-                          setLinkId(e.target.value.toLowerCase())
+                          setLinkId(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40))
                         }
                         placeholder='link-id'
                         className='bg-white/5 border-white/10 h-10 text-xs'
                       />
                     </div>
                     <span className='text-[10px] text-pw-muted'>
-                      All in small case and no special characters apart from
-                      (-){' '}
+                      3–40 characters: lowercase letters, numbers, hyphens or underscores. Must be unique.
                     </span>
                   </div>
 
@@ -589,6 +764,46 @@ export default function MessageLandingPage() {
                         }
                       />
                     </div>
+                  </div>
+
+                  <div className='mt-4 rounded-xl border border-white/10 bg-white/[0.025] p-3 space-y-3'>
+                    <div>
+                      <h4 className='text-xs font-bold text-pw-text'>Custom word filters</h4>
+                      <p className='mt-1 text-[10px] leading-relaxed text-pw-muted'>
+                        Matching messages are quietly filtered before they reach your inbox. Words are private to you and are not shown to senders.
+                      </p>
+                    </div>
+                    <div className='flex gap-2'>
+                      <Input
+                        value={newBlockedWord}
+                        onChange={(event) => setNewBlockedWord(event.target.value)}
+                        onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), addBlockedWord())}
+                        maxLength={48}
+                        placeholder='Add a word or phrase'
+                        aria-label='Custom message filter'
+                        className='h-9 text-xs bg-white/5 border-white/10'
+                      />
+                      <Button type='button' variant='outline' onClick={addBlockedWord} className='h-9 px-3 text-xs'>
+                        Add
+                      </Button>
+                    </div>
+                    {blockedWords.length > 0 && (
+                      <div className='flex flex-wrap gap-2'>
+                        {blockedWords.map((word) => (
+                          <span key={word} className='inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-pw-text'>
+                            {word}
+                            <button
+                              type='button'
+                              aria-label={`Remove filter ${word}`}
+                              onClick={() => setBlockedWords((current) => current.filter((item) => item !== word))}
+                              className='rounded-full p-0.5 text-pw-muted hover:text-pw-danger'>
+                              <X className='h-3 w-3' />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className='text-[10px] text-pw-muted'>{blockedWords.length} / 40 filters</p>
                   </div>
 
                   <div className='pt-4 flex justify-end'>
@@ -643,6 +858,9 @@ export default function MessageLandingPage() {
                       <span className='w-4 h-4 rounded-full bg-white shadow-xl' />
                     </button>
                   </div>
+                  <p className='mt-2 text-[10px] leading-relaxed text-pw-muted'>
+                    Only messages you approve individually appear on the public board. Turning the board off hides approved messages without deleting them.
+                  </p>
                 </Card>
               </div>
             </motion.div>

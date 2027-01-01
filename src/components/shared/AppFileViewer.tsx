@@ -31,8 +31,9 @@ import {
   X,
 } from 'lucide-react';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
+import { Navigo } from '@/lib/navigo';
 import Image from 'next/image';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import {
   hasPingWorldAttribution,
@@ -41,6 +42,7 @@ import {
 } from '@/lib/pingworld-attribution';
 import { openRangeZip } from '@/lib/range-zip-reader';
 import { ThemedSlider } from '@/components/ui/themed-slider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DocxPreview, PptxPreview } from '@/components/shared/OfficeFilePreview';
 
 export type AppFileKind =
@@ -242,10 +244,10 @@ export function AppFileViewerProvider({ children }: { children: ReactNode }) {
         (window as any).__pwFileViewerClosing = false;
       }, 500);
     }
-    if (marker && window.history.state?.appFileViewer === marker) {
+    if (marker && window.history.state?.__navigo?.appFileViewer === marker) {
       // The viewer adds a same-URL entry so a hardware/browser Back gesture
       // dismisses the overlay instead of leaving the underlying page.
-      window.history.back();
+      void Navigo.historyBack();
       return;
     }
     viewerHistoryMarkerRef.current = null;
@@ -306,11 +308,7 @@ export function AppFileViewerProvider({ children }: { children: ReactNode }) {
     if (!isFileOpen || viewerHistoryMarkerRef.current) return;
     const marker = `pw-file-viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     viewerHistoryMarkerRef.current = marker;
-    window.history.pushState(
-      { ...(window.history.state || {}), appFileViewer: marker },
-      '',
-      window.location.href,
-    );
+    void Navigo.pushState({ appFileViewer: marker }, window.location.href);
     const onPopState = () => {
       viewerHistoryMarkerRef.current = null;
       if (typeof window !== 'undefined') {
@@ -1353,50 +1351,54 @@ export function AppFileViewerProvider({ children }: { children: ReactNode }) {
                   <>
                     <label className='flex items-center justify-between gap-3 text-xs text-white/75'>
                       Playback speed
-                      <select
-                        value={playbackRate}
-                        onChange={(event) =>
-                          setPlaybackRate(Number(event.target.value))
-                        }
-                        className='rounded-lg border border-white/10 bg-slate-900 px-2 py-1.5 text-white'>
-                        <option value={0.5}>0.5×</option>
-                        <option value={0.75}>0.75×</option>
-                        <option value={1}>1×</option>
-                        <option value={1.25}>1.25×</option>
-                        <option value={1.5}>1.5×</option>
-                        <option value={2}>2×</option>
-                      </select>
+                      <div className='w-24 shrink-0'>
+                        <Select value={String(playbackRate)} onValueChange={(value) => { if (value) setPlaybackRate(Number(value)); }}>
+                          <SelectTrigger aria-label='Playback speed' className='h-8 border-white/10 bg-slate-900 px-2 text-xs text-white'>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value='0.5'>0.5×</SelectItem>
+                            <SelectItem value='0.75'>0.75×</SelectItem>
+                            <SelectItem value='1'>1×</SelectItem>
+                            <SelectItem value='1.25'>1.25×</SelectItem>
+                            <SelectItem value='1.5'>1.5×</SelectItem>
+                            <SelectItem value='2'>2×</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </label>
                     <label className='flex items-center justify-between gap-3 text-xs text-white/75'>
                       Double-click seek
-                      <select
-                        value={seekSeconds}
-                        onChange={(event) =>
-                          setSeekSeconds(Number(event.target.value))
-                        }
-                        className='rounded-lg border border-white/10 bg-slate-900 px-2 py-1.5 text-white'>
-                        <option value={5}>5 seconds</option>
-                        <option value={10}>10 seconds</option>
-                        <option value={15}>15 seconds</option>
-                        <option value={30}>30 seconds</option>
-                      </select>
+                      <div className='w-24 shrink-0'>
+                        <Select value={String(seekSeconds)} onValueChange={(value) => { if (value) setSeekSeconds(Number(value)); }}>
+                          <SelectTrigger aria-label='Double-click seek distance' className='h-8 border-white/10 bg-slate-900 px-2 text-xs text-white'>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value='5'>5 sec</SelectItem>
+                            <SelectItem value='10'>10 sec</SelectItem>
+                            <SelectItem value='15'>15 sec</SelectItem>
+                            <SelectItem value='30'>30 sec</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </label>
                   </>
                 )}
                 <label className='flex items-center justify-between gap-3 text-xs text-white/75'>
                   Preferred orientation
-                  <select
-                    value={preferredOrientation}
-                    onChange={(event) =>
-                      setPreferredOrientation(
-                        event.target.value as typeof preferredOrientation,
-                      )
-                    }
-                    className='rounded-lg border border-white/10 bg-slate-900 px-2 py-1.5 text-white'>
-                    <option value='auto'>Automatic</option>
-                    <option value='portrait'>Portrait</option>
-                    <option value='landscape'>Landscape</option>
-                  </select>
+                  <div className='w-28 shrink-0'>
+                    <Select value={preferredOrientation} onValueChange={(value) => { if (value) setPreferredOrientation(value as typeof preferredOrientation); }}>
+                      <SelectTrigger aria-label='Preferred orientation' className='h-8 border-white/10 bg-slate-900 px-2 text-xs text-white'>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value='auto'>Automatic</SelectItem>
+                        <SelectItem value='portrait'>Portrait</SelectItem>
+                        <SelectItem value='landscape'>Landscape</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </label>
                 <button
                   type='button'

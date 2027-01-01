@@ -1,20 +1,18 @@
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 import { Suspense } from "react";
-import type { Metadata } from "next";
 import GamesClient from "../GamesClient";
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export const metadata: Metadata = {
-  title: "Tournament Standings Live Monitor | Ping World",
-  description:
-    "View live scoreboard, sports standings, league points, wins, losses, and goals on the PingWorld realtime network. Built by Qal Technologies.",
-  openGraph: {
-    title: "Tournament Standings Live Monitor | Ping World",
-    description: "View live scoreboard, sports standings, league points, wins, losses, and goals in real-time.",
-  }
-};
+export const metadata = createProductPageMetadata({
+  title: "Tournament Standings",
+  description: "View a shared tournament standings page and its current results.",
+  path: "/tools/games",
+  keywords: ["tournament standings","league standings"],
+  noIndex: true,
+});
 
 export default async function TournamentViewerPage(props: PageProps) {
   const { id } = await props.params;

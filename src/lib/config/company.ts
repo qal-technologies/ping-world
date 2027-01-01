@@ -1,44 +1,31 @@
+import { PRODUCT } from "@ping-world/config";
+
 /**
- * Centralised company & developer data.
- * Import from here instead of hard-coding strings across the codebase.
+ * Backwards-compatible website metadata facade.
+ * Canonical product details live in packages/config and are shared by all clients.
  */
-
 export const COMPANY = {
-  name: 'Ping World',
-  tagline: 'Your world of tools.',
-  description:
-    'Open premium multi-utility web platform for digital tools for creators, developers, businesses and inidividuals.',
-  version: '1.0.0',
-  launchDate: '2026-08-01',
-
-  domain: 'https://ping-world.vercel.app',
-  supportEmail: 'ping.world@gmail.com',
-  contactEmail: 'ping.world@gmail.com',
-
+  name: PRODUCT.name,
+  tagline: PRODUCT.tagline,
+  description: PRODUCT.description,
+  version: PRODUCT.version,
+  launchDate: PRODUCT.launchDate,
+  domain: PRODUCT.urls.web,
+  supportEmail: PRODUCT.supportEmail,
+  contactEmail: PRODUCT.supportEmail,
   legal: {
-    privacyUrl: '/privacy',
-    termsUrl: '/terms',
+    privacyUrl: PRODUCT.legal.privacyPath,
+    termsUrl: PRODUCT.legal.termsPath,
     year: new Date().getFullYear(),
   },
-
   developer: {
-    name: 'Poshcodes',
-    contact: 'https://wa.me/2349016561308',
-    url:'https://pascodes-tech.netlify.app'
+    name: PRODUCT.developer.name,
+    contact: PRODUCT.developer.contact,
+    url: PRODUCT.developer.website,
   },
-
-  parent: {
-    name: 'Basic Alley LLC',
-    url: 'https://basic-alley.vercel.app',
-    short: 'Basic Alley LLC',
-  },
-
   socials: {
-    youtube: 'https://www.youtube.com/@ping-world',
-    email: 'mailto:ping.world@gmail.com',
-    x: 'https://x.com/ping_world',
-    instagram: 'https://www.instagram.com/ping.world',
-    linkedin: 'https://www.linkedin.com/company/ping-world',
+    ...PRODUCT.social,
+    email: PRODUCT.urls.support,
   },
 } as const;
 

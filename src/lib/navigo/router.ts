@@ -18,13 +18,16 @@
  */
 
 import { NavigoCore } from './core';
-import { NavigoServer } from './server';
+import { NavigationEngine } from '@ping-world/navigo/engine';
+import type { NavigationAdapter, NavigationContext } from '@ping-world/navigo/types';
+import { buildQueryString, matchRoutePattern, resolveSafeUrl, validateRoutePattern } from '@ping-world/navigo/url';
 import type {
   BroadcastFilter,
   BroadcastPayload,
   NavigoBreadcrumb,
   NavigoConfig,
   NavigoRouterAdapter,
+  NavigationHook,
   NavigationOptions,
   NavigationTarget,
   QueryParams,
@@ -38,7 +41,105 @@ export interface RouteOptions extends NavigationOptions {
   saveCurrent?: boolean;
 }
 
-const core = NavigoCore.getInstance();
+// Keep browser state tab-scoped; server imports must never retain request state.
+const browserCore = typeof window !== 'undefined' ? NavigoCore.getInstance() : null;
+const getCore = () => browserCore ?? NavigoCore.create();
+let activeEngine: NavigationEngine | null = null;
+const engineStack: NavigationEngine[] = [];
+const registeredRules = new Map<string, SecureRouteRule>();
+const beforeHooks = new Set<NavigationHook>();
+const afterHooks = new Set<NavigationHook>();
+const beforeHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
+const afterHookUnsubs = new Map<NavigationEngine, Map<NavigationHook, () => void>>();
+
+function toEngineRule(rule: SecureRouteRule, pattern: string) {
+  return {
+    pattern,
+    guard: async (context: NavigationContext) => {
+      const decision = typeof rule.guard === 'boolean'
+        ? rule.guard
+        : await rule.guard(context.to, context.from, { params: context.params, signal: context.signal });
+      if (decision !== true) {
+        const navigationOptions = context.meta?.__navigoOptions as NavigationOptions | undefined;
+        // Resume the attempted destination after authentication, not the page
+        // the user happened to be viewing before the protected navigation.
+        // String decisions are redirects too, so they must preserve the origin.
+        if (navigationOptions?.saveOrigin !== false) getCore().saveOrigin(context.to);
+        try {
+          rule.onDenied?.(context.to, context.from);
+        } catch {
+          // A denial observer must not prevent the configured redirect/fallback.
+        }
+      }
+      return decision;
+    },
+    ...(rule.fallback !== undefined ? { fallback: rule.fallback } : {}),
+  };
+}
+
+function validateLegacyRule(rule: SecureRouteRule): string[] {
+  if (!rule || (typeof rule.guard !== 'boolean' && typeof rule.guard !== 'function')) {
+    throw new TypeError('Navigo route rules require a boolean or guard function.');
+  }
+  const patterns = Array.isArray(rule.pattern) ? rule.pattern : [rule.pattern];
+  if (patterns.length === 0 || patterns.length > 128) {
+    throw new RangeError('Navigo route rules must contain between 1 and 128 patterns.');
+  }
+  for (const pattern of patterns) validateRoutePattern(pattern);
+  if (rule.fallback !== undefined && !resolveSafeUrl(rule.fallback, 'https://navigo.invalid')) {
+    throw new TypeError('Navigo route rule fallback must be a safe same-origin path.');
+  }
+  return patterns;
+}
+
+function installHooks(engine: NavigationEngine): void {
+  let before = beforeHookUnsubs.get(engine);
+  if (!before) { before = new Map(); beforeHookUnsubs.set(engine, before); }
+  for (const hook of beforeHooks) {
+    if (!before.has(hook)) {
+      before.set(hook, engine.beforeEach(context => hook(
+        context.to,
+        context.from,
+        context.meta?.__navigoOptions as NavigationOptions | undefined,
+      )));
+    }
+  }
+
+  let after = afterHookUnsubs.get(engine);
+  if (!after) { after = new Map(); afterHookUnsubs.set(engine, after); }
+  for (const hook of afterHooks) {
+    if (!after.has(hook)) {
+      after.set(hook, engine.afterEach(context => hook(
+        context.to,
+        context.from,
+        context.meta?.__navigoOptions as NavigationOptions | undefined,
+      )));
+    }
+  }
+}
+
+function removeEngineHooks(engine: NavigationEngine): void {
+  for (const unsubscribe of beforeHookUnsubs.get(engine)?.values() ?? []) unsubscribe();
+  for (const unsubscribe of afterHookUnsubs.get(engine)?.values() ?? []) unsubscribe();
+  beforeHookUnsubs.delete(engine);
+  afterHookUnsubs.delete(engine);
+}
+
+function installEngineState(engine: NavigationEngine): void {
+  engine.registerRules([...registeredRules].map(([pattern, rule]) => toEngineRule(rule, pattern)));
+  installHooks(engine);
+}
+
+function removeHookFromEngines(
+  hook: NavigationHook,
+  registry: Map<NavigationEngine, Map<NavigationHook, () => void>>,
+): void {
+  for (const [engine, hooks] of registry) {
+    hooks.get(hook)?.();
+    hooks.delete(hook);
+    if (hooks.size === 0) registry.delete(engine);
+  }
+}
 
 /**
  * Universal Navigation and Routing Engine.
@@ -62,14 +163,14 @@ export const Navigo = {
    * ```
    */
   configure(config: Partial<NavigoConfig>): void {
-    core.configure(config);
+    getCore().configure(config);
   },
 
   /**
    * Retrieves the currently active Navigo configuration settings.
    */
   getConfig(): Readonly<Required<NavigoConfig>> {
-    return core.getConfig();
+    return getCore().getConfig();
   },
 
   // ── Core Navigation ────────────────────────────────────────────────────────
@@ -89,7 +190,50 @@ export const Navigo = {
     route: NavigationTarget,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    return core.navigate(route, options);
+    if (!activeEngine) return getCore().navigate(route, options);
+
+    const legacyCore = getCore();
+    const from = typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : '/';
+    if (options.saveOrigin) legacyCore.saveOrigin();
+    if (legacyCore.getConfig().rememberLastLocation) legacyCore.trackLastLocation();
+    if (options.preserveForm || legacyCore.getConfig().preserveFormInputs) {
+      legacyCore.saveFormState();
+    }
+
+    const navigationGuard = options.guard;
+    const engineGuard = typeof navigationGuard === 'function'
+      ? async () => await navigationGuard()
+      : navigationGuard;
+    const result = await activeEngine.navigate(route, {
+      replace: options.replace === true,
+      state: options.state,
+      params: options.params,
+      guard: engineGuard,
+      scroll: options.scroll ?? true,
+      hard: options.hard === true,
+      allowExternal: options.allowExternal,
+      meta: { ...options.meta, __navigoOptions: options },
+    });
+
+    if (!result.ok && result.reason === 'blocked' && options.fallback) {
+      if (options.saveOrigin !== false) legacyCore.saveOrigin(from);
+      await activeEngine.navigate(options.fallback, { replace: true });
+    }
+    if (result.ok && typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('navigo_navigate', {
+          detail: { to: result.url, from, options },
+        }));
+      } catch { /* DOM event bridge is optional */ }
+      if (options.restoreForm) {
+        const restore = () => legacyCore.restoreFormState();
+        if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(restore);
+        else window.setTimeout(restore, 0);
+      }
+    }
+    return result.ok;
   },
 
   /**
@@ -106,7 +250,67 @@ export const Navigo = {
     route: NavigationTarget,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    return core.navigate(route, { ...options, replace: true });
+    return Navigo.to(route, { ...options, replace: true });
+  },
+
+  /** Navigates forward through Navigo's guarded in-app history. */
+  async forward(): Promise<void> {
+    if (activeEngine) {
+      await activeEngine.forward();
+      return;
+    }
+    if (typeof window !== "undefined") window.history.forward();
+  },
+
+  /** Adds a validated transient history entry through the active adapter. */
+  async pushState(
+    state: Readonly<Record<string, unknown>>,
+    target?: string | URL,
+  ): Promise<boolean> {
+    return activeEngine ? activeEngine.pushState(state, target) : false;
+  },
+
+  /** Replaces a validated transient history entry through the active adapter. */
+  async replaceState(
+    state: Readonly<Record<string, unknown>>,
+    target?: string | URL,
+  ): Promise<boolean> {
+    return activeEngine ? activeEngine.replaceState(state, target) : false;
+  },
+
+  /** Performs a native back action for a transient state entry. */
+  async historyBack(): Promise<boolean> {
+    if (activeEngine) return activeEngine.historyBack();
+    if (typeof window === "undefined") return false;
+    window.history.back();
+    return true;
+  },
+
+  /** Performs a native forward action for a transient state entry. */
+  async historyForward(): Promise<boolean> {
+    if (activeEngine) return activeEngine.historyForward();
+    if (typeof window === "undefined") return false;
+    window.history.forward();
+    return true;
+  },
+
+  /** Refreshes the active route through the registered host-router adapter. */
+  async refresh(): Promise<boolean> {
+    if (activeEngine) return activeEngine.refresh();
+    if (typeof window === "undefined") return false;
+    window.location.reload();
+    return true;
+  },
+
+  /** Forces a full-document reload through the active adapter or safe browser fallback. */
+  async hardRefresh(): Promise<boolean> {
+    if (activeEngine) {
+      const refreshed = await activeEngine.hardRefresh();
+      if (refreshed) return true;
+    }
+    if (typeof window === "undefined") return false;
+    window.location.reload();
+    return true;
   },
 
   /**
@@ -121,7 +325,9 @@ export const Navigo = {
    * ```
    */
   async back(fallback?: string): Promise<void> {
-    return core.back(fallback);
+    const target = fallback || getCore().getConfig().defaultHomeRoute;
+    if (activeEngine) { await activeEngine.back(target); return; }
+    return getCore().back(target);
   },
 
   /**
@@ -130,7 +336,7 @@ export const Navigo = {
    * @returns `true` if internal history steps > 1, otherwise `false`.
    */
   canGoBack(): boolean {
-    return core.canGoBack();
+    return activeEngine ? activeEngine.getSnapshot().canGoBack : getCore().canGoBack();
   },
 
   /**
@@ -139,7 +345,7 @@ export const Navigo = {
    * @param route - Target URL or path string.
    */
   async igno(route: string): Promise<void> {
-    await core.navigate(route, { replace: true, hard: true });
+    await Navigo.to(route, { replace: true, hard: true });
   },
 
   // ── Smart Origin Tracking & Authentication Resume ──────────────────────────
@@ -155,7 +361,7 @@ export const Navigo = {
    * ```
    */
   saveOrigin(customOrigin?: string): void {
-    core.saveOrigin(customOrigin);
+    getCore().saveOrigin(customOrigin);
   },
 
   /**
@@ -164,7 +370,7 @@ export const Navigo = {
    * @param fallback - URL to return if no origin was saved.
    */
   getOrigin(fallback?: string): string {
-    return core.getOrigin(fallback);
+    return getCore().getOrigin(fallback);
   },
 
   /**
@@ -176,7 +382,7 @@ export const Navigo = {
    * ```
    */
   clearOrigin(): void {
-    core.clearOrigin();
+    getCore().clearOrigin();
   },
 
   /**
@@ -194,7 +400,12 @@ export const Navigo = {
     fallback?: string,
     options: NavigationOptions = {},
   ): Promise<void> {
-    return core.resume(fallback, options);
+    const core = getCore();
+    const target = core.getOrigin(fallback);
+    const resumed = await Navigo.to(target, { ...options, replace: true });
+    // Keep the saved origin when a guard or adapter prevents navigation so
+    // the user can retry after the underlying problem is resolved.
+    if (resumed) core.clearOrigin();
   },
 
   /**
@@ -214,7 +425,7 @@ export const Navigo = {
    * ```
    */
   async login(route?: string, options?: RouteOptions): Promise<void> {
-    const goTo = route?.trim() || core.getConfig().defaultLoginRoute;
+    const goTo = route?.trim() || getCore().getConfig().defaultLoginRoute;
     const targetOrigin =
       options?.fallback ||
       (typeof window !== 'undefined' ?
@@ -222,10 +433,10 @@ export const Navigo = {
       : '/');
 
     if (options?.saveCurrent !== false) {
-      core.saveOrigin(targetOrigin);
+      getCore().saveOrigin(targetOrigin);
     }
 
-    await core.navigate(goTo, {
+    await Navigo.to(goTo, {
       replace: options?.replace ?? false,
       fallback: options?.fallback,
       params: options?.params,
@@ -246,7 +457,7 @@ export const Navigo = {
    * ```
    */
   async register(route?: string, options?: RouteOptions): Promise<void> {
-    const goTo = route?.trim() || core.getConfig().defaultRegisterRoute;
+    const goTo = route?.trim() || getCore().getConfig().defaultRegisterRoute;
     const targetOrigin =
       options?.fallback ||
       (typeof window !== 'undefined' ?
@@ -254,10 +465,10 @@ export const Navigo = {
       : '/');
 
     if (options?.saveCurrent !== false) {
-      core.saveOrigin(targetOrigin);
+      getCore().saveOrigin(targetOrigin);
     }
 
-    await core.navigate(goTo, {
+    await Navigo.to(goTo, {
       replace: options?.replace ?? false,
       fallback: options?.fallback,
       params: options?.params,
@@ -282,7 +493,7 @@ export const Navigo = {
    * ```
    */
   saveFormState(target?: string | HTMLElement): boolean {
-    return core.saveFormState(target);
+    return getCore().saveFormState(target);
   },
 
   /**
@@ -299,14 +510,14 @@ export const Navigo = {
    * ```
    */
   restoreFormState(target?: string | HTMLElement): boolean {
-    return core.restoreFormState(target);
+    return getCore().restoreFormState(target);
   },
 
   /**
    * Clears preserved form state for the current route or specified route.
    */
   clearFormState(route?: string): void {
-    core.clearFormState(route);
+    getCore().clearFormState(route);
   },
 
   // ── Last Location Tracking & Restoration ───────────────────────────────────
@@ -321,7 +532,7 @@ export const Navigo = {
    * ```
    */
   trackLastLocation(): void {
-    core.trackLastLocation();
+    getCore().trackLastLocation();
   },
 
   /**
@@ -330,7 +541,7 @@ export const Navigo = {
    * @param fallback - Fallback destination if no location was recorded.
    */
   getLastLocation(fallback?: string): string {
-    return core.getLastLocation(fallback);
+    return getCore().getLastLocation(fallback);
   },
 
   /**
@@ -348,7 +559,8 @@ export const Navigo = {
     fallback?: string,
     options: NavigationOptions = {},
   ): Promise<boolean> {
-    return core.resumeLastLocation(fallback, options);
+    const target = getCore().getLastLocation(fallback);
+    return Navigo.to(target, options);
   },
 
   // ── Secure Routing & Route Guards ──────────────────────────────────────────
@@ -372,10 +584,10 @@ export const Navigo = {
     fallback?: string,
     onDenied?: (to: string, from: string) => void,
   ): void {
-    core.registerRule({
+    Navigo.registerRule({
       pattern,
       guard,
-      fallback: fallback || core.getConfig().defaultLoginRoute,
+      fallback: fallback || getCore().getConfig().defaultLoginRoute,
       onDenied,
     });
   },
@@ -405,28 +617,74 @@ export const Navigo = {
    * Registers a full route security rule object.
    */
   registerRule(rule: SecureRouteRule): void {
-    core.registerRule(rule);
+    Navigo.registerRules([rule]);
   },
 
   /**
-   * Bulk registers multiple route security rule objects at once.
+   * Validates and applies a route-policy batch atomically across active engines.
    */
   registerRules(rules: SecureRouteRule[]): void {
-    core.registerRules(rules);
+    if (!Array.isArray(rules) || rules.length > 128) {
+      throw new RangeError('Navigo route-rule batches must contain at most 128 rules.');
+    }
+    const expanded = new Map<string, SecureRouteRule>();
+    for (const rule of rules) {
+      for (const pattern of validateLegacyRule(rule)) {
+        expanded.set(pattern, { ...rule, pattern });
+        if (expanded.size > 512) {
+          throw new RangeError('Navigo route-rule batches may expand to at most 512 unique patterns.');
+        }
+      }
+    }
+    const newPatternCount = [...expanded.keys()].filter(pattern => !registeredRules.has(pattern)).length;
+    if (registeredRules.size + newPatternCount > 512) {
+      throw new RangeError('Navigo route policy registry limit reached (512 unique patterns).');
+    }
+    const engineRules = [...expanded].map(([pattern, rule]) => toEngineRule(rule, pattern));
+    const previous = new Map([...expanded.keys()].map(pattern => [pattern, registeredRules.get(pattern)]));
+    const applied: NavigationEngine[] = [];
+    try {
+      for (const engine of engineStack) {
+        for (const rule of expanded.values()) {
+          if (rule.fallback !== undefined && !engine.resolve(rule.fallback)) {
+            throw new TypeError('Navigo route rule fallback is invalid for an active engine.');
+          }
+        }
+        engine.registerRules(engineRules);
+        applied.push(engine);
+      }
+    } catch (error) {
+      for (const engine of applied) {
+        for (const pattern of expanded.keys()) {
+          const prior = previous.get(pattern);
+          if (prior) engine.registerRule(toEngineRule(prior, pattern));
+          else engine.unregisterRule(pattern);
+        }
+      }
+      throw error;
+    }
+    getCore().registerRules(rules);
+    if (typeof window !== 'undefined' || engineStack.length > 0) {
+      for (const [pattern, rule] of expanded) registeredRules.set(pattern, rule);
+    }
   },
 
   /**
    * Unregisters an existing route security rule.
    */
   unregisterRule(pattern: string): void {
-    core.unregisterRule(pattern);
+    getCore().unregisterRule(pattern);
+    registeredRules.delete(pattern);
+    for (const engine of engineStack) engine.unregisterRule(pattern);
   },
 
   /**
    * Clears all registered security rules.
    */
   clearRules(): void {
-    core.clearRules();
+    getCore().clearRules();
+    registeredRules.clear();
+    for (const engine of engineStack) engine.clearRules();
   },
 
   // ── Performance & Speculation (Zero-Latency Navigation) ────────────────────
@@ -449,7 +707,7 @@ export const Navigo = {
     url: string,
     eagerness: 'immediate' | 'moderate' | 'conservative' = 'moderate',
   ): void {
-    core.prefetch(url, eagerness);
+    if (!activeEngine?.prefetch(url)) getCore().prefetch(url, eagerness);
   },
 
   // ── Route Patterns, Query & Breadcrumbs ────────────────────────────────────
@@ -472,7 +730,7 @@ export const Navigo = {
     pattern: string,
     path: string,
   ): { matches: boolean; params: RouteParams } {
-    return core.matchRoutePattern(pattern, path);
+    return matchRoutePattern(pattern, path);
   },
 
   /**
@@ -488,7 +746,7 @@ export const Navigo = {
    * ```
    */
   buildQuery(params: QueryParams): string {
-    return core.buildQueryString(params);
+    return buildQueryString(params);
   },
 
   /**
@@ -509,7 +767,7 @@ export const Navigo = {
     pathname: string,
     labels?: Record<string, string>,
   ): NavigoBreadcrumb[] {
-    return core.generateBreadcrumbs(pathname, labels);
+    return getCore().generateBreadcrumbs(pathname, labels);
   },
 
   // ── Interceptors & Cross-Tab Sync ──────────────────────────────────────────
@@ -536,7 +794,14 @@ export const Navigo = {
       options?: NavigationOptions,
     ) => void | boolean | Promise<void | boolean>,
   ): () => void {
-    return core.beforeEach(hook);
+    const offLegacy = getCore().beforeEach(hook);
+    beforeHooks.add(hook);
+    for (const engine of engineStack) installHooks(engine);
+    return () => {
+      offLegacy();
+      beforeHooks.delete(hook);
+      removeHookFromEngines(hook, beforeHookUnsubs);
+    };
   },
 
   /**
@@ -558,21 +823,68 @@ export const Navigo = {
       options?: NavigationOptions,
     ) => void | Promise<void>,
   ): () => void {
-    return core.afterEach(hook);
+    const offLegacy = getCore().afterEach(hook);
+    afterHooks.add(hook);
+    for (const engine of engineStack) installHooks(engine);
+    return () => {
+      offLegacy();
+      afterHooks.delete(hook);
+      removeHookFromEngines(hook, afterHookUnsubs);
+    };
+  },
+
+  /**
+   * Installs the isolated package engine used by the compatibility facade.
+   * Provider cleanup must pass the same instance so a newer provider is not cleared.
+   */
+  setEngine(engine: NavigationEngine | null, expected?: NavigationEngine): void {
+    if (expected) {
+      const index = engineStack.lastIndexOf(expected);
+      if (index < 0) return;
+      engineStack.splice(index, 1);
+      if (!engineStack.includes(expected)) removeEngineHooks(expected);
+    } else if (!engine) {
+      for (const existing of engineStack) removeEngineHooks(existing);
+      engineStack.length = 0;
+    }
+
+    if (engine) {
+      const existingIndex = engineStack.indexOf(engine);
+      if (existingIndex >= 0) engineStack.splice(existingIndex, 1);
+      engineStack.push(engine);
+      installEngineState(engine);
+    }
+    activeEngine = engineStack.at(-1) ?? null;
+  },
+
+  /** Returns the active isolated engine, if a provider has installed one. */
+  getEngine(): NavigationEngine | null {
+    return activeEngine;
+  },
+
+  /**
+   * Replaces the active engine's host router adapter without replacing its
+   * route policies, hooks, history or navigation subscribers.
+   */
+  setEngineAdapter(adapter: NavigationAdapter | null): void {
+    if (!activeEngine) {
+      throw new Error('Navigo engine is not installed. Mount NavigoProvider before replacing its adapter.');
+    }
+    activeEngine.setAdapter(adapter ?? undefined);
   },
 
   /**
    * Registers a client router adapter (Next.js useRouter, React Router, TanStack Router).
    */
   setAdapter(adapter: NavigoRouterAdapter | null): void {
-    core.setAdapter(adapter);
+    getCore().setAdapter(adapter);
   },
 
   /**
    * Retrieves the currently active client router adapter.
    */
   getAdapter(): NavigoRouterAdapter | null {
-    return core.getAdapter();
+    return getCore().getAdapter();
   },
 
   /**
@@ -593,7 +905,7 @@ export const Navigo = {
     data?: T,
     options?: { key?: string; fromRoute?: string },
   ): void {
-    core.broadcast(actionOrPayload, data, options);
+    getCore().broadcast(actionOrPayload, data, options);
   },
 
   /**
@@ -613,32 +925,25 @@ export const Navigo = {
     filter: string | BroadcastFilter,
     callback: (message: BroadcastPayload<T>) => void,
   ): () => void {
-    return core.onBroadcast(filter, callback);
+    return getCore().onBroadcast(filter, callback);
   },
 
   /**
    * Convenience helper to broadcast authentication status changes (login / logout).
    *
    * @param state - 'logged_in' | 'logged_out'
-   * @param sessionData - Optional user or session payload
    */
-  broadcastAuth(state: 'logged_in' | 'logged_out', sessionData?: any): void {
-    core.broadcastAuth(state, sessionData);
+  broadcastAuth(state: 'logged_in' | 'logged_out'): void {
+    getCore().broadcastAuth(state);
   },
 
   /**
    * Cleans outdated temporary storage items and expired form state older than 24 hours.
    */
   cleanupStaleData(): void {
-    core.cleanupStaleData();
+    getCore().cleanupStaleData();
   },
 
-  // ── Server-Side Locks & Bot/Crawler Suite ──────────────────────────────────
-
-  /**
-   * Multi-platform server-side route evaluation for Next.js, Express, and Web Fetch runtimes.
-   */
-  server: NavigoServer,
 };
 
 export default Navigo;

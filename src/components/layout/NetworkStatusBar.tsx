@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import { Wifi, WifiOff, X } from 'lucide-react';
 import {cn} from '@/lib/utils'
 
@@ -72,11 +72,11 @@ export function NetworkStatusBar() {
             {isOnline ?
               <>
                 <Wifi className='h-3.5 w-3.5 text-emerald-400 shrink-0' />
-                <span>Back online · Data synchronizing...</span>
+                <span>Back online · synchronizing...</span>
               </>
             : <>
                 <WifiOff className='h-3.5 w-3.5 text-amber-400 shrink-0' />
-                <span>You're offline · Using local cache</span>
+                <span>You're offline</span>
               </>
             }
           </div>

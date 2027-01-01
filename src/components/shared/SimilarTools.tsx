@@ -3,6 +3,7 @@
 import { tools } from "@/lib/general/data";
 import { Card } from "@/components/ui/card";
 import { ChevronRight, Sparkle } from "lucide-react";
+import { NavigoLink as Link } from "@/lib/navigo";
 
 interface SimilarToolsProps {
   currentToolId: string;
@@ -27,7 +28,7 @@ export default function SimilarTools({ currentToolId }: SimilarToolsProps) {
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {suggestedTools.map((tool) => (
-          <a href={tool.href} key={tool.id} className="group">
+          <Link href={tool.href} key={tool.id} className="group">
             <Card className="card-glow p-4 flex flex-col h-full bg-[#0c0d1c] border border-white/5 hover:border-pw-primary/30 transition-all cursor-pointer">
               <div className="flex items-center gap-3 mb-[-10px]">
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-pw-surface border border-white/5 shadow-xl group-hover:scale-105 transition-all">
@@ -45,7 +46,7 @@ export default function SimilarTools({ currentToolId }: SimilarToolsProps) {
                 {tool.description}
               </p>
             </Card>
-          </a>
+          </Link>
         ))}
       </div>
     </div>

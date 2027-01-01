@@ -2,8 +2,8 @@ import { capFirst, cn } from '@/lib/utils';
 import { ChevronDown, Crown } from 'lucide-react';
 import React, { useState } from 'react';
 import { Card } from './card';
-import { motion, AnimatePresence } from 'framer-motion';
-import Link from 'next/link';
+import { motion, AnimatePresence } from 'motion/react';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 interface WrapperT {
   title: string;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Puzzle,
   CheckCircle2,
@@ -19,13 +19,13 @@ import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
 import { capFirst, cn } from '@/lib/utils';
 import React from 'react';
-import {
-  quizHaptic,
-  type Question,
-  type Quiz,
-  type QuizOption,
-} from '@/app/(main)/quiz';
-import { useParams, useRouter } from 'next/navigation';
+import { SecurityEngine } from '@ping-world/security';
+import { createBrowserSecurityAdapter } from '@ping-world/platform-web/security';
+import { buildQuizQuestionIndex, quizHasBranching, resolveQuizBranch } from '@ping-world/core';
+import { vibrate as quizHaptic } from '@ping-world/platform-web';
+import type { Question, Quiz, QuizOption } from '@ping-world/contracts';
+import { useParams } from 'next/navigation';
+import { useNavigoRouter } from '@/lib/navigo';
 import { usePageLayout } from '@/components/layout';
 import { useAppContext } from '@/context/AppContext';
 import { useAppModal } from '../ui/AppModalProvider';
@@ -71,6 +71,7 @@ import {
   QuestionSection,
 } from './sections';
 import { toast } from 'sonner';
+import { applyPublicAppearanceStyle } from '@/lib/platform/pro-appearance';
 
 function hasQuestionAnswer(question: Question, value: any): boolean {
   if (question.type === 'upload')
@@ -90,7 +91,7 @@ function Taker() {
   const { openFile, isFileOpen } = useAppFileViewer();
   const isFileOpenRef = useRef(isFileOpen);
   isFileOpenRef.current = isFileOpen;
-  const router = useRouter();
+  const router = useNavigoRouter();
   const { setHideNavbar, setHideFooter, setPaddingTop } = usePageLayout();
   setHideNavbar(true);
   setHideFooter(true);
@@ -108,6 +109,12 @@ function Taker() {
   const isLocalPreview = routeParamId === DEFAULT_PINGWORLD_SHOWCASE_QUIZ.id;
 
   const [quiz, setQuiz] = useState<Quiz | null>(null);
+
+  useEffect(() => {
+    if (!quiz) return;
+    applyPublicAppearanceStyle(quiz.publicAppearance || null);
+    return () => applyPublicAppearanceStyle(null);
+  }, [quiz?.id, quiz?.publicAppearance]);
   const initialDocumentTitleRef = useRef('');
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -388,8 +395,6 @@ function Taker() {
   const [navigationHistory, setNavigationHistory] = useState<number[]>([]);
   const [questionTimeLeft, setQuestionTimeLeft] = useState<number | null>(null);
   const [quizTheme, setQuizTheme] = useState<'dark' | 'light'>('dark');
-  const [cheatAttempts, setCheatAttempts] = useState(0);
-  const lastSecuritySignalRef = useRef(0);
   const [showSecurityProtocol, setShowSecurityProtocol] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
   const [quizUnavailable, setQuizUnavailable] = useState(false);
@@ -493,9 +498,10 @@ function Taker() {
         visitedQuestionIds: Array.from(
           new Set([
             ...(previous.visitedQuestionIds || []),
-            ...(activeQuestions[currentQuestion]?.id ?
-              [activeQuestions[currentQuestion].id]
-            : []),
+            ...visitedQuestionIds,
+            ...(activeQuestions[currentQuestion]?.id
+              ? [activeQuestions[currentQuestion].id]
+              : []),
           ]),
         ),
         branchHistory,
@@ -593,10 +599,12 @@ function Taker() {
         try {
           const startResponse = await fetch('/api/quiz-attempts', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
             body: JSON.stringify({
               action: 'start',
-              accessToken,
               quizId: quiz.id,
               attemptId: snapshot.attemptId,
               attemptToken: snapshot.attemptToken,
@@ -670,10 +678,12 @@ function Taker() {
       try {
         const response = await fetch('/api/quiz-attempts', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
           body: JSON.stringify({
             action,
-            accessToken,
             quizId: quiz.id,
             attemptId: preparedSnapshot.attemptId,
             attemptToken: preparedSnapshot.attemptToken,
@@ -1020,7 +1030,7 @@ function Taker() {
                         access.accessToken,
                       );
                   }
-                  window.location.reload();
+                  void Navigo.hardRefresh();
                 }
               } catch {
                 // The key form remains available if the allowlist check cannot run.
@@ -1135,6 +1145,7 @@ function Taker() {
               /* Start a fresh attempt if local draft storage is unavailable. */
             }
           }
+          let restoredCurrentQuestionId: string | undefined;
           if (restoredDraft) {
             const byId = new Map(
               questionsToUse.map((question) => [question.id, question]),
@@ -1142,11 +1153,28 @@ function Taker() {
             const restoredOrder = restoredDraft.questionOrder
               .map((id: string) => byId.get(id))
               .filter(Boolean) as Question[];
-            if (restoredOrder.length === questionsToUse.length)
+            if (restoredOrder.length === questionsToUse.length) {
               questionsToUse = restoredOrder;
+              const savedIndex = Number(restoredDraft.currentQuestionIndex);
+              if (Number.isInteger(savedIndex) && savedIndex >= 0)
+                restoredCurrentQuestionId = restoredOrder[savedIndex]?.id;
+            }
           }
+
+          // Build one canonical grouped projection for the taking flow. This
+          // keeps each category contiguous while preserving question IDs and
+          // the original order of questions within each category. All answers,
+          // branch targets and navigation history remain ID-based.
+          const questionIndex = buildQuizQuestionIndex(questionsToUse, finalQuiz.questionGroupOrder);
+          questionsToUse = questionIndex.entries.map((entry) => entry.question);
+          const restoredDisplayIndex = restoredCurrentQuestionId
+            ? questionIndex.displayIndexByQuestionId[restoredCurrentQuestionId]
+            : undefined;
+
           setActiveQuestions(questionsToUse);
-          setCurrentQuestion(0);
+          setCurrentQuestion(
+            typeof restoredDisplayIndex === 'number' ? restoredDisplayIndex : 0,
+          );
           setVisitedQuestionIds(
             Array.isArray(restoredDraft?.visitedQuestionIds) ?
               [...new Set(restoredDraft.visitedQuestionIds.map(String))]
@@ -1180,12 +1208,8 @@ function Taker() {
                 restoredDraft.answers
               : {};
             setUserAnswers(Object.values(savedAnswers));
-            setCurrentQuestion(
-              Math.min(
-                Math.max(0, Number(restoredDraft.currentQuestionIndex) || 0),
-                Math.max(0, questionsToUse.length - 1),
-              ),
-            );
+            // The saved cursor is restored by stable question ID above;
+            // numeric indices may change when legacy grouped questions are normalized.
             setUserData(restoredDraft.userData || {});
             setSelectedOption(restoredDraft.selectedOption ?? null);
             setSelectedOptions(
@@ -1580,58 +1604,118 @@ function Taker() {
     return () => clearInterval(timer);
   }, [questionTimeLeft, isFinished]);
 
-  // Tab focus change monitoring cybersecurity shield
+  // Session-scoped, capability-aware integrity signals and policy evaluation.
   useEffect(() => {
-    // Once finalization begins (including a failed save waiting for retry),
-    // security events must not start another submission or alter its reason.
     if (
       !started ||
       !quiz?.enforceSecurity ||
+      isLocalPreview ||
       isFinished ||
       isSubmitting ||
       submissionFailed ||
       finalSubmissionSnapshotRef.current ||
       finalizingRef.current
-    )
+    ) {
       return;
+    }
 
-    const recordSecuritySignal = () => {
-      const now = Date.now();
-      if (now - lastSecuritySignalRef.current < 1500) return;
-      lastSecuritySignalRef.current = now;
-      if (uploadPickerOpenRef.current) return;
-      const nextAttempts = cheatAttempts + 1;
-      setCheatAttempts(nextAttempts);
+    const sessionId =
+      activeAttemptRef.current?.attemptId ||
+      `local-${quiz.id}-${Date.now().toString(36)}`;
+    const security = new SecurityEngine({
+      sessionId,
+      maxEvents: 80,
+      evaluationTimeoutMs: 1500,
+    });
+    const browserAdapter = createBrowserSecurityAdapter({
+      visibility: true,
+      focus: true,
+      clipboard: true,
+      contextMenu: true,
+      selection: true,
+      pageLifecycle: true,
+      fullscreen: true,
+    });
 
-      if (nextAttempts >= 2) {
-        quizHaptic([120, 60, 180]);
-        toast.error(
-          `Multiple security violations detected. Auto-submitting ${capFirst(quiz?.type || 'Assessment')}`,
-        );
-        finalizeQuiz(userAnswers, 'violation');
-      } else {
+    security.registerAdapter(browserAdapter);
+
+    let focusSignalCount = 0;
+    let lastFocusSignalAt = 0;
+    security.registerRule({
+      id: "quiz-focus-change-policy",
+      priority: 100,
+      matches: (event) =>
+        event.type === "visibility-hidden" || event.type === "window-blur",
+      evaluate: ({ event }) => {
+        if (uploadPickerOpenRef.current) {
+          return {
+            outcome: "observe",
+            reason: "A browser file picker is active; this focus event is ignored.",
+          };
+        }
+        if (event.receivedAt - lastFocusSignalAt < 1500) {
+          return {
+            outcome: "observe",
+            reason: "Related browser focus signals are coalesced.",
+          };
+        }
+        lastFocusSignalAt = event.receivedAt;
+        focusSignalCount += 1;
+        return focusSignalCount >= 2
+          ? {
+              outcome: "terminate",
+              reason: "Repeated focus changes reached this assessment's current integrity threshold.",
+            }
+          : {
+              outcome: "warn",
+              reason: "The assessment page lost visibility or focus.",
+            };
+      },
+    });
+    security.registerRule({
+      id: "quiz-clipboard-observation",
+      priority: 10,
+      matches: (event) => event.type.startsWith("clipboard-"),
+      evaluate: ({ event }) => ({
+        outcome: "observe",
+        reason: "A clipboard interaction was observed without reading clipboard contents.",
+        metadata: { signal: event.type },
+      }),
+    });
+
+    const unsubscribe = security.subscribe((_event, decision) => {
+      if (decision.outcome === "warn") {
         quizHaptic([80, 45, 80]);
         toast.warning(
-          `Security Violation (${nextAttempts}/2): Tab switching is strictly prohibited!`,
+          "Focus change recorded (1/2). If this was an interruption, return to the assessment.",
           { duration: 5000 },
         );
+      } else if (decision.outcome === "terminate") {
+        quizHaptic([120, 60, 180]);
+        toast.error(
+          `Repeated focus changes detected. Submitting ${capFirst(quiz.type || "Assessment")}.`,
+        );
+        void finalizeForNavigationRef.current?.(
+          latestUserAnswersRef.current,
+          "violation",
+        );
       }
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') recordSecuritySignal();
-    };
+    });
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('blur', recordSecuritySignal);
+    void security.start().catch(() => {
+      toast.warning("Assessment integrity monitoring is unavailable in this browser.");
+    });
+
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('blur', recordSecuritySignal);
+      unsubscribe();
+      void security.dispose();
     };
   }, [
     started,
-    quiz,
-    cheatAttempts,
-    userAnswers,
+    quiz?.id,
+    quiz?.type,
+    quiz?.enforceSecurity,
+    isLocalPreview,
     isFinished,
     isSubmitting,
     submissionFailed,
@@ -1650,10 +1734,15 @@ function Taker() {
     )
       return;
 
-    const preventDefault = (e: Event) => {
-      e.preventDefault();
+    let lastControlNoticeAt = 0;
+    const preventDefault = (event: Event) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+      const now = Date.now();
+      if (now - lastControlNoticeAt < 1500) return;
+      lastControlNoticeAt = now;
       toast.warning(
-        'Security Mode: Clipboard actions & right-clicks are disabled.',
+        'Assessment controls: this browser interaction is limited in security mode.',
       );
     };
 
@@ -1663,9 +1752,7 @@ function Taker() {
       'paste',
       'contextmenu',
       'selectstart',
-      'drag',
       'dragstart',
-      'securitypolicyviolation',
       'drop',
     ] as const;
     blockedEvents.forEach((evt) =>
@@ -1689,6 +1776,25 @@ function Taker() {
     if (!activeQuestions || activeQuestions.length === 0) return null;
     return activeQuestions[currentQuestion] || null;
   }, [activeQuestions, currentQuestion]);
+  const groupedQuestionNavigation = useMemo(() => {
+    const index = buildQuizQuestionIndex(activeQuestions);
+    return index.entries
+      .filter((entry) => entry.groupId !== null && entry.indexWithinGroup === 0)
+      .map((entry) => ({
+        id: entry.groupId as string,
+        startIndex: entry.groupStartIndex,
+        endIndex: entry.groupEndIndex,
+        questionCount: entry.groupQuestionCount,
+        questionIds: activeQuestions
+          .slice(entry.groupStartIndex, entry.groupEndIndex + 1)
+          .map((question) => question.id),
+      }));
+  }, [activeQuestions]);
+  const canNavigateGroups =
+    groupedQuestionNavigation.length > 1 &&
+    !quizHasBranching(activeQuestions) &&
+    quiz?.quizLayout !== 'scroll' &&
+    quiz?.surveyType !== 'form';
   const currentSavedAnswer = userAnswers.find(
     (answer) => answer.questionId === q?.id,
   );
@@ -1767,8 +1873,9 @@ function Taker() {
         userAnswers,
         correctAnswersRef.current,
         scorePathIds,
+        { userData, isSurvey: quiz?.type === 'survey' },
       ),
-    [activeQuestions, userAnswers, scorePathIds.join('|')],
+    [activeQuestions, userAnswers, scorePathIds.join('|'), userData, quiz?.type],
   );
   const totalQuestions =
     quiz?.calculateAllBranches ?
@@ -1808,10 +1915,19 @@ function Taker() {
   );
 
   const computedCategoryScores = useMemo(() => {
-    if (!quiz || userAnswers.length === 0) return {};
-    return calculateCategoryScores(quiz.questions, userAnswers);
-  }, [quiz, userAnswers]);
-  const categoryScores = serverCategoryScores || computedCategoryScores;
+    if (!quiz || scorePathIds.length === 0) return {};
+    return calculateCategoryScores(
+      quiz.questions,
+      userAnswers,
+      scorePathIds,
+      correctAnswersRef.current,
+      { userData, isSurvey: quiz.type === 'survey' },
+    );
+  }, [quiz, userAnswers, scorePathIds.join('|')]);
+  const categoryScores =
+    serverCategoryScores && Object.keys(serverCategoryScores).length > 0
+      ? serverCategoryScores
+      : computedCategoryScores;
 
   const confirmLeaveQuiz = (onConfirm: () => void) => {
     pendingUnloadCb.current = onConfirm;
@@ -2060,6 +2176,7 @@ function Taker() {
           .filter((question) => question.type !== 'logic')
           .map((question) => question.id)
       : frozenQuestionIds,
+      { userData: frozenUserData, isSurvey: quiz?.type === 'survey' },
     );
     const frozenScore =
       existingSnapshot?.score ??
@@ -2302,11 +2419,7 @@ function Taker() {
     const assessmentUrl = window.location.href;
     const marker = `pw-active-assessment-${quiz.id}-${Date.now()}`;
     const installGuard = () => {
-      window.history.pushState(
-        { ...(window.history.state || {}), activeAssessment: marker },
-        '',
-        assessmentUrl,
-      );
+      void Navigo.pushState({ activeAssessment: marker }, assessmentUrl);
     };
     installGuard();
     const onPopState = () => {
@@ -2316,7 +2429,7 @@ function Taker() {
         (typeof window !== 'undefined' &&
           ((window as any).__pwFileViewerClosing ||
             (window as any).__pwFileViewerOpen ||
-            window.history.state?.appFileViewer))
+            window.history.state?.__navigo?.appFileViewer))
       ) {
         return;
       }
@@ -2363,8 +2476,8 @@ function Taker() {
     return () => {
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('beforeunload', onBeforeUnload);
-      if (window.history.state?.activeAssessment === marker)
-        window.history.back();
+      if (window.history.state?.__navigo?.activeAssessment === marker)
+        void Navigo.historyBack();
     };
   }, [
     started,
@@ -2398,6 +2511,7 @@ function Taker() {
       answersToSave,
       correctAnswersRef.current,
       routePathIds,
+      { userData, isSurvey: quiz?.type === 'survey' },
     );
     if (q)
       setVisitedQuestionIds((previous) =>
@@ -2434,122 +2548,7 @@ function Taker() {
     const isScrollShow = quiz?.quizLayout === 'scroll_show';
 
     let didBranch = false;
-    let skipQuestionFallback = false;
     if (q && (q.type === 'logic' || !isScrollLayout || isScrollShow)) {
-      let branchTarget: string | undefined = undefined;
-      let branchCat: string | undefined = undefined;
-
-      // 1. Input Question Branching
-      if (q.type === 'logic') {
-        const condition = String(q.logicExpression || '').trim();
-        const matches =
-          condition ?
-            evaluateQuizCondition(condition, {
-              userData,
-              userAnswers: answersToSave,
-              questions: activeQuestions,
-              score: routeScore.earned,
-              scorePossible: routeScore.possible,
-              totalQuestions: routePathIds.length,
-            })
-          : false;
-        const route = String(
-          matches ? q.logicTrueRoute || '' : q.logicFalseRoute || '',
-        ).trim();
-        if (route.toLowerCase() === 'end') branchTarget = 'end';
-        else if (route.toLowerCase().startsWith('group:'))
-          branchCat = route.slice(6).trim() || undefined;
-        else if (route) branchTarget = route;
-      } else if (q.type === 'input') {
-        const savedInput = answersToSave.find(
-          (answer) => answer.questionId === q.id,
-        )?.answer;
-        const userText = String(
-          formatDetailVars(savedInput ?? content ?? ''),
-        ).trim();
-        if (q.inputBranchRules && q.inputBranchRules.length > 0) {
-          const matchedRule = q.inputBranchRules.find((rule) => {
-            if (!rule.keyword) return false;
-            const kw = resolvePipedText(
-              rule.keyword,
-              {
-                userData,
-                userAnswers: answersToSave,
-                questions: activeQuestions,
-                score: routeScore.earned,
-                scorePossible: routeScore.possible,
-                totalQuestions: routePathIds.length,
-              },
-              false,
-              rule.keyword,
-            ).trim();
-            return rule.caseSensitive ?
-                userText.includes(kw)
-              : userText.toLowerCase().includes(kw.toLowerCase());
-          });
-          if (matchedRule) {
-            if (matchedRule.skipTo) branchTarget = matchedRule.skipTo;
-            if (matchedRule.skipToCat) branchCat = matchedRule.skipToCat;
-          } else {
-            // Else fallback rules
-            if ((q as any).elseSkipTo) branchTarget = (q as any).elseSkipTo;
-            if ((q as any).elseSkipToCat) branchCat = (q as any).elseSkipToCat;
-          }
-        }
-      } else {
-        // 2. Choice-level Branching
-        const currentChoice =
-          chosenOptionVal !== undefined ? chosenOptionVal
-          : quiz?.quizScroll ? scrollAnswers[q.id]
-          : selectedOption;
-
-        if (currentChoice !== null && currentChoice !== undefined) {
-          const currentOpts = shuffledOptions[q.id] || q.options || [];
-          const foundOpt = currentOpts.find((opt: any, oIdx: number) => {
-            if (opt && typeof opt === 'object') {
-              return (
-                opt.id === currentChoice ||
-                String(oIdx) === String(currentChoice) ||
-                opt.text === currentChoice
-              );
-            }
-            return (
-              String(oIdx) === String(currentChoice) ||
-              String(opt) === String(currentChoice)
-            );
-          });
-
-          if (foundOpt && typeof foundOpt === 'object') {
-            const conditionPassed =
-              !foundOpt.branchCondition ||
-              evaluateQuizCondition(foundOpt.branchCondition, {
-                userData,
-                userAnswers: answersToSave,
-                questions: activeQuestions,
-                score: routeScore.earned,
-                scorePossible: routeScore.possible,
-                totalQuestions: routePathIds.length,
-              });
-            if (foundOpt.branchCondition) skipQuestionFallback = true;
-            if (conditionPassed) {
-              if (foundOpt.skipTo) branchTarget = foundOpt.skipTo;
-              if (foundOpt.skipToCat) branchCat = foundOpt.skipToCat;
-            } else {
-              if (foundOpt.elseSkipTo) branchTarget = foundOpt.elseSkipTo;
-              if (foundOpt.elseSkipToCat) branchCat = foundOpt.elseSkipToCat;
-            }
-          }
-        }
-      }
-
-      // 3. Question-level fallback routing
-      if (!branchTarget && !branchCat && !skipQuestionFallback) {
-        if (q.skipTo) branchTarget = q.skipTo;
-        if (q.skipToCat) branchCat = q.skipToCat;
-      }
-
-      // Resolve piped targets at runtime. Invalid or empty targets deliberately
-      // fall through to the ordinary in-group/next-question progression.
       const pipingContext = {
         userData,
         userAnswers: answersToSave,
@@ -2558,33 +2557,22 @@ function Taker() {
         scorePossible: routeScore.possible,
         totalQuestions: routePathIds.length,
       };
-      if (branchTarget && branchTarget !== 'end') {
-        branchTarget =
-          resolvePipedText(branchTarget, pipingContext, false, '').trim() ||
-          undefined;
-        if (
-          branchTarget &&
-          !activeQuestions.some((question) => question.id === branchTarget)
-        ) {
-          branchTarget = undefined;
-        }
-      }
-      if (branchCat) {
-        branchCat =
-          resolvePipedText(branchCat, pipingContext, false, '').trim() ||
-          undefined;
-        if (
-          branchCat &&
-          branchCat.toLowerCase() !== 'end' &&
-          !activeQuestions.some(
-            (question) =>
-              question.category?.trim().toLowerCase() ===
-              branchCat?.toLowerCase(),
-          )
-        ) {
-          branchCat = undefined;
-        }
-      }
+      const currentChoice =
+        chosenOptionVal !== undefined ? chosenOptionVal
+        : quiz?.quizScroll ? scrollAnswers[q.id]
+        : selectedOption;
+      const savedInput = answersToSave.find(
+        (answer) => answer.questionId === q.id,
+      )?.answer;
+      const branch = resolveQuizBranch(
+        q,
+        shuffledOptions[q.id] || q.options || [],
+        currentChoice,
+        String(formatDetailVars(savedInput ?? content ?? '')).trim(),
+        pipingContext,
+      );
+      const branchTarget = branch.targetQuestionId;
+      const branchCat = branch.category;
 
       // 4. Evaluate explicit routing target with 3x Loop Limiter Protection
       if (branchTarget === 'end' || branchCat?.toLowerCase() === 'end') {
@@ -2783,6 +2771,109 @@ function Taker() {
     userAnswers,
   ]);
 
+  const restoreQuestionInputs = (targetIndex: number) => {
+    const targetQuestion = activeQuestions[targetIndex];
+    const savedAnswer = userAnswers.find(
+      (answer) => answer.questionId === targetQuestion?.id,
+    );
+    if (savedAnswer && targetQuestion) {
+      if (targetQuestion.type === 'checkbox') {
+        setSelectedOptions(
+          Array.isArray(savedAnswer.answer) ? savedAnswer.answer : [],
+        );
+        setSelectedOption(null);
+        setContent('');
+      } else if (targetQuestion.type === 'input') {
+        setContent(String(savedAnswer.answer ?? ''));
+        setSelectedOption(null);
+        setSelectedOptions([]);
+      } else {
+        const value = String(savedAnswer.answer ?? '');
+        setSelectedOption(value);
+        setContent(value);
+        setSelectedOptions([]);
+      }
+    } else {
+      setSelectedOption(null);
+      setSelectedOptions([]);
+      setContent('');
+    }
+  };
+
+  const jumpToQuestionGroup = (startIndex: number) => {
+    if (
+      !quiz?.canGoBack ||
+      !Number.isInteger(startIndex) ||
+      startIndex < 0 ||
+      startIndex >= currentQuestion ||
+      !activeQuestions[startIndex]
+    ) return;
+
+    // The active single-question controls are transient until Next is pressed.
+    // Commit them before moving to an earlier group so navigation cannot discard
+    // an answer that has not yet been folded into userAnswers.
+    if (q && q.type !== 'logic' && q.type !== 'upload') {
+      const savedForCurrent = userAnswers.find(
+        (answer) => answer.questionId === q.id,
+      );
+      const rawAnswer =
+        q.type === 'input' ? quiz?.quizScroll ? scrollAnswers[q.id] : content
+        : q.type === 'checkbox' ? quiz?.quizScroll ? scrollAnswers[q.id] : selectedOptions
+        : quiz?.quizScroll ? scrollAnswers[q.id]
+        : selectedOption !== null && selectedOption !== undefined && selectedOption !== ''
+          ? selectedOption
+          : content !== ''
+            ? content
+            : savedForCurrent?.passed
+              ? undefined
+              : savedForCurrent?.answer;
+      let activeAnswer = rawAnswer;
+      if (q.type === 'range' || q.type === 'rating') {
+        activeAnswer =
+          quiz?.quizScroll
+            ? scrollAnswers[q.id] ?? savedForCurrent?.answer
+            : selectedOption ?? (content !== '' ? content : savedForCurrent?.answer);
+        if (
+          q.type === 'range' &&
+          (activeAnswer === undefined || activeAnswer === null || activeAnswer === '')
+        ) {
+          activeAnswer = Number(q.min ?? 0);
+        }
+      }
+
+      const existingIndex = userAnswers.findIndex(
+        (answer) => answer.questionId === q.id,
+      );
+      if (hasQuestionAnswer(q, activeAnswer)) {
+        const answerPatch: Record<string, unknown> = {
+          questionId: q.id,
+          answer: activeAnswer,
+        };
+        if (quiz?.type === 'quiz') {
+          answerPatch.correct = computeIsCorrect(q.id, activeAnswer);
+        }
+        const answerRecord = keepAnswerRevision(savedForCurrent, answerPatch);
+        const updatedAnswers = [
+          ...userAnswers.filter((answer) => answer.questionId !== q.id),
+          answerRecord,
+        ];
+        setUserAnswers(updatedAnswers);
+        setScore(updatedAnswers.filter((answer) => answer.correct === true).length);
+      } else if (existingIndex >= 0 && !savedForCurrent?.passed) {
+        const updatedAnswers = userAnswers.filter(
+          (answer) => answer.questionId !== q.id,
+        );
+        setUserAnswers(updatedAnswers);
+        setScore(updatedAnswers.filter((answer) => answer.correct === true).length);
+      }
+    }
+
+    setShowFeedback(false);
+    setNavigationHistory((previous) => [...previous, currentQuestion]);
+    setCurrentQuestion(startIndex);
+    restoreQuestionInputs(startIndex);
+  };
+
   const GoBack = () => {
     setShowFeedback(false);
     if (!quiz?.canGoBack) return;
@@ -2791,32 +2882,7 @@ function Taker() {
       const prevIdx = prevHistory.pop()!;
       setNavigationHistory(prevHistory);
       setCurrentQuestion(prevIdx);
-      const targetQ = activeQuestions[prevIdx];
-      const existingPrev = userAnswers.find(
-        (a) => a.questionId === targetQ?.id,
-      );
-      if (existingPrev && targetQ) {
-        if (targetQ.type === 'checkbox') {
-          setSelectedOptions(
-            Array.isArray(existingPrev.answer) ? existingPrev.answer : [],
-          );
-          setSelectedOption(null);
-          setContent('');
-        } else if (targetQ.type === 'input') {
-          setContent(String(existingPrev.answer ?? ''));
-          setSelectedOption(null);
-          setSelectedOptions([]);
-        } else {
-          const val = String(existingPrev.answer ?? '');
-          setSelectedOption(val);
-          setContent(val);
-          setSelectedOptions([]);
-        }
-      } else {
-        setSelectedOption(null);
-        setSelectedOptions([]);
-        setContent('');
-      }
+      restoreQuestionInputs(prevIdx);
     }
   };
 
@@ -2877,7 +2943,7 @@ function Taker() {
             ).catch(() => {});
           }
           await HybridStorage.deleteQuizAttemptDraft(quiz.id);
-          window.location.reload();
+          void Navigo.hardRefresh();
         }}
         submissionRef={finalSubmissionSnapshotRef}
         key={'ping-world-assessment-submission-page'}
@@ -3210,18 +3276,39 @@ function Taker() {
             </div>
 
             <div className='relative flex flex-col gap-3 mb-2 pt-1 px-2'>
+              {canNavigateGroups && (
+                <nav aria-label='Question groups' className='flex max-w-full items-center gap-2 overflow-x-auto pb-1'>
+                  {groupedQuestionNavigation.map((group, groupIndex) => {
+                    const isCurrent = currentQuestion >= group.startIndex && currentQuestion <= group.endIndex;
+                    const isReached = group.startIndex <= currentQuestion;
+                    const answeredInGroup = userAnswers.filter((answer) => group.questionIds.includes(answer.questionId)).length;
+                    return (
+                      <Button
+                        key={group.id}
+                        type='button'
+                        size='sm'
+                        variant={isCurrent ? 'default' : 'outline'}
+                        disabled={!isReached || !quiz?.canGoBack || (isCurrent && currentQuestion === group.startIndex)}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        title={isReached ? `Return to group ${group.id}` : `Complete earlier questions before opening ${group.id}`}
+                        onClick={() => jumpToQuestionGroup(group.startIndex)}
+                        className={cn(
+                          'h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold',
+                          isCurrent
+                            ? 'border-pw-primary bg-pw-primary text-white'
+                            : 'border-white/10 bg-white/5 text-pw-muted hover:text-white',
+                        )}>
+                        <span className='max-w-28 truncate'>{group.id}</span>
+                        <span className='ml-1 font-mono opacity-75'>{answeredInGroup}/{group.questionCount}</span>
+                        {groupIndex === 0 && <span className='sr-only'>First group</span>}
+                      </Button>
+                    );
+                  })}
+                </nav>
+              )}
               {/* Only show progress bar if NO branching is detected */}
               {(() => {
-                const hasBranching = activeQuestions.some(
-                  (quest) =>
-                    quest.skipTo ||
-                    quest.skipToCat ||
-                    (quest.inputBranchRules &&
-                      quest.inputBranchRules.length > 0) ||
-                    (quest.options as any[])?.some(
-                      (opt: any) => opt?.skipTo || opt?.skipToCat,
-                    ),
-                );
+                const hasBranching = quizHasBranching(activeQuestions);
                 if (hasBranching) return null;
 
                 return (

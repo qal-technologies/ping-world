@@ -1,35 +1,14 @@
-import { COMPANY } from "@/lib/config/company";
+import { createProductPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
 import ToolsClient from "./ToolsClient";
 
-export const metadata: Metadata = {
+export const metadata = createProductPageMetadata({
   title: "Browse All Tools",
-  description:
-    "Explore our complete dynamic suite of tools categorized for social engagement, rich content text editing, cryptography security, fast media converters, and dynamic calculations. Powered by Ping World.",
-  keywords: [
-    "Ping World Tools",
-    "Free Utilities",
-    "Social Post Builder",
-    "Client Ciphers",
-    "Interactive Assessments Builder",
-    "Ping World"
-  ],
-  openGraph: {
-    title: "Browse All Tools - Utility & Creator Suite | Ping World",
-    description: "Explore our complete dynamic suite of tools categorized for social engagement, rich content text editing, cryptography security, fast media converters, and dynamic calculations. Powered by Ping World.",
-    url: `${COMPANY.domain}/tools`,
-    siteName: "Ping World",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Browse All Tools - Utility & Creator Suite | Ping World",
-    description: "Explore our complete dynamic suite of tools categorized for social engagement, rich content text editing, cryptography security, fast media converters, and dynamic calculations. Powered by Ping World.",
-  },
-  alternates: {
-    canonical:'/tools',
-  }
-};
+  description: "Explore Ping World’s tools for social engagement, rich content editing, privacy, media workflows and everyday calculations.",
+  path: "/tools",
+  keywords: ["free online tools","productivity tools","creator tools","utility suite"],
+  
+});
 
 export default function ToolsPage() {
   return <ToolsClient />;

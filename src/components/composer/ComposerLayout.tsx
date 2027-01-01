@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   PenTool,
   Hash,
@@ -23,6 +23,8 @@ import {
 import { cn } from '@/lib/utils';
 import { useComposer } from '@/lib/composer/useComposerStore';
 import { Card } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
+import { TimePicker } from '@/components/ui/time-picker';
 import { sanitizeInput } from '@/lib/general/sanitize';
 import { supabase } from '@/lib/supabase';
 import { HybridStorage } from '@/lib/storage-utils';
@@ -42,7 +44,7 @@ import { SavePreviewPanel } from './SavePreviewPanel';
 import { InstagramCanvasSettings } from './InstagramCanvasSettings';
 import { PostHistoryPanel } from './PostHistoryPanel';
 import { toast } from 'sonner';
-import Link from 'next/link';
+import { NavigoLink as Link } from '@/lib/navigo';
 
 type ToolTab =
   | 'tags'
@@ -387,18 +389,13 @@ export function ComposerLayout() {
                 </button>
 
                 <button
-                  title='Post to social platforms'
+                  title='Direct publishing is unavailable until secure per-user social account connections are implemented'
                   onClick={handlePostToSocials}
-                  disabled={isPosting}
-                  className={cn(
-                    'px-4 text-xs h-10 rounded-full flex items-center gap-3 border',
-                    !isPosting || state.baseContent ?
-                      'border-none gradient-brand'
-                    : 'border-white/10 bg-white/5 text-pw-muted hover:text-white hover:bg-white/10',
-                  )}
+                  disabled={true}
+                  className='px-4 text-xs h-10 rounded-full flex items-center gap-3 border border-white/10 bg-white/5 text-pw-muted opacity-60 cursor-not-allowed'
                   style={{ borderRadius: '200px' }}>
                   <CheckCircle className='w-4 h-4' />
-                  {isPosting ? 'Posting...' : 'Post'}
+                  {isPosting ? 'Posting...' : 'Publishing unavailable'}
                 </button>
                 <button
                   title='Add New Social Platform'
@@ -440,11 +437,11 @@ export function ComposerLayout() {
                       <label className='text-[10px] font-bold text-pw-muted uppercase'>
                         Date
                       </label>
-                      <input
-                        type='date'
+                      <DatePicker
                         value={scheduledDate}
-                        onChange={(e) => setScheduledDate(e.target.value)}
-                        className='w-full h-10 bg-white/5 border border-white/10 rounded-xl px-3 text-xs text-white'
+                        onValueChange={setScheduledDate}
+                        placeholder='Choose date'
+                        className='h-10 w-full rounded-xl bg-white/5 text-xs text-white'
                       />
                     </div>
 
@@ -452,11 +449,11 @@ export function ComposerLayout() {
                       <label className='text-[10px] font-bold text-pw-muted uppercase'>
                         Time
                       </label>
-                      <input
-                        type='time'
+                      <TimePicker
                         value={scheduledTime}
-                        onChange={(e) => setScheduledTime(e.target.value)}
-                        className='w-full h-10 bg-white/5 border border-white/10 rounded-xl px-3 text-xs text-white'
+                        onValueChange={setScheduledTime}
+                        minuteStep={5}
+                        className='h-10 w-full rounded-xl bg-white/5 text-xs text-white'
                       />
                     </div>
                   </div>

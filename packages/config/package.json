@@ -1,0 +1,13 @@
+{
+  "name": "@ping-world/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./product": "./src/product.ts",
+    "./identity": "./src/identity.ts",
+    "./billing": "./src/billing.ts",
+    "./appearance": "./src/appearance.ts"
+  }
+}

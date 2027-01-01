@@ -1,0 +1,51 @@
+{
+  "name": "@ping-world/pw-color",
+  "version": "0.1.0",
+  "description": "Framework-independent mutable color themes, accessible contrast utilities and semantic palette tokens for Ping World.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.mjs && npm run pack:dry-run -- --ignore-scripts",
+    "pack:dry-run": "npm pack --dry-run",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qal-technologies/ping-world.git",
+    "directory": "packages/pw-color"
+  },
+  "homepage": "https://github.com/qal-technologies/ping-world/tree/platforms-integration/packages/pw-color",
+  "bugs": {
+    "url": "https://github.com/qal-technologies/ping-world/issues"
+  },
+  "keywords": [
+    "color",
+    "theme",
+    "palette",
+    "contrast",
+    "accessibility",
+    "design-tokens",
+    "typescript"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  }
+}

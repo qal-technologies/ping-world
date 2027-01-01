@@ -17,6 +17,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { extractColorPaletteFromRgba } from "@ping-world/pw-color";
+import { MAX_IMAGE_UPLOAD_BYTES } from "@ping-world/platform-web/media-limits";
 
 // Helper to convert hex to rgb
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
@@ -70,31 +72,30 @@ export default function ColorPalettePage() {
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Generate random color
-  const generateRandomColor = () => {
-    const r = Math.floor(Math.random() * 256);
-    const g = Math.floor(Math.random() * 256);
-    const b = Math.floor(Math.random() * 256);
-    const hex = "#" + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
-    setSelectedColor(hex);
+  const createRandomColor = () => {
+    const channels = new Uint8Array(3);
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      crypto.getRandomValues(channels);
+    } else {
+      channels.forEach((_, index) => { channels[index] = Math.floor(Math.random() * 256); });
+    }
+    return "#" + Array.from(channels, (channel) => channel.toString(16).padStart(2, "0")).join("");
   };
 
-  // Generate random palette
+  // Generate a colour or palette without relying on weak, predictable seeds.
+  const generateRandomColor = () => setSelectedColor(createRandomColor());
+
   const randomizePalette = () => {
-    const newPalette = Array.from({ length: 5 }, () => {
-      const r = Math.floor(Math.random() * 256);
-      const g = Math.floor(Math.random() * 256);
-      const b = Math.floor(Math.random() * 256);
-      return "#" + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
-    });
+    const newPalette = Array.from({ length: 5 }, createRandomColor);
     setPalette(newPalette);
     setSelectedColor(newPalette[0]);
     toast.success("New color palette generated!");
   };
 
   // Copy to clipboard helper
-  const copyColor = (color: string, format: "hex" | "rgb" | "hsl") => {
+  const copyColor = async (color: string, format: "hex" | "rgb" | "hsl") => {
     let textToCopy = color;
     const rgb = hexToRgb(color);
     if (rgb) {
@@ -105,14 +106,20 @@ export default function ColorPalettePage() {
         textToCopy = `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`;
       }
     }
-    navigator.clipboard.writeText(textToCopy);
-    setCopiedColor(color);
-    setCopiedFormat(format);
-    toast.success(`Copied: ${textToCopy}`);
-    setTimeout(() => {
-      setCopiedColor(null);
-      setCopiedFormat(null);
-    }, 2000);
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setCopiedColor(color);
+      setCopiedFormat(format);
+      toast.success(`Copied: ${textToCopy}`);
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+      copyTimeoutRef.current = setTimeout(() => {
+        setCopiedColor(null);
+        setCopiedFormat(null);
+        copyTimeoutRef.current = null;
+      }, 2000);
+    } catch {
+      toast.error("Clipboard access is unavailable in this browser.");
+    }
   };
 
   // Color suggestions generators (Shades, Analogous, Complementary, Triadic)
@@ -159,54 +166,82 @@ export default function ColorPalettePage() {
     ];
   };
 
-  // Extract palette from uploaded image
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  // Image processing stays local. Object URLs are revoked when the source changes or this tool unmounts.
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.currentTarget.value = "";
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setImageSrc(event.target?.result as string);
-    };
-    reader.readAsDataURL(file);
+    if (!file.type.startsWith("image/")) {
+      toast.error("Choose a supported image file.");
+      return;
+    }
+    if (file.size <= 0 || file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      toast.error(`Choose an image under ${Math.round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024))} MB.`);
+      return;
+    }
+    setImageSrc(URL.createObjectURL(file));
   };
 
   useEffect(() => {
     if (!imageSrc) return;
+    let cancelled = false;
     const img = new Image();
-    img.src = imageSrc;
+    img.decoding = "async";
     img.onload = () => {
+      if (cancelled) return;
+      const width = img.naturalWidth;
+      const height = img.naturalHeight;
+      if (!width || !height || width * height > 40_000_000) {
+        toast.error("This image exceeds the safe pixel limit for palette extraction.");
+        setImageSrc(null);
+        return;
+      }
       const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      canvas.width = 100;
-      canvas.height = 100;
-      ctx.drawImage(img, 0, 0, 100, 100);
-      const imgData = ctx.getImageData(0, 0, 100, 100).data;
-
-      // Basic k-means/grid color extractor
-      const colors: string[] = [];
-      const steps = [10, 30, 50, 70, 90];
-      steps.forEach((y) => {
-        steps.forEach((x) => {
-          const idx = (y * 100 + x) * 4;
-          const r = imgData[idx];
-          const g = imgData[idx+1];
-          const b = imgData[idx+2];
-          const hex = "#" + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
-          colors.push(hex);
-        });
-      });
-
-      // Filter uniques and get 5 diverse colors
-      const uniqueColors = Array.from(new Set(colors)).slice(0, 5);
-      if (uniqueColors.length > 0) {
-        setPalette(uniqueColors);
-        setSelectedColor(uniqueColors[0]);
-        toast.success("Extracted color palette from image!");
+      const context = canvas?.getContext("2d", { willReadFrequently: true });
+      if (!canvas || !context) {
+        toast.error("Image colour sampling is unavailable in this browser.");
+        setImageSrc(null);
+        return;
+      }
+      try {
+        canvas.width = 100;
+        canvas.height = 100;
+        context.clearRect(0, 0, 100, 100);
+        const scale = Math.min(100 / width, 100 / height);
+        const drawWidth = width * scale;
+        const drawHeight = height * scale;
+        context.drawImage(img, (100 - drawWidth) / 2, (100 - drawHeight) / 2, drawWidth, drawHeight);
+        const colors = extractColorPaletteFromRgba(context.getImageData(0, 0, 100, 100).data, 5);
+        if (!colors.length) {
+          toast.error("No visible colours could be extracted from this image.");
+          return;
+        }
+        setPalette(colors);
+        setSelectedColor(colors[0] ?? "#5c6fff");
+        toast.success("Extracted a balanced colour palette from the image.");
+      } catch {
+        toast.error("This image could not be sampled. Try another image format.");
       }
     };
+    img.onerror = () => {
+      if (!cancelled) {
+        toast.error("The selected image could not be decoded.");
+        setImageSrc(null);
+      }
+    };
+    img.src = imageSrc;
+    return () => {
+      cancelled = true;
+      img.onload = null;
+      img.onerror = null;
+      img.src = "";
+      URL.revokeObjectURL(imageSrc);
+    };
   }, [imageSrc]);
+
+  useEffect(() => () => {
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+  }, []);
 
   return (
     <div className='container mx-auto px-6 py-12 max-w-5xl min-h-[calc(100vh-64px)] pb-20'>

@@ -99,6 +99,12 @@ export interface NavigationOptions {
   hard?: boolean;
 
   /**
+   * Allow external HTTP(S) destinations. They always use the adapter's hard-navigation path.
+   * @default true
+   */
+  allowExternal?: boolean;
+
+  /**
    * Post-navigation scrolling behavior. Set to `false` to preserve current scroll position.
    * @default 'auto'
    */
@@ -276,7 +282,7 @@ export interface ServerLockOptions {
 
   /**
    * Secret authorization passkey (or array of valid passkeys for key rotation) to bypass the lock.
-   * Compared using constant-time timing-safe algorithm to prevent side-channel timing attacks.
+   * Compared using a bounded WebCrypto digest comparison. This is not a replacement for a mature authentication system.
    */
   passKey?: string | string[];
 
@@ -292,19 +298,19 @@ export interface ServerLockOptions {
   keyHeaderName?: string;
 
   /**
-   * Custom HTML or JSON response message when blocked.
+   * Plain-text message when blocked; HTML responses escape this value.
    */
   customMessage?: string;
 
   /**
-   * Allow certified search engines (Google, Bing, Apple) to crawl while blocking scrapers.
-   * @default false
+   * Deprecated: User-Agent claims never bypass a route lock. Verify crawler IPs separately if crawler access is required.
+   * @deprecated No effect on authorization.
    */
   allowSearchEngines?: boolean;
 
   /**
-   * Allow AI search crawlers (Perplexity, ChatGPT, Claude) to index documentation.
-   * @default false
+   * Deprecated: User-Agent claims never bypass a route lock. Configure public documentation separately.
+   * @deprecated No effect on authorization.
    */
   allowAiCrawlers?: boolean;
 }
@@ -313,6 +319,13 @@ export interface ServerLockOptions {
  * Global configuration options to initialize or customize Navigo for ANY framework or project.
  */
 export interface NavigoConfig {
+  /**
+   * Application mount path used by the standalone navigation engine.
+   * Destinations are normalized beneath this path exactly once.
+   * @default '/'
+   */
+  basePath?: string;
+
   /**
    * Default login route for authentication redirects.
    * @default '/login'
@@ -338,7 +351,7 @@ export interface NavigoConfig {
   authRoutes?: string[];
 
   /**
-   * Storage key prefix for localStorage / sessionStorage / cookies.
+   * Storage key prefix for tab-scoped session storage and memory fallback.
    * @default 'navigo_'
    */
   storagePrefix?: string;
@@ -356,7 +369,7 @@ export interface NavigoConfig {
   enableCrossTabSync?: boolean;
 
   /**
-   * Enable or disable modern Speculation Rules API for instant 0ms loads.
+   * Enable or disable browser Speculation Rules API prefetching.
    * @default true
    */
   enableSpeculationRules?: boolean;
@@ -438,8 +451,8 @@ export interface NavigoDiscoveryOptions {
  */
 export interface NavigoMiddlewareConfig {
   /**
-   * Whether to block malicious vulnerability scanners and automated scrapers.
-   * @default true
+   * Whether to block explicitly recognized automation/scanner User-Agent signatures. This is opt-in and is not an authorization mechanism.
+   * @default false
    */
   blockScrapers?: boolean;
 
