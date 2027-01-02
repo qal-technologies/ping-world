@@ -41,6 +41,14 @@ Do not implement all of these in one broad rewrite. Work one foundational featur
 
 ## 2. Shared context, account isolation and data lifecycle
 
+- [x] Extract IndexedDB cache primitives from the HybridStorage facade into `src/lib/storage-cache.ts`, keeping owner identity explicit at call sites.
+- [x] Add a framework-neutral owner-generation contract in `packages/core/src/storageOwner.ts`; invalidate stale operations across account switches, including A→B→A.
+- [x] Make offline response, attempt-quit and quiz-delete queue keys owner-scoped; add tests for owner separation and identifier encoding.
+- [x] Guard remote sync/push, pending queue flushes, quiz attempt/response drafts, response counts, deletes and scoped cache cleanup with captured owner generations and matching auth-session identity.
+- [x] Move quiz completion markers from unscoped localStorage keys to owner-scoped HybridStorage values.
+- [ ] Add end-to-end IndexedDB tests for concurrent account switches, stale writes, sign-out, guest transitions and cross-tab auth changes.
+- [ ] Finish auditing legacy localStorage/sessionStorage keys and all direct storage consumers; document any unscoped legacy data that cannot safely be migrated.
+
 - [ ] Audit every local, remote, cached, persisted, temporary and in-memory data store, including Composer's separate context, and map ownership, lifetime, account scope and cleanup behavior.
 - [x] Scope Composer's locally persisted base draft and privacy-acceptance flag by the active account; remount the Composer reducer provider on account changes and do not load legacy unscoped keys whose original owner cannot be identified.
 - [ ] Migrate Composer's reducer state into the canonical account-scoped context store after media/file references and persistence boundaries have been separated safely.
