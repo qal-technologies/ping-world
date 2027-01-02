@@ -38,3 +38,21 @@ test("owner identity and generation must both match", () => {
   assert.equal(isStorageOwnerScopeCurrent("account-a", 10, scope), false);
   assert.equal(isStorageOwnerScopeCurrent("account-a", 9, scope), true);
 });
+
+test("offline queue keys are isolated by account owner", () => {
+  const accountA = createStorageQueueKeys("account-a");
+  const accountB = createStorageQueueKeys("account-b");
+  assert.notEqual(accountA.responses, accountB.responses);
+  assert.notEqual(accountA.attemptQuits, accountB.attemptQuits);
+  assert.notEqual(accountA.quizDeletes, accountB.quizDeletes);
+  assert.match(accountA.responses, /^queue:/);
+  assert.match(accountA.attemptQuits, /^quiz_attempt_quits:/);
+  assert.match(accountA.quizDeletes, /^quiz_deletes:/);
+});
+
+test("offline queue keys safely encode owner identifiers", () => {
+  const keys = createStorageQueueKeys("tenant/user:42");
+  assert.equal(keys.responses, "queue:tenant%2Fuser%3A42");
+  assert.equal(keys.attemptQuits, "quiz_attempt_quits:tenant%2Fuser%3A42");
+  assert.equal(keys.quizDeletes, "quiz_deletes:tenant%2Fuser%3A42");
+});

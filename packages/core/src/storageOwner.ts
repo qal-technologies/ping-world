@@ -33,3 +33,13 @@ export function isStorageOwnerScopeCurrent(
     currentRevision === scope.revision
   );
 }
+
+/** Build owner-specific IndexedDB queue keys without reading global auth state. */
+export function createStorageQueueKeys(ownerId: string) {
+  const encodedOwner = encodeURIComponent(ownerId);
+  return {
+    responses: `queue:${encodedOwner}`,
+    attemptQuits: `quiz_attempt_quits:${encodedOwner}`,
+    quizDeletes: `quiz_deletes:${encodedOwner}`,
+  };
+}

@@ -1,5 +1,6 @@
 import type { Quiz } from '@ping-world/contracts';
 import {
+  createStorageQueueKeys,
   isStorageOwnerScopeCurrent,
   normalizeQuizCustomUrl,
   transitionStorageOwner,
@@ -959,11 +960,11 @@ async function pushUnsyncedItems(
 const ALL_TYPES: StorageItem['type'][] = ['quiz', 'message', 'link', 'games'];
 
 const pendingResponsesKey = (ownerId = activeStorageUserId) =>
-  `queue:${encodeURIComponent(ownerId)}`;
+  createStorageQueueKeys(ownerId).responses;
 const pendingAttemptQuitsKey = (ownerId = activeStorageUserId) =>
-  `quiz_attempt_quits:${encodeURIComponent(ownerId)}`;
+  createStorageQueueKeys(ownerId).attemptQuits;
 const pendingQuizDeletesKey = (ownerId = activeStorageUserId) =>
-  `quiz_deletes:${encodeURIComponent(ownerId)}`;
+  createStorageQueueKeys(ownerId).quizDeletes;
 
 async function flushPendingQuizDeletes(ownerId = activeStorageUserId) {
   if (!isOnline() || ownerId === 'guest') return;
@@ -1973,11 +1974,17 @@ export const HybridStorage = {
   },
 
   async deleteQuizDraft(quizId: string) {
-    const owner = activeStorageUserId;
-    const removed = await this.delete(`draft-${quizId}`, 'draft', owner);
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return false;
+    const removed = await this.delete(`draft-${quizId}`, 'draft', scope.ownerId);
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision)) return removed;
     try {
       for (const key of Object.keys(localStorage)) {
-        if (!key.startsWith('pw_quiz_drafts_') || !key.includes(encodeURIComponent(owner))) continue;
+        if (
+          !key.startsWith('pw_quiz_drafts_') ||
+          !key.includes(encodeURIComponent(scope.ownerId))
+        )
+          continue;
         try {
           const parsed = JSON.parse(localStorage.getItem(key) || 'null');
           if (

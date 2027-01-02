@@ -18,6 +18,7 @@ on:
       - "src/app/api/quiz-attempts/**"
       - "src/app/api/quiz-responses/**"
       - "src/app/api/quizzes/**"
+      - "src/lib/storage-utils.ts"
       - "package.json"
       - "package-lock.json"
       - "tsconfig.json"
@@ -63,5 +64,6 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm test
+      - run: npm run lint -- src/lib/storage-utils.ts packages/core/src/storageOwner.ts
       - run: npm run typecheck
         if: always()
