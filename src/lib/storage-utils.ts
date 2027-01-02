@@ -361,8 +361,8 @@ async function mergeIntoLocal(
 
   const merged = [...map.values()];
   if (!isCurrentStorageOwner(owner, ownerRevision)) return [];
-  const persisted = await writeLocal(type, merged, owner, ownerRevision);
-  return persisted && isCurrentStorageOwner(owner, ownerRevision) ? merged : [];
+  await writeLocal(type, merged, owner, ownerRevision);
+  return isCurrentStorageOwner(owner, ownerRevision) ? merged : [];
 }
 
 function flattenItems(items: StorageItem[]): any[] {
