@@ -911,16 +911,16 @@ async function pushUnsyncedItems(type: StorageItem['type']) {
 
 const ALL_TYPES: StorageItem['type'][] = ['quiz', 'message', 'link', 'games'];
 
-const pendingResponsesKey = () =>
-  `queue:${encodeURIComponent(activeStorageUserId)}`;
-const pendingAttemptQuitsKey = () =>
-  `quiz_attempt_quits:${encodeURIComponent(activeStorageUserId)}`;
-const pendingQuizDeletesKey = () =>
-  `quiz_deletes:${encodeURIComponent(activeStorageUserId)}`;
+const pendingResponsesKey = (ownerId = activeStorageUserId) =>
+  `queue:${encodeURIComponent(ownerId)}`;
+const pendingAttemptQuitsKey = (ownerId = activeStorageUserId) =>
+  `quiz_attempt_quits:${encodeURIComponent(ownerId)}`;
+const pendingQuizDeletesKey = (ownerId = activeStorageUserId) =>
+  `quiz_deletes:${encodeURIComponent(ownerId)}`;
 
-async function flushPendingQuizDeletes() {
-  if (!isOnline()) return;
-  const queueKey = pendingQuizDeletesKey();
+async function flushPendingQuizDeletes(ownerId = activeStorageUserId) {
+  if (!isOnline() || ownerId === 'guest') return;
+  const queueKey = pendingQuizDeletesKey(ownerId);
   const pending = (await readCacheValue<string[]>(queueKey)) || [];
   for (let index = 0; index < pending.length; index++) {
     const id = pending[index];
@@ -928,7 +928,7 @@ async function flushPendingQuizDeletes() {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
+      if (!session?.access_token || session.user?.id !== ownerId) return;
       const response = await fetch(`/api/quizzes/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -937,7 +937,7 @@ async function flushPendingQuizDeletes() {
       if (!response.ok && response.status !== 404) break;
       pending.splice(index, 1);
       index--;
-      if (queueKey !== pendingQuizDeletesKey()) return;
+      if (ownerId !== activeStorageUserId) return;
       await writeCacheValue(queueKey, pending);
     } catch {
       break;
@@ -1391,9 +1391,9 @@ async function externalizeResponseMedia(quizId: string, response: any) {
   );
 }
 
-async function flushPendingResponses() {
+async function flushPendingResponses(ownerId = activeStorageUserId) {
   if (!isOnline() || typeof window === 'undefined') return;
-  const queueKey = pendingResponsesKey();
+  const queueKey = pendingResponsesKey(ownerId);
   let pending: Array<{ quizId: string; response: any }>;
   try {
     pending =
@@ -1410,11 +1410,13 @@ async function flushPendingResponses() {
     try {
       const saved = await insertQuizResponse(item.quizId, item.response);
       if (!saved || typeof saved !== 'object' || saved.success !== true) break;
-      if (item.response?.attemptId)
-        await HybridStorage.deleteQuizAttemptDraft(item.quizId).catch(() => {});
+      if (item.response?.attemptId) {
+        const draftKey = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(item.quizId)}`;
+        await deleteCacheValue(draftKey).catch(() => false);
+      }
       pending.splice(index, 1);
       index--;
-      if (queueKey !== pendingResponsesKey()) return;
+      if (ownerId !== activeStorageUserId) return;
       await writeCacheValue(queueKey, pending);
     } catch (error) {
       reportResponseSyncFailure(error);
@@ -1423,9 +1425,9 @@ async function flushPendingResponses() {
   }
 }
 
-async function flushPendingAttemptQuits() {
+async function flushPendingAttemptQuits(ownerId = activeStorageUserId) {
   if (!isOnline() || typeof window === 'undefined') return;
-  const queueKey = pendingAttemptQuitsKey();
+  const queueKey = pendingAttemptQuitsKey(ownerId);
   const pending =
     (await readCacheValue<
       Array<{ quizId: string; attemptId: string; attemptToken: string }>
@@ -1446,7 +1448,7 @@ async function flushPendingAttemptQuits() {
       if (!response.ok) break;
       pending.splice(index, 1);
       index--;
-      if (queueKey !== pendingAttemptQuitsKey()) return;
+      if (ownerId !== activeStorageUserId) return;
       await writeCacheValue(queueKey, pending);
     } catch {
       break;
@@ -1468,9 +1470,9 @@ if (typeof window !== 'undefined') {
           await pushUnsyncedItems(type);
           await syncFromRemote(type);
         }
-        await flushPendingResponses();
-        await flushPendingAttemptQuits();
-        await flushPendingQuizDeletes();
+        await flushPendingResponses(userId);
+        await flushPendingAttemptQuits(userId);
+        await flushPendingQuizDeletes(userId);
       } finally {
         onlineRetryInFlight = false;
       }
@@ -1520,14 +1522,15 @@ export const HybridStorage = {
   },
 
   async flushPendingResponses() {
-    return flushPendingResponses();
+    return flushPendingResponses(activeStorageUserId);
   },
   async quitQuizAttempt(
     quizId: string,
     attemptId: string,
     attemptToken: string,
   ) {
-    const queueKey = pendingAttemptQuitsKey();
+    const queueOwner = activeStorageUserId;
+    const queueKey = pendingAttemptQuitsKey(queueOwner);
     if (!isOnline()) {
       const pending =
         (await readCacheValue<
@@ -2035,7 +2038,8 @@ export const HybridStorage = {
       }
 
       try {
-        const queueKey = pendingResponsesKey();
+        const queueOwner = activeStorageUserId;
+        const queueKey = pendingResponsesKey(queueOwner);
         const pending =
           (await readCacheValue<Array<{ quizId: string; response: any }>>(
             queueKey,
@@ -2698,7 +2702,8 @@ export const HybridStorage = {
     }
     const queued = { quizId, response: responseToSave };
     try {
-      const queueKey = pendingResponsesKey();
+      const queueOwner = activeStorageUserId;
+      const queueKey = pendingResponsesKey(queueOwner);
       let current =
         (await readCacheValue<Array<{ quizId: string; response: any }>>(
           queueKey,
@@ -2753,15 +2758,15 @@ export const HybridStorage = {
             );
         } else {
           const pending =
-            (await readCacheValue<string[]>(pendingQuizDeletesKey())) || [];
+            (await readCacheValue<string[]>(pendingQuizDeletesKey(owner))) || [];
           if (!pending.includes(id))
-            await writeCacheValue(pendingQuizDeletesKey(), [...pending, id]);
+            await writeCacheValue(pendingQuizDeletesKey(owner), [...pending, id]);
         }
       } else if (validQuizUuid) {
         const pending =
-          (await readCacheValue<string[]>(pendingQuizDeletesKey())) || [];
+          (await readCacheValue<string[]>(pendingQuizDeletesKey(owner))) || [];
         if (!pending.includes(id))
-          await writeCacheValue(pendingQuizDeletesKey(), [...pending, id]);
+          await writeCacheValue(pendingQuizDeletesKey(owner), [...pending, id]);
       }
       if (activeStorageUserId !== owner) return false;
       await writeLocal(type, retained, owner);
@@ -2808,10 +2813,10 @@ export const HybridStorage = {
         'Connect to the internet before syncing your offline changes.',
       );
     const syncOwner = activeStorageUserId;
-    await flushPendingResponses();
+    await flushPendingResponses(syncOwner);
     const pendingResponses =
       (await readCacheValue<Array<{ quizId: string; response: any }>>(
-        pendingResponsesKey(),
+        pendingResponsesKey(syncOwner),
       )) || [];
     if (pendingResponses.length)
       throw new Error(
