@@ -2785,7 +2785,7 @@ export const HybridStorage = {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (session?.access_token) {
+        if (session?.access_token && session.user?.id === owner) {
           const response = await fetch(
             `/api/quizzes/${encodeURIComponent(id)}`,
             {
@@ -2800,7 +2800,7 @@ export const HybridStorage = {
               payload.error ||
                 `Assessment deletion failed (HTTP ${response.status}).`,
             );
-        } else {
+        } else if (!session) {
           const pending =
             (await readCacheValue<string[]>(pendingQuizDeletesKey(owner))) || [];
           if (!pending.includes(id))
@@ -2828,6 +2828,9 @@ export const HybridStorage = {
         try {
           // Route 'games' (Tournament Standings) remote delete to Firebase Firestore
           if (type === 'games') {
+            const userId = await getActiveUserId();
+            if (!userId || userId !== owner || activeStorageUserId !== owner)
+              return;
             const { db } = await import('@/lib/firebase');
             const { doc, deleteDoc } = await import('firebase/firestore');
             await deleteDoc(doc(db, 'tournaments', id));
@@ -2835,7 +2838,8 @@ export const HybridStorage = {
             const {
               data: { session },
             } = await supabase.auth.getSession();
-            if (!session) return;
+            if (!session || session.user?.id !== owner || activeStorageUserId !== owner)
+              return;
             await supabase.from(tableName(type)).delete().eq('id', id);
           }
         } catch (e) {
