@@ -2,13 +2,13 @@
 
 A framework-neutral navigation policy engine for browser applications, desktop webviews and server-side Fetch runtimes. Navigo provides safe same-origin URL handling, route policy, navigation lifecycle hooks, bounded history, explicit platform adapters and optional server response policies.
 
-> **Development status:** private monorepo package under active hardening. Its engine and platform test suites pass, and Ping World's Next.js app now routes internal links through `NavigoLink` and programmatic push/replace/back through `useNavigoRouter`. Next.js remains the renderer and navigation adapter. The compatibility facade is retained for legacy behavior. The package is not published; browser E2E and clean external-consumer validation remain release gates.
+> **Development status:** private monorepo package under active hardening. Its engine and platform test suites are part of the repository validation pipeline, and Ping World's Next.js app now routes internal links through `NavigoLink` and programmatic push/replace/back through `useNavigoRouter`. Next.js remains the renderer and navigation adapter. The compatibility facade is retained for legacy behavior. The package is not published; browser E2E and clean external-consumer validation remain release gates.
 
 ## Design principles
 
 - **No global singleton:** create one engine per application/router context. Server requests must use isolated instances.
 - **No implicit navigation:** all navigation passes through an explicitly supplied adapter.
-- **Universal HTTP(S) destinations:** same-origin routes use the host SPA router; safe external HTTP(S) URLs run global Navigo hooks and are dispatched as full-document navigation. Credentials, dangerous protocols, encoded path separators and malformed inputs are rejected.
+- **Universal HTTP(S) destinations:** same-origin routes use the host SPA router; external HTTP(S) URLs are rejected by default and require `{ external: true }`; opted-in destinations run global Navigo hooks and are dispatched as full-document navigation. Credentials, dangerous protocols, encoded path separators and malformed inputs are rejected.
 - **Fail closed:** route guards and before-navigation hooks must explicitly allow a destination or return a validated same-origin redirect.
 - **Bounded work:** URL length, query count/value sizes, redirect depth, history entries, guard duration and adapter duration have limits.
 - **Lifecycle-safe:** hooks, adapter subscriptions, abort signals and listeners have cleanup paths.
@@ -114,7 +114,7 @@ A route guard receives `to`, `from`, optional decoded route `params`, optional m
 ## Browser adapters
 
 - `createHistoryAdapter(window?)` uses `history.pushState/replaceState`, emits `navigo:navigate`, and subscribes to programmatic changes plus browser `popstate`.
-- `createLocationAdapter(window?)` performs full-document navigation for safe internal and external HTTP(S) destinations in simple/static applications.
+- `createLocationAdapter(window?)` performs full-document navigation for safe internal destinations and explicitly opted-in external HTTP(S) destinations in simple/static applications.
 - `createRouterAdapter(routerPort, { origin })` adapts explicit `getCurrentUrl`, `push`, `replace`, `hardNavigate`, optional `refresh`, `prefetch` and `subscribe` callbacks without importing a router framework. External HTTP(S) destinations are never sent to SPA push/replace methods.
 - `createBrowserStoragePort()` uses tab-scoped `sessionStorage` when available and falls back to bounded memory storage.
 
