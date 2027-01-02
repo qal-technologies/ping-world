@@ -4,13 +4,15 @@ Branch: platforms-integration
 
 CANONICAL CHECKLIST:
 docs/platforms/WHATS_REMAINING.md
-CONTINUATION:
+CONTINUATIONS:
 docs/platforms/WHATS_REMAINING_02.md
+docs/platforms/WHATS_REMAINING_03.md
 
 NEW TASK AREAS:
-- Platform-specific tool catalogue and device capability assessment.
-- Multi-media workspace, session continuity and output-size optimization.
-- Website simplification, compact conditional UI and full theme-control coverage.
+- Part 3: typography/brand, shared context and account isolation, animation/interactions, accessibility and branded feedback.
+- Identity, OAuth/phone linking, verification, server-owned plans/entitlements, subscriptions, store and future token ledger.
+- Camera/media capabilities, cross-tool handoff, QR/colour tools, assessment evolution, music/audio and developer tools.
+- Offline/service workers, seasonal events, occurrence analysis, blog/docs, developer operations and final legal/privacy assurance.
 IMPLEMENTATION HISTORY:
 docs/platforms/implementation-status.md
 
@@ -23,6 +25,7 @@ PRIORITY:
 6. Complete desktop/mobile physical-device and Tauri validation.
 7. Expand shared calculation-engine coverage and integrations.
 8. Build first-party archive/compression, Office Open XML, PDF, rich-text and media engines; optimize export size.
+9. Implement Part 3 foundational systems in dependency order; defer legal pages until data/security/permission audits are complete.
 
 TRACKING RULE:
 A task is not complete because a page or stub exists. Close it only after implementation and relevant tests/builds. Keep third-party libraries as safe fallbacks until first-party replacements pass real-file interoperability, security, accessibility, performance and cross-platform checks.
