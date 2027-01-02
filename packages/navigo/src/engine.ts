@@ -223,7 +223,7 @@ export class NavigationEngine {
   async navigate(target: string | URL, options: NavigateOptions = {}): Promise<NavigationResult> {
     this.assertActive();
     const resolvedInitial = this.resolveTarget(target);
-    if (!resolvedInitial || (resolvedInitial.external && options.allowExternal === false)) {
+    if (!resolvedInitial || (resolvedInitial.external && options.external !== true)) {
       return { ok: false, reason: "invalid-target" };
     }
     let initial = resolvedInitial.url;
@@ -258,7 +258,7 @@ export class NavigationEngine {
         }
 
         const destinationInfo = resolveNavigationTarget(destination, this.origin, this.maxUrlLength);
-        if (!destinationInfo || (destinationInfo.external && options.allowExternal === false)) {
+        if (!destinationInfo || (destinationInfo.external && options.external !== true)) {
           return { ok: false, reason: "invalid-target", url: destination, redirectChain };
         }
         const routePath = destinationInfo.external
