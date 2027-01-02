@@ -1850,17 +1850,21 @@ export const HybridStorage = {
     quizId: string,
     options?: { removeCompletionMarker?: boolean },
   ) {
-    const owner = activeStorageUserId;
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return false;
     await clearScopedCache(
       quizId,
       Boolean(options?.removeCompletionMarker),
       'quiz',
-      owner,
+      scope.ownerId,
     );
+    return isCurrentStorageOwner(scope.ownerId, scope.revision);
   },
   async clearQuizResponseCache(quizId: string) {
-    const owner = activeStorageUserId;
-    await clearQuizResponsePageCache(quizId, owner);
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return false;
+    await clearQuizResponsePageCache(quizId, scope.ownerId);
+    return isCurrentStorageOwner(scope.ownerId, scope.revision);
   },
   // Add dedicated post helpers
   async savePost(postData: any) {
@@ -1911,7 +1915,8 @@ export const HybridStorage = {
   },
 
   async clearTemplatePreviewResponses(quizId: string) {
-    const owner = activeStorageUserId;
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return false;
     if (
       !(await deleteCacheValue(
         `template_responses:${encodeURIComponent(quizId)}`,
@@ -1921,7 +1926,8 @@ export const HybridStorage = {
         'Could not clear template preview responses from IndexedDB.',
       );
     }
-    await clearQuizResponsePageCache(quizId, owner);
+    await clearQuizResponsePageCache(quizId, scope.ownerId);
+    return isCurrentStorageOwner(scope.ownerId, scope.revision);
   },
 
   async getQuizDraft(quizId: string): Promise<Quiz | null> {
@@ -2916,12 +2922,13 @@ export const HybridStorage = {
   async delete(
     id: string,
     type: StorageItem['type'],
-    ownerId = activeStorageUserId,
+    ownerHint?: string,
   ) {
-    const ownerRevision = storageOwnerRevision;
-    if (!isCurrentStorageOwner(ownerId, ownerRevision)) return false;
+    const scope = await resolveStorageOwnerScope(ownerHint);
+    if (!scope) return false;
+    const owner = scope.ownerId;
+    const ownerRevision = scope.revision;
     if (type === 'quiz') {
-      const owner = ownerId;
       const rows = await readLocal(type, owner);
       const retained = rows.filter((item) => item.id !== id);
       const validQuizUuid =
@@ -2966,7 +2973,6 @@ export const HybridStorage = {
       return true;
     }
     // Non-quiz records are removed locally first and then synced remotely.
-    const owner = ownerId;
     const local = (await readLocal(type, owner)).filter((i) => i.id !== id);
     if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
     await writeLocal(type, local, owner);
