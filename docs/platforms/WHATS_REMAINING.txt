@@ -14,7 +14,7 @@ PRIORITY:
 2. Finish normal Quiz builder/respondent/export/integrity flows.
 3. Build secure Quiz Live Rooms and ranking integration.
 4. Improve Media and AnonLink production readiness.
-5. Finish theming, website polish, Easter eggs and hidden developer profile.
+5. Finish theming, custom pickers, offline PWA, website polish, Easter eggs and hidden developer profile.
 6. Complete desktop/mobile physical-device and Tauri validation.
 7. Expand shared calculation-engine coverage and integrations.
 8. Build first-party archive, Office Open XML, PDF, rich-text and media engines.
