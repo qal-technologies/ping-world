@@ -224,7 +224,7 @@
   -webkit-mask-size: contain;
   mask-size: contain;
   mix-blend-mode: normal;
-  opacity: var(--pw-logo-overlay-opacity, 0.94);
+  opacity: var(--pw-logo-overlay-opacity, 0.72);
 }
 
 @media (prefers-reduced-motion: reduce) {
