@@ -310,7 +310,7 @@ async function mergeIntoLocal(
         row.user_id ||
         row.creator_id ||
         row.recipient_id ||
-        activeStorageUserId,
+        owner,
       type,
       content: { ...(existing?.content || {}), ...normalizedRow },
       updated_at: row.updated_at || new Date().toISOString(),
@@ -726,8 +726,10 @@ async function syncFromRemote(
 
     if (activeStorageUserId !== cacheOwner) return;
 
-    // Prevent anonymous full-table scans for private data
-    if (!session) return;
+    // The auth session and local cache must belong to the same account.
+    // A stale module selector must never merge another account's remote rows.
+    if (!session || session.user.id !== cacheOwner || cacheOwner === 'guest')
+      return;
 
     if (!session.user.email_confirmed_at) return;
 
