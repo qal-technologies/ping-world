@@ -43,3 +43,37 @@ export function createStorageQueueKeys(ownerId: string) {
     quizDeletes: `quiz_deletes:${encodedOwner}`,
   };
 }
+
+/**
+ * Create an isolated owner controller for one runtime context (for example,
+ * one browser tab). Each account transition invalidates previously captured
+ * scopes, including when the user later returns to the same account.
+ */
+export function createStorageOwnerController(initialOwner = 'guest') {
+  let ownerId = initialOwner;
+  let revision = 0;
+
+  return {
+    get ownerId() {
+      return ownerId;
+    },
+    get revision() {
+      return revision;
+    },
+    /** Activate an owner and return the new immutable scope. */
+    activate(nextOwner: string): StorageOwnerScope {
+      const next = transitionStorageOwner(ownerId, revision, nextOwner);
+      ownerId = next.ownerId;
+      revision = next.revision;
+      return next;
+    },
+    /** Capture the current owner and generation for asynchronous work. */
+    capture(): StorageOwnerScope {
+      return { ownerId, revision };
+    },
+    /** Check that a captured operation still belongs to this runtime scope. */
+    isCurrent(scope: StorageOwnerScope): boolean {
+      return isStorageOwnerScopeCurrent(ownerId, revision, scope);
+    },
+  };
+}
