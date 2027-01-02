@@ -61,6 +61,7 @@ This is the active, deduplicated backlog. It consolidates the open items in the 
 - [ ] Add authenticated room APIs, room-scoped RLS and private realtime Broadcast/Presence authorization.
 - [ ] Add reconnect, missed-event recovery, resync and idempotent event processing.
 - [ ] Build the dedicated `/quiz/live` workspace and `/quiz/live/[roomId]` session page with distinct host and participant projections.
+- [ ] Populate the Live Rooms hub with persisted active and recent rooms once room storage APIs are available.
 - [ ] Build the live question renderer; preparation UI must not be mistaken for an active session.
 - [ ] Connect eligible quiz-card Go Live actions to authenticated room creation; hide Go Live for branched assessments and templates.
 - [ ] Implement answer submission, seen acknowledgement, host reveal/advance, participant progress, score aggregation, leaderboard and reactions.
