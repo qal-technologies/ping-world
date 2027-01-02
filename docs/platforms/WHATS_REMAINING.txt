@@ -1,0 +1,26 @@
+PING WORLD — WHAT'S REMAINING
+Last reconciled: 2 January 2027
+Branch: platforms-integration
+
+CANONICAL CHECKLIST:
+docs/platforms/WHATS_REMAINING.md
+CONTINUATION:
+docs/platforms/WHATS_REMAINING_02.md
+IMPLEMENTATION HISTORY:
+docs/platforms/implementation-status.md
+
+PRIORITY:
+1. Validate Navigo with scoped-by-default navigation and explicit external: true.
+2. Finish normal Quiz builder/respondent/export/integrity flows.
+3. Build secure Quiz Live Rooms and ranking integration.
+4. Improve Media and AnonLink production readiness.
+5. Finish theming, website polish, Easter eggs and hidden developer profile.
+6. Complete desktop/mobile physical-device and Tauri validation.
+7. Expand shared calculation-engine coverage and integrations.
+8. Build first-party archive, Office Open XML, PDF, rich-text and media engines.
+
+TRACKING RULE:
+A task is not complete because a page or stub exists. Close it only after implementation and relevant tests/builds. Keep third-party libraries as safe fallbacks until first-party replacements pass real-file interoperability, security, accessibility, performance and cross-platform checks.
+
+CONTINUATION RULE:
+When the main checklist becomes too large, create WHATS_REMAINING_03.md and update the parent index. Never silently truncate prior task history.
