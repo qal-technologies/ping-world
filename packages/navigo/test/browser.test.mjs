@@ -36,7 +36,7 @@ test("history adapter validates origin and emits removable subscriptions", () =>
   adapter.navigate("/settings?tab=profile", { replace: false });
   assert.equal(observed, "/settings?tab=profile");
   assert.equal(win.calls[0][0], "push");
-  adapter.navigate("//evil.example", { replace: false });
+  adapter.navigate("//evil.example", { replace: false, external: true });
   assert.deepEqual(win.calls[1], ["assign", "https://evil.example/"]);
   assert.throws(() => adapter.navigate("javascript:alert(1)", { replace: false }), /unsafe/i);
   adapter.back();
@@ -49,7 +49,7 @@ test("location adapter supports internal full-document navigation and requires e
   const adapter = createLocationAdapter(win);
   adapter.navigate("/next", { replace: true });
   assert.deepEqual(win.calls[0], ["location-replace", "/next"]);
-  adapter.navigate("https://evil.example", { replace: false });
+  adapter.navigate("https://evil.example", { replace: false, external: true });
   assert.deepEqual(win.calls[1], ["assign", "https://evil.example/"]);
   assert.throws(() => adapter.navigate("javascript:alert(1)", { replace: false }), /unsafe/i);
 });
