@@ -42,6 +42,8 @@ Do not implement all of these in one broad rewrite. Work one foundational featur
 ## 2. Shared context, account isolation and data lifecycle
 
 - [ ] Audit every local, remote, cached, persisted, temporary and in-memory data store, including Composer's separate context, and map ownership, lifetime, account scope and cleanup behavior.
+- [x] Scope Composer's locally persisted base draft and privacy-acceptance flag by the active account; remount the Composer reducer provider on account changes and do not load legacy unscoped keys whose original owner cannot be identified.
+- [ ] Migrate Composer's reducer state into the canonical account-scoped context store after media/file references and persistence boundaries have been separated safely.
 - [ ] Design one typed, account-scoped application context with categorized namespaces such as `.auth`, `.quiz`, `.anon`, `.settings`, `.composer`, `.media`, `.billing` and `.tools`.
 - [ ] Remove redundant duplicated context/state only after migration and compatibility tests; keep one canonical source per datum and derive read models rather than copying the same data into multiple feature stores.
 - [ ] Ensure two or more accounts can use the same device without cache, file, preference, draft, composer, assessment or session data leaking or colliding.
@@ -53,15 +55,15 @@ Do not implement all of these in one broad rewrite. Work one foundational featur
 
 ## 3. Cross-platform context engine feasibility and implementation
 
-- [ ] Build a proof of concept for a framework-neutral context/store engine in shared TypeScript.
+- [x] Build a proof of concept for a framework-neutral context/store engine in shared TypeScript (`packages/core/src/contextStore.ts`); validate with account-scope, namespace, transaction and lifecycle tests.
 - [ ] Use typed namespaces, selectors, subscriptions, scoped transactions, schema versions, middleware/events and deterministic cleanup; avoid a monolithic mutable object that causes every screen to rerender.
 - [ ] Provide thin React and React Native bindings/adapters. Both clients may share React integration patterns, but domain state and contracts must remain independent of React.
-- [ ] Evaluate React Context versus an external store. Prefer Context for dependency injection/provider boundaries and a selector-capable external store for frequently changing shared state.
+- [x] Evaluate React Context versus an external store. Decision: use Context for dependency injection/provider boundaries and a selector-capable external store for frequently changing shared state.
 - [ ] Use React's supported external-store subscription mechanism where appropriate; verify concurrent rendering and server/client snapshot behavior.
 - [ ] Keep SSR request state isolated per request. Never use a process-global mutable user store on the server.
 - [ ] Provide categorized read/write APIs (for example `.quiz`, `.auth`, `.composer`) with permissions and ownership checks; namespace access must not bypass server authorization.
 - [ ] Add tests for isolation, selector stability, transaction rollback, subscription cleanup, serialization, hydration, migrations and cross-platform parity.
-- [ ] **Feasibility decision:** proceed with a framework-neutral store plus React bindings; do not attempt to share one live React Context instance between separate web, desktop and native app processes. If proof-of-concept tests show no measurable benefit, keep the existing domain stores and unify their contracts instead.
+- [x] **Feasibility decision:** proceed with a framework-neutral store plus React bindings; do not attempt to share one live React Context instance between separate web, desktop and native app processes. The proof of concept is in place; platform bindings and migration remain open.
 
 ## 4. Platform capability, animation and interaction engines
 
