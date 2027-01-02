@@ -6,7 +6,7 @@
  * credentials, files and authorization decisions in their owning services.
  */
 
-export type ContextNamespaceMap = Record<string, unknown>;
+export type ContextNamespaceMap = object;
 export type ContextNamespace<T extends ContextNamespaceMap> = Extract<keyof T, string>;
 export type ContextSnapshot<T extends ContextNamespaceMap> = Readonly<Partial<T>>;
 
