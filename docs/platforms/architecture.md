@@ -293,3 +293,30 @@ Pro interface preferences are stored through the shared preferences contract. Th
 - Product-specific policies belong with the consuming domain. Quiz integrity, file handling, account/session protection, media restrictions and workflow controls may all reuse the security runtime without importing one another.
 - Signals are evidence, not verdicts. A consuming product chooses the response policy, provides user notice and accommodation, and performs trusted enforcement on the server or native boundary. Client-only signals cannot establish tamper-proof proof of user behavior.
 - Create one security engine per independently managed session or runtime. Avoid mutable process-wide singletons, pass secrets through event metadata, or retain unbounded signal histories.
+
+
+## Shared application context and account isolation — architectural decision
+
+The cross-platform context engine is feasible, with an important boundary: share the state model and domain store, not a single live React Context instance across separate applications or processes.
+
+- Keep the canonical context/store engine framework-neutral in shared TypeScript. It owns typed namespaces, schema/version metadata, scoped transactions, subscriptions, selectors, middleware/events and deterministic disposal.
+- React Context may provide the store instance and stable dependencies to a renderer. React and React Native bindings subscribe to narrow slices through supported external-store APIs; avoid one giant context value that rerenders the entire application.
+- Suggested namespaces include `auth`, `quiz`, `anon`, `settings`, `composer`, `media`, `billing` and `tools`. These are typed projections over one scoped store, not permission bypasses or independent duplicated copies.
+- Browser/server state must be created per request or per authenticated session. Never put mutable user state in a process-global singleton during SSR.
+- Local persistence and caches must be keyed by account identity and schema version. Account switching/sign-out cancels in-flight work, clears scoped in-memory state, releases file/media handles and prevents stale asynchronous writes from repopulating a previous account's context.
+- Keep large files and secrets outside the context store. Store opaque handles and metadata; binary payloads remain in bounded platform file/media pipelines.
+- Server APIs and data access remain authoritative for ownership, authorization, entitlements and sensitive mutations. A client namespace such as `.billing` is a read model, not an authorization source.
+
+The proof of concept must validate hydration, selector stability, transaction rollback, cross-platform parity, request isolation, account switching and cleanup before existing feature contexts are migrated.
+
+## Entitlement, offline and integrity boundaries
+
+- Pricing, subscription state, tool gates, quotas and protected operations are server-authoritative. Client configuration is for display and optimistic interaction only.
+- Offline clients may use a minimal signed, account-bound entitlement snapshot with an explicit expiry and bounded offline policy. A local wall clock or local end-time marker is not a trusted source of truth; reconcile with the server when online.
+- Code signing, signed configuration and integrity manifests can detect some tampering in desktop/mobile packages. Obfuscation is only a deterrent: code and configuration shipped to a user's device cannot be made impossible to inspect, copy or modify.
+- Company/provider sign-in establishes control of an identity provider account; it does not establish employment or official affiliation. Public verification badges require a separate evidence, review, revocation and appeal process.
+- Email existence checks must not create an account-enumeration oracle. Use provider verification and generic responses; do not promise reliable mailbox existence checks before verification.
+
+## Shared animation and interaction contracts
+
+Animation and interaction engines belong behind platform-neutral contracts, but rendering and native event sources remain adapters. Shared definitions should describe motion intent, timing, cancellation, reduced-motion behavior and lifecycle; web may use browser animation primitives while mobile/desktop can map to native or WebView capabilities. Scroll, touch, pointer, movement, visibility, focus and orientation probes must be capability-gated, cleaned up and never become invasive device fingerprinting. Every gesture-only action needs an accessible non-gesture alternative.
