@@ -32,3 +32,13 @@ A task is not complete because a page or stub exists. Close it only after implem
 
 CONTINUATION RULE:
 When the main checklist becomes too large, create WHATS_REMAINING_03.md and update the parent index. Never silently truncate prior task history.
+
+
+LATEST IMPLEMENTATION PROGRESS (2 JANUARY 2027):
+- Added framework-neutral account-scoped context-store proof of concept in packages/core/src/contextStore.ts.
+- Added account scope and scoped persistence-key helpers.
+- Added tests for scope isolation, namespace subscriptions, atomic transactions, rollback, disposal and key validation.
+- Composer base draft and privacy acceptance now persist under account-scoped keys; account changes remount Composer state.
+- Composer reducer is not yet unified with the shared context store; browser File references must be separated before full migration.
+- CI passed on context engine commit 7838a21993ec5bd79fa87862e8ab19652bd69dfd (run 53301092785) and Composer scope commit 8c99d125fdadd77b60cc8120daa133c06b55fa06 (run 53301420958).
+- Full multi-account isolation remains open: audit remaining storage keys, module-global active account selection, in-flight operations and background queues.
