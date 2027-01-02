@@ -22,10 +22,10 @@ This is the active, deduplicated backlog. It consolidates the open items in the 
 ### API and safety
 - [ ] Run the complete Navigo package, root web typecheck, lint and production build after the explicit external opt-in change.
 - [ ] Add browser E2E tests for internal and external transitions, external redirect attempts, blocked destinations, query/hash handling, login return paths, back/forward restoration, modified clicks, downloads, new-tab behavior and adapter replacement.
-- [ ] Verify every external entry point uses the same contract: external HTTP(S) is rejected by default; each call must pass `external: true`; opted-in external destinations use hard navigation, never SPA push/replace.
+- [x] Align every external entry point on one contract: external HTTP(S) is rejected by default; each programmatic call must pass `external: true`, and `NavigoLink` uses its `external` prop; opted-in external destinations use hard navigation, never SPA push/replace.
 - [ ] Verify custom adapter lifecycle, cancellation, timeout behavior, stale route commits, SSR isolation and safe disposal/replacement.
 - [ ] Audit route matching, basePath handling, malformed URLs, URL normalization, redirect loops, persisted history restoration and concurrent navigation.
-- [ ] Audit all app navigation call sites and migrate remaining direct browser/Next navigation actions through Navigo where same-document routing is intended. Keep native download, fragment, mail, telephone, new-tab and browser actions native when appropriate.
+- [x] Complete the app-wide migration: application route links use `NavigoLink`, programmatic route actions use `useNavigoRouter` / the Navigo facade, and transient history actions use Navigo's adapter APIs. The root `verify:navigo-links` guard prevents regressions; native download, fragment, mail, telephone and new-tab actions remain native.
 - [ ] Validate the package from a clean external consumer project and inspect the final npm tarball, exports, declarations, ESM/CJS compatibility and licence metadata.
 - [ ] Prepare release/versioning and npm publication only after the consumer and browser E2E gates pass.
 
