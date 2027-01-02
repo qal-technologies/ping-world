@@ -24,7 +24,8 @@
       "warning": "#FFB347",
       "danger": "#FF5C7A",
       "cyan": "#22D4FD",
-      "logoFilter": "grayscale(1) brightness(1.12)"
+      "logoFilter": "grayscale(0.25) saturate(0.82) brightness(1.1)",
+      "logoOpacity": "0.7"
     },
     {
       "id": "pink",
@@ -48,7 +49,8 @@
       "cyan": "#DB2777",
       "density": "comfortable",
       "layout": "balanced",
-      "logoFilter": "grayscale(1) brightness(1.12)"
+      "logoFilter": "grayscale(0.25) saturate(0.82) brightness(1.1)",
+      "logoOpacity": "0.7"
     },
     {
       "id": "green",
@@ -72,7 +74,8 @@
       "cyan": "#059669",
       "density": "comfortable",
       "layout": "balanced",
-      "logoFilter": "grayscale(1) brightness(1.12)"
+      "logoFilter": "grayscale(0.25) saturate(0.82) brightness(1.1)",
+      "logoOpacity": "0.7"
     },
     {
       "id": "red",
@@ -96,10 +99,10 @@
       "cyan": "#F87171",
       "density": "comfortable",
       "layout": "balanced",
-      "logoFilter": "grayscale(1) brightness(1.12)",
+      "logoFilter": "grayscale(0.25) saturate(0.82) brightness(1.1)",
       "logoPrimary": "#DF7173",
       "logoSecondary": "#E18F91",
-      "logoOpacity": "0.84"
+      "logoOpacity": "0.66"
     },
     {
       "id": "blue",
@@ -123,10 +126,10 @@
       "cyan": "#3B82F6",
       "density": "comfortable",
       "layout": "balanced",
-      "logoFilter": "grayscale(1) brightness(1.12)",
+      "logoFilter": "grayscale(0.25) saturate(0.82) brightness(1.1)",
       "logoPrimary": "#85B3EC",
       "logoSecondary": "#78A3E8",
-      "logoOpacity": "0.84"
+      "logoOpacity": "0.66"
     },
     {
       "id": "orange",
@@ -150,7 +153,8 @@
       "cyan": "#D97706",
       "density": "comfortable",
       "layout": "balanced",
-      "logoFilter": "grayscale(1) brightness(1.12)"
+      "logoFilter": "grayscale(0.25) saturate(0.82) brightness(1.1)",
+      "logoOpacity": "0.7"
     },
     {
       "id": "white",
@@ -174,7 +178,8 @@
       "cyan": "#CBD5E1",
       "density": "comfortable",
       "layout": "balanced",
-      "logoFilter": "grayscale(0.55) brightness(1.12)"
+      "logoFilter": "grayscale(0.55) brightness(1.12)",
+      "logoOpacity": "0.94"
     },
     {
       "id": "black",
@@ -198,7 +203,8 @@
       "cyan": "#374151",
       "density": "comfortable",
       "layout": "balanced",
-      "logoFilter": "grayscale(0.9) brightness(0.72)"
+      "logoFilter": "grayscale(0.9) brightness(0.72)",
+      "logoOpacity": "0.94"
     }
   ],
   "navigationStyles": [
