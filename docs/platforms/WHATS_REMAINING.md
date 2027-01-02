@@ -3,7 +3,7 @@
 **Last reconciled:** 2 January 2027  
 **Branch:** `platforms-integration`  
 **Canonical implementation history:** [Implementation status](./implementation-status.md)  
-**Continuation:** [What's Remaining — Part 2](./WHATS_REMAINING_02.md)
+**Continuations:** [Part 2 — First-party core ownership](./WHATS_REMAINING_02.md) · [Part 3 — Product foundations, accounts, security & tool expansion](./WHATS_REMAINING_03.md)
 
 This is the active, deduplicated backlog. It consolidates the open items in the implementation-status document and adds the product requirements raised during ongoing Ping World reviews. A checkbox is closed only after implementation and relevant validation; a UI stub or a planned adapter is not completion.
 
