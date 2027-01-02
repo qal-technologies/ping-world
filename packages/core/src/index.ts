@@ -58,3 +58,5 @@ export * from "./quizShareUrl.js";
 export * from "./quizSubmission.js";
 
 export * from "./contextStore.js";
+
+export * from "./storageOwner.js";

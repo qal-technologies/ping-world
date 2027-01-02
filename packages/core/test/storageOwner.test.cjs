@@ -1,0 +1,40 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  transitionStorageOwner,
+  isStorageOwnerScopeCurrent,
+} = require("../../../.pw-core-tests/core/src/storageOwner.js");
+
+test("selecting the same owner does not invalidate current work", () => {
+  const first = transitionStorageOwner("account-a", 4, "account-a");
+  assert.deepEqual(first, { ownerId: "account-a", revision: 4 });
+  assert.equal(isStorageOwnerScopeCurrent("account-a", 4, first), true);
+});
+
+test("switching accounts invalidates work captured for the previous owner", () => {
+  const captured = { ownerId: "account-a", revision: 4 };
+  const switched = transitionStorageOwner("account-a", 4, "account-b");
+  assert.deepEqual(switched, { ownerId: "account-b", revision: 5 });
+  assert.equal(
+    isStorageOwnerScopeCurrent(switched.ownerId, switched.revision, captured),
+    false,
+  );
+});
+
+test("A-to-B-to-A does not revive a stale A operation", () => {
+  const staleA = { ownerId: "account-a", revision: 7 };
+  const toB = transitionStorageOwner("account-a", 7, "account-b");
+  const backToA = transitionStorageOwner(toB.ownerId, toB.revision, "account-a");
+  assert.deepEqual(backToA, { ownerId: "account-a", revision: 9 });
+  assert.equal(
+    isStorageOwnerScopeCurrent(backToA.ownerId, backToA.revision, staleA),
+    false,
+  );
+});
+
+test("owner identity and generation must both match", () => {
+  const scope = { ownerId: "account-a", revision: 9 };
+  assert.equal(isStorageOwnerScopeCurrent("account-b", 9, scope), false);
+  assert.equal(isStorageOwnerScopeCurrent("account-a", 10, scope), false);
+  assert.equal(isStorageOwnerScopeCurrent("account-a", 9, scope), true);
+});

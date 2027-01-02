@@ -1,5 +1,9 @@
 import type { Quiz } from '@ping-world/contracts';
 import {
+  isStorageOwnerScopeCurrent,
+  transitionStorageOwner,
+} from '@ping-world/core/storage-owner';
+import {
   abandonedNamespaceCleanup,
   CACHE_STORE_NAME,
   cacheRecordKey,
@@ -277,16 +281,22 @@ async function writeLocal(
 }
 
 async function setActiveStorageUser(userId?: string | null) {
-  const nextOwner = userId || 'guest';
-  if (nextOwner !== activeStorageUserId) {
-    activeStorageUserId = nextOwner;
-    storageOwnerRevision += 1;
-  }
+  const nextScope = transitionStorageOwner(
+    activeStorageUserId,
+    storageOwnerRevision,
+    userId || 'guest',
+  );
+  activeStorageUserId = nextScope.ownerId;
+  storageOwnerRevision = nextScope.revision;
 }
 
 /** Check both owner identity and generation to reject stale A→B→A operations. */
 function isCurrentStorageOwner(ownerId: string, revision: number) {
-  return activeStorageUserId === ownerId && storageOwnerRevision === revision;
+  return isStorageOwnerScopeCurrent(
+    activeStorageUserId,
+    storageOwnerRevision,
+    { ownerId, revision },
+  );
 }
 
 // ---------------------------------------------------------------------------
