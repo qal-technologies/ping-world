@@ -1992,6 +1992,7 @@ export const HybridStorage = {
     isLocalOnly?: boolean;
     isCached?: boolean;
   }> {
+    const cacheOwner = cacheOwner;
     let session = null;
     try {
       const { data } = await supabase.auth.getSession();
@@ -2006,7 +2007,7 @@ export const HybridStorage = {
       typeof offsetOrCursor === 'string' ?
         `cursor:${offsetOrCursor}`
       : `offset:${Math.max(0, Math.floor(offsetOrCursor))}`;
-    const responseCacheKey = `quiz_responses:${encodeURIComponent(activeStorageUserId)}:${encodeURIComponent(quizId)}:${encodeURIComponent(pageKey)}`;
+    const responseCacheKey = `quiz_responses:${encodeURIComponent(cacheOwner)}:${encodeURIComponent(quizId)}:${encodeURIComponent(pageKey)}`;
     const readCachedPage = () =>
       readCacheValue<{
         responses: any[];
@@ -2042,9 +2043,9 @@ export const HybridStorage = {
         return { ...cachedPage, isLocalOnly: true, isCached: true };
       }
 
-      const localQuizzes = await readLocal('quiz', activeStorageUserId);
+      const localQuizzes = await readLocal('quiz', cacheOwner);
       const guestQuizzes =
-        activeStorageUserId !== 'guest' ? await readLocal('quiz', 'guest') : [];
+        cacheOwner !== 'guest' ? await readLocal('quiz', 'guest') : [];
       const allLocal = [
         ...flattenItems(localQuizzes),
         ...flattenItems(guestQuizzes),
@@ -2069,7 +2070,7 @@ export const HybridStorage = {
       }
 
       try {
-        const queueOwner = activeStorageUserId;
+        const queueOwner = cacheOwner;
         const queueKey = pendingResponsesKey(queueOwner);
         const pending =
           (await readCacheValue<Array<{ quizId: string; response: any }>>(
@@ -2112,7 +2113,7 @@ export const HybridStorage = {
 
     const cachedPage = await readCachedPage();
 
-    if (!session?.access_token || !isOnline()) {
+    if (!session?.access_token || session.user?.id !== cacheOwner || cacheOwner === 'guest' || !isOnline()) {
       const local = await loadLocalResponses();
       if (local.responses.length > 0) return local;
       return cachedPage && Array.isArray(cachedPage.responses) ?
@@ -2266,10 +2267,11 @@ export const HybridStorage = {
   },
 
   async clearQuizResponses(quizId: string) {
+    const owner = activeStorageUserId;
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    if (!session?.access_token)
+    if (!session?.access_token || session.user?.id !== owner)
       throw new Error('Sign in to clear assessment responses.');
     const result = await fetch(
       `/api/quizzes/${encodeURIComponent(quizId)}/responses?all=1`,
@@ -2282,7 +2284,7 @@ export const HybridStorage = {
     const payload = await result.json();
     if (!result.ok || payload.success !== true)
       throw new Error(payload.error || 'Could not clear assessment responses.');
-    await clearQuizResponsePageCache(quizId);
+    await clearQuizResponsePageCache(quizId, owner);
   },
 
   /**
@@ -2519,10 +2521,9 @@ export const HybridStorage = {
     onUpdate?: (items: any[]) => void,
   ): Promise<any[]> {
     const currentUserId = await getActiveUserId();
-    if (currentUserId && currentUserId !== activeStorageUserId) {
-      await setActiveStorageUser(currentUserId);
-    }
-    const cacheOwner = activeStorageUserId;
+    const cacheOwner = currentUserId || activeStorageUserId;
+    if (cacheOwner !== activeStorageUserId)
+      await setActiveStorageUser(cacheOwner);
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
       void navigator.storage.persist().catch(() => false);
     }
@@ -2641,7 +2642,7 @@ export const HybridStorage = {
       if (!payload.quiz) return exactQuiz ?? null;
       const remoteQuiz = normalizeQuizRow(payload.quiz) as Quiz;
       if (!ownerUsername && remoteQuiz.id) {
-        const owner = activeStorageUserId;
+        const owner = cacheOwner;
         const rows = await readLocal('quiz', owner);
         if (activeStorageUserId === owner) {
           await writeLocal(
