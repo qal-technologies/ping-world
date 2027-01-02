@@ -170,7 +170,7 @@ See [Part 2](./WHATS_REMAINING_02.md) for the full dependency replacement sequen
 - [ ] Audit remaining native inputs, selects, pickers and other controls; replace them with shared Ping World controls where appropriate while preserving native semantics for file, date, accessibility and platform-specific cases.
 - [ ] Complete grouped options in the shared Select, including keyboard navigation and accessible group labels. Ensure controlled values resolve to the correct human-readable option title in the trigger, including async/late option loading and custom render values.
 - [ ] Audit all theme profiles against every interactive control state: slider track/thumb/range, progress, checkbox, radio, select, input, focus, hover, active, disabled, validation and loading states.
-- [ ] Refine logo palette integration: preserve recognizable original colour details while reducing excessive hue/saturation and maintaining sufficient contrast against every theme profile.
+- [x] Refine logo palette integration: preserve recognizable original colour details while reducing excessive hue/saturation and maintaining sufficient contrast against every theme profile. Blue/red and the other colour profiles now retain muted source colour; White/Black treatments remain unchanged.
 - [ ] Restore the intentional double-click Easter egg and add a small set of discoverable-but-hidden, accessible Easter eggs without obstructing normal use.
 - [ ] Add a hidden developer profile route with the owner's approved biography, work details, project links and contact URLs; keep it out of normal navigation/search indexing and protect any private details.
 - [ ] Gradually change primary contact emphasis from WhatsApp to LinkedIn without breaking existing WhatsApp links or contact flows.
@@ -193,4 +193,4 @@ See [Part 2](./WHATS_REMAINING_02.md) for the full dependency replacement sequen
 - [x] Compare main and platforms-integration from their common ancestor before integrating; preserve the platform branch's additional work rather than replacing it with main.
 - [x] Reconcile main's UI dependency version updates for lucide-react and motion and synchronize the root lockfile while preserving the platform branch's Node engine constraint.
 - [x] Confirm the platform branch already contains the same grouped/searchable Select feature structure and the PDF.js local worker/resource setup. Keep its more strictly typed ToolsClient callback instead of copying main's any annotation.
-- [ ] Complete CI after reconciliation and record the exact passing run/commit below in implementation history.
+- [x] Complete CI after reconciliation: lockfile refresh, root validation, desktop/shared package validation, mobile validation and Tauri native-host validation passed in run 53282494066; platform web/desktop/mobile checks including root typecheck, tests and production build passed in run 53281187407.
