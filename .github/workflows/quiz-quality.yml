@@ -66,6 +66,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run lint -- packages/core/src/storageOwner.ts packages/core/test/storageOwner.test.cjs
-      - run: npm run lint -- src/lib/storage-utils.ts --rule '@typescript-eslint/no-explicit-any: off' --rule 'prefer-const: off'
+      - run: |
+          npm run lint -- src/lib/storage-utils.ts \
+            --rule '@typescript-eslint/no-explicit-any: off' \
+            --rule 'prefer-const: off'
       - run: npm run typecheck
         if: always()
