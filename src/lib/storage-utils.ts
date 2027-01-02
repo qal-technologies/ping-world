@@ -1620,7 +1620,9 @@ export const HybridStorage = {
     return payload as { success: true; completed?: boolean };
   },
   async getCacheCounts() {
-    const owner = activeStorageUserId;
+    const currentUserId = await getActiveUserId();
+    const owner = currentUserId || activeStorageUserId;
+    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
     const ownerRevision = storageOwnerRevision;
     const [quizzes, drafts, messages, documents, links, history] =
       await Promise.all([
@@ -1649,7 +1651,9 @@ export const HybridStorage = {
     type: StorageItem['type'] | 'quiz_response',
     id?: string,
   ): Promise<number> {
-    const owner = activeStorageUserId;
+    const currentUserId = await getActiveUserId();
+    const owner = currentUserId || activeStorageUserId;
+    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
     const ownerRevision = storageOwnerRevision;
     if (type === 'quiz_response') {
       try {
@@ -2061,7 +2065,10 @@ export const HybridStorage = {
     isLocalOnly?: boolean;
     isCached?: boolean;
   }> {
-    const cacheOwner = activeStorageUserId;
+    const currentUserId = await getActiveUserId();
+    const cacheOwner = currentUserId || activeStorageUserId;
+    if (cacheOwner !== activeStorageUserId)
+      await setActiveStorageUser(cacheOwner);
     const ownerRevision = storageOwnerRevision;
     let session = null;
     try {
@@ -2189,7 +2196,9 @@ export const HybridStorage = {
 
     const cachedPage = await readCachedPage();
 
-    if (!session?.access_token || session.user?.id !== cacheOwner || cacheOwner === 'guest' || !isOnline()) {
+    if (session?.user?.id && session.user.id !== cacheOwner)
+      return { responses: [], nextOffset: null, isLocalOnly: true };
+    if (!session?.access_token || cacheOwner === 'guest' || !isOnline()) {
       const local = await loadLocalResponses();
       if (local.responses.length > 0) return local;
       return cachedPage && Array.isArray(cachedPage.responses) ?
@@ -2380,9 +2389,13 @@ export const HybridStorage = {
     type: StorageItem['type'],
     options: { requireRemote?: boolean } = {},
   ) {
-    const timestamp = new Date().toISOString();
-    const saveOwner = activeStorageUserId;
+    const currentUserId = await getActiveUserId();
+    const saveOwner = currentUserId || activeStorageUserId;
+    if (saveOwner !== activeStorageUserId)
+      await setActiveStorageUser(saveOwner);
     const saveRevision = storageOwnerRevision;
+    if (!isCurrentStorageOwner(saveOwner, saveRevision)) return null;
+    const timestamp = new Date().toISOString();
 
     const item: StorageItem = {
       id: type === 'draft' ? key : content.id || key || createUuid(),
@@ -2765,8 +2778,12 @@ export const HybridStorage = {
     response: any,
     options?: { requireRemote?: boolean },
   ) {
-    const responseOwner = activeStorageUserId;
+    const currentUserId = await getActiveUserId();
+    const responseOwner = currentUserId || activeStorageUserId;
+    if (responseOwner !== activeStorageUserId)
+      await setActiveStorageUser(responseOwner);
     const responseRevision = storageOwnerRevision;
+    if (!isCurrentStorageOwner(responseOwner, responseRevision)) return null;
     if (options?.requireRemote && !isOnline()) {
       throw new Error(
         'You are offline. Reconnect to the internet and try submitting again.',
