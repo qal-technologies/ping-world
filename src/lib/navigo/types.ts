@@ -99,10 +99,11 @@ export interface NavigationOptions {
   hard?: boolean;
 
   /**
-   * Allow external HTTP(S) destinations. They always use the adapter's hard-navigation path.
-   * @default true
+   * Explicitly opt into a full-document external HTTP(S) destination.
+   * Internal same-origin navigation remains the default.
+   * @default false
    */
-  allowExternal?: boolean;
+  external?: boolean;
 
   /**
    * Post-navigation scrolling behavior. Set to `false` to preserve current scroll position.
