@@ -1082,7 +1082,7 @@ function Taker() {
           // Completion check
           const completionMarker =
             isLocalPreview ? null : (
-              localStorage.getItem(`completed_quiz_${finalQuiz.id}`)
+              await HybridStorage.getOfflineValue<string>(`completed_quiz_${finalQuiz.id}`)
             );
           if (completionMarker && !finalQuiz.allowRetry) {
             setHasAlreadyCompleted(true);
@@ -2334,7 +2334,7 @@ function Taker() {
             setSavedResponseId(responseSaved.responseId);
           if (!quiz.allowRetry) {
             try {
-              localStorage.setItem(`completed_quiz_${quiz.id}`, 'true');
+              await HybridStorage.setOfflineValue(`completed_quiz_${quiz.id}`, 'true');
             } catch {}
           }
           if (
@@ -3219,7 +3219,7 @@ function Taker() {
                                     if (data.success) done = true;
                                   });
                                   if (!quiz.allowRetry)
-                                    localStorage.setItem(
+                                    await HybridStorage.setOfflineValue(
                                       `completed_quiz_${quiz.id}`,
                                       'true',
                                     );
