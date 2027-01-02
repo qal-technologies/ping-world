@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   transitionStorageOwner,
   isStorageOwnerScopeCurrent,
+  createStorageQueueKeys,
 } = require("../../../.pw-core-tests/core/src/storageOwner.js");
 
 test("selecting the same owner does not invalidate current work", () => {

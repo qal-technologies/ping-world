@@ -39,6 +39,7 @@ on:
       - "src/app/api/quiz-attempts/**"
       - "src/app/api/quiz-responses/**"
       - "src/app/api/quizzes/**"
+      - "src/lib/storage-utils.ts"
       - "package.json"
       - "package-lock.json"
       - "tsconfig.json"
