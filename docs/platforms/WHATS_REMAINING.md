@@ -163,10 +163,10 @@ See [Part 2](./WHATS_REMAINING_02.md) for the full dependency replacement sequen
 
 ## 9. Website quality, theming and compact interaction patterns
 
-- [ ] Remove AI-looking decorative additions, generic filler, unnecessary visual effects and add-ons; retain Ping World's established identity and purposeful product features.
-- [ ] Audit every route and conditionally render sections, components and screens only when needed. Add Suspense boundaries, skeletons, progress indicators, empty states and error recovery where they improve real loading states.
+- [ ] Unslope the website: remove AI-looking decorative additions, generic filler, unnecessary visual effects and add-ons; retain Ping World's established identity and purposeful product features.
+- [ ] Audit every route and conditionally render sections, components and screens only when needed. Add loaders, Suspense boundaries, skeletons, progress indicators, empty states and error recovery where they improve real loading states.
 - [ ] Reduce UI density: show only the controls and information required for the current task; place secondary/advanced actions behind deliberate disclosure, menus or contextual controls. Avoid nested cards and duplicate actions.
-- [ ] Review current web design patterns, accessibility guidance, platform APIs and relevant user feedback before major feature or UX decisions; record useful sources and distinguish inspiration from copied implementation.
+- [ ] Check current internet sources (websites, articles, posts, documentation, GitHub projects and user feedback) for up-to-date design patterns, accessibility guidance and platform APIs before major feature or UX decisions; record useful sources and distinguish inspiration from copied implementation.
 - [ ] Audit remaining native inputs, selects, pickers and other controls; replace them with shared Ping World controls where appropriate while preserving native semantics for file, date, accessibility and platform-specific cases.
 - [ ] Complete grouped options in the shared Select, including keyboard navigation and accessible group labels. Ensure controlled values resolve to the correct human-readable option title in the trigger, including async/late option loading and custom render values.
 - [ ] Audit all theme profiles against every interactive control state: slider track/thumb/range, progress, checkbox, radio, select, input, focus, hover, active, disabled, validation and loading states.
