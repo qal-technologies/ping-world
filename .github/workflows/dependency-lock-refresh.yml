@@ -107,5 +107,18 @@ jobs:
             echo "All dependency lockfiles are already current."
           else
             git commit -m "chore(deps): refresh platform lockfiles"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            # Rebase the generated lockfile commit if application/docs work landed
+            # while validation was running. This avoids losing the refresh to a
+            # non-fast-forward push without force-updating the shared branch.
+            for attempt in 1 2 3; do
+              git fetch origin "${GITHUB_REF_NAME}"
+              git rebase "origin/${GITHUB_REF_NAME}"
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+                exit 0
+              fi
+              echo "Branch moved during lockfile push (attempt ${attempt}/3); retrying."
+              sleep 2
+            done
+            echo "Could not publish refreshed lockfiles after three attempts."
+            exit 1
           fi
