@@ -586,3 +586,15 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [ ] Add database-backed API integration tests for attempt creation, progress saves and final submission, including concurrent updates and hostile payloads.
 - [ ] Complete browser E2E coverage for authoring, respondent flows, draft recovery, branching/piping, exports, uploads, accessibility and manual grading.
 - [ ] Add explicit Standard/Controlled/Proctored policies and platform-native security adapters only where the host OS exposes reliable capabilities.
+
+
+
+## Main-branch reconciliation and newly requested work — 2 January 2027
+
+- [x] Compared main with platforms-integration from merge base baf50384c7556ee86672884b99d6c428883c3bc4. Main contained two unique commits; platforms-integration contained 42 unique commits at comparison time. The active development branch remains platforms-integration; no development branch exists.
+- [x] Reconciled main's lucide-react and motion dependency updates and synchronized package-lock.json. Preserved the platform branch's Node engine range (>=24.3.0 <25) rather than silently changing CI runtime selection.
+- [x] Verified the platform branch already has grouped/searchable Select primitives and the local PDF.js worker/resources; retained the typed ToolsClient callback rather than copying main's any type.
+- [ ] Await and inspect the full CI run for the reconciliation commit. Do not mark the merge milestone validated until the latest branch head has passing required checks.
+- [ ] Website simplification, conditional rendering/loading states, compact UI, remaining native-control audit, grouped Select trigger labels, complete theme-state coverage and logo colour refinement are tracked in WHATS_REMAINING.md.
+- [ ] Media export-size optimization, first-party archive/compression, multi-media editing/session recovery, platform-specific tool catalogues and device capability assessment are tracked in WHATS_REMAINING.md and WHATS_REMAINING_02.md.
+- [ ] Research current external UX/accessibility/platform sources before major design and implementation decisions; record references when they materially inform the solution.
