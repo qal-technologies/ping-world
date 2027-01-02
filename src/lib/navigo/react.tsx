@@ -540,8 +540,8 @@ export interface NavigoLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement>
   restoreForm?: boolean;
   /** Safe fallback URL if an internal route guard fails */
   fallback?: string;
-  /** Allow external HTTP(S) navigation through the active adapter (default true). */
-  allowExternal?: boolean;
+  /** Explicitly allow full-document external HTTP(S) navigation (default false). */
+  external?: boolean;
   /** Inline guard: boolean or async evaluation function */
   guard?: boolean | (() => boolean | Promise<boolean>);
   /** Automatically prefetch the route when the link is hovered or touched (default: true) */
@@ -591,7 +591,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     preserveForm = false,
     restoreForm = false,
     fallback = '/',
-    allowExternal = true,
+    external = false,
     guard,
     prefetchOnHover = true,
     prefetchOnVisible = false,
@@ -655,8 +655,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     }
 
     // Keep native download, named-window, fragment, modified-click and
-    // non-HTTP actions intact. Same-tab HTTP(S) destinations (including
-    // external origins) pass through Navigo's URL policy and router adapter.
+    // non-HTTP actions intact. External HTTP(S) links require explicit opt-in.
     const navigableTarget = typeof window !== 'undefined'
       ? resolveNavigationTarget(href, window.location.origin)
       : null;
@@ -665,6 +664,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
       (target !== undefined && target !== '' && target !== '_self') ||
       href.startsWith('#') ||
       !navigableTarget ||
+      (navigableTarget.external && !external) ||
       e.button !== 0 ||
       e.ctrlKey ||
       e.metaKey ||
@@ -678,7 +678,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
       replace,
       saveOrigin,
       fallback: navigableTarget.external ? undefined : fallback,
-      allowExternal,
+      external,
       guard,
       preserveForm,
       restoreForm,
