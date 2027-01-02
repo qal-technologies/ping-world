@@ -659,6 +659,11 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     const navigableTarget = typeof window !== 'undefined'
       ? resolveNavigationTarget(href, window.location.origin)
       : null;
+    const looksLikeHttpNavigation = /^(?:https?:|[\\/]{1,2}|\\.\\.?\\/)/i.test(href.trim());
+    if (!navigableTarget && looksLikeHttpNavigation) {
+      e.preventDefault();
+      return;
+    }
     if (navigableTarget?.external && !external) {
       e.preventDefault();
       return;
