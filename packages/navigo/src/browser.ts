@@ -42,6 +42,12 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
       }
       const resolved = resolveTarget(url);
       const destination = resolved.url;
+      if (resolved.external && options.external !== true) {
+        throw new TypeError("External navigation requires external: true.");
+      }
+      if (resolved.external && options.external !== true) {
+        throw new TypeError("External navigation requires external: true.");
+      }
       if (options.hard || resolved.external) {
         if (options.replace) win.location.replace(destination);
         else win.location.assign(destination);
