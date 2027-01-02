@@ -6,6 +6,7 @@ import {
   useReducer,
   useEffect,
   useCallback,
+  useState,
   type ReactNode,
 } from 'react';
 import type { ComposerState, ComposerAction, Platform } from './types';
@@ -13,6 +14,7 @@ import {PINGWORLD_HASHTAG, PINGWORLD_ACCOUNTS} from './constants';
 
 import { useAppContext } from '@/context/AppContext';
 import { HybridStorage } from '@/lib/storage-utils';
+import { createAccountScopeId, createScopedStorageKey } from '@ping-world/core';
 
 // ─── Initial State ───────────────────────────────────────────
 const initialState: ComposerState = {
@@ -287,9 +289,6 @@ function composerReducer(
       };
 
     case 'RESET_COMPOSER_STATE':
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('pw_composer_base_content');
-      }
       return {
         ...initialState,
         connectedAccounts: state.connectedAccounts,
@@ -325,9 +324,31 @@ const ComposerContext = createContext<ComposerContextValue | null>(null);
 
 // ─── Provider ────────────────────────────────────────────────
 export function ComposerProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(composerReducer, initialState);
+  const { user } = useAppContext();
+  const scopeId = createAccountScopeId(user?.id);
 
-  // Online/offline detection
+  // A scope change remounts the reducer provider before rendering the next
+  // account's Composer state, preventing a one-frame draft disclosure.
+  return (
+    <ComposerScopedProvider key={scopeId} scopeId={scopeId}>
+      {children}
+    </ComposerScopedProvider>
+  );
+}
+
+function ComposerScopedProvider({
+  children,
+  scopeId,
+}: {
+  children: ReactNode;
+  scopeId: string;
+}) {
+  const [state, dispatch] = useReducer(composerReducer, initialState);
+  const [scopeHydrated, setScopeHydrated] = useState(false);
+  const baseContentKey = createScopedStorageKey(scopeId, 'composer:base-content');
+  const privacyAcceptedKey = createScopedStorageKey(scopeId, 'composer:privacy-accepted');
+
+  // Online/offline detection is local to this mounted account scope.
   useEffect(() => {
     const setOnline = () => dispatch({ type: 'SET_ONLINE', payload: true });
     const setOffline = () => dispatch({ type: 'SET_ONLINE', payload: false });
@@ -340,33 +361,52 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // jules edit: Restore privacy acceptance and draft base content from localStorage
+  // Restore only this account's Composer data. The old unscoped keys are
+  // intentionally not read because their original account owner is unknown.
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const accepted = localStorage.getItem('composer_privacy_accepted');
-      if (accepted === 'true') {
-        dispatch({ type: 'ACCEPT_PRIVACY' });
+      try {
+        if (localStorage.getItem(privacyAcceptedKey) === 'true') {
+          dispatch({ type: 'ACCEPT_PRIVACY' });
+        }
+        const cachedText = localStorage.getItem(baseContentKey);
+        if (cachedText !== null) {
+          dispatch({ type: 'SET_BASE_CONTENT', payload: cachedText });
+        }
+      } catch {
+        // Composer remains usable in private browsing or storage-restricted contexts.
       }
-      const cachedText = localStorage.getItem('pw_composer_base_content');
-      if (cachedText) {
-        dispatch({ type: 'SET_BASE_CONTENT', payload: cachedText });
+    }
+    setScopeHydrated(true);
+  }, [baseContentKey, privacyAcceptedKey]);
+
+  // Do not write the initial empty reducer state before the scoped draft has
+  // been restored. Empty content removes the scoped key after an explicit reset.
+  useEffect(() => {
+    if (!scopeHydrated || typeof window === 'undefined') return;
+    try {
+      if (state.baseContent) {
+        localStorage.setItem(baseContentKey, state.baseContent);
+      } else {
+        localStorage.removeItem(baseContentKey);
       }
+    } catch {
+      // Storage failure must not block editing; the draft remains in memory.
     }
-  }, []);
+  }, [state.baseContent, baseContentKey, scopeHydrated]);
 
-  // jules edit: Auto-save draft base content on change
   useEffect(() => {
-    if (typeof window !== 'undefined' && state.baseContent) {
-      localStorage.setItem('pw_composer_base_content', state.baseContent);
+    if (!scopeHydrated || typeof window === 'undefined') return;
+    try {
+      if (state.privacyAccepted) {
+        localStorage.setItem(privacyAcceptedKey, 'true');
+      } else {
+        localStorage.removeItem(privacyAcceptedKey);
+      }
+    } catch {
+      // Privacy state remains available for the current session.
     }
-  }, [state.baseContent]);
-
-  // Persist privacy acceptance
-  useEffect(() => {
-    if (state.privacyAccepted && typeof window !== 'undefined') {
-      localStorage.setItem('composer_privacy_accepted', 'true');
-    }
-  }, [state.privacyAccepted]);
+  }, [state.privacyAccepted, privacyAcceptedKey, scopeHydrated]);
 
   const getContentForPlatform = useCallback(
     (platform: Platform) => {
