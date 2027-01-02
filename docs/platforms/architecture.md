@@ -320,3 +320,16 @@ The proof of concept must validate hydration, selector stability, transaction ro
 ## Shared animation and interaction contracts
 
 Animation and interaction engines belong behind platform-neutral contracts, but rendering and native event sources remain adapters. Shared definitions should describe motion intent, timing, cancellation, reduced-motion behavior and lifecycle; web may use browser animation primitives while mobile/desktop can map to native or WebView capabilities. Scroll, touch, pointer, movement, visibility, focus and orientation probes must be capability-gated, cleaned up and never become invasive device fingerprinting. Every gesture-only action needs an accessible non-gesture alternative.
+
+
+### Context store proof of concept — implemented 2 January 2027
+
+The first framework-neutral implementation is available in `packages/core/src/contextStore.ts` and exported from `@ping-world/core` and `@ping-world/core/context-store`.
+
+- `ScopedContextStore<T>` is instantiated with an explicit scope ID; callers create a separate instance for each account/guest scope and must not share mutable instances between SSR requests.
+- Namespaces expose stable snapshots and narrow subscriptions; multi-namespace synchronous transactions publish one committed snapshot and one version increment.
+- Failed synchronous transactions do not publish partial changes. Disposal clears state and subscriptions and rejects subsequent writes.
+- `createAccountScopeId` and `createScopedStorageKey` provide consistent account-scoped identity and persistence-key conventions.
+- This is a framework-neutral engine only. It does not yet include schema migration/version registries, middleware, React hooks, React Native bindings, SSR provider integration, or automatic migration of existing feature stores.
+- Composer's local base draft and privacy-acceptance flag now use account-scoped browser keys. Its provider is keyed by account scope, so switching users remounts the reducer and does not briefly render the previous account's in-memory Composer state. Legacy unscoped Composer keys are not read because their original owner is unknown.
+- Composer's reducer is still a separate React context at this stage; migration into the shared store is explicitly pending. The current Composer state contains browser File references, so its media handles must be separated from serializable context/persistence data before a complete migration.
