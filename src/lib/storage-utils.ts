@@ -1030,7 +1030,9 @@ async function clearScopedCache(
   removeCompletionMarker = false,
   type?: StorageItem['type'],
   ownerId = activeStorageUserId,
+  ownerRevision = storageOwnerRevision,
 ) {
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   if (typeof window === 'undefined' || !scopeId) return;
   const encodedId = encodeURIComponent(scopeId);
   const encodedOwnerId = encodeURIComponent(ownerId);
@@ -1176,6 +1178,7 @@ async function clearScopedCache(
             'draft',
             draftRows.filter((row) => row.id !== draftKey),
             ownerId,
+            ownerRevision,
           );
         }
         // Legacy draft snapshots are keyed by assessment id; remove only matching
