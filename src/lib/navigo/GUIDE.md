@@ -105,7 +105,7 @@ Adapter contract:
 ## URL and route rules
 
 - Safe same-origin HTTP(S) destinations are normalized to app paths and sent to the host SPA router.
-- Safe external HTTP(S) destinations are allowed by default, run global Navigo hooks, and are dispatched through the adapter's hard-navigation callback; they are never passed to SPA `push`/`replace`.
+- External HTTP(S) destinations are rejected by default. Set `external: true` on an individual call or `external` on `NavigoLink` to opt in; opted-in destinations run global hooks and use the adapter's hard-navigation callback, never SPA `push`/`replace`.
 - Credential-bearing URLs, dangerous protocols, malformed encodings, encoded separators, traversal and ambiguous backslash URLs are rejected.
 - Backslashes, control characters, malformed percent encoding, encoded separators and dot-segment traversal are rejected.
 - Query serialization is bounded; arrays are appended in a predictable order and unsupported values fail validation.
