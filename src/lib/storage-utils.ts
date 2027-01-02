@@ -1214,6 +1214,8 @@ async function clearQuizResponsePageCache(
   quizId: string,
   ownerId = activeStorageUserId,
 ) {
+  const ownerRevision = storageOwnerRevision;
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   if (typeof window === 'undefined' || !quizId) return;
   const encodedQuizId = encodeURIComponent(quizId);
   const encodedOwnerId = encodeURIComponent(ownerId);
