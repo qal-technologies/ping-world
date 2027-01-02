@@ -1562,7 +1562,7 @@ export const HybridStorage = {
         throw new Error(
           'The quit request could not be saved for later cleanup.',
         );
-      await this.deleteQuizAttemptDraft(quizId);
+      await this.deleteQuizAttemptDraft(quizId, queueOwner);
       return { success: true, queued: true };
     }
     const response = await fetch('/api/quiz-attempts', {
@@ -1576,18 +1576,19 @@ export const HybridStorage = {
       throw new Error(
         payload?.error || 'The attempt could not be closed. Please retry.',
       );
-    await this.deleteQuizAttemptDraft(quizId);
+    await this.deleteQuizAttemptDraft(quizId, queueOwner);
     return payload as { success: true; completed?: boolean };
   },
   async getCacheCounts() {
+    const owner = activeStorageUserId;
     const [quizzes, drafts, messages, documents, links, history] =
       await Promise.all([
-        readLocal('quiz'),
-        readLocal('draft'),
-        readLocal('message'),
-        readLocal('document'),
-        readLocal('link'),
-        readLocal('composer_history'),
+        readLocal('quiz', owner),
+        readLocal('draft', owner),
+        readLocal('message', owner),
+        readLocal('document', owner),
+        readLocal('link', owner),
+        readLocal('composer_history', owner),
       ]);
     return {
       quizzes: quizzes.length + drafts.length,
