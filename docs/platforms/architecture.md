@@ -43,6 +43,7 @@ A tool describes its capabilities and supported execution modes. A runtime adapt
 - Browser and desktop WebView use local storage for lightweight, non-secret preferences. Mobile uses AsyncStorage for lightweight, non-secret preferences.
 - Never store secrets or large file payloads in these preference stores. Sensitive material requires a purpose-built secure storage design.
 - Local processing is preferred by default; network processing and analytics require explicit product decisions and consent.
+- HybridStorage keeps IndexedDB mechanics in `src/lib/storage-cache.ts` and pure account-generation/queue-key contracts in `packages/core/src/storageOwner.ts`; `src/lib/storage-utils.ts` remains the compatibility facade while consumers migrate. Every async owner-scoped operation must capture an owner generation and reject stale completion rather than consulting a mutable active owner after an await.
 
 ## Interaction and feedback services
 
