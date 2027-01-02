@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   transitionStorageOwner,
   isStorageOwnerScopeCurrent,
+  createStorageOwnerController,
   createStorageQueueKeys,
 } = require("../../../.pw-core-tests/core/src/storageOwner.js");
 
@@ -56,4 +57,15 @@ test("offline queue keys safely encode owner identifiers", () => {
   assert.equal(keys.responses, "queue:tenant%2Fuser%3A42");
   assert.equal(keys.attemptQuits, "quiz_attempt_quits:tenant%2Fuser%3A42");
   assert.equal(keys.quizDeletes, "quiz_deletes:tenant%2Fuser%3A42");
+});
+
+test("owner controllers isolate independent runtime contexts", () => {
+  const tabA = createStorageOwnerController("account-a");
+  const tabB = createStorageOwnerController("account-b");
+  const capturedA = tabA.capture();
+  assert.equal(tabA.isCurrent(capturedA), true);
+  assert.equal(tabB.isCurrent(capturedA), false);
+  tabA.activate("account-c");
+  assert.equal(tabA.isCurrent(capturedA), false);
+  assert.equal(tabB.ownerId, "account-b");
 });
