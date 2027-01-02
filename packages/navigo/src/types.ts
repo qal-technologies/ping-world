@@ -104,8 +104,8 @@ export interface NavigateOptions {
   readonly params?: QueryParams;
   /** Ask the adapter to avoid its SPA router and perform a full-document navigation. */
   readonly hard?: boolean;
-  /** Allow external HTTP(S) destinations (default true). They always use hard navigation. */
-  readonly allowExternal?: boolean;
+  /** Opt in to an external HTTP(S) destination. Defaults to scoped same-origin navigation. */
+  readonly external?: boolean;
   /** Adapter-specific scroll behavior; false preserves the current position. */
   readonly scroll?: boolean | ScrollBehavior;
   readonly guard?: boolean | ((context: NavigationContext) => boolean | string | Promise<boolean | string>);
