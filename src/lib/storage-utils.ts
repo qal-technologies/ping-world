@@ -1,8 +1,9 @@
 import type { Quiz } from '@ping-world/contracts';
 import {
   isStorageOwnerScopeCurrent,
+  normalizeQuizCustomUrl,
   transitionStorageOwner,
-} from '@ping-world/core/storage-owner';
+} from '@ping-world/core';
 import {
   abandonedNamespaceCleanup,
   CACHE_STORE_NAME,
@@ -15,7 +16,7 @@ import {
   removeLocalDurableCopies,
   writeCacheValue,
 } from './storage-cache';
-import { normalizeQuizCustomUrl } from '@ping-world/core';
+
 import { supabase, supabaseStorage } from './supabase';
 import { optimizeImageForStorage } from './media-optimization';
 import { unpackPingWorldMediaUrl } from '@/lib/quiz/quiz-piping';
