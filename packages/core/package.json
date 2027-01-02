@@ -26,6 +26,7 @@
     "./live-quiz-projection": "./src/liveQuizProjection.ts",
     "./duration": "./src/duration.ts",
     "./calculation": "./src/calculationEngine.ts",
-    "./quiz-share-url": "./src/quizShareUrl.ts"
+    "./quiz-share-url": "./src/quizShareUrl.ts",
+    "./context-store": "./src/contextStore.ts"
   }
 }
