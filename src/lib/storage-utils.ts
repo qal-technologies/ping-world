@@ -1181,7 +1181,11 @@ async function clearQuizResponsePageCache(quizId: string) {
   if (db) await pruneEmptyCacheStore(db);
 }
 
-async function insertQuizResponse(quizId: string, response: any) {
+async function insertQuizResponse(
+  quizId: string,
+  response: any,
+  ownerId = activeStorageUserId,
+) {
   // A previous request may have committed the response even if the browser
   // lost its confirmation. Check the attempt's idempotency key before trying
   // to re-upload files, since the successful save removes upload authorization.
@@ -1209,6 +1213,7 @@ async function insertQuizResponse(quizId: string, response: any) {
       (await HybridStorage.getAttemptResponseDraft(
         quizId,
         response.attemptId,
+        ownerId,
       )) || response
     : response;
   const answers =
@@ -1216,7 +1221,7 @@ async function insertQuizResponse(quizId: string, response: any) {
       persistedResponse.answers || []
     : await externalizeResponseMedia(quizId, persistedResponse);
   if (response.attemptId && response.attemptToken) {
-    const draft = await HybridStorage.getQuizAttemptDraft(quizId);
+    const draft = await HybridStorage.getQuizAttemptDraft(quizId, ownerId);
     if (
       !draft ||
       draft.attemptId !== response.attemptId ||
@@ -1256,7 +1261,7 @@ async function insertQuizResponse(quizId: string, response: any) {
     }
     draft.answers = attemptAnswers;
     draft.remoteStarted = true;
-    await HybridStorage.saveQuizAttemptDraft(quizId, draft);
+    await HybridStorage.saveQuizAttemptDraft(quizId, draft, ownerId);
   }
   const { data: authSession } = await supabase.auth.getSession();
   const accessToken = authSession.session?.access_token || '';
@@ -1408,7 +1413,7 @@ async function flushPendingResponses(ownerId = activeStorageUserId) {
   for (let index = 0; index < pending.length; index++) {
     const item = pending[index];
     try {
-      const saved = await insertQuizResponse(item.quizId, item.response);
+      const saved = await insertQuizResponse(item.quizId, item.response, ownerId);
       if (!saved || typeof saved !== 'object' || saved.success !== true) break;
       if (item.response?.attemptId) {
         const draftKey = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(item.quizId)}`;
@@ -1846,8 +1851,12 @@ export const HybridStorage = {
     return removed;
   },
 
-  async saveQuizAttemptDraft(quizId: string, draft: Record<string, unknown>) {
-    const key = `quiz_attempt:${encodeURIComponent(activeStorageUserId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
+  async saveQuizAttemptDraft(
+    quizId: string,
+    draft: Record<string, unknown>,
+    ownerId = activeStorageUserId,
+  ) {
+    const key = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
     if (!(await writeCacheValue(key, { ...draft, updatedAt: Date.now() }))) {
       throw new Error(
         'Assessment progress could not be saved to IndexedDB on this device.',
@@ -1857,13 +1866,14 @@ export const HybridStorage = {
 
   async getQuizAttemptDraft(
     quizId: string,
+    ownerId = activeStorageUserId,
   ): Promise<Record<string, any> | null> {
-    const key = `quiz_attempt:${encodeURIComponent(activeStorageUserId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
+    const key = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
     return readCacheValue<Record<string, any>>(key);
   },
 
-  async deleteQuizAttemptDraft(quizId: string) {
-    const key = `quiz_attempt:${encodeURIComponent(activeStorageUserId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
+  async deleteQuizAttemptDraft(quizId: string, ownerId = activeStorageUserId) {
+    const key = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
     if (!(await deleteCacheValue(key)))
       throw new Error(
         'Assessment attempt cache could not be cleared from IndexedDB.',
@@ -1908,6 +1918,7 @@ export const HybridStorage = {
   async storeAttemptResponseDraft(
     quizId: string,
     response: Record<string, any>,
+    ownerId = activeStorageUserId,
   ) {
     const answers = await externalizeResponseMedia(quizId, response);
     const compactResponse = {
@@ -1915,7 +1926,7 @@ export const HybridStorage = {
       answers,
       responseMediaExternalized: true,
     };
-    const key = `quiz_submission:${encodeURIComponent(activeStorageUserId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(String(response.attemptId || response.submissionId || 'pending'))}`;
+    const key = `quiz_submission:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(String(response.attemptId || response.submissionId || 'pending'))}`;
     if (!(await writeCacheValue(key, compactResponse))) {
       throw new Error(
         'The response could not be cached in IndexedDB on this device.',
@@ -1924,13 +1935,21 @@ export const HybridStorage = {
     return compactResponse;
   },
 
-  async getAttemptResponseDraft(quizId: string, attemptId: string) {
-    const key = `quiz_submission:${encodeURIComponent(activeStorageUserId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(attemptId)}`;
+  async getAttemptResponseDraft(
+    quizId: string,
+    attemptId: string,
+    ownerId = activeStorageUserId,
+  ) {
+    const key = `quiz_submission:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(attemptId)}`;
     return readCacheValue<Record<string, any>>(key);
   },
 
-  async deleteAttemptResponseDraft(quizId: string, attemptId: string) {
-    const key = `quiz_submission:${encodeURIComponent(activeStorageUserId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(attemptId)}`;
+  async deleteAttemptResponseDraft(
+    quizId: string,
+    attemptId: string,
+    ownerId = activeStorageUserId,
+  ) {
+    const key = `quiz_submission:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(attemptId)}`;
     if (!(await deleteCacheValue(key)))
       throw new Error(
         'Assessment response cache could not be cleared from IndexedDB.',
