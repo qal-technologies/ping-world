@@ -2707,6 +2707,7 @@ export const HybridStorage = {
     response: any,
     options?: { requireRemote?: boolean },
   ) {
+    const responseOwner = activeStorageUserId;
     if (options?.requireRemote && !isOnline()) {
       throw new Error(
         'You are offline. Reconnect to the internet and try submitting again.',
@@ -2725,21 +2726,22 @@ export const HybridStorage = {
       timestamp: response.timestamp || new Date().toISOString(),
     };
     if (isOnline()) {
-      if (!options?.requireRemote) await flushPendingResponses();
+      if (!options?.requireRemote) await flushPendingResponses(responseOwner);
       try {
         responseToSave = {
           ...responseToSave,
           answers: await externalizeResponseMedia(quizId, responseToSave),
           responseMediaExternalized: true,
         };
-        const saved = await insertQuizResponse(quizId, responseToSave);
+        const saved = await insertQuizResponse(quizId, responseToSave, responseOwner);
         if (saved) {
           if (responseToSave.attemptId)
             await this.deleteAttemptResponseDraft(
               quizId,
               responseToSave.attemptId,
+              responseOwner,
             ).catch(() => {});
-          await clearScopedCache(quizId, false, 'quiz');
+          await clearScopedCache(quizId, false, 'quiz', responseOwner);
           if (typeof window !== 'undefined') {
             window.dispatchEvent(
               new CustomEvent('pw_responses_updated', { detail: { quizId } }),
@@ -2767,7 +2769,7 @@ export const HybridStorage = {
     }
     const queued = { quizId, response: responseToSave };
     try {
-      const queueOwner = activeStorageUserId;
+      const queueOwner = responseOwner;
       const queueKey = pendingResponsesKey(queueOwner);
       let current =
         (await readCacheValue<Array<{ quizId: string; response: any }>>(
