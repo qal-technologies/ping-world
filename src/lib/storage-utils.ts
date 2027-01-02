@@ -1265,7 +1265,7 @@ async function clearQuizResponsePageCache(
       changed = true;
       return { ...item, content: { ...item.content, responses } };
     });
-    if (changed) await writeLocal('quiz', updated, owner);
+    if (changed) await writeLocal('quiz', updated, owner, ownerRevision);
   }
   if (db) await pruneEmptyCacheStore(db);
 }
@@ -2662,7 +2662,7 @@ export const HybridStorage = {
             const refreshed = await readLocal(type, saveOwner);
             const i = refreshed.findIndex((r) => r.id === item.id);
             if (i >= 0) refreshed[i].is_synced = true;
-            await writeLocal(type, refreshed, saveOwner);
+            await writeLocal(type, refreshed, saveOwner, saveRevision);
             if (typeof window !== 'undefined') {
               window.dispatchEvent(
                 new CustomEvent('pw_sync_status', {
@@ -2707,7 +2707,7 @@ export const HybridStorage = {
               const refreshed = await readLocal(type, saveOwner);
               const i = refreshed.findIndex((r) => r.id === item.id);
               if (i >= 0) refreshed[i].is_synced = true;
-              await writeLocal(type, refreshed, saveOwner);
+              await writeLocal(type, refreshed, saveOwner, saveRevision);
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(
                   new CustomEvent('pw_sync_status', {
@@ -2892,6 +2892,7 @@ export const HybridStorage = {
               },
             ],
             owner,
+            ownerRevision,
           );
         }
       }
