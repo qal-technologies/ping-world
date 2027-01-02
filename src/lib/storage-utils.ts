@@ -1992,7 +1992,7 @@ export const HybridStorage = {
     isLocalOnly?: boolean;
     isCached?: boolean;
   }> {
-    const cacheOwner = cacheOwner;
+    const cacheOwner = activeStorageUserId;
     let session = null;
     try {
       const { data } = await supabase.auth.getSession();
@@ -2584,10 +2584,9 @@ export const HybridStorage = {
   ): Promise<Quiz | null> {
     if (!id) return null;
     const currentUserId = await getActiveUserId();
-    if (currentUserId && currentUserId !== activeStorageUserId) {
-      await setActiveStorageUser(currentUserId);
-    }
-    const cacheOwner = activeStorageUserId;
+    const cacheOwner = currentUserId || activeStorageUserId;
+    if (cacheOwner !== activeStorageUserId)
+      await setActiveStorageUser(cacheOwner);
     const local = await readLocal('quiz', cacheOwner);
     const localFlat = flattenItems(local);
     let exactQuiz = localFlat.find(
