@@ -949,10 +949,11 @@ async function clearScopedCache(
   scopeId: string,
   removeCompletionMarker = false,
   type?: StorageItem['type'],
+  ownerId = activeStorageUserId,
 ) {
   if (typeof window === 'undefined' || !scopeId) return;
   const encodedId = encodeURIComponent(scopeId);
-  const encodedOwnerId = encodeURIComponent(activeStorageUserId);
+  const encodedOwnerId = encodeURIComponent(ownerId);
   const db = await openCacheDb();
   const dbType = type || 'quiz';
   if (db) {
@@ -991,7 +992,7 @@ async function clearScopedCache(
               }
               if (
                 key.startsWith('queue:') &&
-                (removeCompletionMarker || key === pendingResponsesKey())
+                (removeCompletionMarker || key === pendingResponsesKey(ownerId))
               ) {
                 const queueRequest = store.get(rawKey);
                 queueRequest.onsuccess = () => {
@@ -1088,12 +1089,12 @@ async function clearScopedCache(
     if (removeCompletionMarker) {
       try {
         const draftKey = `draft-${scopeId}`;
-        const draftRows = await readLocal('draft', activeStorageUserId);
+        const draftRows = await readLocal('draft', ownerId);
         if (draftRows.some((row) => row.id === draftKey)) {
           await writeLocal(
             'draft',
             draftRows.filter((row) => row.id !== draftKey),
-            activeStorageUserId,
+            ownerId,
           );
         }
         // Legacy draft snapshots are keyed by assessment id; remove only matching
@@ -1127,9 +1128,13 @@ async function clearScopedCache(
   if (db) await pruneEmptyCacheStore(db);
 }
 
-async function clearQuizResponsePageCache(quizId: string) {
+async function clearQuizResponsePageCache(
+  quizId: string,
+  ownerId = activeStorageUserId,
+) {
   if (typeof window === 'undefined' || !quizId) return;
   const encodedQuizId = encodeURIComponent(quizId);
+  const encodedOwnerId = encodeURIComponent(ownerId);
   const db = await openCacheDb();
   if (db) {
     await new Promise<void>((resolve) => {
@@ -1142,6 +1147,7 @@ async function clearQuizResponsePageCache(quizId: string) {
             const key = String(rawKey);
             if (
               key.includes('quiz_responses:') &&
+              key.includes(encodedOwnerId) &&
               (key.includes(quizId) || key.includes(encodedQuizId))
             )
               store.delete(rawKey);
@@ -1158,6 +1164,7 @@ async function clearQuizResponsePageCache(quizId: string) {
   for (const key of Object.keys(localStorage)) {
     if (
       key.includes('quiz_responses:') &&
+      key.includes(encodedOwnerId) &&
       (key.includes(quizId) || key.includes(encodedQuizId))
     )
       localStorage.removeItem(key);
@@ -1165,7 +1172,7 @@ async function clearQuizResponsePageCache(quizId: string) {
 
   // Remove response snapshots from local quiz objects while retaining the
   // quiz and its authoring data.
-  for (const owner of new Set([activeStorageUserId, 'guest'])) {
+  for (const owner of [ownerId]) {
     const quizzes = await readLocal('quiz', owner);
     let changed = false;
     const updated = quizzes.map((item) => {
@@ -2789,7 +2796,7 @@ export const HybridStorage = {
       }
       if (activeStorageUserId !== owner) return false;
       await writeLocal(type, retained, owner);
-      await clearScopedCache(id, true, type);
+      await clearScopedCache(id, true, type, owner);
       return true;
     }
     // Non-quiz records are removed locally first and then synced remotely.
