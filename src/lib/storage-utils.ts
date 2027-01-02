@@ -1,9 +1,8 @@
 import type { Quiz } from '@ping-world/contracts';
 import {
+  createStorageOwnerController,
   createStorageQueueKeys,
-  isStorageOwnerScopeCurrent,
   normalizeQuizCustomUrl,
-  transitionStorageOwner,
 } from '@ping-world/core';
 import {
   abandonedNamespaceCleanup,
@@ -96,8 +95,7 @@ const tableName = (type: StorageItem['type']) => {
   return table;
 };
 
-let activeStorageUserId = 'guest';
-let storageOwnerRevision = 0;
+const storageOwner = createStorageOwnerController('guest');
 let localAttemptSessionId: string | null = null;
 function getAttemptSessionId() {
   if (localAttemptSessionId) return localAttemptSessionId;
@@ -126,7 +124,7 @@ function createUuid(): string {
 
 async function readLocal(
   type: StorageItem['type'],
-  owner = activeStorageUserId,
+  owner = storageOwner.ownerId,
 ): Promise<StorageItem[]> {
   removeLocalDurableCopies();
   try {
@@ -196,7 +194,7 @@ async function readLocal(
 async function writeLocal(
   type: StorageItem['type'],
   list: StorageItem[],
-  owner = activeStorageUserId,
+  owner = storageOwner.ownerId,
   ownerRevision?: number,
 ): Promise<boolean> {
   if (
@@ -299,22 +297,12 @@ async function writeLocal(
 }
 
 async function setActiveStorageUser(userId?: string | null) {
-  const nextScope = transitionStorageOwner(
-    activeStorageUserId,
-    storageOwnerRevision,
-    userId || 'guest',
-  );
-  activeStorageUserId = nextScope.ownerId;
-  storageOwnerRevision = nextScope.revision;
+  storageOwner.activate(userId || 'guest');
 }
 
 /** Check both owner identity and generation to reject stale A→B→A operations. */
 function isCurrentStorageOwner(ownerId: string, revision: number) {
-  return isStorageOwnerScopeCurrent(
-    activeStorageUserId,
-    storageOwnerRevision,
-    { ownerId, revision },
-  );
+  return storageOwner.isCurrent({ ownerId, revision });
 }
 
 // ---------------------------------------------------------------------------
@@ -324,8 +312,8 @@ function isCurrentStorageOwner(ownerId: string, revision: number) {
 async function mergeIntoLocal(
   type: StorageItem['type'],
   remoteRows: any[],
-  owner = activeStorageUserId,
-  ownerRevision = storageOwnerRevision,
+  owner = storageOwner.ownerId,
+  ownerRevision = storageOwner.revision,
 ) {
   if (!isCurrentStorageOwner(owner, ownerRevision)) return [];
   const local = await readLocal(type, owner);
@@ -416,14 +404,14 @@ async function getActiveUserId(): Promise<string | null> {
 async function resolveStorageOwnerScope(
   ownerHint?: string,
 ): Promise<{ ownerId: string; revision: number } | null> {
-  const startingRevision = storageOwnerRevision;
+  const startingRevision = storageOwner.revision;
   const currentUserId = await getActiveUserId();
-  if (storageOwnerRevision !== startingRevision) return null;
-  if (ownerHint && ownerHint !== activeStorageUserId) return null;
+  if (storageOwner.revision !== startingRevision) return null;
+  if (ownerHint && ownerHint !== storageOwner.ownerId) return null;
   if (ownerHint && currentUserId && currentUserId !== ownerHint) return null;
-  const ownerId = ownerHint || currentUserId || activeStorageUserId;
-  if (ownerId !== activeStorageUserId) await setActiveStorageUser(ownerId);
-  const revision = storageOwnerRevision;
+  const ownerId = ownerHint || currentUserId || storageOwner.ownerId;
+  if (ownerId !== storageOwner.ownerId) await setActiveStorageUser(ownerId);
+  const revision = storageOwner.revision;
   return isCurrentStorageOwner(ownerId, revision) ? { ownerId, revision } : null;
 }
 
@@ -745,11 +733,11 @@ async function buildSupabasePayload(
 async function syncFromRemote(
   type: StorageItem['type'],
   onUpdate?: (items: any[]) => void,
-  ownerId = activeStorageUserId,
+  ownerId = storageOwner.ownerId,
 ) {
   if (!isOnline() || LOCAL_ONLY_TYPES.includes(type)) return;
   const cacheOwner = ownerId;
-  const ownerRevision = storageOwnerRevision;
+  const ownerRevision = storageOwner.revision;
 
   try {
     // Route 'games' (Tournament Standings) directly to Firebase Firestore collections
@@ -887,11 +875,11 @@ async function syncFromRemote(
 
 async function pushUnsyncedItems(
   type: StorageItem['type'],
-  ownerId = activeStorageUserId,
+  ownerId = storageOwner.ownerId,
 ) {
   if (!isOnline() || LOCAL_ONLY_TYPES.includes(type)) return;
   const syncOwner = ownerId;
-  const ownerRevision = storageOwnerRevision;
+  const ownerRevision = storageOwner.revision;
 
   try {
     const userId = await getActiveUserId();
@@ -982,17 +970,17 @@ async function pushUnsyncedItems(
 
 const ALL_TYPES: StorageItem['type'][] = ['quiz', 'message', 'link', 'games'];
 
-const pendingResponsesKey = (ownerId = activeStorageUserId) =>
+const pendingResponsesKey = (ownerId = storageOwner.ownerId) =>
   createStorageQueueKeys(ownerId).responses;
-const pendingAttemptQuitsKey = (ownerId = activeStorageUserId) =>
+const pendingAttemptQuitsKey = (ownerId = storageOwner.ownerId) =>
   createStorageQueueKeys(ownerId).attemptQuits;
-const pendingQuizDeletesKey = (ownerId = activeStorageUserId) =>
+const pendingQuizDeletesKey = (ownerId = storageOwner.ownerId) =>
   createStorageQueueKeys(ownerId).quizDeletes;
 
-async function flushPendingQuizDeletes(ownerId = activeStorageUserId) {
+async function flushPendingQuizDeletes(ownerId = storageOwner.ownerId) {
   if (!isOnline() || ownerId === 'guest') return;
   const queueKey = pendingQuizDeletesKey(ownerId);
-  const ownerRevision = storageOwnerRevision;
+  const ownerRevision = storageOwner.revision;
   if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   const pending = (await readCacheValue<string[]>(queueKey)) || [];
   if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
@@ -1029,8 +1017,8 @@ async function clearScopedCache(
   scopeId: string,
   removeCompletionMarker = false,
   type?: StorageItem['type'],
-  ownerId = activeStorageUserId,
-  ownerRevision = storageOwnerRevision,
+  ownerId = storageOwner.ownerId,
+  ownerRevision = storageOwner.revision,
 ) {
   if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   if (typeof window === 'undefined' || !scopeId) return;
@@ -1215,9 +1203,9 @@ async function clearScopedCache(
 
 async function clearQuizResponsePageCache(
   quizId: string,
-  ownerId = activeStorageUserId,
+  ownerId = storageOwner.ownerId,
 ) {
-  const ownerRevision = storageOwnerRevision;
+  const ownerRevision = storageOwner.revision;
   if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   if (typeof window === 'undefined' || !quizId) return;
   const encodedQuizId = encodeURIComponent(quizId);
@@ -1278,8 +1266,8 @@ async function clearQuizResponsePageCache(
 async function insertQuizResponse(
   quizId: string,
   response: any,
-  ownerId = activeStorageUserId,
-  ownerRevision = storageOwnerRevision,
+  ownerId = storageOwner.ownerId,
+  ownerRevision = storageOwner.revision,
 ) {
   if (!isCurrentStorageOwner(ownerId, ownerRevision)) return false;
   // A previous request may have committed the response even if the browser
@@ -1500,9 +1488,9 @@ async function externalizeResponseMedia(quizId: string, response: any) {
   );
 }
 
-async function flushPendingResponses(ownerId = activeStorageUserId) {
+async function flushPendingResponses(ownerId = storageOwner.ownerId) {
   if (!isOnline() || typeof window === 'undefined') return;
-  const ownerRevision = storageOwnerRevision;
+  const ownerRevision = storageOwner.revision;
   if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   const queueKey = pendingResponsesKey(ownerId);
   let pending: Array<{ quizId: string; response: any }>;
@@ -1537,9 +1525,9 @@ async function flushPendingResponses(ownerId = activeStorageUserId) {
   }
 }
 
-async function flushPendingAttemptQuits(ownerId = activeStorageUserId) {
+async function flushPendingAttemptQuits(ownerId = storageOwner.ownerId) {
   if (!isOnline() || typeof window === 'undefined') return;
-  const ownerRevision = storageOwnerRevision;
+  const ownerRevision = storageOwner.revision;
   if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   const queueKey = pendingAttemptQuitsKey(ownerId);
   const pending =
@@ -1581,7 +1569,7 @@ if (typeof window !== 'undefined') {
       try {
         const userId = await getActiveUserId();
         if (!userId) return;
-        if (userId !== activeStorageUserId) await setActiveStorageUser(userId);
+        if (userId !== storageOwner.ownerId) await setActiveStorageUser(userId);
         for (const type of ALL_TYPES) {
           await pushUnsyncedItems(type, userId);
           await syncFromRemote(type, undefined, userId);
@@ -1603,9 +1591,9 @@ if (typeof window !== 'undefined') {
 export const HybridStorage = {
   async getOfflineValue<T>(key: string): Promise<T | null> {
     const currentUserId = await getActiveUserId();
-    const owner = currentUserId || activeStorageUserId;
-    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
-    const ownerRevision = storageOwnerRevision;
+    const owner = currentUserId || storageOwner.ownerId;
+    if (owner !== storageOwner.ownerId) await setActiveStorageUser(owner);
+    const ownerRevision = storageOwner.revision;
     if (!isCurrentStorageOwner(owner, ownerRevision)) return null;
     const value = await readCacheValue<T>(`app:${encodeURIComponent(owner)}:${key}`);
     return isCurrentStorageOwner(owner, ownerRevision) ? value : null;
@@ -1613,9 +1601,9 @@ export const HybridStorage = {
   },
   async setOfflineValue<T>(key: string, value: T): Promise<void> {
     const currentUserId = await getActiveUserId();
-    const owner = currentUserId || activeStorageUserId;
-    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
-    const ownerRevision = storageOwnerRevision;
+    const owner = currentUserId || storageOwner.ownerId;
+    if (owner !== storageOwner.ownerId) await setActiveStorageUser(owner);
+    const ownerRevision = storageOwner.revision;
     if (!isCurrentStorageOwner(owner, ownerRevision))
       throw new Error('The active account changed before the cache write.');
     if (
@@ -1630,9 +1618,9 @@ export const HybridStorage = {
   },
   async removeOfflineValue(key: string): Promise<void> {
     const currentUserId = await getActiveUserId();
-    const owner = currentUserId || activeStorageUserId;
-    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
-    const ownerRevision = storageOwnerRevision;
+    const owner = currentUserId || storageOwner.ownerId;
+    if (owner !== storageOwner.ownerId) await setActiveStorageUser(owner);
+    const ownerRevision = storageOwner.revision;
     if (!isCurrentStorageOwner(owner, ownerRevision))
       throw new Error('The active account changed before the cache removal.');
     if (
@@ -1707,9 +1695,9 @@ export const HybridStorage = {
   },
   async getCacheCounts() {
     const currentUserId = await getActiveUserId();
-    const owner = currentUserId || activeStorageUserId;
-    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
-    const ownerRevision = storageOwnerRevision;
+    const owner = currentUserId || storageOwner.ownerId;
+    if (owner !== storageOwner.ownerId) await setActiveStorageUser(owner);
+    const ownerRevision = storageOwner.revision;
     const [quizzes, drafts, messages, documents, links, history] =
       await Promise.all([
         readLocal('quiz', owner),
@@ -1738,9 +1726,9 @@ export const HybridStorage = {
     id?: string,
   ): Promise<number> {
     const currentUserId = await getActiveUserId();
-    const owner = currentUserId || activeStorageUserId;
-    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
-    const ownerRevision = storageOwnerRevision;
+    const owner = currentUserId || storageOwner.ownerId;
+    if (owner !== storageOwner.ownerId) await setActiveStorageUser(owner);
+    const ownerRevision = storageOwner.revision;
     if (type === 'quiz_response') {
       try {
         const {
@@ -2190,10 +2178,10 @@ export const HybridStorage = {
     isCached?: boolean;
   }> {
     const currentUserId = await getActiveUserId();
-    const cacheOwner = currentUserId || activeStorageUserId;
-    if (cacheOwner !== activeStorageUserId)
+    const cacheOwner = currentUserId || storageOwner.ownerId;
+    if (cacheOwner !== storageOwner.ownerId)
       await setActiveStorageUser(cacheOwner);
-    const ownerRevision = storageOwnerRevision;
+    const ownerRevision = storageOwner.revision;
     let session = null;
     try {
       const { data } = await supabase.auth.getSession();
@@ -2521,10 +2509,10 @@ export const HybridStorage = {
     options: { requireRemote?: boolean } = {},
   ) {
     const currentUserId = await getActiveUserId();
-    const saveOwner = currentUserId || activeStorageUserId;
-    if (saveOwner !== activeStorageUserId)
+    const saveOwner = currentUserId || storageOwner.ownerId;
+    if (saveOwner !== storageOwner.ownerId)
       await setActiveStorageUser(saveOwner);
-    const saveRevision = storageOwnerRevision;
+    const saveRevision = storageOwner.revision;
     if (!isCurrentStorageOwner(saveOwner, saveRevision))
       throw new Error('The active account changed before the save could begin.');
     const timestamp = new Date().toISOString();
@@ -2749,10 +2737,10 @@ export const HybridStorage = {
     onUpdate?: (items: any[]) => void,
   ): Promise<any[]> {
     const currentUserId = await getActiveUserId();
-    const cacheOwner = currentUserId || activeStorageUserId;
-    if (cacheOwner !== activeStorageUserId)
+    const cacheOwner = currentUserId || storageOwner.ownerId;
+    if (cacheOwner !== storageOwner.ownerId)
       await setActiveStorageUser(cacheOwner);
-    const ownerRevision = storageOwnerRevision;
+    const ownerRevision = storageOwner.revision;
     if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return [];
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
       void navigator.storage.persist().catch(() => false);
@@ -2818,10 +2806,10 @@ export const HybridStorage = {
   ): Promise<Quiz | null> {
     if (!id) return null;
     const currentUserId = await getActiveUserId();
-    const cacheOwner = currentUserId || activeStorageUserId;
-    if (cacheOwner !== activeStorageUserId)
+    const cacheOwner = currentUserId || storageOwner.ownerId;
+    if (cacheOwner !== storageOwner.ownerId)
       await setActiveStorageUser(cacheOwner);
-    const ownerRevision = storageOwnerRevision;
+    const ownerRevision = storageOwner.revision;
     if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return null;
     const local = await readLocal('quiz', cacheOwner);
     if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return null;
@@ -2913,10 +2901,10 @@ export const HybridStorage = {
     options?: { requireRemote?: boolean },
   ) {
     const currentUserId = await getActiveUserId();
-    const responseOwner = currentUserId || activeStorageUserId;
-    if (responseOwner !== activeStorageUserId)
+    const responseOwner = currentUserId || storageOwner.ownerId;
+    if (responseOwner !== storageOwner.ownerId)
       await setActiveStorageUser(responseOwner);
-    const responseRevision = storageOwnerRevision;
+    const responseRevision = storageOwner.revision;
     if (!isCurrentStorageOwner(responseOwner, responseRevision)) return null;
     if (options?.requireRemote && !isOnline()) {
       throw new Error(
