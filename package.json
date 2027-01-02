@@ -83,5 +83,5 @@
   "engines": {
     "node": ">=24.3.0 <25"
   },
-  "description": "Ping World — a modular multi-platform utility platform"
+  "description": "Ping World — a modular utility platform for web, desktop and mobile."
 }
