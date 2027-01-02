@@ -985,8 +985,7 @@ async function clearScopedCache(
               if (scopedData) store.delete(rawKey);
               if (
                 removeCompletionMarker &&
-                key === cacheRecordKey('draft', ownerId) &&
-                isCurrentOwnerData
+                key === cacheRecordKey('draft', ownerId)
               ) {
                 const draftRequest = store.get(rawKey);
                 draftRequest.onsuccess = () => {
