@@ -2994,6 +2994,7 @@ export const HybridStorage = {
         const {
           data: { session },
         } = await supabase.auth.getSession();
+        if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
         if (session && session.user?.id !== owner) return false;
         if (session?.access_token) {
           const response = await fetch(
@@ -3011,16 +3012,20 @@ export const HybridStorage = {
                 `Assessment deletion failed (HTTP ${response.status}).`,
             );
         } else {
-          const pending =
-            (await readCacheValue<string[]>(pendingQuizDeletesKey(owner))) || [];
-          if (!pending.includes(id))
-            await writeCacheValue(pendingQuizDeletesKey(owner), [...pending, id]);
+          const queueKey = pendingQuizDeletesKey(owner);
+          const pending = (await readCacheValue<string[]>(queueKey)) || [];
+          if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
+          if (!pending.includes(id) &&
+            !(await writeCacheValue(queueKey, [...pending, id])))
+            throw new Error('Assessment deletion could not be queued locally.');
         }
       } else if (validQuizUuid) {
-        const pending =
-          (await readCacheValue<string[]>(pendingQuizDeletesKey(owner))) || [];
-        if (!pending.includes(id))
-          await writeCacheValue(pendingQuizDeletesKey(owner), [...pending, id]);
+        const queueKey = pendingQuizDeletesKey(owner);
+        const pending = (await readCacheValue<string[]>(queueKey)) || [];
+        if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
+        if (!pending.includes(id) &&
+          !(await writeCacheValue(queueKey, [...pending, id])))
+          throw new Error('Assessment deletion could not be queued locally.');
       }
       if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
       await writeLocal(type, retained, owner);
