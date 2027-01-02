@@ -777,6 +777,7 @@ async function syncFromRemote(
 
       if (rows.length > 0) {
         const merged = await mergeIntoLocal(type, rows, cacheOwner, ownerRevision);
+        if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
         onUpdate?.(flattenItems(merged));
       }
       return;
@@ -825,6 +826,7 @@ async function syncFromRemote(
       }
       if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
       const merged = await mergeIntoLocal('quiz', rows, cacheOwner, ownerRevision);
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
       onUpdate?.(flattenItems(merged));
       return;
     }
@@ -870,7 +872,8 @@ async function syncFromRemote(
     if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
 
     if (remoteReadComplete) {
-      const merged = await mergeIntoLocal(type, rows, cacheOwner);
+      const merged = await mergeIntoLocal(type, rows, cacheOwner, ownerRevision);
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
       onUpdate?.(flattenItems(merged));
     }
   } catch (e) {
