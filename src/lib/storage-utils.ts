@@ -2100,6 +2100,8 @@ export const HybridStorage = {
         'The response could not be cached in IndexedDB on this device.',
       );
     }
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision))
+      throw new Error('The active account changed while saving the response draft.');
     return compactResponse;
   },
 
