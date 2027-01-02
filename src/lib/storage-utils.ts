@@ -1202,9 +1202,9 @@ async function clearScopedCache(
         if (key.startsWith('pw_quizzes_') && key.includes(encodedOwnerId))
           localStorage.removeItem(key);
       }
-      try {
-        localStorage.removeItem(`completed_quiz_${scopeId}`);
-      } catch {}
+      await deleteCacheValue(
+        `app:${encodedOwnerId}:completed_quiz_${scopeId}`,
+      );
     }
   }
   if (db) await pruneEmptyCacheStore(db);
