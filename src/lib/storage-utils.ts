@@ -1538,13 +1538,19 @@ export const HybridStorage = {
     const currentUserId = await getActiveUserId();
     const owner = currentUserId || activeStorageUserId;
     if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
-    return readCacheValue<T>(`app:${encodeURIComponent(owner)}:${key}`);
+    const ownerRevision = storageOwnerRevision;
+    if (!isCurrentStorageOwner(owner, ownerRevision)) return null;
+    const value = await readCacheValue<T>(`app:${encodeURIComponent(owner)}:${key}`);
+    return isCurrentStorageOwner(owner, ownerRevision) ? value : null;
 
   },
   async setOfflineValue<T>(key: string, value: T): Promise<void> {
     const currentUserId = await getActiveUserId();
     const owner = currentUserId || activeStorageUserId;
     if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
+    const ownerRevision = storageOwnerRevision;
+    if (!isCurrentStorageOwner(owner, ownerRevision))
+      throw new Error('The active account changed before the cache write.');
     if (
       !(await writeCacheValue(
         `app:${encodeURIComponent(owner)}:${key}`,
@@ -1557,6 +1563,9 @@ export const HybridStorage = {
     const currentUserId = await getActiveUserId();
     const owner = currentUserId || activeStorageUserId;
     if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
+    const ownerRevision = storageOwnerRevision;
+    if (!isCurrentStorageOwner(owner, ownerRevision))
+      throw new Error('The active account changed before the cache removal.');
     if (
       !(await deleteCacheValue(
         `app:${encodeURIComponent(owner)}:${key}`,
@@ -1612,6 +1621,7 @@ export const HybridStorage = {
   },
   async getCacheCounts() {
     const owner = activeStorageUserId;
+    const ownerRevision = storageOwnerRevision;
     const [quizzes, drafts, messages, documents, links, history] =
       await Promise.all([
         readLocal('quiz', owner),
@@ -1621,6 +1631,8 @@ export const HybridStorage = {
         readLocal('link', owner),
         readLocal('composer_history', owner),
       ]);
+    if (!isCurrentStorageOwner(owner, ownerRevision))
+      return { quizzes: 0, messages: 0, documents: 0, links: 0, history: 0 };
     return {
       quizzes: quizzes.length + drafts.length,
       messages: messages.length,
@@ -1638,6 +1650,7 @@ export const HybridStorage = {
     id?: string,
   ): Promise<number> {
     const owner = activeStorageUserId;
+    const ownerRevision = storageOwnerRevision;
     if (type === 'quiz_response') {
       try {
         const {
@@ -1659,7 +1672,7 @@ export const HybridStorage = {
             body: JSON.stringify({ accessToken: session.access_token }),
             cache: 'no-store',
           });
-          if (response.ok && activeStorageUserId === owner) {
+          if (response.ok && isCurrentStorageOwner(owner, ownerRevision)) {
             const payload = await response.json();
             if (typeof payload.count === 'number') return payload.count;
             return Object.values(payload.counts || {}).reduce<number>(
@@ -1678,7 +1691,7 @@ export const HybridStorage = {
         const quiz = [...flattenItems(localQuizzes), ...flattenItems(guestQuizzes)]
           .find((item) => item.id === id);
         const local = Array.isArray(quiz?.responses) ? quiz.responses.length : 0;
-        return local + (await countCachedAttempts(owner, id, getAttemptSessionId()));
+        return isCurrentStorageOwner(owner, ownerRevision) ? local + (await countCachedAttempts(owner, id, getAttemptSessionId())) : 0;
       }
       const quizzes = await readLocal('quiz', owner);
       const guest = owner === 'guest' ? [] : await readLocal('quiz', 'guest');
@@ -1687,6 +1700,7 @@ export const HybridStorage = {
         (owner === 'guest' ? 0 : (
           await countCachedAttempts('guest', undefined, getAttemptSessionId())
         ));
+      if (!isCurrentStorageOwner(owner, ownerRevision)) return 0;
       return (
         [...quizzes, ...guest].reduce(
           (sum, quiz) =>
@@ -1715,7 +1729,7 @@ export const HybridStorage = {
               cache: 'no-store',
             },
           );
-          if (response.ok && activeStorageUserId === owner) {
+          if (response.ok && isCurrentStorageOwner(owner, ownerRevision)) {
             const payload = await response.json() as { totalCount?: unknown };
             if (typeof payload.totalCount === 'number') {
               const pendingLocal = (
@@ -1747,7 +1761,7 @@ export const HybridStorage = {
             .eq(ownerColumn, owner);
           if (id) query = query.eq('id', id);
           const { count, error } = await query;
-          if (!error && typeof count === 'number' && activeStorageUserId === owner) {
+          if (!error && typeof count === 'number' && isCurrentStorageOwner(owner, ownerRevision)) {
             // The server count is metadata-only. Read the local record bundle
             // only to add writes that have not reached the server yet.
             const pendingLocal = (
@@ -1761,7 +1775,7 @@ export const HybridStorage = {
       }
     }
     const localRows = await readLocal(type, owner);
-    return localRows.filter(localMatch).length;
+    return isCurrentStorageOwner(owner, ownerRevision) ? localRows.filter(localMatch).length : 0;
   },
   async clearLocalCache() {
     const db = await openCacheDb();
@@ -2046,10 +2060,13 @@ export const HybridStorage = {
     isCached?: boolean;
   }> {
     const cacheOwner = activeStorageUserId;
+    const ownerRevision = storageOwnerRevision;
     let session = null;
     try {
       const { data } = await supabase.auth.getSession();
       session = data?.session;
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision))
+        return { responses: [], nextOffset: null, isLocalOnly: true };
       if (!session?.access_token) {
         const { data: refreshed } = await supabase.auth.refreshSession();
         if (refreshed?.session) session = refreshed.session;
@@ -2078,6 +2095,8 @@ export const HybridStorage = {
       }>(responseCacheKey);
 
     const loadLocalResponses = async () => {
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision))
+        return { responses: [], nextOffset: null, isLocalOnly: true };
       const cachedPage = await readCacheValue<{
         responses: any[];
         nextOffset: number | null;
@@ -2092,6 +2111,8 @@ export const HybridStorage = {
         }>;
         pollTruncated?: boolean;
       }>(responseCacheKey);
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision))
+        return { responses: [], nextOffset: null, isLocalOnly: true };
       if (cachedPage && Array.isArray(cachedPage.responses)) {
         return { ...cachedPage, isLocalOnly: true, isCached: true };
       }
@@ -2184,6 +2205,8 @@ export const HybridStorage = {
           cache: 'no-store',
         },
       );
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision))
+        return { responses: [], nextOffset: null, isLocalOnly: true };
       if (!responseResult.ok) {
         const failure = await responseResult.json().catch(() => ({}));
         console.error('[Quiz feedback] Cloud response refresh failed:', {
@@ -2291,6 +2314,8 @@ export const HybridStorage = {
         };
       });
 
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision))
+        return { responses: [], nextOffset: null, isLocalOnly: true };
       await writeCacheValue(responseCacheKey, {
         responses: mapped,
         nextOffset,
@@ -2313,6 +2338,8 @@ export const HybridStorage = {
         isLocalOnly: false,
       };
     } catch {
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision))
+        return { responses: [], nextOffset: null, isLocalOnly: true };
       return cachedPage && Array.isArray(cachedPage.responses) ?
           { ...cachedPage, isLocalOnly: true, isCached: true }
         : loadLocalResponses();
@@ -2578,12 +2605,15 @@ export const HybridStorage = {
     const cacheOwner = currentUserId || activeStorageUserId;
     if (cacheOwner !== activeStorageUserId)
       await setActiveStorageUser(cacheOwner);
+    const ownerRevision = storageOwnerRevision;
+    if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return [];
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
       void navigator.storage.persist().catch(() => false);
     }
 
     // 1. Return local immediately filtered by user_id rule
     const local = await readLocal(type, cacheOwner);
+    if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return [];
     const localFlat = flattenItems(local);
 
     if (!isOnline() && localFlat) {
@@ -2603,9 +2633,10 @@ export const HybridStorage = {
     updates: Record<string, unknown>,
   ): Promise<boolean> {
     const owner = activeStorageUserId;
+    const ownerRevision = storageOwnerRevision;
     const rows = await readLocal(type, owner);
     const item = rows.find((entry) => entry.id === id);
-    if (!item || activeStorageUserId !== owner) return false;
+    if (!item || !isCurrentStorageOwner(owner, ownerRevision)) return false;
     item.content = {
       ...(item.content && typeof item.content === 'object' ? item.content : {}),
       ...updates,
@@ -2622,7 +2653,7 @@ export const HybridStorage = {
   ): Promise<boolean> {
     const owner = activeStorageUserId;
     const rows = await readLocal(type, owner);
-    if (activeStorageUserId !== owner) return false;
+    if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
     return writeLocal(
       type,
       rows.filter((entry) => entry.id !== id),
@@ -2641,7 +2672,10 @@ export const HybridStorage = {
     const cacheOwner = currentUserId || activeStorageUserId;
     if (cacheOwner !== activeStorageUserId)
       await setActiveStorageUser(cacheOwner);
+    const ownerRevision = storageOwnerRevision;
+    if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return null;
     const local = await readLocal('quiz', cacheOwner);
+    if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return null;
     const localFlat = flattenItems(local);
     let exactQuiz = localFlat.find(
       (i) =>
@@ -2676,6 +2710,7 @@ export const HybridStorage = {
       } catch {}
     }
 
+    if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return null;
     if (exactQuiz && !isOnline()) return exactQuiz;
     if (!isOnline()) return exactQuiz ?? null;
     try {
@@ -2697,7 +2732,7 @@ export const HybridStorage = {
       if (!ownerUsername && remoteQuiz.id) {
         const owner = cacheOwner;
         const rows = await readLocal('quiz', owner);
-        if (activeStorageUserId === owner) {
+        if (isCurrentStorageOwner(owner, ownerRevision)) {
           await writeLocal(
             'quiz',
             [
@@ -2716,7 +2751,7 @@ export const HybridStorage = {
           );
         }
       }
-      return remoteQuiz;
+      return isCurrentStorageOwner(cacheOwner, ownerRevision) ? remoteQuiz : null;
     } catch {
       return exactQuiz ?? null;
     }
