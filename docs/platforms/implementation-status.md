@@ -600,3 +600,38 @@ These fixes are on the current branch head but have not yet been covered by a fr
 - [ ] Research current external UX/accessibility/platform sources before major design and implementation decisions; record references when they materially inform the solution.
 
 - [x] Hardened dependency-lock refresh publishing with auto-stash rebase and retry so generated lockfiles can be pushed safely when other branch work lands during validation. Run 53282494066 completed successfully.
+
+## Expanded product checklist and architecture review — 2 January 2027
+
+The user's 85-point checklist has been preserved in [What's Remaining — Part 3](./WHATS_REMAINING_03.md), linked from the canonical [What's Remaining index](./WHATS_REMAINING.md) and the plain-text pointer. No Part 3 feature is marked complete merely because an existing foundation or placeholder exists. Implementation is intentionally staged by dependency.
+
+### Feasibility and architecture findings
+
+- **Shared context engine: feasible.** Implement a framework-neutral typed store with namespaces and scoped selectors, then provide thin React/React Native subscriptions. React Context can inject the store/provider; it should not be the single high-frequency global value. The engine must isolate SSR requests and account scopes, and it must clear/cancel state on account switches. React documents `useSyncExternalStore` for integrating React with an external store: https://react.dev/reference/react/useSyncExternalStore
+- **One context does not mean one giant object.** Namespaces such as `.auth`, `.quiz`, `.anon`, `.settings`, `.composer`, `.media` and `.billing` should be typed projections over one scoped store. Large binaries and secrets remain outside it; server authorization is not delegated to context selectors.
+- **Authentication and account linking:** Supabase supports email, phone and OAuth identities, including Google and Apple. Identity linking needs verification and anti-takeover safeguards; provider login does not prove employment/company affiliation. References: https://supabase.com/docs/guides/auth and https://supabase.com/docs/guides/auth/identities
+- **SSR and API security:** Next.js guidance requires authorization inside Server Actions and Route Handlers because they are directly callable endpoints. Centralize sensitive reads/writes in a server-side data access layer and re-check resource ownership on every operation. References: https://nextjs.org/docs/app/guides/data-security and https://nextjs.org/docs/app/guides/authentication
+- **Offline entitlements:** a signed, account-bound, time-limited entitlement snapshot can support bounded offline use. A local clock or local expiry marker is not authoritative and cannot guarantee enforcement on a compromised/offline device. Server reconciliation is mandatory when online.
+- **Client integrity:** signed desktop/mobile packages, signed config manifests and tamper detection can raise the cost of modification, but source/config shipped to a device cannot be made impossible to inspect or copy. Keep secrets, pricing authority and sensitive gates on the server.
+- **Verification badges:** OAuth identity and display-name similarity are not proof of company affiliation. A separate verification programme needs acceptable evidence, review, audit, revocation, appeals and minimal retention.
+- **Email existence:** do not create a public endpoint that reveals whether an email is registered or deliverable. Use generic responses and provider-controlled verification; a reliable pre-account mailbox existence guarantee is not available.
+- **Accessibility:** use WCAG 2.2 AA as the baseline, with audits for focus visibility/not-obscured, reflow/text spacing, contrast, non-colour status, keyboard use, target sizing and alternatives to dragging/motion. Reference: https://www.w3.org/TR/WCAG22/ and https://www.w3.org/WAI/WCAG22/quickref/
+- **Legal/privacy:** Nigeria's Data Protection Act 2023 requires clear pre-collection information including controller identity, lawful basis, purposes, recipients, data-subject rights, retention and complaint route; high-risk processing may require a DPIA. References: https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf and https://ndpc.gov.ng/ . Final notices must be based on the actual data-flow and retention audit and reviewed by qualified counsel/privacy professionals. No legal page has been drafted or claimed legally sufficient at this stage.
+
+### Dependency and delivery constraints
+
+- The first implementation tranche should be account-scoped context/data isolation, capability/tool contracts, security/data-access boundaries, accessibility/feedback contracts and config/theme source-of-truth cleanup.
+- Animation/gesture adapters, branded loaders, icons, camera/media handoff and tool integrations depend on stable contracts and accessibility/performance policy.
+- Authentication identity linking, billing, pricing, subscriptions, expiry and the future token ledger depend on server-side account/entitlement models, webhook verification, audit trails and retention policies.
+- Assessment route changes require backwards-compatible Navigo redirects and route/catalogue/docs updates; never break existing `/quiz` links.
+- Legal pages, tool descriptions and platform availability statements are deliberately last. They must reflect audited implementation and actual service/provider behavior, not planned features.
+- No feature in Part 3 has been implemented by this documentation pass. The existing foundations listed earlier in this document remain available for incremental reuse, but each new feature still needs its own implementation and validation evidence.
+
+### Research sources consulted
+
+- React external-store integration: https://react.dev/reference/react/useSyncExternalStore
+- Next.js authentication and data security: https://nextjs.org/docs/app/guides/authentication and https://nextjs.org/docs/app/guides/data-security
+- Supabase Auth and identity linking: https://supabase.com/docs/guides/auth and https://supabase.com/docs/guides/auth/identities
+- WCAG 2.2: https://www.w3.org/TR/WCAG22/
+- OWASP Passkey Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Passkey_Security_Cheat_Sheet.html
+- Nigeria Data Protection Act 2023 / NDPC: https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf and https://ndpc.gov.ng/
