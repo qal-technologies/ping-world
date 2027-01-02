@@ -1604,7 +1604,10 @@ export const HybridStorage = {
     attemptId: string,
     attemptToken: string,
   ) {
-    const queueOwner = activeStorageUserId;
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) throw new Error('The active account changed before the attempt could be closed.');
+    const queueOwner = scope.ownerId;
+    const ownerRevision = scope.revision;
     const queueKey = pendingAttemptQuitsKey(queueOwner);
     if (!isOnline()) {
       const pending =
@@ -1621,6 +1624,8 @@ export const HybridStorage = {
           'The quit request could not be saved for later cleanup.',
         );
       await this.deleteQuizAttemptDraft(quizId, queueOwner);
+      if (!isCurrentStorageOwner(queueOwner, ownerRevision))
+        throw new Error('The active account changed while closing the attempt.');
       return { success: true, queued: true };
     }
     const response = await fetch('/api/quiz-attempts', {
@@ -1630,11 +1635,15 @@ export const HybridStorage = {
       signal: AbortSignal.timeout(8000),
     });
     const payload = await response.json().catch(() => null);
+    if (!isCurrentStorageOwner(queueOwner, ownerRevision))
+      throw new Error('The active account changed while closing the attempt.');
     if (!response.ok || payload?.success !== true)
       throw new Error(
         payload?.error || 'The attempt could not be closed. Please retry.',
       );
     await this.deleteQuizAttemptDraft(quizId, queueOwner);
+    if (!isCurrentStorageOwner(queueOwner, ownerRevision))
+      throw new Error('The active account changed while closing the attempt.');
     return payload as { success: true; completed?: boolean };
   },
   async getCacheCounts() {
@@ -2405,11 +2414,16 @@ export const HybridStorage = {
   },
 
   async clearQuizResponses(quizId: string) {
-    const owner = activeStorageUserId;
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) throw new Error('Sign in to clear assessment responses.');
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    if (!session?.access_token || session.user?.id !== owner)
+    if (
+      !session?.access_token ||
+      session.user?.id !== scope.ownerId ||
+      !isCurrentStorageOwner(scope.ownerId, scope.revision)
+    )
       throw new Error('Sign in to clear assessment responses.');
     const result = await fetch(
       `/api/quizzes/${encodeURIComponent(quizId)}/responses?all=1`,
@@ -2422,7 +2436,9 @@ export const HybridStorage = {
     const payload = await result.json();
     if (!result.ok || payload.success !== true)
       throw new Error(payload.error || 'Could not clear assessment responses.');
-    await clearQuizResponsePageCache(quizId, owner);
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision)) return false;
+    await clearQuizResponsePageCache(quizId, scope.ownerId);
+    return isCurrentStorageOwner(scope.ownerId, scope.revision);
   },
 
   /**
@@ -2690,23 +2706,24 @@ export const HybridStorage = {
   },
 
   /** Update a cached record after its remote mutation has already succeeded. */
+  /** Update a cached record after its remote mutation has already succeeded. */
   async updateLocal(
     id: string,
     type: StorageItem['type'],
     updates: Record<string, unknown>,
   ): Promise<boolean> {
-    const owner = activeStorageUserId;
-    const ownerRevision = storageOwnerRevision;
-    const rows = await readLocal(type, owner);
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return false;
+    const rows = await readLocal(type, scope.ownerId);
     const item = rows.find((entry) => entry.id === id);
-    if (!item || !isCurrentStorageOwner(owner, ownerRevision)) return false;
+    if (!item || !isCurrentStorageOwner(scope.ownerId, scope.revision)) return false;
     item.content = {
       ...(item.content && typeof item.content === 'object' ? item.content : {}),
       ...updates,
     };
     item.updated_at = new Date().toISOString();
     item.is_synced = true;
-    return writeLocal(type, rows, owner);
+    return writeLocal(type, rows, scope.ownerId);
   },
 
   /** Remove a cached record after its remote deletion has already succeeded. */
@@ -2714,14 +2731,14 @@ export const HybridStorage = {
     id: string,
     type: StorageItem['type'],
   ): Promise<boolean> {
-    const owner = activeStorageUserId;
-    const ownerRevision = storageOwnerRevision;
-    const rows = await readLocal(type, owner);
-    if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return false;
+    const rows = await readLocal(type, scope.ownerId);
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision)) return false;
     return writeLocal(
       type,
       rows.filter((entry) => entry.id !== id),
-      owner,
+      scope.ownerId,
     );
   },
 
@@ -3014,7 +3031,12 @@ export const HybridStorage = {
       throw new Error(
         'Connect to the internet before syncing your offline changes.',
       );
-    const syncOwner = activeStorageUserId;
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) throw new Error('The active account changed before sync could start.');
+    const syncOwner = scope.ownerId;
+    const syncRevision = scope.revision;
+    if (!isCurrentStorageOwner(syncOwner, syncRevision))
+      throw new Error('The signed-in account changed during sync.');
     await flushPendingResponses(syncOwner);
     const pendingResponses =
       (await readCacheValue<Array<{ quizId: string; response: any }>>(
@@ -3025,13 +3047,15 @@ export const HybridStorage = {
         `${pendingResponses.length} assessment response(s) are still waiting to sync. Your data remains saved on this device.`,
       );
     for (const t of types) {
+      if (!isCurrentStorageOwner(syncOwner, syncRevision))
+        throw new Error('The signed-in account changed during sync.');
       try {
         await pushUnsyncedItems(t, syncOwner);
       } catch (err) {
         console.warn(`[HybridStorage] Sync failed for type ${t}:`, err);
       }
     }
-    if (activeStorageUserId !== syncOwner)
+    if (!isCurrentStorageOwner(syncOwner, syncRevision))
       throw new Error(
         'The signed-in account changed during sync. Sign in again before syncing.',
       );
@@ -3051,8 +3075,9 @@ export const HybridStorage = {
    * Call this after detecting connectivity is available.
    */
   async syncLocalToRemote(type: StorageItem['type']) {
-    const owner = activeStorageUserId;
-    return pushUnsyncedItems(type, owner);
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return;
+    return pushUnsyncedItems(type, scope.ownerId);
   },
 
   /**
@@ -3061,11 +3086,12 @@ export const HybridStorage = {
   async cleanupExpiredItems() {
     if (typeof window === 'undefined') return;
     try {
-      const owner = activeStorageUserId;
-      const ownerRevision = storageOwnerRevision;
+      const scope = await resolveStorageOwnerScope();
+      if (!scope) return;
       const types: ('quiz' | 'message')[] = ['quiz', 'message'];
       for (const t of types) {
-        const list = await readLocal(t, owner);
+        if (!isCurrentStorageOwner(scope.ownerId, scope.revision)) return;
+        const list = await readLocal(t, scope.ownerId);
         const filtered = list.filter((item) => {
           const expiresAt =
             item.content?.expires_at || (item as any).expires_at;
@@ -3074,8 +3100,11 @@ export const HybridStorage = {
           return new Date(expiresAt).getTime() + gracePeriod > Date.now();
         });
 
-        if (filtered.length !== list.length && isCurrentStorageOwner(owner, ownerRevision)) {
-          await writeLocal(t, filtered, owner);
+        if (
+          filtered.length !== list.length &&
+          isCurrentStorageOwner(scope.ownerId, scope.revision)
+        ) {
+          await writeLocal(t, filtered, scope.ownerId);
         }
       }
     } catch (e) {
