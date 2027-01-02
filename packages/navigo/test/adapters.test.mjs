@@ -28,8 +28,9 @@ test("router adapter sends external URLs to hard navigation and never to SPA pus
     hardNavigate: (url, options) => calls.push(["hard", url, options.replace]),
   }, { origin: "https://app.example" });
 
-  await adapter.navigate("https://docs.example/guide", { replace: false });
-  await adapter.navigate("//cdn.example/assets", { replace: true });
+  await assert.rejects(adapter.navigate("https://docs.example/guide", { replace: false }), /external: true/);
+  await adapter.navigate("https://docs.example/guide", { replace: false, external: true });
+  await adapter.navigate("//cdn.example/assets", { replace: true, external: true });
   await adapter.navigate("/inside", { replace: false });
   assert.deepEqual(calls, [
     ["hard", "https://docs.example/guide", false],
