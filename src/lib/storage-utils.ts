@@ -197,7 +197,13 @@ async function writeLocal(
   type: StorageItem['type'],
   list: StorageItem[],
   owner = activeStorageUserId,
+  ownerRevision?: number,
 ): Promise<boolean> {
+  if (
+    ownerRevision !== undefined &&
+    !isCurrentStorageOwner(owner, ownerRevision)
+  )
+    return false;
   const scopedList = list
     .filter((item) => !item.ownerId || item.ownerId === owner)
     .map((item) => ({ ...item, ownerId: owner }));
@@ -205,6 +211,11 @@ async function writeLocal(
   // or object store merely because a page requested an empty list.
   if (scopedList.length === 0) {
     const existingDb = await openCacheDb();
+    if (
+      ownerRevision !== undefined &&
+      !isCurrentStorageOwner(owner, ownerRevision)
+    )
+      return false;
     if (!existingDb || !existingDb.objectStoreNames.contains(CACHE_STORE_NAME))
       return true;
     const removed = await new Promise<boolean>((resolve) => {
@@ -229,6 +240,11 @@ async function writeLocal(
   let persisted = false;
   try {
     const db = await openCacheDb(true);
+    if (
+      ownerRevision !== undefined &&
+      !isCurrentStorageOwner(owner, ownerRevision)
+    )
+      return false;
     if (db) {
       await new Promise<void>((resolve) => {
         let done = false;
@@ -309,8 +325,11 @@ async function mergeIntoLocal(
   type: StorageItem['type'],
   remoteRows: any[],
   owner = activeStorageUserId,
+  ownerRevision = storageOwnerRevision,
 ) {
+  if (!isCurrentStorageOwner(owner, ownerRevision)) return [];
   const local = await readLocal(type, owner);
+  if (!isCurrentStorageOwner(owner, ownerRevision)) return [];
   const map = new Map<string, StorageItem>();
   const remoteIds = new Set(remoteRows.map((row) => String(row.id)));
 
@@ -341,8 +360,9 @@ async function mergeIntoLocal(
   });
 
   const merged = [...map.values()];
-  await writeLocal(type, merged, owner);
-  return merged;
+  if (!isCurrentStorageOwner(owner, ownerRevision)) return [];
+  const persisted = await writeLocal(type, merged, owner, ownerRevision);
+  return persisted && isCurrentStorageOwner(owner, ownerRevision) ? merged : [];
 }
 
 function flattenItems(items: StorageItem[]): any[] {
@@ -756,7 +776,7 @@ async function syncFromRemote(
       });
 
       if (rows.length > 0) {
-        const merged = await mergeIntoLocal(type, rows, cacheOwner);
+        const merged = await mergeIntoLocal(type, rows, cacheOwner, ownerRevision);
         onUpdate?.(flattenItems(merged));
       }
       return;
@@ -804,7 +824,7 @@ async function syncFromRemote(
         if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
       }
       if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
-      const merged = await mergeIntoLocal('quiz', rows, cacheOwner);
+      const merged = await mergeIntoLocal('quiz', rows, cacheOwner, ownerRevision);
       onUpdate?.(flattenItems(merged));
       return;
     }
