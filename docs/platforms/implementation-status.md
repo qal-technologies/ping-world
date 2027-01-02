@@ -4,6 +4,14 @@
 
 `platforms-integration`
 
+## Active backlog and latest navigation contract — 2 January 2027
+
+- The consolidated open-work checklist is now [What's Remaining](./WHATS_REMAINING.md), with the first-party ownership and document-engine continuation in [What's Remaining — Part 2](./WHATS_REMAINING_02.md). A plain-text pointer is available in [WHATS_REMAINING.txt](./WHATS_REMAINING.txt).
+- The shared calculation engine is already implemented in `packages/core/src/calculationEngine.ts`; its API and Quiz `@eval` integration are documented in [calculation-engine.md](../developer/calculation-engine.md). Remaining work is coverage, cross-platform parity and additional domain integrations, not creating a second parser.
+- Navigo now uses scoped same-origin navigation by default. Individual calls must pass `external: true` to allow a safe external HTTP(S) destination; `NavigoLink` exposes the same opt-in prop. External links always use hard navigation and never SPA push/replace.
+- Generic router adapters and the Next adapter enforce the explicit opt-in at dispatch. Core and adapter tests have been updated; full CI and browser E2E validation remain required before declaring Navigo release-ready.
+- The earlier 28 December migration notes below describe the initial external-link support and are superseded by this explicit opt-in contract.
+
 ## Completed foundation work
 
 - [x] Shared capability matching and implementation resolution.
@@ -551,9 +559,9 @@ These fixes are on the current branch head but have not yet been covered by a fr
 
 ### Navigo application migration
 
-- [x] Replace all application-source `next/link` imports with `NavigoLink`. Same-tab HTTP(S) links, including external origins, pass through Navigo; downloads, modified clicks, explicit new-window targets, mail/telephone actions and fragment-only anchors preserve native browser semantics.
+- [x] Replace all application-source `next/link` imports with `NavigoLink`. Same-tab internal links pass through Navigo by default. External HTTP(S) links require the explicit `external` prop; downloads, modified clicks, explicit new-window targets, mail/telephone actions and fragment-only anchors preserve native browser semantics.
 - [x] Add `useNavigoRouter()` as the Next App Router-compatible facade. `push`, `replace`, guarded `back`/`forward`, `refresh` and `prefetch` actions go through Navigo and its active adapter.
-- [x] Expand the core URL resolver to classify safe internal and external HTTP(S) targets. Global hooks apply to external navigation; internal route rules do not leak across origins. External links always use adapter hard-navigation and never SPA push/replace.
+- [x] Expand the core URL resolver to classify safe internal and external HTTP(S) targets. Global hooks apply to explicitly opted-in external navigation; internal route rules do not leak across origins. External links always use adapter hard-navigation and never SPA push/replace.
 - [x] Add `createRouterAdapter` / `createMappedRouterAdapter` for framework-neutral host integration, with URL reading, push/replace, external hard navigation, soft/hard refresh, prefetch, transient state, native back/forward, location subscription and adapter disposal callbacks. A custom adapter can replace the Next adapter at runtime or be supplied to `NavigoProvider`.
 - [x] Add guarded forward history so `useNavigoRouter().forward()` does not bypass route policies.
 - [x] Add adapter-owned `pushState`, `replaceState`, `historyBack` and `historyForward` APIs for transient same-route state, plus a distinct hard-document refresh. Migrate quiz-builder/active-assessment markers, file-viewer overlay history, game tournament query navigation, encryption tab updates, service-worker reloads, quiz refreshes, payment checkout, OAuth redirects and not-found back navigation away from direct feature-level browser/router calls.
