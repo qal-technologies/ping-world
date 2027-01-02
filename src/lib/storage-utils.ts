@@ -685,9 +685,10 @@ async function buildSupabasePayload(
 async function syncFromRemote(
   type: StorageItem['type'],
   onUpdate?: (items: any[]) => void,
+  ownerId = activeStorageUserId,
 ) {
   if (!isOnline() || LOCAL_ONLY_TYPES.includes(type)) return;
-  const cacheOwner = activeStorageUserId;
+  const cacheOwner = ownerId;
 
   try {
     // Route 'games' (Tournament Standings) directly to Firebase Firestore collections
@@ -820,9 +821,12 @@ async function syncFromRemote(
 // Push unsynced local items to remote
 // ---------------------------------------------------------------------------
 
-async function pushUnsyncedItems(type: StorageItem['type']) {
+async function pushUnsyncedItems(
+  type: StorageItem['type'],
+  ownerId = activeStorageUserId,
+) {
   if (!isOnline() || LOCAL_ONLY_TYPES.includes(type)) return;
-  const syncOwner = activeStorageUserId;
+  const syncOwner = ownerId;
 
   try {
     const userId = await getActiveUserId();
@@ -1481,8 +1485,8 @@ if (typeof window !== 'undefined') {
         if (!userId) return;
         if (userId !== activeStorageUserId) await setActiveStorageUser(userId);
         for (const type of ALL_TYPES) {
-          await pushUnsyncedItems(type);
-          await syncFromRemote(type);
+          await pushUnsyncedItems(type, userId);
+          await syncFromRemote(type, undefined, userId);
         }
         await flushPendingResponses(userId);
         await flushPendingAttemptQuits(userId);
@@ -1501,19 +1505,18 @@ if (typeof window !== 'undefined') {
 export const HybridStorage = {
   async getOfflineValue<T>(key: string): Promise<T | null> {
     const currentUserId = await getActiveUserId();
-    if (currentUserId && currentUserId !== activeStorageUserId)
-      await setActiveStorageUser(currentUserId);
-    return readCacheValue<T>(
-      `app:${encodeURIComponent(activeStorageUserId)}:${key}`,
-    );
+    const owner = currentUserId || activeStorageUserId;
+    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
+    return readCacheValue<T>(`app:${encodeURIComponent(owner)}:${key}`);
+
   },
   async setOfflineValue<T>(key: string, value: T): Promise<void> {
     const currentUserId = await getActiveUserId();
-    if (currentUserId && currentUserId !== activeStorageUserId)
-      await setActiveStorageUser(currentUserId);
+    const owner = currentUserId || activeStorageUserId;
+    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
     if (
       !(await writeCacheValue(
-        `app:${encodeURIComponent(activeStorageUserId)}:${key}`,
+        `app:${encodeURIComponent(owner)}:${key}`,
         value,
       ))
     )
@@ -1521,11 +1524,11 @@ export const HybridStorage = {
   },
   async removeOfflineValue(key: string): Promise<void> {
     const currentUserId = await getActiveUserId();
-    if (currentUserId && currentUserId !== activeStorageUserId)
-      await setActiveStorageUser(currentUserId);
+    const owner = currentUserId || activeStorageUserId;
+    if (owner !== activeStorageUserId) await setActiveStorageUser(owner);
     if (
       !(await deleteCacheValue(
-        `app:${encodeURIComponent(activeStorageUserId)}:${key}`,
+        `app:${encodeURIComponent(owner)}:${key}`,
       ))
     )
       throw new Error('Could not remove data from IndexedDB on this device.');
@@ -2532,7 +2535,7 @@ export const HybridStorage = {
       return localFlat;
     } else if (isOnline() && !LOCAL_ONLY_TYPES.includes(type)) {
       // 2. Background sync if online
-      syncFromRemote(type, onUpdate);
+      syncFromRemote(type, onUpdate, cacheOwner);
     }
 
     return localFlat;
@@ -2852,7 +2855,7 @@ export const HybridStorage = {
       );
     for (const t of types) {
       try {
-        await pushUnsyncedItems(t);
+        await pushUnsyncedItems(t, syncOwner);
       } catch (err) {
         console.warn(`[HybridStorage] Sync failed for type ${t}:`, err);
       }
@@ -2877,7 +2880,8 @@ export const HybridStorage = {
    * Call this after detecting connectivity is available.
    */
   async syncLocalToRemote(type: StorageItem['type']) {
-    return pushUnsyncedItems(type);
+    const owner = activeStorageUserId;
+    return pushUnsyncedItems(type, owner);
   },
 
   /**
