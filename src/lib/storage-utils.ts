@@ -2,6 +2,7 @@ import type { Quiz } from '@ping-world/contracts';
 import {
   createStorageOwnerController,
   createStorageQueueKeys,
+  createStorageTemplateResponseKey,
   normalizeQuizCustomUrl,
 } from '@ping-world/core';
 import {
@@ -1944,8 +1945,13 @@ export const HybridStorage = {
     quizId: string,
     response: Record<string, any>,
   ) {
-    const key = `template_responses:${encodeURIComponent(quizId)}`;
+    const scope = await resolveStorageOwnerScope();
+    if (!scope)
+      throw new Error('The active account changed before the preview response could be saved.');
+    const key = createStorageTemplateResponseKey(scope.ownerId, quizId);
     const existing = (await readCacheValue<any[]>(key)) || [];
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision))
+      throw new Error('The active account changed while loading preview responses.');
     const responseId = String(
       response.id || response.timestamp || createUuid(),
     );
@@ -1958,31 +1964,32 @@ export const HybridStorage = {
     if (!(await writeCacheValue(key, next))) {
       throw new Error('Preview response could not be saved in IndexedDB.');
     }
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision))
+      throw new Error('The active account changed while saving preview responses.');
   },
 
   async getTemplatePreviewResponse(quizId: string) {
-    const key = `template_responses:${encodeURIComponent(quizId)}`;
-    const existing = (await readCacheValue<any[]>(key)) || [];
-
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return [];
+    const key = createStorageTemplateResponseKey(scope.ownerId, quizId);
+    const existing = await readCacheValue<any[]>(key);
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision)) return [];
     if (existing) return existing;
-    else
-      throw new Error(
-        'Preview response could not be fetched from the IndexedDB.',
-      );
+    throw new Error(
+      'Preview response could not be fetched from the IndexedDB.',
+    );
   },
 
   async clearTemplatePreviewResponses(quizId: string) {
     const scope = await resolveStorageOwnerScope();
     if (!scope) return false;
-    if (
-      !(await deleteCacheValue(
-        `template_responses:${encodeURIComponent(quizId)}`,
-      ))
-    ) {
+    const key = createStorageTemplateResponseKey(scope.ownerId, quizId);
+    if (!(await deleteCacheValue(key))) {
       throw new Error(
         'Could not clear template preview responses from IndexedDB.',
       );
     }
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision)) return false;
     await clearQuizResponsePageCache(quizId, scope.ownerId);
     return isCurrentStorageOwner(scope.ownerId, scope.revision);
   },
