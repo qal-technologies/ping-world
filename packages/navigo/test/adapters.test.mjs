@@ -81,7 +81,7 @@ test("router adapter requires an origin when its current URL is relative", async
     hardNavigate: () => {},
   }, { origin: "https://app.example" });
   await assert.doesNotReject(
-    adapter.navigate("https://outside.example", { replace: false }),
+    adapter.navigate("https://outside.example", { replace: false, external: true }),
   );
   const missingOrigin = createRouterAdapter({
     getCurrentUrl: () => "/",
@@ -131,7 +131,7 @@ test("router adapter uses the explicit hard-navigation callback", async () => {
     /must provide hardNavigate/i,
   );
   await assert.rejects(
-    withoutHard.navigate("https://outside.example/", { replace: false }),
+    withoutHard.navigate("https://outside.example/", { replace: false, external: true }),
     /must provide hardNavigate/i,
   );
 });
