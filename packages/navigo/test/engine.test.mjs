@@ -59,7 +59,10 @@ test("external HTTP(S) navigation runs global hooks and uses hard adapter dispat
   let internalRuleRan = false;
   engine.beforeEach(({ to }) => { observed = to; return true; });
   engine.registerRule({ pattern: "/private/**", guard: () => { internalRuleRan = true; return false; } });
-  const result = await engine.navigate("https://docs.example.org/guide?from=ping#intro");
+  const deniedByDefault = await engine.navigate("https://docs.example.org/guide?from=ping#intro");
+  assert.equal(deniedByDefault.ok, false);
+  assert.equal(deniedByDefault.reason, "invalid-target");
+  const result = await engine.navigate("https://docs.example.org/guide?from=ping#intro", { external: true });
   assert.equal(result.ok, true);
   assert.equal(result.external, true);
   assert.equal(result.url, "https://docs.example.org/guide?from=ping#intro");
@@ -68,7 +71,7 @@ test("external HTTP(S) navigation runs global hooks and uses hard adapter dispat
   assert.equal(log[0].url, result.url);
   assert.equal(log[0].options.hard, true);
   assert.deepEqual(engine.getHistory(), ["/"]);
-  assert.equal((await engine.navigate("https://docs.example.org/", { allowExternal: false })).reason, "invalid-target");
+  assert.equal((await engine.navigate("https://docs.example.org/", { external: true, guard: false })).reason, "invalid-target");
   engine.dispose();
 });
 
