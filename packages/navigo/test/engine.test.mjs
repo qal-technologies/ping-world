@@ -71,7 +71,7 @@ test("external HTTP(S) navigation runs global hooks and uses hard adapter dispat
   assert.equal(log[0].url, result.url);
   assert.equal(log[0].options.hard, true);
   assert.deepEqual(engine.getHistory(), ["/"]);
-  assert.equal((await engine.navigate("https://docs.example.org/", { external: true, guard: false })).reason, "invalid-target");
+  assert.equal((await engine.navigate("https://docs.example.org/", { external: true, guard: false })).reason, "blocked");
   engine.dispose();
 });
 
