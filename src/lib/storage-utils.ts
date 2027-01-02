@@ -1597,7 +1597,9 @@ export const HybridStorage = {
   },
 
   async flushPendingResponses() {
-    return flushPendingResponses(activeStorageUserId);
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return;
+    return flushPendingResponses(scope.ownerId);
   },
   async quitQuizAttempt(
     quizId: string,
@@ -2706,7 +2708,6 @@ export const HybridStorage = {
   },
 
   /** Update a cached record after its remote mutation has already succeeded. */
-  /** Update a cached record after its remote mutation has already succeeded. */
   async updateLocal(
     id: string,
     type: StorageItem['type'],
@@ -3042,6 +3043,8 @@ export const HybridStorage = {
       (await readCacheValue<Array<{ quizId: string; response: any }>>(
         pendingResponsesKey(syncOwner),
       )) || [];
+    if (!isCurrentStorageOwner(syncOwner, syncRevision))
+      throw new Error('The signed-in account changed during sync.');
     if (pendingResponses.length)
       throw new Error(
         `${pendingResponses.length} assessment response(s) are still waiting to sync. Your data remains saved on this device.`,
