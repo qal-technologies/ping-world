@@ -110,6 +110,9 @@ This is the active, deduplicated backlog. It consolidates the open items in the 
 
 - [ ] Complete a route-by-route audit of real website functionality, placeholder content, dead links, responsive layouts, error states and accessibility.
 - [ ] Verify every themed control—including sliders, range tracks, thumbs, focus/hover/disabled states, pickers and selection surfaces—uses the active semantic colour profile.
+- [ ] Finish Ping World-themed custom pickers and browser/OS-like selection controls where feasible; retain native controls where accessibility, platform behavior or API limitations require them.
+- [ ] Complete offline/PWA lifecycle behavior: cache versioning, update prompts, stale-cache recovery, offline fallback and safe exclusion of authenticated/private data.
+- [ ] Verify owner-selected public themes remain isolated from each visitor's personal profile across every public page and platform.
 - [ ] Keep profile-specific logo tints legible; particularly prevent blue/red saturation from obscuring the logo while preserving the White and Black profiles.
 - [ ] Test colour contrast and visual consistency for every profile on light/dark surfaces and all interactive states.
 - [ ] Restore the intentional double-click Easter egg and add a small set of discoverable-but-hidden site Easter eggs with reduced-motion and keyboard-accessible alternatives.
