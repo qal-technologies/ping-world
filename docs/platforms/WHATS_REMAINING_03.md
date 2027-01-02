@@ -30,6 +30,7 @@ Do not implement all of these in one broad rewrite. Work one foundational featur
 - [ ] Replace existing icon usage incrementally only after coverage, consistency and rendering tests pass; retain third-party icons only as documented fallbacks during migration.
 - [ ] Audit colour contrast, focus, hover, pressed, disabled, selected, validation, loading and status states across every profile and platform.
 - [ ] Keep the liquid-glass/iOS-inspired visual language restrained and functional; avoid nested cards, redundant wrappers, excessive padding, compressed inner content and decorative AI-looking UI.
+- [ ] Audit modal, sheet and overlay stacking/backdrops so overlays dim or blur the intended background without accidentally covering their own content, controls or focus targets.
 - [ ] Add a reusable compact layout/wrapping/overflow system; use flex-wrap and responsive overflow rules where they improve usable space.
 - [ ] Refactor custom controls and shared UI with compact spacing, grouped/wrappable Select options, correct selected-value titles, sensible pointer behavior and no redundant wrapper/card nesting.
 - [ ] Move Pro settings behind a single clear enable/disable control and contextual disclosure. Avoid duplicated settings; reconcile Pro state and remove gated UI/state cleanly when entitlement ends.
