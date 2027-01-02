@@ -77,3 +77,11 @@ export function createStorageOwnerController(initialOwner = 'guest') {
     },
   };
 }
+
+/** Build a preview-response cache key scoped to one owner and quiz. */
+export function createStorageTemplateResponseKey(
+  ownerId: string,
+  quizId: string,
+) {
+  return `template_responses:${encodeURIComponent(ownerId)}:${encodeURIComponent(quizId)}`;
+}
