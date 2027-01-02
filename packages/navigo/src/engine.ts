@@ -718,6 +718,7 @@ export class NavigationEngine {
               signal: controller.signal,
               scroll: options.scroll ?? true,
               hard: options.hard === true || isExternalNavigation(destination, this.origin),
+              external: options.external === true,
             })).then(
               () => finish({ kind: "committed" }),
               error => finish(
