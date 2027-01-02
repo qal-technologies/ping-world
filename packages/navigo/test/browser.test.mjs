@@ -44,7 +44,7 @@ test("history adapter validates origin and emits removable subscriptions", () =>
   off(); off();
 });
 
-test("location adapter supports internal and external full-document navigation", () => {
+test("location adapter supports internal full-document navigation and requires explicit external opt-in", () => {
   const win = fakeWindow();
   const adapter = createLocationAdapter(win);
   adapter.navigate("/next", { replace: true });
