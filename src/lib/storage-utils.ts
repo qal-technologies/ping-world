@@ -1201,6 +1201,7 @@ async function insertQuizResponse(
   response: any,
   ownerId = activeStorageUserId,
 ) {
+  if (ownerId !== activeStorageUserId) return false;
   // A previous request may have committed the response even if the browser
   // lost its confirmation. Check the attempt's idempotency key before trying
   // to re-upload files, since the successful save removes upload authorization.
@@ -1231,10 +1232,12 @@ async function insertQuizResponse(
         ownerId,
       )) || response
     : response;
+  if (ownerId !== activeStorageUserId) return false;
   const answers =
     persistedResponse.responseMediaExternalized ?
       persistedResponse.answers || []
     : await externalizeResponseMedia(quizId, persistedResponse);
+  if (ownerId !== activeStorageUserId) return false;
   if (response.attemptId && response.attemptToken) {
     const draft = await HybridStorage.getQuizAttemptDraft(quizId, ownerId);
     if (
@@ -1279,7 +1282,13 @@ async function insertQuizResponse(
     await HybridStorage.saveQuizAttemptDraft(quizId, draft, ownerId);
   }
   const { data: authSession } = await supabase.auth.getSession();
-  const accessToken = authSession.session?.access_token || '';
+  if (
+    ownerId !== activeStorageUserId ||
+    (ownerId !== 'guest' && authSession.session?.user?.id !== ownerId)
+  )
+    return false;
+  const accessToken =
+    ownerId !== 'guest' ? authSession.session?.access_token || '' : '';
   const result = await fetch('/api/quiz-responses', {
     method: 'POST',
     headers: {
@@ -1426,6 +1435,7 @@ async function flushPendingResponses(ownerId = activeStorageUserId) {
   }
 
   for (let index = 0; index < pending.length; index++) {
+    if (ownerId !== activeStorageUserId) return;
     const item = pending[index];
     try {
       const saved = await insertQuizResponse(item.quizId, item.response, ownerId);
