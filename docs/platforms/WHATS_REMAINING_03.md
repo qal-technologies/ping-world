@@ -25,12 +25,18 @@ Do not implement all of these in one broad rewrite. Work one foundational featur
 - [ ] Preserve the original logo treatment on Classic/default purple profiles. Do not tint or desaturate the purple logo when the active theme is Classic/default purple; retain the previous controlled colour treatments for other profiles.
 - [ ] Expand the mutable Ping World colour library so profiles, semantic roles, contrast calculations, components and exports share one authoritative palette model.
 - [ ] Add further colour profiles and premium-gated palettes only through server-validated entitlements; preserve accessible foreground selection and user contrast overrides.
+- [ ] Build a first-party Ping World icon engine and icon family from original vector primitives. Define a coherent visual grammar (distinctive silhouettes, intentional gaps, controlled curves, stroke/filled variants and optical alignment) rather than copying generic icon libraries.
+- [ ] Add icon design tokens, grid/geometry rules, semantic names, size/weight variants, accessibility labels and platform renderers; validate every icon at small sizes, high contrast, light/dark profiles and pixel-density variants.
+- [ ] Replace existing icon usage incrementally only after coverage, consistency and rendering tests pass; retain third-party icons only as documented fallbacks during migration.
 - [ ] Audit colour contrast, focus, hover, pressed, disabled, selected, validation, loading and status states across every profile and platform.
 - [ ] Keep the liquid-glass/iOS-inspired visual language restrained and functional; avoid nested cards, redundant wrappers, excessive padding, compressed inner content and decorative AI-looking UI.
 - [ ] Add a reusable compact layout/wrapping/overflow system; use flex-wrap and responsive overflow rules where they improve usable space.
+- [ ] Refactor custom controls and shared UI with compact spacing, grouped/wrappable Select options, correct selected-value titles, sensible pointer behavior and no redundant wrapper/card nesting.
 - [ ] Move Pro settings behind a single clear enable/disable control and contextual disclosure. Avoid duplicated settings; reconcile Pro state and remove gated UI/state cleanly when entitlement ends.
 - [ ] Make settings/theme/UI transitions atomic or staged so components do not flash stale settings or abruptly inject new styles.
 - [ ] Make tool and page headings, descriptions, metadata and element hierarchy consistent with the actual active tool/type and task.
+- [ ] Make configuration the canonical source for UI labels, descriptions, tool behavior metadata and display values; remove duplicated hard-coded configuration after compatibility tests.
+- [ ] Ensure parameterized and discriminated data types always drive the active label, selection trigger, controls, preview, persistence and output; never display a stale title from another type.
 
 ## 2. Shared context, account isolation and data lifecycle
 
@@ -67,6 +73,7 @@ Do not implement all of these in one broad rewrite. Work one foundational featur
 - [ ] Add lifecycle cleanup, event de-duplication, passive listener decisions, pointer capture/release and cancellation tests.
 - [ ] Add device/runtime capability probes for camera, file access, codecs, workers, storage, animation, haptics and other tool requirements without invasive fingerprinting.
 - [ ] Map each tool to required/optional capabilities and per-platform implementation/version ranges; only show or enable tools that have a validated implementation or an honest unavailable state.
+- [ ] Integrate all route changes and tool surfaces through Navigo; complete the existing package's consumer, adapter, lifecycle, SSR and browser E2E gates before declaring the navigation foundation finished.
 
 ## 5. Accessibility and branded feedback
 
@@ -118,12 +125,14 @@ Do not implement all of these in one broad rewrite. Work one foundational featur
 - [ ] Define flexible grouped plans by user needs/tool families (e.g. Creator, Musician, Writer, Developer, Business, Security) based on actual catalogue capabilities; names and group membership remain configurable.
 - [ ] Add server-owned tier/entitlement evaluation for every protected action, export, API, tool and premium appearance; client checks are presentation only.
 - [ ] Add pricing and tier restrictions consistently across web, desktop and mobile, with platform-specific purchase availability and honest unsupported states.
+- [ ] Add catalogue/search filtering by authentication state, tier and per-platform readiness so unavailable or gated tools are hidden or explained consistently without exposing protected data.
 - [ ] Add subscription and payment history, receipts/reference records, current status, renewals, cancellation, refunds, failed payments and entitlement changes.
 - [ ] Add a secure purchase/checkout integration and webhook reconciliation with idempotency, signature verification, audit trail and duplicate/out-of-order event handling.
 - [ ] Add subscription lifecycle states: trial if offered, active, renewal pending, grace, past due, expired, cancelled, refunded, revoked and disputed.
 - [ ] Add one-day post-expiry grace period as a clearly defined policy; calculate the server-authoritative effective expiry and make the UI disclose the grace window.
 - [ ] Add subscription reminders: begin at least one week before monthly expiry and one month before yearly expiry; support in-app notification and email where consent and deliverability permit.
 - [ ] Add local/offline entitlement snapshots with server signatures, issue/expiry times, account binding, policy version and bounded offline grace. Local end-time markers are fallback UX only, not authoritative proof.
+- [ ] Persist only appropriate non-secret preferences and resumable metadata in account-scoped app metadata/local storage; resolve current tier and entitlement before restoring or rendering gated settings, tools or sessions.
 - [ ] Reconcile entitlements on reconnect, reject rollback/replay where possible, revoke compromised sessions and ensure refunds/chargebacks update access.
 - [ ] Implement subscription cleanup, retention and purging with auditability and legal/accounting retention exceptions; never delete records merely because the user is offline.
 - [ ] Prepare architecture for later multi-month subscription terms without exposing an unfinished purchase option.
@@ -141,6 +150,7 @@ Do not implement all of these in one broad rewrite. Work one foundational featur
 - [ ] Add account-scoped local database/storage namespaces and encrypted storage for sensitive data where platform support justifies it.
 - [ ] Evaluate code signing, signed configuration, integrity manifests and tamper detection for desktop/mobile local assets. Treat obfuscation as deterrence only: shipped client code/config cannot be made impossible to copy or modify.
 - [ ] Keep security-critical policy, price, subscription status and sensitive configuration server-side; cache only signed, minimal, time-bounded policy snapshots needed for offline behavior.
+- [ ] Do not rely on DOM refs, hidden text, obfuscation or client-side rendering tricks to protect sensitive data. Return only authorized data from the server; treat client inspection and copied assets as expected capabilities.
 - [ ] Define retention periods, deletion workflows, backup expiry, export/access rights, data portability, consent and incident response for each data category.
 - [ ] Add security tests for account isolation, IDOR, privilege escalation, injection, session fixation, replay, webhook forgery, rate-limit bypass, unsafe upload and local cache leakage.
 - [ ] Ensure no local expiry/config mechanism is described as foolproof; document the residual risks of offline operation and compromised devices.
