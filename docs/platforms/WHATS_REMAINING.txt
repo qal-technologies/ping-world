@@ -6,18 +6,23 @@ CANONICAL CHECKLIST:
 docs/platforms/WHATS_REMAINING.md
 CONTINUATION:
 docs/platforms/WHATS_REMAINING_02.md
+
+NEW TASK AREAS:
+- Platform-specific tool catalogue and device capability assessment.
+- Multi-media workspace, session continuity and output-size optimization.
+- Website simplification, compact conditional UI and full theme-control coverage.
 IMPLEMENTATION HISTORY:
 docs/platforms/implementation-status.md
 
 PRIORITY:
-1. Validate Navigo with scoped-by-default navigation and explicit external: true.
+1. Reconcile main changes, then validate Navigo and the platform branches with full CI.
 2. Finish normal Quiz builder/respondent/export/integrity flows.
 3. Build secure Quiz Live Rooms and ranking integration.
 4. Improve Media and AnonLink production readiness.
-5. Finish theming, custom pickers, offline PWA, website polish, Easter eggs and hidden developer profile.
+5. Simplify the website, complete compact conditional UI/theming, custom grouped selectors, Easter eggs and hidden developer profile.
 6. Complete desktop/mobile physical-device and Tauri validation.
 7. Expand shared calculation-engine coverage and integrations.
-8. Build first-party archive, Office Open XML, PDF, rich-text and media engines.
+8. Build first-party archive/compression, Office Open XML, PDF, rich-text and media engines; optimize export size.
 
 TRACKING RULE:
 A task is not complete because a page or stub exists. Close it only after implementation and relevant tests/builds. Keep third-party libraries as safe fallbacks until first-party replacements pass real-file interoperability, security, accessibility, performance and cross-platform checks.
