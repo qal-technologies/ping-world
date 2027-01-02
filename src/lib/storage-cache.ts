@@ -6,11 +6,11 @@
  */
 
 const CACHE_DB_NAME = 'pingworld-local-cache-v1';
-const CACHE_STORE_NAME = 'records';
+export const CACHE_STORE_NAME = 'records';
 let cacheDbPromise: Promise<IDBDatabase | null> | null = null;
 let cacheStoreUpgradePromise: Promise<IDBDatabase | null> | null = null;
 let persistenceRequested = false;
-let abandonedNamespaceCleanup: Promise<void> | null = null;
+export let abandonedNamespaceCleanup: Promise<void> | null = null;
 let localDurableCopiesCleaned = false;
 
 export function removeLocalDurableCopies() {

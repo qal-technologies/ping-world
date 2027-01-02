@@ -1,5 +1,7 @@
 import type { Quiz } from '@ping-world/contracts';
 import {
+  abandonedNamespaceCleanup,
+  CACHE_STORE_NAME,
   cacheRecordKey,
   countCachedAttempts,
   deleteCacheValue,
