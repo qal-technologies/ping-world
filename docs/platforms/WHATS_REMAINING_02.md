@@ -99,3 +99,36 @@ This continuation tracks the larger first-party engine programme and cross-tool 
 - [ ] Preserve attribution and notices required by dependencies that remain in use.
 - [ ] Do not claim ownership of third-party standards, file formats, trademarks, codecs or upstream implementation code.
 - [ ] Remove each dependency only after parity, security, accessibility, performance, cross-platform tests and fallback review pass.
+
+
+## 7. Archive and export-size optimization
+
+- [ ] Design archive core around streaming entries and bounded memory, not loading whole archives into memory.
+- [ ] Support ZIP create/extract, compression-level selection, store/deflate, data descriptors, ZIP64 where needed, UTF-8 names, CRC verification and deterministic metadata.
+- [ ] Detect unsupported/encrypted/corrupt archive cases and report them without corrupting source files.
+- [ ] Block path traversal, symlink escapes, duplicate-path ambiguity, decompression bombs, excessive entry counts and unreasonable expansion ratios.
+- [ ] Add archive inspection, selective extraction, batch operations, progress, cancellation, pause/resume and per-entry errors.
+- [ ] Add output-size regression tests for image edits and common media workflows; compare original, edited and optimized output sizes.
+- [ ] Add export policies that avoid needless re-encoding when edits do not affect pixels/audio/video, preserve alpha and colour profiles where possible, and expose explicit lossy conversion choices.
+- [ ] Validate output across independent archive readers and image/audio/video viewers before retiring existing dependencies.
+
+## 8. Platform tool catalogue and capability engine
+
+- [ ] Define platform-neutral tool descriptors with stable IDs, categories, supported platform targets, required capabilities, optional capabilities, minimum/maximum runtime versions and fallback modes.
+- [ ] Maintain separate web, desktop and mobile capability manifests so a tool can be staged independently without changing shared domain logic.
+- [ ] Implement capability probes for file APIs, workers, WebAssembly, WebCodecs, MediaRecorder, canvas, memory/storage signals, native permissions and desktop/mobile bridge features.
+- [ ] Treat browser/OS/version metadata as hints only; capability probes and actual operation results take precedence.
+- [ ] Return typed support states and reasons to the UI so unsupported tools are hidden or shown as unavailable with a clear explanation, rather than failing after launch.
+- [ ] Cache only non-sensitive capability results for the current runtime session and re-probe after permission changes or runtime upgrades.
+- [ ] Add safe fallbacks and user-controlled overrides only where an override cannot bypass security or crash-prone requirements.
+- [ ] Test capability false positives, unavailable APIs, permission denial, browser quirks, low-memory devices, unknown device data and runtime changes.
+- [ ] Keep tool availability truthful: a catalogue entry is not considered implemented merely because it can be displayed.
+
+## 9. Multi-media workspace and session continuity
+
+- [ ] Build a platform-adaptive multi-select workspace for images, audio and video with separate per-item editor state.
+- [ ] Route selected media by validated MIME, signature and supported capability rather than extension alone.
+- [ ] Preserve edit history, parameters, source references and export settings for each item independently.
+- [ ] Add autosave/recovery and explicit session lifecycle states; never silently discard edits when switching media or leaving an editor.
+- [ ] Synchronize workspace state without conflating source files or uploading local media without explicit user action.
+- [ ] Bound parallel decodes/renders and release object URLs, bitmaps, audio contexts, workers and temporary buffers on close.
