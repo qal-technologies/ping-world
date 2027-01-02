@@ -2902,6 +2902,7 @@ export const HybridStorage = {
           answers: await externalizeResponseMedia(quizId, responseToSave),
           responseMediaExternalized: true,
         };
+        if (!isCurrentStorageOwner(responseOwner, responseRevision)) return null;
         const saved = await insertQuizResponse(quizId, responseToSave, responseOwner, responseRevision);
         if (saved) {
           if (responseToSave.attemptId)
@@ -2940,12 +2941,15 @@ export const HybridStorage = {
     try {
       const queueOwner = responseOwner;
       const queueKey = pendingResponsesKey(queueOwner);
-      let current =
+      if (!isCurrentStorageOwner(queueOwner, responseRevision)) return null;
+      const current =
         (await readCacheValue<Array<{ quizId: string; response: any }>>(
           queueKey,
         )) || [];
+      if (!isCurrentStorageOwner(queueOwner, responseRevision)) return null;
       if (!(await writeCacheValue(queueKey, [...current, queued])))
         throw new Error('IndexedDB could not save the pending response.');
+      if (!isCurrentStorageOwner(queueOwner, responseRevision)) return null;
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('pw_responses_updated', { detail: { quizId } }),
