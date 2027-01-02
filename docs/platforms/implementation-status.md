@@ -635,3 +635,27 @@ The user's 85-point checklist has been preserved in [What's Remaining — Part 3
 - WCAG 2.2: https://www.w3.org/TR/WCAG22/
 - OWASP Passkey Security Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Passkey_Security_Cheat_Sheet.html
 - Nigeria Data Protection Act 2023 / NDPC: https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf and https://ndpc.gov.ng/
+
+
+## Shared context engine and Composer account-scope pass — 2 January 2027
+
+### Implemented
+
+- Added `packages/core/src/contextStore.ts`, a framework-neutral typed scoped store with explicit scope IDs, namespace snapshots/subscriptions, synchronous multi-namespace transactions, rollback on thrown transaction mutators, versioning, namespace clearing and deterministic disposal.
+- Exported the engine from the core barrel and package subpath `@ping-world/core/context-store`.
+- Added core regression coverage for separate account scopes, namespace-specific listeners, atomic multi-namespace commits, stable-value no-op behavior, namespace clearing, failed transaction rollback, disposal and scoped-key validation.
+- Updated Composer persistence so the base draft and privacy-acceptance flag are keyed using `createScopedStorageKey(createAccountScopeId(userId), ...)`. The provider is keyed by the active account scope and therefore remounts its reducer on account changes. The old unscoped draft key is intentionally not loaded because its owner cannot be established safely.
+
+### Deliberate remaining work
+
+- Composer still uses its own React Context and reducer. It has not yet been migrated into the shared store.
+- Composer's media state contains browser `File` references; isolate media/file handles behind platform-owned opaque references before moving the full Composer state into a cross-platform store.
+- React/React Native `useSyncExternalStore` bindings, SSR request-scoped provider integration, schema versions/migrations, middleware, richer event contracts and the remaining application namespaces are not implemented yet.
+- Existing HybridStorage account isolation is partial: IndexedDB collection keys include the owner ID and several async operations re-check the active owner, but the active owner selector remains a module-global mutable variable. Continue auditing all localStorage/IndexedDB/sessionStorage keys, background queues, auth switching, and in-flight writes before claiming full multi-account isolation.
+- The legacy unscoped Composer draft/privacy keys are ignored, not migrated. A separate cleanup decision is still required because their original account ownership cannot be recovered.
+
+### Validation evidence
+
+- Context engine proof-of-concept run: [GitHub Actions 53301092785](https://github.com/qal-technologies/ping-world/actions/runs/53301092785) — success. Root TypeScript, full root tests, Next.js production build, desktop renderer/static export, shared core/platform/config tests, Tauri native host check and Expo compatibility/typecheck passed.
+- Composer account-scoping run: [GitHub Actions 53301420958](https://github.com/qal-technologies/ping-world/actions/runs/53301420958) — success. Root TypeScript, full root tests, Next.js production build, desktop renderer/static export, shared core/platform/config tests, Tauri native host check and Expo compatibility/typecheck passed.
+- Validated Composer code commit: `8c99d125fdadd77b60cc8120daa133c06b55fa06`.
