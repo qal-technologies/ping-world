@@ -971,13 +971,20 @@ async function flushPendingQuizDeletes(ownerId = activeStorageUserId) {
   const ownerRevision = storageOwnerRevision;
   if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   const pending = (await readCacheValue<string[]>(queueKey)) || [];
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   for (let index = 0; index < pending.length; index++) {
+    if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
     const id = pending[index];
     try {
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      if (!session?.access_token || session.user?.id !== ownerId) return;
+      if (
+        !isCurrentStorageOwner(ownerId, ownerRevision) ||
+        !session?.access_token ||
+        session.user?.id !== ownerId
+      )
+        return;
       const response = await fetch(`/api/quizzes/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -1510,7 +1517,9 @@ async function flushPendingAttemptQuits(ownerId = activeStorageUserId) {
     (await readCacheValue<
       Array<{ quizId: string; attemptId: string; attemptToken: string }>
     >(queueKey)) || [];
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   for (let index = 0; index < pending.length; index++) {
+    if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
     const item = pending[index];
     try {
       const response = await fetch('/api/quiz-attempts', {
