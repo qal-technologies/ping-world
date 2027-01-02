@@ -283,7 +283,7 @@ export default function PricingPage() {
         toast.loading('Redirecting to payment...');
         const redirected = await Navigo.to(sessionData.url, {
           hard: true,
-          allowExternal: true,
+          external: true,
         });
         if (!redirected) throw new Error('The checkout destination could not be opened safely.');
         return;
