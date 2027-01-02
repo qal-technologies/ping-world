@@ -967,7 +967,7 @@ async function pushUnsyncedItems(
     }
 
     if (isCurrentStorageOwner(syncOwner, ownerRevision))
-      await writeLocal(type, local, syncOwner);
+      await writeLocal(type, local, syncOwner, ownerRevision);
   } catch (e) {
     console.warn('[HybridStorage] Push failed:', e);
   }
@@ -2536,7 +2536,7 @@ export const HybridStorage = {
     const idx = local.findIndex((i) => i.id === item.id);
     if (idx >= 0) local[idx] = item;
     else local.unshift(item);
-    const savedLocally = await writeLocal(type, local, saveOwner);
+    const savedLocally = await writeLocal(type, local, saveOwner, saveRevision);
     if (!savedLocally)
       throw new Error(
         'Could not save this item on this device. Free up storage and try again.',
@@ -2606,7 +2606,7 @@ export const HybridStorage = {
         const refreshed = await readLocal(type, saveOwner);
         const savedItem = refreshed.find((entry) => entry.id === item.id);
         if (savedItem) savedItem.is_synced = true;
-        await writeLocal(type, refreshed, saveOwner);
+        await writeLocal(type, refreshed, saveOwner, saveRevision);
         item.is_synced = true;
         if (typeof window !== 'undefined')
           window.dispatchEvent(
@@ -2782,7 +2782,7 @@ export const HybridStorage = {
     };
     item.updated_at = new Date().toISOString();
     item.is_synced = true;
-    return writeLocal(type, rows, scope.ownerId);
+    return writeLocal(type, rows, scope.ownerId, scope.revision);
   },
 
   /** Remove a cached record after its remote deletion has already succeeded. */
@@ -2798,6 +2798,7 @@ export const HybridStorage = {
       type,
       rows.filter((entry) => entry.id !== id),
       scope.ownerId,
+      scope.revision,
     );
   },
 
@@ -3053,14 +3054,14 @@ export const HybridStorage = {
           throw new Error('Assessment deletion could not be queued locally.');
       }
       if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
-      await writeLocal(type, retained, owner);
+      await writeLocal(type, retained, owner, ownerRevision);
       await clearScopedCache(id, true, type, owner);
       return true;
     }
     // Non-quiz records are removed locally first and then synced remotely.
     const local = (await readLocal(type, owner)).filter((i) => i.id !== id);
     if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
-    await writeLocal(type, local, owner);
+    await writeLocal(type, local, owner, ownerRevision);
     // Background remote delete for non-quiz records.
     if (isOnline() && !LOCAL_ONLY_TYPES.includes(type)) {
       (async () => {
@@ -3174,7 +3175,7 @@ export const HybridStorage = {
           filtered.length !== list.length &&
           isCurrentStorageOwner(scope.ownerId, scope.revision)
         ) {
-          await writeLocal(t, filtered, scope.ownerId);
+          await writeLocal(t, filtered, scope.ownerId, scope.revision);
         }
       }
     } catch (e) {
