@@ -84,7 +84,7 @@ export function AccountConnector() {
 
     if (hasRealKey) {
       // External OAuth navigation is validated and delegated by Navigo.
-      void Navigo.to(config.redirectUri, { hard: true, allowExternal: true });
+      void Navigo.to(config.redirectUri, { hard: true, external: true });
     } else {
       // Demo mode — connect with demo account
       dispatch({
