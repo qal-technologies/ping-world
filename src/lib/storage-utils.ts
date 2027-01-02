@@ -1605,12 +1605,18 @@ export const HybridStorage = {
     type: StorageItem['type'] | 'quiz_response',
     id?: string,
   ): Promise<number> {
+    const owner = activeStorageUserId;
     if (type === 'quiz_response') {
       try {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (session?.access_token && isOnline()) {
+        if (
+          owner !== 'guest' &&
+          session?.access_token &&
+          session.user?.id === owner &&
+          isOnline()
+        ) {
           const endpoint =
             id ?
               `/api/quiz-response-counts?quizId=${encodeURIComponent(id)}`
@@ -1621,7 +1627,7 @@ export const HybridStorage = {
             body: JSON.stringify({ accessToken: session.access_token }),
             cache: 'no-store',
           });
-          if (response.ok) {
+          if (response.ok && activeStorageUserId === owner) {
             const payload = await response.json();
             if (typeof payload.count === 'number') return payload.count;
             return Object.values(payload.counts || {}).reduce<number>(
@@ -1634,17 +1640,19 @@ export const HybridStorage = {
         /* local cache remains useful while offline or auth refreshes */
       }
       if (id) {
-        const quiz = await this.getQuiz(id);
-        const local =
-          Array.isArray(quiz?.responses) ? quiz.responses.length : 0;
-        return local + (await countCachedAttempts(activeStorageUserId, id, getAttemptSessionId()));
+        const localQuizzes = await readLocal('quiz', owner);
+        const guestQuizzes =
+          owner === 'guest' ? [] : await readLocal('quiz', 'guest');
+        const quiz = [...flattenItems(localQuizzes), ...flattenItems(guestQuizzes)]
+          .find((item) => item.id === id);
+        const local = Array.isArray(quiz?.responses) ? quiz.responses.length : 0;
+        return local + (await countCachedAttempts(owner, id, getAttemptSessionId()));
       }
-      const quizzes = await readLocal('quiz', activeStorageUserId);
-      const guest =
-        activeStorageUserId === 'guest' ? [] : await readLocal('quiz', 'guest');
+      const quizzes = await readLocal('quiz', owner);
+      const guest = owner === 'guest' ? [] : await readLocal('quiz', 'guest');
       const attempts =
-        (await countCachedAttempts(activeStorageUserId, undefined, getAttemptSessionId())) +
-        (activeStorageUserId === 'guest' ? 0 : (
+        (await countCachedAttempts(owner, undefined, getAttemptSessionId())) +
+        (owner === 'guest' ? 0 : (
           await countCachedAttempts('guest', undefined, getAttemptSessionId())
         ));
       return (
@@ -1658,12 +1666,16 @@ export const HybridStorage = {
         ) + attempts
       );
     }
-    if (type === 'quiz' && isOnline()) {
+    if (type === 'quiz' && isOnline() && owner !== 'guest') {
       try {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (session?.access_token && session.user.email_confirmed_at) {
+        if (
+          session?.access_token &&
+          session.user?.id === owner &&
+          session.user.email_confirmed_at
+        ) {
           const response = await fetch(
             `/api/quizzes?count=1${id ? `&id=${encodeURIComponent(id)}` : ''}`,
             {
@@ -1671,11 +1683,11 @@ export const HybridStorage = {
               cache: 'no-store',
             },
           );
-          if (response.ok) {
+          if (response.ok && activeStorageUserId === owner) {
             const payload = await response.json() as { totalCount?: unknown };
             if (typeof payload.totalCount === 'number') {
               const pendingLocal = (
-                await readLocal('quiz', activeStorageUserId)
+                await readLocal('quiz', owner)
               ).filter((item) => !item.is_synced && (!id || item.id === id)).length;
               return payload.totalCount + pendingLocal;
             }
@@ -1687,12 +1699,12 @@ export const HybridStorage = {
     }
     const localMatch = (item: StorageItem) => !id || item.id === id;
     const table = storageNames[type].table;
-    if (type !== 'quiz' && table && !LOCAL_ONLY_TYPES.includes(type) && isOnline()) {
+    if (type !== 'quiz' && table && !LOCAL_ONLY_TYPES.includes(type) && isOnline() && owner !== 'guest') {
       try {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (session?.user?.id) {
+        if (session?.user?.id === owner) {
           const ownerColumn =
             type === 'message' ? 'recipient_id'
             : type === 'link' ? 'creator_id'
@@ -1700,14 +1712,14 @@ export const HybridStorage = {
           let query = supabase
             .from(table)
             .select('id', { count: 'exact', head: true })
-            .eq(ownerColumn, session.user.id);
+            .eq(ownerColumn, owner);
           if (id) query = query.eq('id', id);
           const { count, error } = await query;
-          if (!error && typeof count === 'number') {
+          if (!error && typeof count === 'number' && activeStorageUserId === owner) {
             // The server count is metadata-only. Read the local record bundle
             // only to add writes that have not reached the server yet.
             const pendingLocal = (
-              await readLocal(type, activeStorageUserId)
+              await readLocal(type, owner)
             ).filter((item) => localMatch(item) && !item.is_synced).length;
             return count + pendingLocal;
           }
@@ -1716,7 +1728,7 @@ export const HybridStorage = {
         /* use the local count when remote counting is unavailable */
       }
     }
-    const localRows = await readLocal(type, activeStorageUserId);
+    const localRows = await readLocal(type, owner);
     return localRows.filter(localMatch).length;
   },
   async clearLocalCache() {
