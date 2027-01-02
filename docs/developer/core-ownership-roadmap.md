@@ -41,6 +41,10 @@ This inventory is a starting point, not a complete licence opinion. The full dep
 - `@ping-world/pdf-core` (planned): PDF object model, parser, cross-reference handling, page tree, fonts, text layout, rendering and writer. Keep it separate because PDF compatibility is a substantial standards project.
 - Platform adapters: browser, desktop and mobile file access, worker scheduling, storage and rendering. Shared packages must not depend on framework or platform globals.
 
+## Active remaining-work tracker
+
+The implementation checklist is maintained in [What's Remaining](../platforms/WHATS_REMAINING.md), with the detailed continuation in [Part 2](../platforms/WHATS_REMAINING_02.md). The calculation engine is already a shared core implementation; the next stage is broader test coverage and integrations rather than a duplicate implementation.
+
 ## Migration sequence
 
 ### 1. Shared calculation engine — started
