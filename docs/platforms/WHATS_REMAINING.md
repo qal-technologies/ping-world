@@ -15,6 +15,14 @@ This is the active, deduplicated backlog. It consolidates the open items in the 
 4. Finish web tool quality and cross-platform readiness.
 5. Replace product-specific third-party processing dependencies with independently implemented Ping World engines, one format/workflow at a time.
 
+## Current implementation pass — 2 January 2027
+
+- [x] Add the framework-neutral scoped context-store proof of concept in `packages/core`, including regression tests and package exports.
+- [x] Scope Composer's local draft and privacy-acceptance persistence to the active account and reset its reducer provider on account changes.
+- [ ] Complete the React/React Native store bindings and migrate Composer into the shared context after its browser media handles are separated.
+- [ ] Finish the wider account-isolation audit across IndexedDB, localStorage, session queues, auth changes and asynchronous writes.
+- [x] Validate the context engine and Composer account-scope commits with full platform client CI. Evidence: [run 53301092785](https://github.com/qal-technologies/ping-world/actions/runs/53301092785) and [run 53301420958](https://github.com/qal-technologies/ping-world/actions/runs/53301420958).
+
 ---
 
 ## 1. Navigo — global navigation foundation
