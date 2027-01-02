@@ -1674,6 +1674,7 @@ export const HybridStorage = {
           });
           if (response.ok && isCurrentStorageOwner(owner, ownerRevision)) {
             const payload = await response.json();
+            if (!isCurrentStorageOwner(owner, ownerRevision)) return 0;
             if (typeof payload.count === 'number') return payload.count;
             return Object.values(payload.counts || {}).reduce<number>(
               (sum, value) => sum + Math.max(0, Number(value) || 0),
@@ -1691,7 +1692,8 @@ export const HybridStorage = {
         const quiz = [...flattenItems(localQuizzes), ...flattenItems(guestQuizzes)]
           .find((item) => item.id === id);
         const local = Array.isArray(quiz?.responses) ? quiz.responses.length : 0;
-        return isCurrentStorageOwner(owner, ownerRevision) ? local + (await countCachedAttempts(owner, id, getAttemptSessionId())) : 0;
+        const attempts = await countCachedAttempts(owner, id, getAttemptSessionId());
+        return isCurrentStorageOwner(owner, ownerRevision) ? local + attempts : 0;
       }
       const quizzes = await readLocal('quiz', owner);
       const guest = owner === 'guest' ? [] : await readLocal('quiz', 'guest');
@@ -1735,7 +1737,7 @@ export const HybridStorage = {
               const pendingLocal = (
                 await readLocal('quiz', owner)
               ).filter((item) => !item.is_synced && (!id || item.id === id)).length;
-              return payload.totalCount + pendingLocal;
+              return isCurrentStorageOwner(owner, ownerRevision) ? payload.totalCount + pendingLocal : 0;
             }
           }
         }
@@ -1767,7 +1769,7 @@ export const HybridStorage = {
             const pendingLocal = (
               await readLocal(type, owner)
             ).filter((item) => localMatch(item) && !item.is_synced).length;
-            return count + pendingLocal;
+            return isCurrentStorageOwner(owner, ownerRevision) ? count + pendingLocal : 0;
           }
         }
       } catch {
@@ -2652,6 +2654,7 @@ export const HybridStorage = {
     type: StorageItem['type'],
   ): Promise<boolean> {
     const owner = activeStorageUserId;
+    const ownerRevision = storageOwnerRevision;
     const rows = await readLocal(type, owner);
     if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
     return writeLocal(
@@ -2753,7 +2756,7 @@ export const HybridStorage = {
       }
       return isCurrentStorageOwner(cacheOwner, ownerRevision) ? remoteQuiz : null;
     } catch {
-      return exactQuiz ?? null;
+      return isCurrentStorageOwner(cacheOwner, ownerRevision) ? exactQuiz ?? null : null;
     }
   },
 
@@ -2994,6 +2997,7 @@ export const HybridStorage = {
     if (typeof window === 'undefined') return;
     try {
       const owner = activeStorageUserId;
+      const ownerRevision = storageOwnerRevision;
       const types: ('quiz' | 'message')[] = ['quiz', 'message'];
       for (const t of types) {
         const list = await readLocal(t, owner);
@@ -3005,7 +3009,7 @@ export const HybridStorage = {
           return new Date(expiresAt).getTime() + gracePeriod > Date.now();
         });
 
-        if (filtered.length !== list.length && activeStorageUserId === owner) {
+        if (filtered.length !== list.length && isCurrentStorageOwner(owner, ownerRevision)) {
           await writeLocal(t, filtered, owner);
         }
       }
