@@ -45,9 +45,6 @@ export function createHistoryAdapter(targetWindow?: Window): HistoryNavigationAd
       if (resolved.external && options.external !== true) {
         throw new TypeError("External navigation requires external: true.");
       }
-      if (resolved.external && options.external !== true) {
-        throw new TypeError("External navigation requires external: true.");
-      }
       if (options.hard || resolved.external) {
         if (options.replace) win.location.replace(destination);
         else win.location.assign(destination);
@@ -177,6 +174,9 @@ export function createLocationAdapter(targetWindow?: Window): NavigationAdapter 
       const destination = resolveNavigationTarget(url, win.location.origin);
       if (!destination) {
         throw new TypeError("Navigo location adapter rejected an unsafe navigation destination.");
+      }
+      if (destination.external && options.external !== true) {
+        throw new TypeError("External navigation requires external: true.");
       }
       if (options.replace) win.location.replace(destination.url);
       else win.location.assign(destination.url);
