@@ -97,6 +97,9 @@ export function createRouterAdapter(
       }
       const resolved = resolveNavigationTarget(url, currentOrigin());
       if (!resolved) throw new TypeError("Navigo router adapter rejected an unsafe navigation destination.");
+      if (resolved.external && options.external !== true) {
+        throw new TypeError("External navigation requires external: true.");
+      }
       if (options.hard || resolved.external) {
         if (!router.hardNavigate) {
           throw new Error("This router adapter must provide hardNavigate for external or hard navigation.");
