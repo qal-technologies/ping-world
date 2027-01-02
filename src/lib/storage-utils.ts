@@ -1597,6 +1597,8 @@ export const HybridStorage = {
       ))
     )
       throw new Error('Could not save data to IndexedDB on this device.');
+    if (!isCurrentStorageOwner(owner, ownerRevision))
+      throw new Error('The active account changed while saving the cache value.');
   },
   async removeOfflineValue(key: string): Promise<void> {
     const currentUserId = await getActiveUserId();
@@ -1611,6 +1613,8 @@ export const HybridStorage = {
       ))
     )
       throw new Error('Could not remove data from IndexedDB on this device.');
+    if (!isCurrentStorageOwner(owner, ownerRevision))
+      throw new Error('The active account changed while removing the cache value.');
   },
   /** Select the isolated browser cache for the active account. */
   setUserId(userId?: string | null) {
@@ -1714,6 +1718,7 @@ export const HybridStorage = {
         const {
           data: { session },
         } = await supabase.auth.getSession();
+        if (!isCurrentStorageOwner(owner, ownerRevision)) return 0;
         if (
           owner !== 'guest' &&
           session?.access_token &&
@@ -1810,7 +1815,7 @@ export const HybridStorage = {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (session?.user?.id === owner) {
+        if (isCurrentStorageOwner(owner, ownerRevision) && session?.user?.id === owner) {
           const ownerColumn =
             type === 'message' ? 'recipient_id'
             : type === 'link' ? 'creator_id'
