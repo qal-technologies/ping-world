@@ -213,7 +213,7 @@ export const Navigo = {
       guard: engineGuard,
       scroll: options.scroll ?? true,
       hard: options.hard === true,
-      allowExternal: options.allowExternal,
+      external: options.external,
       meta: { ...options.meta, __navigoOptions: options },
     });
 
