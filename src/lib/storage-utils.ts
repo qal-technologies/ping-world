@@ -91,6 +91,7 @@ const tableName = (type: StorageItem['type']) => {
 };
 
 let activeStorageUserId = 'guest';
+let storageOwnerRevision = 0;
 let localAttemptSessionId: string | null = null;
 function getAttemptSessionId() {
   if (localAttemptSessionId) return localAttemptSessionId;
@@ -276,7 +277,16 @@ async function writeLocal(
 }
 
 async function setActiveStorageUser(userId?: string | null) {
-  activeStorageUserId = userId || 'guest';
+  const nextOwner = userId || 'guest';
+  if (nextOwner !== activeStorageUserId) {
+    activeStorageUserId = nextOwner;
+    storageOwnerRevision += 1;
+  }
+}
+
+/** Check both owner identity and generation to reject stale A→B→A operations. */
+function isCurrentStorageOwner(ownerId: string, revision: number) {
+  return activeStorageUserId === ownerId && storageOwnerRevision === revision;
 }
 
 // ---------------------------------------------------------------------------
@@ -689,6 +699,7 @@ async function syncFromRemote(
 ) {
   if (!isOnline() || LOCAL_ONLY_TYPES.includes(type)) return;
   const cacheOwner = ownerId;
+  const ownerRevision = storageOwnerRevision;
 
   try {
     // Route 'games' (Tournament Standings) directly to Firebase Firestore collections
@@ -708,7 +719,7 @@ async function syncFromRemote(
       );
 
       const querySnapshot = await getDocs(q);
-      if (activeStorageUserId !== cacheOwner) return;
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
       const rows: any[] = [];
       querySnapshot.forEach((docSnapshot) => {
         rows.push(docSnapshot.data());
@@ -725,7 +736,7 @@ async function syncFromRemote(
       data: { session },
     } = await supabase.auth.getSession();
 
-    if (activeStorageUserId !== cacheOwner) return;
+    if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
 
     // The auth session and local cache must belong to the same account.
     // A stale module selector must never merge another account's remote rows.
@@ -760,9 +771,9 @@ async function syncFromRemote(
           payload.nextOffset <= offset
         ) break;
         offset = payload.nextOffset;
-        if (activeStorageUserId !== cacheOwner) return;
+        if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
       }
-      if (activeStorageUserId !== cacheOwner) return;
+      if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
       const merged = await mergeIntoLocal('quiz', rows, cacheOwner);
       onUpdate?.(flattenItems(merged));
       return;
@@ -806,7 +817,7 @@ async function syncFromRemote(
       offset += 1000;
     }
 
-    if (activeStorageUserId !== cacheOwner) return;
+    if (!isCurrentStorageOwner(cacheOwner, ownerRevision)) return;
 
     if (remoteReadComplete) {
       const merged = await mergeIntoLocal(type, rows, cacheOwner);
@@ -827,6 +838,7 @@ async function pushUnsyncedItems(
 ) {
   if (!isOnline() || LOCAL_ONLY_TYPES.includes(type)) return;
   const syncOwner = ownerId;
+  const ownerRevision = storageOwnerRevision;
 
   try {
     const userId = await getActiveUserId();
@@ -837,7 +849,7 @@ async function pushUnsyncedItems(
     if (unsynced.length === 0) return;
 
     for (const item of unsynced) {
-      if (activeStorageUserId !== syncOwner) return;
+      if (!isCurrentStorageOwner(syncOwner, ownerRevision)) return;
       try {
         // Route 'games' (Tournament Standings) push to Firebase Firestore collections
         if (type === 'games') {
@@ -904,7 +916,7 @@ async function pushUnsyncedItems(
       }
     }
 
-    if (activeStorageUserId === syncOwner)
+    if (isCurrentStorageOwner(syncOwner, ownerRevision))
       await writeLocal(type, local, syncOwner);
   } catch (e) {
     console.warn('[HybridStorage] Push failed:', e);
@@ -927,6 +939,8 @@ const pendingQuizDeletesKey = (ownerId = activeStorageUserId) =>
 async function flushPendingQuizDeletes(ownerId = activeStorageUserId) {
   if (!isOnline() || ownerId === 'guest') return;
   const queueKey = pendingQuizDeletesKey(ownerId);
+  const ownerRevision = storageOwnerRevision;
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   const pending = (await readCacheValue<string[]>(queueKey)) || [];
   for (let index = 0; index < pending.length; index++) {
     const id = pending[index];
@@ -943,7 +957,7 @@ async function flushPendingQuizDeletes(ownerId = activeStorageUserId) {
       if (!response.ok && response.status !== 404) break;
       pending.splice(index, 1);
       index--;
-      if (ownerId !== activeStorageUserId) return;
+      if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
       await writeCacheValue(queueKey, pending);
     } catch {
       break;
@@ -1200,8 +1214,9 @@ async function insertQuizResponse(
   quizId: string,
   response: any,
   ownerId = activeStorageUserId,
+  ownerRevision = storageOwnerRevision,
 ) {
-  if (ownerId !== activeStorageUserId) return false;
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return false;
   // A previous request may have committed the response even if the browser
   // lost its confirmation. Check the attempt's idempotency key before trying
   // to re-upload files, since the successful save removes upload authorization.
@@ -1232,12 +1247,12 @@ async function insertQuizResponse(
         ownerId,
       )) || response
     : response;
-  if (ownerId !== activeStorageUserId) return false;
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return false;
   const answers =
     persistedResponse.responseMediaExternalized ?
       persistedResponse.answers || []
     : await externalizeResponseMedia(quizId, persistedResponse);
-  if (ownerId !== activeStorageUserId) return false;
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return false;
   if (response.attemptId && response.attemptToken) {
     const draft = await HybridStorage.getQuizAttemptDraft(quizId, ownerId);
     if (
@@ -1283,7 +1298,7 @@ async function insertQuizResponse(
   }
   const { data: authSession } = await supabase.auth.getSession();
   if (
-    ownerId !== activeStorageUserId ||
+    !isCurrentStorageOwner(ownerId, ownerRevision) ||
     (ownerId !== 'guest' && authSession.session?.user?.id !== ownerId)
   )
     return false;
@@ -1422,6 +1437,8 @@ async function externalizeResponseMedia(quizId: string, response: any) {
 
 async function flushPendingResponses(ownerId = activeStorageUserId) {
   if (!isOnline() || typeof window === 'undefined') return;
+  const ownerRevision = storageOwnerRevision;
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   const queueKey = pendingResponsesKey(ownerId);
   let pending: Array<{ quizId: string; response: any }>;
   try {
@@ -1435,10 +1452,10 @@ async function flushPendingResponses(ownerId = activeStorageUserId) {
   }
 
   for (let index = 0; index < pending.length; index++) {
-    if (ownerId !== activeStorageUserId) return;
+    if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
     const item = pending[index];
     try {
-      const saved = await insertQuizResponse(item.quizId, item.response, ownerId);
+      const saved = await insertQuizResponse(item.quizId, item.response, ownerId, ownerRevision);
       if (!saved || typeof saved !== 'object' || saved.success !== true) break;
       if (item.response?.attemptId) {
         const draftKey = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(item.quizId)}`;
@@ -1446,7 +1463,7 @@ async function flushPendingResponses(ownerId = activeStorageUserId) {
       }
       pending.splice(index, 1);
       index--;
-      if (ownerId !== activeStorageUserId) return;
+      if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
       await writeCacheValue(queueKey, pending);
     } catch (error) {
       reportResponseSyncFailure(error);
@@ -1457,6 +1474,8 @@ async function flushPendingResponses(ownerId = activeStorageUserId) {
 
 async function flushPendingAttemptQuits(ownerId = activeStorageUserId) {
   if (!isOnline() || typeof window === 'undefined') return;
+  const ownerRevision = storageOwnerRevision;
+  if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
   const queueKey = pendingAttemptQuitsKey(ownerId);
   const pending =
     (await readCacheValue<
@@ -1478,7 +1497,7 @@ async function flushPendingAttemptQuits(ownerId = activeStorageUserId) {
       if (!response.ok) break;
       pending.splice(index, 1);
       index--;
-      if (ownerId !== activeStorageUserId) return;
+      if (!isCurrentStorageOwner(ownerId, ownerRevision)) return;
       await writeCacheValue(queueKey, pending);
     } catch {
       break;
@@ -2334,6 +2353,7 @@ export const HybridStorage = {
   ) {
     const timestamp = new Date().toISOString();
     const saveOwner = activeStorageUserId;
+    const saveRevision = storageOwnerRevision;
 
     const item: StorageItem = {
       id: type === 'draft' ? key : content.id || key || createUuid(),
@@ -2346,7 +2366,7 @@ export const HybridStorage = {
 
     // 1. Write to local immediately
     const local = await readLocal(type, saveOwner);
-    if (activeStorageUserId !== saveOwner) return item;
+    if (!isCurrentStorageOwner(saveOwner, saveRevision)) return item;
     const idx = local.findIndex((i) => i.id === item.id);
     if (idx >= 0) local[idx] = item;
     else local.unshift(item);
@@ -2373,7 +2393,7 @@ export const HybridStorage = {
         if (
           !userId ||
           userId !== saveOwner ||
-          activeStorageUserId !== saveOwner
+          !isCurrentStorageOwner(saveOwner, saveRevision)
         ) {
           throw new Error(
             'Your sign-in session changed before the save completed. Sign in again and retry.',
@@ -2413,7 +2433,7 @@ export const HybridStorage = {
           }
           if (error) throw error;
         }
-        if (activeStorageUserId !== saveOwner)
+        if (!isCurrentStorageOwner(saveOwner, saveRevision))
           throw new Error(
             'The active account changed before the save completed.',
           );
@@ -2451,7 +2471,7 @@ export const HybridStorage = {
           if (
             !userId ||
             userId !== saveOwner ||
-            activeStorageUserId !== saveOwner
+            !isCurrentStorageOwner(saveOwner, saveRevision)
           )
             return;
 
@@ -2468,7 +2488,7 @@ export const HybridStorage = {
               updated_at: timestamp,
             });
 
-            if (activeStorageUserId !== saveOwner) return;
+            if (!isCurrentStorageOwner(saveOwner, saveRevision)) return;
             // Mark as synced locally
             const refreshed = await readLocal(type, saveOwner);
             const i = refreshed.findIndex((r) => r.id === item.id);
@@ -2496,7 +2516,7 @@ export const HybridStorage = {
               ({ error } = await supabase.from(tableName(type)).upsert(payload));
             }
 
-            if (activeStorageUserId !== saveOwner) return;
+            if (!isCurrentStorageOwner(saveOwner, saveRevision)) return;
 
             // Auto-heal missing profile if trigger failed
             if (error?.code === '23503' && error.message?.includes('profiles')) {
@@ -2513,7 +2533,7 @@ export const HybridStorage = {
             }
 
             if (!error) {
-              if (activeStorageUserId !== saveOwner) return;
+              if (!isCurrentStorageOwner(saveOwner, saveRevision)) return;
               // Mark as synced locally
               const refreshed = await readLocal(type, saveOwner);
               const i = refreshed.findIndex((r) => r.id === item.id);
@@ -2708,6 +2728,7 @@ export const HybridStorage = {
     options?: { requireRemote?: boolean },
   ) {
     const responseOwner = activeStorageUserId;
+    const responseRevision = storageOwnerRevision;
     if (options?.requireRemote && !isOnline()) {
       throw new Error(
         'You are offline. Reconnect to the internet and try submitting again.',
@@ -2733,7 +2754,7 @@ export const HybridStorage = {
           answers: await externalizeResponseMedia(quizId, responseToSave),
           responseMediaExternalized: true,
         };
-        const saved = await insertQuizResponse(quizId, responseToSave, responseOwner);
+        const saved = await insertQuizResponse(quizId, responseToSave, responseOwner, responseRevision);
         if (saved) {
           if (responseToSave.attemptId)
             await this.deleteAttemptResponseDraft(
@@ -2800,6 +2821,8 @@ export const HybridStorage = {
     type: StorageItem['type'],
     ownerId = activeStorageUserId,
   ) {
+    const ownerRevision = storageOwnerRevision;
+    if (!isCurrentStorageOwner(ownerId, ownerRevision)) return false;
     if (type === 'quiz') {
       const owner = ownerId;
       const rows = await readLocal(type, owner);
@@ -2840,7 +2863,7 @@ export const HybridStorage = {
         if (!pending.includes(id))
           await writeCacheValue(pendingQuizDeletesKey(owner), [...pending, id]);
       }
-      if (activeStorageUserId !== owner) return false;
+      if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
       await writeLocal(type, retained, owner);
       await clearScopedCache(id, true, type, owner);
       return true;
@@ -2848,7 +2871,7 @@ export const HybridStorage = {
     // Non-quiz records are removed locally first and then synced remotely.
     const owner = ownerId;
     const local = (await readLocal(type, owner)).filter((i) => i.id !== id);
-    if (activeStorageUserId !== owner) return false;
+    if (!isCurrentStorageOwner(owner, ownerRevision)) return false;
     await writeLocal(type, local, owner);
     // Background remote delete for non-quiz records.
     if (isOnline() && !LOCAL_ONLY_TYPES.includes(type)) {
@@ -2857,7 +2880,7 @@ export const HybridStorage = {
           // Route 'games' (Tournament Standings) remote delete to Firebase Firestore
           if (type === 'games') {
             const userId = await getActiveUserId();
-            if (!userId || userId !== owner || activeStorageUserId !== owner)
+            if (!userId || userId !== owner || !isCurrentStorageOwner(owner, ownerRevision))
               return;
             const { db } = await import('@/lib/firebase');
             const { doc, deleteDoc } = await import('firebase/firestore');
@@ -2866,7 +2889,7 @@ export const HybridStorage = {
             const {
               data: { session },
             } = await supabase.auth.getSession();
-            if (!session || session.user?.id !== owner || activeStorageUserId !== owner)
+            if (!session || session.user?.id !== owner || !isCurrentStorageOwner(owner, ownerRevision))
               return;
             await supabase.from(tableName(type)).delete().eq('id', id);
           }
