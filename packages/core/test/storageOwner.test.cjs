@@ -5,6 +5,7 @@ const {
   isStorageOwnerScopeCurrent,
   createStorageOwnerController,
   createStorageQueueKeys,
+  createStorageTemplateResponseKey,
 } = require("../../../.pw-core-tests/core/src/storageOwner.js");
 
 test("selecting the same owner does not invalidate current work", () => {
@@ -68,4 +69,13 @@ test("owner controllers isolate independent runtime contexts", () => {
   tabA.activate("account-c");
   assert.equal(tabA.isCurrent(capturedA), false);
   assert.equal(tabB.ownerId, "account-b");
+});
+
+test("template preview response keys are isolated by owner and quiz", () => {
+  const ownerA = createStorageTemplateResponseKey("account-a", "quiz/one");
+  const ownerB = createStorageTemplateResponseKey("account-b", "quiz/one");
+  const otherQuiz = createStorageTemplateResponseKey("account-a", "quiz/two");
+  assert.equal(ownerA, "template_responses:account-a:quiz%2Fone");
+  assert.notEqual(ownerA, ownerB);
+  assert.notEqual(ownerA, otherQuiz);
 });
