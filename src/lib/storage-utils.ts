@@ -1637,6 +1637,8 @@ export const HybridStorage = {
         (await readCacheValue<
           Array<{ quizId: string; attemptId: string; attemptToken: string }>
         >(queueKey)) || [];
+      if (!isCurrentStorageOwner(queueOwner, ownerRevision))
+        throw new Error('The active account changed while closing the attempt.');
       if (
         !(await writeCacheValue(queueKey, [
           ...pending,
@@ -1646,6 +1648,8 @@ export const HybridStorage = {
         throw new Error(
           'The quit request could not be saved for later cleanup.',
         );
+      if (!isCurrentStorageOwner(queueOwner, ownerRevision))
+        throw new Error('The active account changed while closing the attempt.');
       await this.deleteQuizAttemptDraft(quizId, queueOwner);
       if (!isCurrentStorageOwner(queueOwner, ownerRevision))
         throw new Error('The active account changed while closing the attempt.');
