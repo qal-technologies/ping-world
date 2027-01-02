@@ -659,7 +659,14 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     const navigableTarget = typeof window !== 'undefined'
       ? resolveNavigationTarget(href, window.location.origin)
       : null;
-    const looksLikeHttpNavigation = /^(?:https?:|[\\/]{1,2}|\\.\\.?\\/)/i.test(href.trim());
+    const trimmedHref = href.trim().toLowerCase();
+    const looksLikeHttpNavigation =
+      trimmedHref.startsWith('http:') ||
+      trimmedHref.startsWith('https:') ||
+      trimmedHref.startsWith('/') ||
+      trimmedHref.startsWith('\\\\') ||
+      trimmedHref.startsWith('./') ||
+      trimmedHref.startsWith('../');
     if (!navigableTarget && looksLikeHttpNavigation) {
       e.preventDefault();
       return;
