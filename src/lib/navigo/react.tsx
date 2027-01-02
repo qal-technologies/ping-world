@@ -659,6 +659,11 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
     const navigableTarget = typeof window !== 'undefined'
       ? resolveNavigationTarget(href, window.location.origin)
       : null;
+    if (navigableTarget?.external && !external) {
+      e.preventDefault();
+      return;
+    }
+
     if (
       (download !== undefined && download !== false) ||
       (target !== undefined && target !== '' && target !== '_self') ||
