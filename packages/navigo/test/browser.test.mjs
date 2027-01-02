@@ -57,14 +57,16 @@ test("location adapter supports internal and external full-document navigation",
 test("history and location adapters delegate external HTTP(S) URLs to native navigation", () => {
   const historyWindow = fakeWindow();
   const historyAdapter = createHistoryAdapter(historyWindow);
-  historyAdapter.navigate("https://outside.example/path?q=1", { replace: false });
+  assert.throws(() => historyAdapter.navigate("https://outside.example/path?q=1", { replace: false }), /external: true/);
+  historyAdapter.navigate("https://outside.example/path?q=1", { replace: false, external: true });
   assert.deepEqual(historyWindow.calls[0], ["assign", "https://outside.example/path?q=1"]);
-  historyAdapter.navigate("https://outside.example/replace", { replace: true });
+  historyAdapter.navigate("https://outside.example/replace", { replace: true, external: true });
   assert.deepEqual(historyWindow.calls[1], ["location-replace", "https://outside.example/replace"]);
 
   const locationWindow = fakeWindow();
   const locationAdapter = createLocationAdapter(locationWindow);
-  locationAdapter.navigate("https://outside.example/docs", { replace: false });
+  assert.throws(() => locationAdapter.navigate("https://outside.example/docs", { replace: false }), /external: true/);
+  locationAdapter.navigate("https://outside.example/docs", { replace: false, external: true });
   assert.deepEqual(locationWindow.calls[0], ["assign", "https://outside.example/docs"]);
 });
 
