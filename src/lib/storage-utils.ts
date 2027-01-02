@@ -2785,7 +2785,8 @@ export const HybridStorage = {
         const {
           data: { session },
         } = await supabase.auth.getSession();
-        if (session?.access_token && session.user?.id === owner) {
+        if (session && session.user?.id !== owner) return false;
+        if (session?.access_token) {
           const response = await fetch(
             `/api/quizzes/${encodeURIComponent(id)}`,
             {
@@ -2800,7 +2801,7 @@ export const HybridStorage = {
               payload.error ||
                 `Assessment deletion failed (HTTP ${response.status}).`,
             );
-        } else if (!session) {
+        } else {
           const pending =
             (await readCacheValue<string[]>(pendingQuizDeletesKey(owner))) || [];
           if (!pending.includes(id))
