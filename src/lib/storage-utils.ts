@@ -1793,10 +1793,17 @@ export const HybridStorage = {
     quizId: string,
     options?: { removeCompletionMarker?: boolean },
   ) {
-    await clearScopedCache(quizId, Boolean(options?.removeCompletionMarker));
+    const owner = activeStorageUserId;
+    await clearScopedCache(
+      quizId,
+      Boolean(options?.removeCompletionMarker),
+      'quiz',
+      owner,
+    );
   },
   async clearQuizResponseCache(quizId: string) {
-    await clearQuizResponsePageCache(quizId);
+    const owner = activeStorageUserId;
+    await clearQuizResponsePageCache(quizId, owner);
   },
   // Add dedicated post helpers
   async savePost(postData: any) {
@@ -1847,6 +1854,7 @@ export const HybridStorage = {
   },
 
   async clearTemplatePreviewResponses(quizId: string) {
+    const owner = activeStorageUserId;
     if (
       !(await deleteCacheValue(
         `template_responses:${encodeURIComponent(quizId)}`,
@@ -1856,7 +1864,7 @@ export const HybridStorage = {
         'Could not clear template preview responses from IndexedDB.',
       );
     }
-    await clearQuizResponsePageCache(quizId);
+    await clearQuizResponsePageCache(quizId, owner);
   },
 
   async getQuizDraft(quizId: string): Promise<Quiz | null> {
@@ -1868,10 +1876,11 @@ export const HybridStorage = {
   },
 
   async deleteQuizDraft(quizId: string) {
-    const removed = await this.delete(`draft-${quizId}`, 'draft');
+    const owner = activeStorageUserId;
+    const removed = await this.delete(`draft-${quizId}`, 'draft', owner);
     try {
       for (const key of Object.keys(localStorage)) {
-        if (!key.startsWith('pw_quiz_drafts_')) continue;
+        if (!key.startsWith('pw_quiz_drafts_') || !key.includes(encodeURIComponent(owner))) continue;
         try {
           const parsed = JSON.parse(localStorage.getItem(key) || 'null');
           if (
@@ -2784,9 +2793,13 @@ export const HybridStorage = {
   /**
    * Delete an item from local and remote.
    */
-  async delete(id: string, type: StorageItem['type']) {
+  async delete(
+    id: string,
+    type: StorageItem['type'],
+    ownerId = activeStorageUserId,
+  ) {
     if (type === 'quiz') {
-      const owner = activeStorageUserId;
+      const owner = ownerId;
       const rows = await readLocal(type, owner);
       const retained = rows.filter((item) => item.id !== id);
       const validQuizUuid =
@@ -2831,7 +2844,7 @@ export const HybridStorage = {
       return true;
     }
     // Non-quiz records are removed locally first and then synced remotely.
-    const owner = activeStorageUserId;
+    const owner = ownerId;
     const local = (await readLocal(type, owner)).filter((i) => i.id !== id);
     if (activeStorageUserId !== owner) return false;
     await writeLocal(type, local, owner);
