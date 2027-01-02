@@ -664,7 +664,7 @@ export const NavigoLink = forwardRef<HTMLAnchorElement, NavigoLinkProps>(functio
       trimmedHref.startsWith('http:') ||
       trimmedHref.startsWith('https:') ||
       trimmedHref.startsWith('/') ||
-      trimmedHref.startsWith('\\\\') ||
+      trimmedHref.startsWith('\\') ||
       trimmedHref.startsWith('./') ||
       trimmedHref.startsWith('../');
     if (!navigableTarget && looksLikeHttpNavigation) {
