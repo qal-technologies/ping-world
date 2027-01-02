@@ -972,18 +972,21 @@ async function clearScopedCache(
           for (const rawKey of keysRequest.result) {
             if (dbType === 'quiz') {
               const key = String(rawKey);
-              const isCurrentOwnerData = key.includes(encodedOwnerId);
+              const isCurrentOwnerData =
+                key.startsWith(`quiz_attempt:${encodedOwnerId}:`) ||
+                key.startsWith(`quiz_submission:${encodedOwnerId}:`) ||
+                key.startsWith(`quiz_responses:${encodedOwnerId}:`);
               const scopedData =
                 (key.includes('quiz_attempt:') ||
                   key.includes('quiz_submission:') ||
                   key.includes('quiz_responses:')) &&
                 (key.includes(scopeId) || key.includes(encodedId)) &&
-                (removeCompletionMarker || isCurrentOwnerData);
+                isCurrentOwnerData;
               if (scopedData) store.delete(rawKey);
               if (
                 removeCompletionMarker &&
-                (key.endsWith(':draft') || key === 'draft') &&
-                (removeCompletionMarker || isCurrentOwnerData)
+                key === cacheRecordKey('draft', ownerId) &&
+                isCurrentOwnerData
               ) {
                 const draftRequest = store.get(rawKey);
                 draftRequest.onsuccess = () => {
@@ -997,8 +1000,7 @@ async function clearScopedCache(
                 };
               }
               if (
-                key.startsWith('queue:') &&
-                (removeCompletionMarker || key === pendingResponsesKey(ownerId))
+                key === pendingResponsesKey(ownerId)
               ) {
                 const queueRequest = store.get(rawKey);
                 queueRequest.onsuccess = () => {
@@ -1018,7 +1020,7 @@ async function clearScopedCache(
                   else store.delete(rawKey);
                 };
               }
-              if (removeCompletionMarker && key.endsWith(':quiz')) {
+              if (removeCompletionMarker && key === cacheRecordKey('quiz', ownerId)) {
                 const quizRequest = store.get(rawKey);
                 quizRequest.onsuccess = () => {
                   const record = quizRequest.result;
@@ -1048,7 +1050,7 @@ async function clearScopedCache(
         if (
           key.includes(encodedId) &&
           key.includes(`quiz_${type}:`) &&
-          (removeCompletionMarker || key.includes(encodedOwnerId))
+          key.includes(encodedOwnerId)
         ) {
           localStorage.removeItem(key);
         }
@@ -1063,7 +1065,7 @@ async function clearScopedCache(
         !key.startsWith('pw_quiz_response_queue_')
       )
         continue;
-      if (!removeCompletionMarker && !key.includes(encodedOwnerId)) continue;
+      if (!key.includes(encodedOwnerId)) continue;
       try {
         const parsed = JSON.parse(localStorage.getItem(key) || 'null');
         const queue =
@@ -1106,7 +1108,7 @@ async function clearScopedCache(
         // Legacy draft snapshots are keyed by assessment id; remove only matching
         // serialized values and preserve unrelated drafts in the same browser.
         for (const key of Object.keys(localStorage)) {
-          if (!key.startsWith('pw_quiz_drafts_')) continue;
+          if (!key.startsWith('pw_quiz_drafts_') || !key.includes(encodedOwnerId)) continue;
           try {
             const raw = localStorage.getItem(key) || '';
             const parsed = JSON.parse(raw);
@@ -1124,7 +1126,8 @@ async function clearScopedCache(
     }
     if (removeCompletionMarker) {
       for (const key of Object.keys(localStorage)) {
-        if (key.startsWith('pw_quizzes_')) localStorage.removeItem(key);
+        if (key.startsWith('pw_quizzes_') && key.includes(encodedOwnerId))
+          localStorage.removeItem(key);
       }
       try {
         localStorage.removeItem(`completed_quiz_${scopeId}`);
