@@ -377,6 +377,24 @@ async function getActiveUserId(): Promise<string | null> {
   return null;
 }
 
+/**
+ * Resolve the current account and capture its generation before account-scoped work.
+ * Explicit owner hints are accepted only while that owner is still active.
+ */
+async function resolveStorageOwnerScope(
+  ownerHint?: string,
+): Promise<{ ownerId: string; revision: number } | null> {
+  const startingRevision = storageOwnerRevision;
+  const currentUserId = await getActiveUserId();
+  if (storageOwnerRevision !== startingRevision) return null;
+  if (ownerHint && ownerHint !== activeStorageUserId) return null;
+  if (ownerHint && currentUserId && currentUserId !== ownerHint) return null;
+  const ownerId = ownerHint || currentUserId || activeStorageUserId;
+  if (ownerId !== activeStorageUserId) await setActiveStorageUser(ownerId);
+  const revision = storageOwnerRevision;
+  return isCurrentStorageOwner(ownerId, revision) ? { ownerId, revision } : null;
+}
+
 // ---------------------------------------------------------------------------
 
 // Safely construct payloads mapping local state directly to DB schema columns
@@ -1907,7 +1925,10 @@ export const HybridStorage = {
   },
 
   async getQuizDraft(quizId: string): Promise<Quiz | null> {
-    const drafts = await readLocal('draft');
+    const scope = await resolveStorageOwnerScope();
+    if (!scope) return null;
+    const drafts = await readLocal('draft', scope.ownerId);
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision)) return null;
     return (
       (drafts.find((item) => item.id === `draft-${quizId}`)?.content as Quiz) ||
       null
@@ -1939,30 +1960,40 @@ export const HybridStorage = {
   async saveQuizAttemptDraft(
     quizId: string,
     draft: Record<string, unknown>,
-    ownerId = activeStorageUserId,
+    ownerHint?: string,
   ) {
-    const key = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
+    const scope = await resolveStorageOwnerScope(ownerHint);
+    if (!scope) throw new Error('The active account changed before the attempt draft could be saved.');
+    const key = `quiz_attempt:${encodeURIComponent(scope.ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
     if (!(await writeCacheValue(key, { ...draft, updatedAt: Date.now() }))) {
       throw new Error(
         'Assessment progress could not be saved to IndexedDB on this device.',
       );
     }
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision))
+      throw new Error('The active account changed while saving the attempt draft.');
   },
 
   async getQuizAttemptDraft(
     quizId: string,
-    ownerId = activeStorageUserId,
+    ownerHint?: string,
   ): Promise<Record<string, any> | null> {
-    const key = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
-    return readCacheValue<Record<string, any>>(key);
+    const scope = await resolveStorageOwnerScope(ownerHint);
+    if (!scope) return null;
+    const key = `quiz_attempt:${encodeURIComponent(scope.ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
+    const draft = await readCacheValue<Record<string, any>>(key);
+    return isCurrentStorageOwner(scope.ownerId, scope.revision) ? draft : null;
   },
 
-  async deleteQuizAttemptDraft(quizId: string, ownerId = activeStorageUserId) {
-    const key = `quiz_attempt:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
+  async deleteQuizAttemptDraft(quizId: string, ownerHint?: string) {
+    const scope = await resolveStorageOwnerScope(ownerHint);
+    if (!scope) return false;
+    const key = `quiz_attempt:${encodeURIComponent(scope.ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}`;
     if (!(await deleteCacheValue(key)))
       throw new Error(
         'Assessment attempt cache could not be cleared from IndexedDB.',
       );
+    return isCurrentStorageOwner(scope.ownerId, scope.revision);
   },
 
   async prepareQuizAttemptSnapshot(
@@ -2003,15 +2034,19 @@ export const HybridStorage = {
   async storeAttemptResponseDraft(
     quizId: string,
     response: Record<string, any>,
-    ownerId = activeStorageUserId,
+    ownerHint?: string,
   ) {
+    const scope = await resolveStorageOwnerScope(ownerHint);
+    if (!scope) throw new Error('The active account changed before the response draft could be saved.');
     const answers = await externalizeResponseMedia(quizId, response);
+    if (!isCurrentStorageOwner(scope.ownerId, scope.revision))
+      throw new Error('The active account changed while preparing the response draft.');
     const compactResponse = {
       ...response,
       answers,
       responseMediaExternalized: true,
     };
-    const key = `quiz_submission:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(String(response.attemptId || response.submissionId || 'pending'))}`;
+    const key = `quiz_submission:${encodeURIComponent(scope.ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(String(response.attemptId || response.submissionId || 'pending'))}`;
     if (!(await writeCacheValue(key, compactResponse))) {
       throw new Error(
         'The response could not be cached in IndexedDB on this device.',
@@ -2023,22 +2058,28 @@ export const HybridStorage = {
   async getAttemptResponseDraft(
     quizId: string,
     attemptId: string,
-    ownerId = activeStorageUserId,
+    ownerHint?: string,
   ) {
-    const key = `quiz_submission:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(attemptId)}`;
-    return readCacheValue<Record<string, any>>(key);
+    const scope = await resolveStorageOwnerScope(ownerHint);
+    if (!scope) return null;
+    const key = `quiz_submission:${encodeURIComponent(scope.ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(attemptId)}`;
+    const draft = await readCacheValue<Record<string, any>>(key);
+    return isCurrentStorageOwner(scope.ownerId, scope.revision) ? draft : null;
   },
 
   async deleteAttemptResponseDraft(
     quizId: string,
     attemptId: string,
-    ownerId = activeStorageUserId,
+    ownerHint?: string,
   ) {
-    const key = `quiz_submission:${encodeURIComponent(ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(attemptId)}`;
+    const scope = await resolveStorageOwnerScope(ownerHint);
+    if (!scope) return false;
+    const key = `quiz_submission:${encodeURIComponent(scope.ownerId)}:${getAttemptSessionId()}:${encodeURIComponent(quizId)}:${encodeURIComponent(attemptId)}`;
     if (!(await deleteCacheValue(key)))
       throw new Error(
         'Assessment response cache could not be cleared from IndexedDB.',
       );
+    return isCurrentStorageOwner(scope.ownerId, scope.revision);
   },
 
   async getQuizResponses(
@@ -2394,7 +2435,8 @@ export const HybridStorage = {
     if (saveOwner !== activeStorageUserId)
       await setActiveStorageUser(saveOwner);
     const saveRevision = storageOwnerRevision;
-    if (!isCurrentStorageOwner(saveOwner, saveRevision)) return null;
+    if (!isCurrentStorageOwner(saveOwner, saveRevision))
+      throw new Error('The active account changed before the save could begin.');
     const timestamp = new Date().toISOString();
 
     const item: StorageItem = {
