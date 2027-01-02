@@ -95,6 +95,9 @@ export function createNextNavigationAdapter(
       if (!resolved) {
         return Promise.reject(new TypeError("Next adapter rejected an unsafe navigation destination."));
       }
+      if (resolved.external && options.external !== true) {
+        return Promise.reject(new TypeError("External navigation requires external: true."));
+      }
       const destination = resolved.url;
 
       if (options.hard || resolved.external) {
