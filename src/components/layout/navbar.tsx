@@ -152,7 +152,7 @@ export const Navbar = () => {
           </span>
 
           <span className='text-lg sm:text-xl font-bold font-display tracking-tight text-pw-text group-hover:text-pw-primary transition-colors duration-300 text-shadow-md'>
-            My Vicky 👅
+            Ping World
           </span>
         </Link>
 
