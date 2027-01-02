@@ -90,8 +90,9 @@ test("Blue and red logo tints are deliberately desaturated without muting the re
   for (const style of [blue, red]) {
     assert.notEqual(style.logoPrimary.toLowerCase(), style.primary.toLowerCase());
     assert.notEqual(style.logoSecondary.toLowerCase(), style.secondary.toLowerCase());
-    assert.equal(style.logoOpacity, "0.84");
-    assert.match(style.logoFilter, /grayscale\(1\)/);
+    assert.ok(Number(style.logoOpacity) <= 0.7);
+    assert.match(style.logoFilter, /grayscale\(0\.25\)/);
+    assert.match(style.logoFilter, /saturate\(0\.82\)/);
   }
   const white = config.PRO_APPEARANCE.styles.find((style) => style.id === "white");
   const paper = config.PRO_APPEARANCE.styles.find((style) => style.id === "black");
