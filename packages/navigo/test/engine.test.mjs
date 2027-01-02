@@ -248,7 +248,7 @@ test("before hooks fail closed and after hooks run only after successful navigat
 test("validates targets and bounded query params before guards or adapter execution", async () => {
   const log = [];
   const engine = new NavigationEngine({ origin: "https://example.com", adapter: makeAdapter(log) });
-  assert.equal((await engine.navigate("https://evil.example/path", { allowExternal: false })).reason, "invalid-target");
+  assert.equal((await engine.navigate("https://evil.example/path", { external: false })).reason, "invalid-target");
   assert.equal((await engine.navigate("/safe", { params: { q: "x".repeat(9000) } })).reason, "invalid-target");
   assert.equal(log.length, 0);
   engine.dispose();
